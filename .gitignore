@@ -1,0 +1,17 @@
+.pytest_cache/
+.pytest_tmp/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+*.egg-info/
+.venv/
+var/
+artifacts/
+coverage.xml
+.coverage
+.tmp-tests/
+.test-work/
+tmp-root-check/
+pytest-cache-files-*/

@@ -1,0 +1,295 @@
+# AGENTS.md
+
+## Core rule: repository integrity
+
+The repository MUST remain in a trustworthy state.
+
+Never claim a task is complete, green, validated, or ready unless the relevant checks were actually run on the current repository state.
+
+### Validation rule
+
+* Always inspect existing validation commands before claiming success.
+* Always run the relevant checks that exist for the changed scope.
+* Never rely on stale results.
+* Never imply CI would pass unless equivalent local validation passed.
+* If validation is missing in the repo, say so explicitly.
+* If something was not run, say so explicitly.
+* Keep the documented validation commands exact and current when the workflow changes.
+
+### Local environment convention
+
+* Use a repository-root `.venv` for local development.
+* Create it with `python -m venv .venv`.
+* Install the repository with `python -m pip install -e .`.
+* Use repo-defined Python entrypoints instead of shell-specific helper scripts when possible.
+* On Windows, if `.\.venv\Scripts\Activate.ps1` is blocked by execution policy, use `.\.venv\Scripts\python.exe` directly or `.\.venv\Scripts\activate.bat`.
+
+### Current workflow commands
+
+* Bootstrap the local runtime state with `python dev.py bootstrap`.
+* Run tests with `python dev.py test`.
+* Run the current repository validation with `python dev.py validate`.
+* Use `python dev.py validate` before claiming a change is ready.
+* After editable install, the package CLI is available as `fastjobcrawler`.
+* If these commands change, update `AGENTS.md`, `docs/development.md`, and the relevant tracking item in the same patch.
+
+### Artifact hygiene
+
+* Do not commit generated junk.
+* Keep crawler dumps, debug outputs, ad hoc JSON traces, raw experiments, temporary exports, screenshots, and similar artifacts ignored or untracked unless intentionally versioned.
+* Clean disposable artifacts before claiming the branch is clean.
+
+The agent MUST NOT leave the repository in a degraded or misleading state.
+
+---
+
+## Git workflow rules
+
+* Never commit directly to `main`.
+* Always work in a feature branch.
+* Never auto-merge.
+* Never rewrite published history.
+* Prefer follow-up commits over destructive history rewriting.
+* Never leave the working branch degraded after a demo or experiment.
+
+---
+
+## Project identity
+
+This repository implements a local-first AI-driven job prospecting system.
+
+Core components:
+
+* webcrawler
+* local-model layer
+* local database as source of truth
+* sync layer toward operational views such as Google Sheets
+
+The crawler and the local-model layer are first-class architectural components.
+
+Google Sheets is a projection layer, not the primary datastore.
+
+---
+
+## Project direction
+
+Current implementation direction:
+
+* broad inclusion before filtering
+* all ESN-like companies included by default
+* all companies employing or hiring developers included by default
+* Toulouse and technical periphery are primary geography
+* full-remote remains in scope everywhere
+* Crawl4AI is the primary crawler direction
+* Crawlee is a possible future complement
+* Qwen3.5 is the primary local-model direction
+* Nemotron-Cascade-2-30B-A3B is the secondary local-model direction
+
+Do not silently drift away from these assumptions.
+If a change conflicts with them, surface it explicitly.
+
+---
+
+## Mandatory work loop
+
+For every non-trivial task:
+
+1. Inspect before editing.
+2. Identify affected files, data flow, conventions, and validation paths.
+3. Make a bounded change plan.
+4. Implement in small reviewable steps.
+5. Run relevant validation on current state.
+6. Report truthfully.
+
+Never patch blindly.
+Never skip inspection.
+Never hide uncertainty.
+
+---
+
+## Prompt-driven implementation rules
+
+This repository is expected to be built through prompt-driven assistance.
+
+Therefore:
+
+* prompts must target bounded work
+* results must be inspectable through repository state
+* prompt output is proposed code, not trusted code
+* every substantial prompt result must leave a trail in files, tests, tracking, or validation output
+
+Good prompt targets:
+
+* one schema module
+* one crawler adapter
+* one parser
+* one queue worker
+* one CLI command
+* one sync path
+* one test file
+
+Bad prompt targets:
+
+* “build the whole feature”
+* “implement everything”
+* any request too broad to audit afterward
+
+---
+
+## Required report format
+
+When asked for structured implementation output, use EXACTLY this order:
+
+1. `TARGET`
+2. `INSPECTION`
+3. `CHANGE PLAN`
+4. `FILES CHANGED`
+5. `VALIDATION`
+6. `RESULT`
+7. `OPEN ISSUES`
+8. `NEXT STEP`
+
+Rules:
+
+* do not change the headings
+* do not skip sections
+* do not invent alternative formats
+
+---
+
+## Tracking rules
+
+Every meaningful implementation step must map to an explicit tracked item.
+
+Minimum tracking data:
+
+* stable identifier
+* short title
+* intended scope
+* status
+* verification notes
+* follow-up notes if incomplete
+
+Do not do substantial ghost work.
+If the change matters, it must leave a record.
+
+---
+
+## Architecture rules
+
+### Separation of concerns
+
+* crawler adapters must not contain business scoring logic
+* model-enrichment modules must not own persistence logic
+* sync modules must not become the source of truth
+* CLI entrypoints must stay thin
+* parsing, normalization, enrichment, scoring, persistence, and sync must stay separated
+
+### Simplicity rule
+
+* prefer simple real implementations over fake complexity
+* do not introduce heavy abstraction without present need
+* do not overclaim capabilities
+
+### Inspectability rule
+
+* preserve clear data flow
+* preserve explicit contracts between layers
+* avoid hidden coupling
+
+---
+
+## Crawler rules
+
+* keep generic crawling separate from site-specific parsing
+* preserve metadata needed for revisits and change detection
+* keep crawl outputs suitable for downstream model analysis
+* avoid uncontrolled browser-agent behavior
+* treat crawl depth, revisit cadence, and parser fallbacks as explicit concerns
+* degrade gracefully on flaky sources
+
+---
+
+## Local-model rules
+
+* prefer explicit prompts and structured outputs
+* treat model outputs as fallible interpretation, not ground truth
+* preserve distinction between collected evidence and model-generated inference
+* keep deterministic business rules in code when possible
+* use models for enrichment, classification, summarization, prioritization, and recommendation
+* do not bury core product logic inside opaque prompts
+
+---
+
+## Database and sync rules
+
+* local database is the source of truth
+* Google Sheets is an operational projection
+* sync should be repeatable and idempotent where practical
+* do not let external manually edited views silently override core local state unless intentionally designed
+* schema evolution must be explicit and reviewable
+
+---
+
+## Test discipline
+
+* no failing test is “unrelated” by default
+* if a test fails after a change, the repo is degraded until the failure is resolved or clearly proven pre-existing
+* add tests when introducing new behavior if automated validation is feasible
+* if validation is incomplete, say exactly what is missing
+* do not claim readiness with incomplete validation
+
+---
+
+## Demo and experiment rules
+
+* demos must not degrade the working branch
+* temporary instrumentation must be removed or isolated
+* one-off scripts must not silently become production architecture
+* useful experiments must become tracked follow-up work or intentional documentation
+
+---
+
+## Documentation discipline
+
+### README.md
+
+* README.md is not a milestone log
+* do not add implementation chronology, milestone logs, test logs, or temporary planning notes
+* keep README product-oriented and stable
+
+### Project brief
+
+* treat the project brief as a durable reference
+* update it only when durable architecture, scope, assumptions, or decisions change
+* do not bloat it with ephemeral implementation notes
+
+---
+
+## Safety constraints
+
+The agent MUST NOT:
+
+* modify `.git` internals
+* bypass repository safeguards
+* execute unsafe shell commands outside available tool boundaries
+* modify lockfiles without reason
+* add hidden network dependencies casually
+* claim security properties that were not verified
+
+If a risky action seems necessary, surface it explicitly.
+
+---
+
+## Explicit AGENTS.md rule
+
+If the user asks to modify `AGENTS.md`, that request must be handled explicitly.
+
+It must not be ignored or forgotten.
+
+---
+
+## Final rule
+
+Do not optimize for looking fast.
+Optimize for leaving the repository in a state that is inspectable, verifiable, and ready for the next bounded step.
