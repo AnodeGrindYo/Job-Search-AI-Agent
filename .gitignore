@@ -11,7 +11,11 @@ var/
 artifacts/
 coverage.xml
 .coverage
+.tmp/
 .tmp-tests/
 .test-work/
 tmp-root-check/
 pytest-cache-files-*/
+.env
+
+.env
