@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - chore/*
+      - feature/*
+      - fix/*
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-test-validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.11]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pip, setuptools, wheel
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+
+      - name: Install project in editable mode
+        run: |
+          python dev.py install
+
+      - name: Bootstrap local runtime
+        run: |
+          python dev.py bootstrap
+
+      - name: Run tests
+        run: |
+          python dev.py test
+
+      - name: Run repository validation
+        run: |
+          python dev.py validate
