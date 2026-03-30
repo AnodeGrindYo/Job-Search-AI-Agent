@@ -1,0 +1,376 @@
+from __future__ import annotations
+
+import shutil
+import sqlite3
+import unittest
+from pathlib import Path
+
+from app.db import bootstrap_database, connect_database
+from app.sources import (
+    CURATED_SOURCE_DEFINITIONS,
+    SourceDefinition,
+    SourceDefinitionConflictError,
+    SourceRegistryRepository,
+    seed_curated_sources,
+    seed_source_definitions,
+)
+
+
+EXPECTED_AI_JOB_BOARD_LOOKUP_KEYS = (
+    ("AIJobs.tech", "job_board", "https://www.aijobs.tech/fr/"),
+    (
+        "Remote Rocketship",
+        "job_board",
+        "https://www.remoterocketship.com/fr/emplois/ingenieur-ia/?page=1"
+        "&sort=DateAdded&jobTitle=AI+Engineer&locations=France",
+    ),
+    ("AIJobs.com", "job_board", "https://www.aijobs.com/"),
+    ("AIJobs.net", "job_board", "https://aijobs.net/"),
+)
+
+EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING = {
+    ("AIJobs.tech", "job_board", "https://www.aijobs.tech/fr/"): {
+        "crawl_priority": "high",
+        "target_page_type": "job_listings_index",
+        "target_scope": "French AI jobs landing page",
+        "parser_strategy": "aijobs_tech_listing_placeholder",
+        "pagination_expectation": "unknown",
+        "source_classification": "job_board",
+    },
+    (
+        "Remote Rocketship",
+        "job_board",
+        "https://www.remoterocketship.com/fr/emplois/ingenieur-ia/?page=1"
+        "&sort=DateAdded&jobTitle=AI+Engineer&locations=France",
+    ): {
+        "crawl_priority": "high",
+        "target_page_type": "job_listings_search",
+        "target_scope": "France-filtered AI Engineer search results",
+        "parser_strategy": "remoterocketship_search_placeholder",
+        "pagination_expectation": "numbered_pages",
+        "source_classification": "job_board",
+    },
+    ("AIJobs.com", "job_board", "https://www.aijobs.com/"): {
+        "crawl_priority": "high",
+        "target_page_type": "job_listings_index",
+        "target_scope": "Global AI jobs board landing page",
+        "parser_strategy": "aijobs_com_listing_placeholder",
+        "pagination_expectation": "unknown",
+        "source_classification": "job_board",
+    },
+    ("AIJobs.net", "job_board", "https://aijobs.net/"): {
+        "crawl_priority": "high",
+        "target_page_type": "job_listings_index",
+        "target_scope": "Global AI jobs board landing page",
+        "parser_strategy": "aijobs_net_listing_placeholder",
+        "pagination_expectation": "unknown",
+        "source_classification": "job_board",
+    },
+}
+
+
+def make_root(name: str) -> Path:
+    root_dir = Path(".test-work") / name
+    if root_dir.exists():
+        shutil.rmtree(root_dir, ignore_errors=True)
+    root_dir.mkdir(parents=True, exist_ok=True)
+    return root_dir.resolve()
+
+
+def count_rows(connection: sqlite3.Connection, table_name: str) -> int:
+    row = connection.execute(f"SELECT COUNT(*) FROM {table_name};").fetchone()
+    return int(row[0])
+
+
+class SourceSeedTests(unittest.TestCase):
+    def test_seed_curated_sources_registers_multiple_sources_successfully(self) -> None:
+        root_dir = make_root("source-seed-curated-success")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+
+                report = seed_curated_sources(repository)
+
+                self.assertEqual(
+                    report.definition_count,
+                    len(CURATED_SOURCE_DEFINITIONS),
+                )
+                self.assertEqual(report.created_count, len(CURATED_SOURCE_DEFINITIONS))
+                self.assertEqual(report.existing_count, 0)
+                self.assertEqual(
+                    tuple(
+                        registered.definition.lookup_key
+                        for registered in report.registered_sources
+                    ),
+                    tuple(
+                        definition.lookup_key
+                        for definition in CURATED_SOURCE_DEFINITIONS
+                    ),
+                )
+                self.assertEqual(
+                    count_rows(connection, "sources_registry"),
+                    len(CURATED_SOURCE_DEFINITIONS),
+                )
+
+                for definition in CURATED_SOURCE_DEFINITIONS:
+                    self.assertIsNotNone(
+                        repository.get_by_lookup_key(
+                            source_name=definition.source_name,
+                            source_type=definition.source_type,
+                            root_url=definition.root_url,
+                        )
+                    )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_curated_sources_is_idempotent_on_reseed(self) -> None:
+        root_dir = make_root("source-seed-curated-idempotent")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+
+                first = seed_curated_sources(repository)
+                second = seed_curated_sources(repository)
+
+                self.assertEqual(first.created_count, len(CURATED_SOURCE_DEFINITIONS))
+                self.assertEqual(first.existing_count, 0)
+                self.assertEqual(second.created_count, 0)
+                self.assertEqual(
+                    second.existing_count,
+                    len(CURATED_SOURCE_DEFINITIONS),
+                )
+                self.assertEqual(first.registered_sources, second.registered_sources)
+                self.assertEqual(
+                    count_rows(connection, "sources_registry"),
+                    len(CURATED_SOURCE_DEFINITIONS),
+                )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_curated_sources_includes_explicit_ai_job_board_sources(
+        self,
+    ) -> None:
+        root_dir = make_root("source-seed-ai-job-boards")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+
+                seed_curated_sources(repository)
+
+                for lookup_key in EXPECTED_AI_JOB_BOARD_LOOKUP_KEYS:
+                    registered = repository.get_by_lookup_key(
+                        source_name=lookup_key[0],
+                        source_type=lookup_key[1],
+                        root_url=lookup_key[2],
+                    )
+                    self.assertIsNotNone(registered)
+                    self.assertEqual(registered.definition.access_mode, "html")
+                    self.assertEqual(registered.definition.status, "pending")
+                    self.assertEqual(
+                        registered.crawl_planning.crawl_priority,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "crawl_priority"
+                        ],
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.target_page_type,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "target_page_type"
+                        ],
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.target_scope,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "target_scope"
+                        ],
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.parser_strategy,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "parser_strategy"
+                        ],
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.pagination_expectation,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "pagination_expectation"
+                        ],
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.source_classification,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "source_classification"
+                        ],
+                    )
+                    self.assertTrue(registered.crawl_planning.todos)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_source_definitions_deduplicates_equivalent_repeated_sources(
+        self,
+    ) -> None:
+        root_dir = make_root("source-seed-deduplicates-repetition")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+                definitions = (
+                    SourceDefinition(
+                        source_name="AIJobs.tech",
+                        source_type="job_board",
+                        root_url="https://www.aijobs.tech/fr/",
+                        access_mode="html",
+                        parser_name="aijobs_tech_fr_search",
+                        status="pending",
+                        notes="French AI jobs board registry entry.",
+                    ),
+                    SourceDefinition(
+                        source_name=" AIJobs.tech ",
+                        source_type=" job_board ",
+                        root_url=" https://www.aijobs.tech/fr/ ",
+                        access_mode=" html ",
+                        parser_name=" aijobs_tech_fr_search ",
+                        status=" pending ",
+                        notes=" French AI jobs board registry entry. ",
+                    ),
+                    SourceDefinition(
+                        source_name="AIJobs.com",
+                        source_type="job_board",
+                        root_url="https://www.aijobs.com/",
+                        access_mode="html",
+                        parser_name="aijobs_com_search",
+                        status="pending",
+                    ),
+                )
+
+                report = seed_source_definitions(repository, definitions)
+
+                self.assertEqual(report.definition_count, 2)
+                self.assertEqual(report.created_count, 2)
+                self.assertEqual(report.existing_count, 0)
+                self.assertEqual(count_rows(connection, "sources_registry"), 2)
+                self.assertEqual(
+                    tuple(
+                        registered.definition.lookup_key
+                        for registered in report.registered_sources
+                    ),
+                    (
+                        ("AIJobs.tech", "job_board", "https://www.aijobs.tech/fr/"),
+                        ("AIJobs.com", "job_board", "https://www.aijobs.com/"),
+                    ),
+                )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_source_definitions_rejects_conflicts_without_partial_writes(
+        self,
+    ) -> None:
+        root_dir = make_root("source-seed-conflict-safe")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+                repository.register(
+                    SourceDefinition(
+                        source_name="France Travail",
+                        source_type="job_board",
+                        root_url="https://candidat.francetravail.fr/offres/recherche",
+                        access_mode="html",
+                        parser_name="legacy_france_travail_parser",
+                        status="pending",
+                    )
+                )
+                definitions = (
+                    SourceDefinition(
+                        source_name="APEC",
+                        source_type="job_board",
+                        root_url=(
+                            "https://www.apec.fr/candidat/recherche-emploi.html/emploi"
+                        ),
+                        access_mode="html",
+                        parser_name="apec_search",
+                        status="pending",
+                    ),
+                    SourceDefinition(
+                        source_name="France Travail",
+                        source_type="job_board",
+                        root_url="https://candidat.francetravail.fr/offres/recherche",
+                        access_mode="html",
+                        parser_name="france_travail_search",
+                        status="pending",
+                    ),
+                )
+
+                with self.assertRaisesRegex(
+                    SourceDefinitionConflictError,
+                    "parser_name",
+                ):
+                    seed_source_definitions(repository, definitions)
+
+                self.assertEqual(count_rows(connection, "sources_registry"), 1)
+                self.assertIsNone(
+                    repository.get_by_lookup_key(
+                        source_name="APEC",
+                        source_type="job_board",
+                        root_url=(
+                            "https://www.apec.fr/candidat/recherche-emploi.html/emploi"
+                        ),
+                    )
+                )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_curated_sources_stays_separate_from_crawl_execution(self) -> None:
+        root_dir = make_root("source-seed-metadata-only")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+
+                seed_curated_sources(repository)
+
+                self.assertEqual(
+                    count_rows(connection, "sources_registry"),
+                    len(CURATED_SOURCE_DEFINITIONS),
+                )
+                self.assertEqual(count_rows(connection, "job_openings"), 0)
+                self.assertEqual(count_rows(connection, "execution_logs"), 0)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

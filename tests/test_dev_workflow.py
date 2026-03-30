@@ -1,13 +1,15 @@
 ﻿from __future__ import annotations
 
 import io
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import dev
 
@@ -51,8 +53,73 @@ class DevWorkflowTests(unittest.TestCase):
             env=dev.build_test_env(),
         )
 
+    def test_install_command_uses_editable_install_with_repo_local_temp(self) -> None:
+        completed = subprocess.CompletedProcess(args=['python'], returncode=0)
+
+        with patch('dev.importlib.util.find_spec', return_value=object()):
+            with patch('dev.subprocess.run', return_value=completed) as run:
+                exit_code = dev.main(['install'])
+
+        self.assertEqual(exit_code, 0)
+        run.assert_called_once_with(
+            [sys.executable, '-m', 'pip', 'install', '-e', '.'],
+            cwd=dev.REPO_ROOT,
+            check=False,
+            env=dev.build_repo_temp_env(),
+        )
+
+    def test_apply_repo_temp_environment_sets_tempfile_directory(self) -> None:
+        env_keys = ('TEMP', 'TMP', 'TMPDIR')
+        original_env = {key: os.environ.get(key) for key in env_keys}
+        original_tempdir = tempfile.tempdir
+
+        try:
+            for key in env_keys:
+                os.environ[key] = str(Path('C:/broken-temp'))
+
+            repo_temp = dev.apply_repo_temp_environment()
+
+            self.assertEqual(repo_temp, dev.REPO_TEMP_DIR)
+            self.assertEqual(os.environ['TEMP'], str(dev.REPO_TEMP_DIR))
+            self.assertEqual(os.environ['TMP'], str(dev.REPO_TEMP_DIR))
+            self.assertEqual(os.environ['TMPDIR'], str(dev.REPO_TEMP_DIR))
+            self.assertEqual(tempfile.gettempdir(), str(dev.REPO_TEMP_DIR))
+        finally:
+            tempfile.tempdir = original_tempdir
+            for key, value in original_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_install_bootstraps_pip_when_missing(self) -> None:
+        completed = subprocess.CompletedProcess(args=['python'], returncode=0)
+
+        with patch('dev.importlib.util.find_spec', return_value=None):
+            with patch('dev.subprocess.run', side_effect=[completed, completed]) as run:
+                exit_code = dev.main(['install'])
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            run.call_args_list,
+            [
+                call(
+                    [sys.executable, '-m', 'ensurepip', '--upgrade'],
+                    cwd=dev.REPO_ROOT,
+                    check=False,
+                    env=dev.build_repo_temp_env(),
+                ),
+                call(
+                    [sys.executable, '-m', 'pip', 'install', '-e', '.'],
+                    cwd=dev.REPO_ROOT,
+                    check=False,
+                    env=dev.build_repo_temp_env(),
+                ),
+            ],
+        )
+
     def test_validate_cleans_smoke_root_after_success(self) -> None:
-        smoke_root = dev.REPO_ROOT / '.tmp-tests' / 'validate-bootstrap'
+        smoke_root = dev.VALIDATION_SMOKE_ROOT
         buffer = io.StringIO()
 
         if smoke_root.exists():

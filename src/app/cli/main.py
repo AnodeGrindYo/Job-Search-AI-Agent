@@ -2,11 +2,31 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Sequence
 
+from app.crawlers import (
+    materialize_crawl_run_intent,
+    serialize_crawl_run_intent,
+    serialize_crawl_task_requests,
+)
 from app.config import load_config, serialize_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
+from app.sources import (
+    CrawlTargetSelection,
+    CrawlRunInput,
+    RegisteredSource,
+    SourceCrawlPlanningOverride,
+    SourceRegistryRepository,
+    SourceSelection,
+    inspect_source,
+    prepare_crawl_run_input,
+    select_crawl_targets,
+    seed_curated_sources,
+    serialize_crawl_run_input,
+    serialize_registered_source,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,7 +53,369 @@ def build_parser() -> argparse.ArgumentParser:
     db_init = db_subparsers.add_parser("init", help="Create the local SQLite database if needed.")
     db_init.set_defaults(handler=handle_db_init)
 
+    crawl_parser = subparsers.add_parser(
+        "crawl",
+        help="Metadata-only crawl runner commands.",
+    )
+    crawl_subparsers = crawl_parser.add_subparsers(dest="crawl_command")
+
+    crawl_run_stub = crawl_subparsers.add_parser(
+        "run-stub",
+        help="Materialize a local-only crawl runner stub from selected sources.",
+    )
+    add_crawl_target_selection_arguments(crawl_run_stub)
+    crawl_run_stub.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic stub exports.",
+    )
+    crawl_run_stub.set_defaults(handler=handle_crawl_run_stub)
+
+    crawl_task_requests = crawl_subparsers.add_parser(
+        "task-requests",
+        help="Derive deterministic metadata-only per-source crawl task requests.",
+    )
+    add_crawl_target_selection_arguments(crawl_task_requests)
+    crawl_task_requests.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic task exports.",
+    )
+    crawl_task_requests.set_defaults(handler=handle_crawl_task_requests)
+
+    crawl_dispatch_stub = crawl_subparsers.add_parser(
+        "dispatch-stub",
+        help="Produce explicit per-task dispatch decisions for crawl task requests (metadata-only).",
+    )
+    add_crawl_target_selection_arguments(crawl_dispatch_stub)
+    crawl_dispatch_stub.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic dispatch exports.",
+    )
+    crawl_dispatch_stub.set_defaults(handler=handle_crawl_dispatch_stub)
+
+    sources_parser = subparsers.add_parser("sources", help="Source registry commands.")
+    sources_subparsers = sources_parser.add_subparsers(dest="sources_command")
+
+    sources_seed = sources_subparsers.add_parser(
+        "seed",
+        help="Register the curated local source definitions.",
+    )
+    sources_seed.set_defaults(handler=handle_sources_seed)
+
+    sources_list = sources_subparsers.add_parser(
+        "list",
+        help="List registered sources from the local source registry.",
+    )
+    sources_list.add_argument(
+        "--source-type",
+        default=None,
+        help="Filter registered sources by source type.",
+    )
+    sources_list.add_argument(
+        "--status",
+        default=None,
+        help="Filter registered sources by source status.",
+    )
+    sources_list.add_argument(
+        "--access-mode",
+        default=None,
+        help="Filter registered sources by source access mode.",
+    )
+    sources_list.set_defaults(handler=handle_sources_list)
+
+    sources_select = sources_subparsers.add_parser(
+        "select",
+        help="Dry-run crawl-target selection from registered sources and planning metadata.",
+    )
+    add_crawl_target_selection_arguments(sources_select)
+    sources_select.set_defaults(handler=handle_sources_select)
+
+    sources_prepare_run = sources_subparsers.add_parser(
+        "prepare-run",
+        help="Prepare an explicit metadata-only crawl-run payload from selected sources.",
+    )
+    add_crawl_target_selection_arguments(sources_prepare_run)
+    sources_prepare_run.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic exports.",
+    )
+    sources_prepare_run.set_defaults(handler=handle_sources_prepare_run)
+
+    sources_inspect = sources_subparsers.add_parser(
+        "inspect",
+        help="Inspect one registered source and its resolved crawl-planning metadata.",
+    )
+    sources_inspect_lookup_group = sources_inspect.add_mutually_exclusive_group(
+        required=True
+    )
+    sources_inspect_lookup_group.add_argument(
+        "--source-id",
+        type=int,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_inspect_lookup_group.add_argument(
+        "--source-name",
+        default=None,
+        help="Registered source name for lookup-key inspection.",
+    )
+    sources_inspect.add_argument(
+        "--source-type",
+        default=None,
+        help="Registered source type required with `--source-name`.",
+    )
+    sources_inspect.add_argument(
+        "--root-url",
+        default=None,
+        help="Optional root URL for lookup-key inspection when needed.",
+    )
+    sources_inspect.set_defaults(handler=handle_sources_inspect)
+
+    sources_planning_override = sources_subparsers.add_parser(
+        "planning-override",
+        help="Set or clear local crawl-planning overrides for a registered source.",
+    )
+    sources_planning_override_subparsers = sources_planning_override.add_subparsers(
+        dest="sources_planning_override_command"
+    )
+
+    sources_planning_override_set = sources_planning_override_subparsers.add_parser(
+        "set",
+        help="Set a local crawl-planning override for a registered source.",
+    )
+    sources_planning_override_set.add_argument(
+        "--source-id",
+        type=int,
+        required=True,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_planning_override_set.add_argument(
+        "--payload",
+        required=True,
+        help="JSON object containing one or more crawl-planning override fields.",
+    )
+    sources_planning_override_set.set_defaults(
+        handler=handle_sources_planning_override_set
+    )
+
+    sources_planning_override_clear = sources_planning_override_subparsers.add_parser(
+        "clear",
+        help="Clear the local crawl-planning override for a registered source.",
+    )
+    sources_planning_override_clear.add_argument(
+        "--source-id",
+        type=int,
+        required=True,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_planning_override_clear.set_defaults(
+        handler=handle_sources_planning_override_clear
+    )
+
     return parser
+
+
+def _print_dispatch_decisions(decisions: object) -> None:
+    from app.crawlers import serialize_dispatch_decisions
+
+    print(
+        json.dumps(
+            serialize_dispatch_decisions(decisions),
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+def handle_crawl_dispatch_stub(args: argparse.Namespace) -> int:
+    from app.crawlers import (
+        materialize_crawl_run_intent,
+        materialize_crawl_task_requests,
+        materialize_dispatch_decisions,
+    )
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = _build_crawl_target_selection(args)
+        run_input = prepare_crawl_run_input(
+            repository,
+            selection,
+            generated_at=args.generated_at,
+        )
+        run_intent = materialize_crawl_run_intent(run_input)
+        task_requests = materialize_crawl_task_requests(run_intent)
+        dispatch_decisions = materialize_dispatch_decisions(task_requests)
+    except ValueError as exc:
+        print(f"Invalid crawl dispatch stub request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    _print_dispatch_decisions(dispatch_decisions)
+    return 0
+
+    sources_parser = subparsers.add_parser("sources", help="Source registry commands.")
+    sources_subparsers = sources_parser.add_subparsers(dest="sources_command")
+    sources_seed = sources_subparsers.add_parser(
+        "seed",
+        help="Register the curated local source definitions.",
+    )
+    sources_seed.set_defaults(handler=handle_sources_seed)
+    sources_list = sources_subparsers.add_parser(
+        "list",
+        help="List registered sources from the local source registry.",
+    )
+    sources_list.add_argument(
+        "--source-type",
+        default=None,
+        help="Filter registered sources by source type.",
+    )
+    sources_list.add_argument(
+        "--status",
+        default=None,
+        help="Filter registered sources by source status.",
+    )
+    sources_list.add_argument(
+        "--access-mode",
+        default=None,
+        help="Filter registered sources by source access mode.",
+    )
+    sources_list.set_defaults(handler=handle_sources_list)
+    sources_select = sources_subparsers.add_parser(
+        "select",
+        help="Dry-run crawl-target selection from registered sources and planning metadata.",
+    )
+    add_crawl_target_selection_arguments(sources_select)
+    sources_select.set_defaults(handler=handle_sources_select)
+    sources_prepare_run = sources_subparsers.add_parser(
+        "prepare-run",
+        help="Prepare an explicit metadata-only crawl-run payload from selected sources.",
+    )
+    add_crawl_target_selection_arguments(sources_prepare_run)
+    sources_prepare_run.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic exports.",
+    )
+    sources_prepare_run.set_defaults(handler=handle_sources_prepare_run)
+    sources_inspect = sources_subparsers.add_parser(
+        "inspect",
+        help="Inspect one registered source and its resolved crawl-planning metadata.",
+    )
+    sources_inspect_lookup_group = sources_inspect.add_mutually_exclusive_group(
+        required=True
+    )
+    sources_inspect_lookup_group.add_argument(
+        "--source-id",
+        type=int,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_inspect_lookup_group.add_argument(
+        "--source-name",
+        default=None,
+        help="Registered source name for lookup-key inspection.",
+    )
+    sources_inspect.add_argument(
+        "--source-type",
+        default=None,
+        help="Registered source type required with `--source-name`.",
+    )
+    sources_inspect.add_argument(
+        "--root-url",
+        default=None,
+        help="Optional root URL for lookup-key inspection when needed.",
+    )
+    sources_inspect.set_defaults(handler=handle_sources_inspect)
+    sources_planning_override = sources_subparsers.add_parser(
+        "planning-override",
+        help="Set or clear local crawl-planning overrides for a registered source.",
+    )
+    sources_planning_override_subparsers = sources_planning_override.add_subparsers(
+        dest="sources_planning_override_command"
+    )
+    sources_planning_override_set = sources_planning_override_subparsers.add_parser(
+        "set",
+        help="Set a local crawl-planning override for a registered source.",
+    )
+    sources_planning_override_set.add_argument(
+        "--source-id",
+        type=int,
+        required=True,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_planning_override_set.add_argument(
+        "--payload",
+        required=True,
+        help="JSON object containing one or more crawl-planning override fields.",
+    )
+    sources_planning_override_set.set_defaults(
+        handler=handle_sources_planning_override_set
+    )
+    sources_planning_override_clear = sources_planning_override_subparsers.add_parser(
+        "clear",
+        help="Clear the local crawl-planning override for a registered source.",
+    )
+    sources_planning_override_clear.add_argument(
+        "--source-id",
+        type=int,
+        required=True,
+        help="Registered source identifier from `sources list`.",
+    )
+    sources_planning_override_clear.set_defaults(
+        handler=handle_sources_planning_override_clear
+    )
+
+    return parser
+
+
+def add_crawl_target_selection_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--source-id",
+        type=int,
+        default=None,
+        help="Select one registered source by identifier when needed.",
+    )
+    parser.add_argument(
+        "--source-name",
+        default=None,
+        help="Select one registered source by lookup-key source name when needed.",
+    )
+    parser.add_argument(
+        "--source-type",
+        default=None,
+        help="Filter by source type or complete a lookup-key selection.",
+    )
+    parser.add_argument(
+        "--root-url",
+        default=None,
+        help="Optional root URL for exact lookup-key selection.",
+    )
+    parser.add_argument(
+        "--status",
+        default=None,
+        help="Filter selected sources by source status.",
+    )
+    parser.add_argument(
+        "--access-mode",
+        default=None,
+        help="Filter selected sources by source access mode.",
+    )
+    parser.add_argument(
+        "--crawl-priority",
+        default=None,
+        help="Filter selected sources by resolved crawl priority.",
+    )
+    parser.add_argument(
+        "--target-scope",
+        default=None,
+        help="Filter selected sources by resolved crawl target scope.",
+    )
 
 
 def handle_config_show(args: argparse.Namespace) -> int:
@@ -46,6 +428,327 @@ def handle_db_init(args: argparse.Namespace) -> int:
     config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
     print(f"Initialized SQLite database at {sqlite_path}")
+    return 0
+
+
+def handle_sources_seed(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        report = seed_curated_sources(SourceRegistryRepository(connection))
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    print(f"Seeded {report.definition_count} curated sources into {sqlite_path}")
+    print(
+        f"Created {report.created_count} new sources; "
+        f"reused {report.existing_count} existing sources."
+    )
+    return 0
+
+
+def handle_sources_list(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = SourceSelection(
+            source_type=args.source_type,
+            status=args.status,
+            access_mode=args.access_mode,
+        )
+        sources = repository.list_sources(selection)
+    finally:
+        connection.close()
+
+    print(
+        json.dumps(
+            {
+                "count": len(sources),
+                "sources": [
+                    serialize_registered_source(source) for source in sources
+                ],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+def handle_sources_select(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = _build_crawl_target_selection(args)
+        sources = select_crawl_targets(repository, selection)
+    except ValueError as exc:
+        print(f"Invalid crawl target selection request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    print(
+        json.dumps(
+            {
+                "count": len(sources),
+                "sources": [
+                    serialize_registered_source(source) for source in sources
+                ],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+def _build_crawl_target_selection(
+    args: argparse.Namespace,
+) -> CrawlTargetSelection:
+    return CrawlTargetSelection(
+        source_id=args.source_id,
+        source_name=args.source_name,
+        source_type=args.source_type,
+        root_url=args.root_url,
+        status=args.status,
+        access_mode=args.access_mode,
+        crawl_priority=args.crawl_priority,
+        target_scope=args.target_scope,
+    )
+
+
+def _print_crawl_run_input(run_input: CrawlRunInput) -> None:
+    print(
+        json.dumps(
+            serialize_crawl_run_input(run_input),
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+def _print_crawl_run_intent(run_intent: object) -> None:
+    print(
+        json.dumps(
+            serialize_crawl_run_intent(run_intent),
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+def _print_crawl_task_requests(run_intent: object) -> None:
+    print(
+        json.dumps(
+            serialize_crawl_task_requests(run_intent),
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+def handle_sources_prepare_run(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = _build_crawl_target_selection(args)
+        run_input = prepare_crawl_run_input(
+            repository,
+            selection,
+            generated_at=args.generated_at,
+        )
+    except ValueError as exc:
+        print(f"Invalid crawl run input request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    _print_crawl_run_input(run_input)
+    return 0
+
+
+def handle_crawl_run_stub(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = _build_crawl_target_selection(args)
+        run_input = prepare_crawl_run_input(
+            repository,
+            selection,
+            generated_at=args.generated_at,
+        )
+        run_intent = materialize_crawl_run_intent(run_input)
+    except ValueError as exc:
+        print(f"Invalid crawl run stub request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    _print_crawl_run_intent(run_intent)
+    return 0
+
+
+def handle_crawl_task_requests(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        selection = _build_crawl_target_selection(args)
+        run_input = prepare_crawl_run_input(
+            repository,
+            selection,
+            generated_at=args.generated_at,
+        )
+        run_intent = materialize_crawl_run_intent(run_input)
+    except ValueError as exc:
+        print(f"Invalid crawl task request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    _print_crawl_task_requests(run_intent)
+    return 0
+
+
+def _describe_source_lookup(args: argparse.Namespace) -> str:
+    if args.source_id is not None:
+        return f"source_id={args.source_id}"
+
+    return (
+        f"source_name={args.source_name!r}, "
+        f"source_type={args.source_type!r}, "
+        f"root_url={args.root_url!r}"
+    )
+
+
+def handle_sources_inspect(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        source = inspect_source(
+            repository,
+            source_id=args.source_id,
+            source_name=args.source_name,
+            source_type=args.source_type,
+            root_url=args.root_url,
+        )
+    except ValueError as exc:
+        print(f"Invalid source inspection request: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        connection.close()
+
+    if source is None:
+        print(
+            "Registered source not found for lookup: "
+            f"{_describe_source_lookup(args)}",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(json.dumps(serialize_registered_source(source), indent=2, sort_keys=True))
+    return 0
+
+
+def _load_source_crawl_planning_override(
+    payload_text: str,
+) -> SourceCrawlPlanningOverride:
+    try:
+        payload = json.loads(payload_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("payload must be a JSON object") from exc
+
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a JSON object")
+
+    return SourceCrawlPlanningOverride.from_mapping(payload)
+
+
+def _print_source_action(action: str, source: RegisteredSource) -> None:
+    print(
+        json.dumps(
+            {
+                "action": action,
+                "source": serialize_registered_source(source),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+def handle_sources_planning_override_set(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        override = _load_source_crawl_planning_override(args.payload)
+        updated_source = repository.set_crawl_planning_override(
+            source_id=args.source_id,
+            override=override,
+        )
+        connection.commit()
+    except ValueError as exc:
+        connection.rollback()
+        print(f"Invalid source crawl planning override: {exc}", file=sys.stderr)
+        return 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    _print_source_action("set", updated_source)
+    return 0
+
+
+def handle_sources_planning_override_clear(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        updated_source = repository.clear_crawl_planning_override(
+            source_id=args.source_id
+        )
+        connection.commit()
+    except ValueError as exc:
+        connection.rollback()
+        print(f"Invalid source crawl planning override request: {exc}", file=sys.stderr)
+        return 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    _print_source_action("clear", updated_source)
     return 0
 
 

@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
-from typing import Sequence
+from typing import Mapping, Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parent
 SRC_DIR = REPO_ROOT / "src"
+WORK_DIR = REPO_ROOT / ".tmp"
+REPO_TEMP_DIR = WORK_DIR / "temp"
+VALIDATION_SMOKE_ROOT = WORK_DIR / "validate-bootstrap"
 
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
@@ -39,6 +44,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     bootstrap_parser.set_defaults(handler=handle_bootstrap)
 
+    install_parser = subparsers.add_parser(
+        "install",
+        help="Install the repository in editable mode using repo-local temp directories.",
+    )
+    install_parser.set_defaults(handler=handle_install)
+
     test_parser = subparsers.add_parser(
         "test",
         help="Run the current automated test suite.",
@@ -65,8 +76,31 @@ def handle_bootstrap(args: argparse.Namespace) -> int:
     return 0
 
 
+def ensure_work_dir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def build_repo_temp_env(base_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    env = os.environ.copy() if base_env is None else dict(base_env)
+    repo_temp = str(ensure_work_dir(REPO_TEMP_DIR))
+    env["TEMP"] = repo_temp
+    env["TMP"] = repo_temp
+    env["TMPDIR"] = repo_temp
+    return env
+
+
+def apply_repo_temp_environment() -> Path:
+    repo_temp_env = build_repo_temp_env(os.environ)
+    os.environ["TEMP"] = repo_temp_env["TEMP"]
+    os.environ["TMP"] = repo_temp_env["TMP"]
+    os.environ["TMPDIR"] = repo_temp_env["TMPDIR"]
+    tempfile.tempdir = None
+    return Path(repo_temp_env["TEMP"])
+
+
 def build_test_env() -> dict[str, str]:
-    env = os.environ.copy()
+    env = build_repo_temp_env()
     existing_pythonpath = env.get("PYTHONPATH")
 
     if existing_pythonpath:
@@ -77,14 +111,36 @@ def build_test_env() -> dict[str, str]:
     return env
 
 
-def run_test_command() -> int:
-    command = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"]
+def run_command(command: Sequence[str], env: Mapping[str, str]) -> int:
     return subprocess.run(
         command,
         cwd=REPO_ROOT,
         check=False,
-        env=build_test_env(),
+        env=dict(env),
     ).returncode
+
+
+def ensure_pip_available() -> int:
+    if importlib.util.find_spec("pip") is not None:
+        return 0
+
+    ensurepip_command = [sys.executable, "-m", "ensurepip", "--upgrade"]
+    return run_command(ensurepip_command, build_repo_temp_env())
+
+
+def handle_install(args: argparse.Namespace) -> int:
+    del args
+    pip_exit_code = ensure_pip_available()
+    if pip_exit_code != 0:
+        return pip_exit_code
+
+    command = [sys.executable, "-m", "pip", "install", "-e", "."]
+    return run_command(command, build_repo_temp_env())
+
+
+def run_test_command() -> int:
+    command = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"]
+    return run_command(command, build_test_env())
 
 
 def handle_test(args: argparse.Namespace) -> int:
@@ -108,7 +164,7 @@ def remove_tree(target: Path, retries: int = 20, delay_seconds: float = 0.25) ->
 
 
 def run_validation_smoke_check() -> None:
-    smoke_root = REPO_ROOT / ".tmp-tests" / "validate-bootstrap"
+    smoke_root = VALIDATION_SMOKE_ROOT
 
     remove_tree(smoke_root)
 
@@ -139,6 +195,7 @@ def handle_validate(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    apply_repo_temp_environment()
     parser = build_parser()
     args = parser.parse_args(argv)
 

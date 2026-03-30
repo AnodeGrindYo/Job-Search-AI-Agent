@@ -20,18 +20,29 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 
 * Use a repository-root `.venv` for local development.
 * Create it with `python -m venv .venv`.
-* Install the repository with `python -m pip install -e .`.
+* Install the repository with `python dev.py install`.
 * Use repo-defined Python entrypoints instead of shell-specific helper scripts when possible.
+* On Windows, `python dev.py install`, `python dev.py bootstrap`, `python dev.py test`, and `python dev.py validate` must use the repo-local temp convention under `.tmp/`.
 * On Windows, if `.\.venv\Scripts\Activate.ps1` is blocked by execution policy, use `.\.venv\Scripts\python.exe` directly or `.\.venv\Scripts\activate.bat`.
 
 ### Current workflow commands
 
+* Install the editable environment with `python dev.py install`.
 * Bootstrap the local runtime state with `python dev.py bootstrap`.
 * Run tests with `python dev.py test`.
 * Run the current repository validation with `python dev.py validate`.
 * Use `python dev.py validate` before claiming a change is ready.
 * After editable install, the package CLI is available as `fastjobcrawler`.
 * If these commands change, update `AGENTS.md`, `docs/development.md`, and the relevant tracking item in the same patch.
+
+### Useful command recap
+
+```powershell
+python dev.py install
+python dev.py bootstrap
+python dev.py test
+python dev.py validate
+```
 
 ### Artifact hygiene
 

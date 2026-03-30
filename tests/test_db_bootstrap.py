@@ -15,6 +15,7 @@ EXPECTED_TABLES = {
     "company_intelligence",
     "execution_logs",
     "job_openings",
+    "source_crawl_planning_overrides",
     "sources_registry",
 }
 
@@ -34,10 +35,13 @@ class DatabaseBootstrapTests(unittest.TestCase):
         try:
             sqlite_path = bootstrap_database(root_dir / "foundation.sqlite3")
 
-            with sqlite3.connect(sqlite_path) as connection:
+            connection = sqlite3.connect(sqlite_path)
+            try:
                 rows = connection.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table';"
                 ).fetchall()
+            finally:
+                connection.close()
 
             table_names = {row[0] for row in rows}
             self.assertTrue(EXPECTED_TABLES.issubset(table_names))

@@ -1,13 +1,29 @@
-﻿PRAGMA foreign_keys = ON;
+PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS companies (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     canonical_name TEXT NOT NULL,
     domain TEXT,
+    siret_or_identifier TEXT,
     company_type TEXT,
+    sector TEXT,
+    size_band TEXT,
     headquarters_city TEXT,
-    has_toulouse_presence INTEGER NOT NULL DEFAULT 0,
+    has_toulouse_presence INTEGER NOT NULL DEFAULT 0 CHECK(has_toulouse_presence IN (0, 1)),
+    toulouse_relevance_score REAL,
+    careers_url TEXT,
+    ats_type TEXT,
+    spontaneous_application_possible INTEGER NOT NULL DEFAULT 0 CHECK(spontaneous_application_possible IN (0, 1)),
+    spontaneous_application_url TEXT,
+    spontaneous_application_email TEXT,
+    best_positioning_angle TEXT,
+    secondary_positioning_angle TEXT,
+    fit_score REAL,
+    priority_score REAL,
+    last_investigated_at TEXT,
+    next_refresh_at TEXT,
+    notes TEXT,
     inclusion_reason TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -16,17 +32,38 @@ CREATE TABLE IF NOT EXISTS companies (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_companies_canonical_name
 ON companies(canonical_name);
 
+CREATE INDEX IF NOT EXISTS idx_companies_domain
+ON companies(domain);
+
 CREATE TABLE IF NOT EXISTS sources_registry (
     id INTEGER PRIMARY KEY,
     source_name TEXT NOT NULL,
     root_url TEXT,
     source_type TEXT NOT NULL,
     access_mode TEXT,
+    query_template TEXT,
     parser_name TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
-    notes TEXT,
+    success_rate REAL,
     last_checked_at TEXT,
-    next_check_at TEXT
+    next_check_at TEXT,
+    notes TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_sources_registry_status
+ON sources_registry(status);
+
+CREATE TABLE IF NOT EXISTS source_crawl_planning_overrides (
+    source_id INTEGER PRIMARY KEY,
+    crawl_priority TEXT,
+    source_classification TEXT,
+    target_page_type TEXT,
+    target_scope TEXT,
+    parser_strategy TEXT,
+    pagination_expectation TEXT,
+    notes_json TEXT,
+    todos_json TEXT,
+    FOREIGN KEY(source_id) REFERENCES sources_registry(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS job_openings (
@@ -38,13 +75,28 @@ CREATE TABLE IF NOT EXISTS job_openings (
     raw_location TEXT,
     normalized_location TEXT,
     remote_type TEXT,
+    contract_type TEXT,
+    salary_raw TEXT,
+    salary_min REAL,
+    salary_max REAL,
     posting_url TEXT,
-    status TEXT NOT NULL DEFAULT 'discovered',
+    canonical_url TEXT,
     published_at TEXT,
     last_seen_at TEXT,
+    relevance_score REAL,
+    status TEXT NOT NULL DEFAULT 'discovered',
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
     FOREIGN KEY(source_id) REFERENCES sources_registry(id) ON DELETE SET NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_job_openings_company_id
+ON job_openings(company_id);
+
+CREATE INDEX IF NOT EXISTS idx_job_openings_source_id
+ON job_openings(source_id);
+
+CREATE INDEX IF NOT EXISTS idx_job_openings_status
+ON job_openings(status);
 
 CREATE TABLE IF NOT EXISTS application_targets (
     id INTEGER PRIMARY KEY,
@@ -53,6 +105,7 @@ CREATE TABLE IF NOT EXISTS application_targets (
     apply_type TEXT NOT NULL,
     apply_url TEXT,
     contact_email TEXT,
+    contact_name TEXT,
     confidence_score REAL,
     recommended_action TEXT,
     discovered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -61,13 +114,24 @@ CREATE TABLE IF NOT EXISTS application_targets (
     FOREIGN KEY(job_opening_id) REFERENCES job_openings(id) ON DELETE SET NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_application_targets_company_id
+ON application_targets(company_id);
+
+CREATE INDEX IF NOT EXISTS idx_application_targets_job_opening_id
+ON application_targets(job_opening_id);
+
 CREATE TABLE IF NOT EXISTS company_intelligence (
     id INTEGER PRIMARY KEY,
     company_id INTEGER NOT NULL UNIQUE,
     summary_short TEXT,
     summary_long TEXT,
+    products_or_services TEXT,
     technical_signals TEXT,
+    ai_signals TEXT,
+    data_signals TEXT,
+    software_signals TEXT,
     hiring_signals TEXT,
+    local_presence_details TEXT,
     why_relevant_for_user TEXT,
     investigation_status TEXT NOT NULL DEFAULT 'pending',
     investigation_confidence REAL,
@@ -79,21 +143,33 @@ CREATE TABLE IF NOT EXISTS applications (
     company_id INTEGER NOT NULL,
     job_opening_id INTEGER,
     application_target_id INTEGER,
-    application_type TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'draft',
     applied_at TEXT,
+    application_type TEXT NOT NULL,
+    cv_version TEXT,
+    message_version TEXT,
+    contact_used TEXT,
+    status TEXT NOT NULL DEFAULT 'draft',
     next_followup_at TEXT,
     result TEXT,
+    evidence_path TEXT,
     notes TEXT,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
     FOREIGN KEY(job_opening_id) REFERENCES job_openings(id) ON DELETE SET NULL,
     FOREIGN KEY(application_target_id) REFERENCES application_targets(id) ON DELETE SET NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_applications_company_id
+ON applications(company_id);
+
+CREATE INDEX IF NOT EXISTS idx_applications_job_opening_id
+ON applications(job_opening_id);
+
+CREATE INDEX IF NOT EXISTS idx_applications_application_target_id
+ON applications(application_target_id);
+
 CREATE TABLE IF NOT EXISTS execution_logs (
     id INTEGER PRIMARY KEY,
     run_type TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at TEXT,
     sources_checked INTEGER NOT NULL DEFAULT 0,
@@ -101,5 +177,9 @@ CREATE TABLE IF NOT EXISTS execution_logs (
     jobs_added INTEGER NOT NULL DEFAULT 0,
     companies_updated INTEGER NOT NULL DEFAULT 0,
     errors_count INTEGER NOT NULL DEFAULT 0,
-    summary TEXT
+    summary TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
 );
+
+CREATE INDEX IF NOT EXISTS idx_execution_logs_run_type_started_at
+ON execution_logs(run_type, started_at);

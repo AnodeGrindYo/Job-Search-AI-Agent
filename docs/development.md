@@ -20,6 +20,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 or use one of these Windows-safe alternatives:
 
 ```powershell
+.\.venv\Scripts\python.exe dev.py install
 .\.venv\Scripts\python.exe dev.py validate
 ```
 
@@ -34,11 +35,12 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
+The repository-native `dev.py` workflow uses repo-local temp and scratch directories under `.tmp/`. On Windows, `install`, `bootstrap`, `test`, and `validate` set `TEMP`, `TMP`, and `TMPDIR` to `.tmp/temp` for the current command and any subprocesses they launch. No manual temp-directory shell setup is required for those commands.
+
 Install the repository in editable mode from the activated virtual environment:
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -e .
+python dev.py install
 ```
 
 The repository currently has no additional third-party runtime or test dependencies beyond the package itself and its build backend.
@@ -48,6 +50,7 @@ The repository currently has no additional third-party runtime or test dependenc
 Run these commands from the repository root after activating `.venv`:
 
 ```bash
+python dev.py install
 python dev.py bootstrap
 python dev.py test
 python dev.py validate
@@ -55,20 +58,22 @@ python dev.py validate
 
 Command meaning:
 
+* `python dev.py install` runs the editable install path with repo-local temp directories so `pip` does not depend on the host default `TEMP`/`TMP` location. If the current environment does not have `pip` yet, the command bootstraps it with `ensurepip` first.
 * `python dev.py bootstrap` creates the local runtime directory and SQLite database under `var/`.
 * `python dev.py test` runs the current automated test suite with `unittest`.
-* `python dev.py validate` runs the current repository validation workflow. Use this before claiming a change is ready.
+* `python dev.py validate` runs the current repository validation workflow. It currently runs `python dev.py test` and a bootstrap smoke check rooted under `.tmp/validate-bootstrap`. Use this before claiming a change is ready.
 
 ## Installed CLI
 
-After `python -m pip install -e .`, the package also exposes:
+After `python dev.py install`, the package also exposes:
 
 ```bash
 fastjobcrawler config show
 fastjobcrawler db init
+fastjobcrawler sources inspect --source-id 1
 ```
 
-These commands inspect the resolved configuration and bootstrap the default local SQLite database.
+These commands inspect the resolved configuration, bootstrap the default local SQLite database, and export one fully resolved registered source record for metadata-only inspection.
 
 ## Keeping this current
 
