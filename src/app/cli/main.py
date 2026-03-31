@@ -30,26 +30,39 @@ from app.sources import (
 
 
 def build_parser() -> argparse.ArgumentParser:
-        # Applications CLI
-        applications_parser = subparsers.add_parser(
-            "applications",
-            help="Application tracking commands.",
-        )
-        applications_subparsers = applications_parser.add_subparsers(dest="applications_command")
+    parser = argparse.ArgumentParser(
+        prog="fastjobcrawler",
+        description="Repository bootstrap CLI for the local-first job prospecting system.",
+    )
+    parser.add_argument(
+        "--root-dir",
+        type=Path,
+        default=None,
+        help="Override the project root used for config and runtime paths.",
+    )
 
-        applications_upsert = applications_subparsers.add_parser(
-            "upsert",
-            help="Create or update an application record tied to an opening or company.",
-        )
-        group = applications_upsert.add_mutually_exclusive_group(required=True)
-        group.add_argument("--opening-id", type=int, default=None, help="Opening id to apply to.")
-        group.add_argument("--company-id", type=int, default=None, help="Company id for speculative application.")
-        applications_upsert.add_argument("--status", required=True, help="Application status.")
-        applications_upsert.add_argument("--application-date", default=None, help="Application date (YYYY-MM-DD).")
-        applications_upsert.add_argument("--channel", default=None, help="Application channel.")
-        applications_upsert.add_argument("--notes", default=None, help="Notes.")
-        from app.cli.applications.upsert import handle_applications_upsert
-        applications_upsert.set_defaults(handler=handle_applications_upsert)
+    subparsers = parser.add_subparsers(dest="command")
+
+    # Applications CLI
+    applications_parser = subparsers.add_parser(
+        "applications",
+        help="Application tracking commands.",
+    )
+    applications_subparsers = applications_parser.add_subparsers(dest="applications_command")
+
+    applications_upsert = applications_subparsers.add_parser(
+        "upsert",
+        help="Create or update an application record tied to an opening or company.",
+    )
+    group = applications_upsert.add_mutually_exclusive_group(required=True)
+    group.add_argument("--opening-id", type=int, default=None, help="Opening id to apply to.")
+    group.add_argument("--company-id", type=int, default=None, help="Company id for speculative application.")
+    applications_upsert.add_argument("--status", required=True, help="Application status.")
+    applications_upsert.add_argument("--application-date", default=None, help="Application date (YYYY-MM-DD).")
+    applications_upsert.add_argument("--channel", default=None, help="Application channel.")
+    applications_upsert.add_argument("--notes", default=None, help="Notes.")
+    from app.cli.applications.upsert import handle_applications_upsert
+    applications_upsert.set_defaults(handler=handle_applications_upsert)
     parser = argparse.ArgumentParser(
         prog="fastjobcrawler",
         description="Repository bootstrap CLI for the local-first job prospecting system.",
