@@ -119,3 +119,69 @@ def handle_openings_list(args: argparse.Namespace) -> int:
         return 0
     finally:
         connection.close()
+
+# --- openings inspect CLI handler ---
+def handle_openings_inspect(args: argparse.Namespace) -> int:
+    import sys
+    from app.db.persistence.job_openings import get_job_opening_by_id
+    from app.db.persistence.companies import get_company_by_id
+    from app.db.persistence.sources_registry import get_source_by_id
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+    try:
+        # Validate argument
+        opening_id = getattr(args, "opening_id", None)
+        if opening_id is None:
+            print("Missing required argument: --opening-id", file=sys.stderr)
+            return 2
+        try:
+            opening_id = int(opening_id)
+        except Exception:
+            print("Invalid opening id: must be an integer", file=sys.stderr)
+            return 2
+        opening = get_job_opening_by_id(connection, opening_id)
+        if not opening:
+            print(f"Opening not found for id={opening_id}", file=sys.stderr)
+            return 1
+        # Join company and source
+        company = get_company_by_id(connection, opening.company_id) if opening.company_id else None
+        source = get_source_by_id(connection, opening.source_id) if opening.source_id else None
+        # Parse reasons fields
+        def parse_json_field(val):
+            if val is None:
+                return None
+            try:
+                parsed = json.loads(val)
+                if isinstance(parsed, list):
+                    return parsed
+                return None
+            except Exception:
+                return None
+        result = {
+            "opening_id": opening.id,
+            "company_id": opening.company_id,
+            "source_id": opening.source_id,
+            "company_name": company.name if company else None,
+            "company_canonical_name": company.canonical_name if company else None,
+            "source_name": source.source_name if source else None,
+            "raw_title": opening.raw_title,
+            "normalized_title": opening.normalized_title,
+            "raw_location": opening.raw_location,
+            "normalized_location": opening.normalized_location,
+            "remote_type": opening.remote_type,
+            "canonical_url": opening.canonical_url,
+            "salary_raw": opening.salary_raw,
+            "published_at": opening.published_at,
+            "created_at": opening.created_at if hasattr(opening, "created_at") else None,
+            "updated_at": opening.updated_at if hasattr(opening, "updated_at") else None,
+            "relevance_score": opening.relevance_score,
+            "seniority_hint": opening.seniority_hint,
+            "relevance_reasons": parse_json_field(opening.relevance_reasons),
+            "rejection_reasons": parse_json_field(opening.rejection_reasons),
+            "status": opening.status,
+        }
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return 0
+    finally:
+        connection.close()

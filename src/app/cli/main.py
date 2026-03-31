@@ -244,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     openings_subparsers = openings_parser.add_subparsers(dest="openings_command")
 
+
     openings_list = openings_subparsers.add_parser(
         "list",
         help="List persisted job openings, optionally filtered and sorted by score.",
@@ -258,8 +259,15 @@ def build_parser() -> argparse.ArgumentParser:
     openings_list.add_argument("--status", default=None, help="Filter by status.")
     openings_list.add_argument("--limit", type=int, default=50, help="Maximum number of openings to return (default: 50).")
     openings_list.add_argument("--order", choices=["score_desc", "score_asc", "recent"], default="score_desc", help="Sort order: score_desc (default), score_asc, or recent.")
-    from app.cli.openings import handle_openings_list
+    from app.cli.openings import handle_openings_list, handle_openings_inspect
     openings_list.set_defaults(handler=handle_openings_list)
+
+    openings_inspect = openings_subparsers.add_parser(
+        "inspect",
+        help="Inspect a single persisted job opening by id and return a machine-readable JSON object.",
+    )
+    openings_inspect.add_argument("--opening-id", required=True, help="Job opening id to inspect.")
+    openings_inspect.set_defaults(handler=handle_openings_inspect)
 
     return parser
 
