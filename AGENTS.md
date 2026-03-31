@@ -245,41 +245,45 @@ If the change matters, it must leave a record.
 ---
 
 
-## Test discipline
 
-* Only Python `unittest` is allowed. `pytest` is strictly forbidden for all test discovery, execution, or validation.
-* All test discovery and execution must use `unittest` or repository-native wrappers. Never use `pytest` or any pytest-based runner, even for local or experimental runs.
-* No failing test is “unrelated” by default.
-* If a test fails after a change, the repo is degraded until the failure is resolved or clearly proven pre-existing.
+## Test discipline (MANDATORY)
+
+* Only Python `unittest` is allowed. `pytest` is strictly forbidden for all test discovery, execution, or validation. Never use `pytest` or any pytest-based runner, even for local or experimental runs.
+* All test discovery and execution must use `unittest` or repository-native wrappers.
+* No failing test is “unrelated” by default. If a test fails after a change, the repo is degraded until the failure is resolved or clearly proven pre-existing.
 * Add tests when introducing new behavior if automated validation is feasible.
-* If validation is incomplete, say exactly what is missing.
-* Do not claim readiness with incomplete validation.
-* All validation must be rerun on the current repository state before claiming readiness.
+* If validation is incomplete, say exactly what is missing. Do not claim readiness with incomplete validation.
+* All validation must be rerun on the current repository state before claiming readiness. Never claim “done”, “green”, or “ready” unless the required validation commands were actually run on the current repository state.
 * All tests and CLI commands must remain strictly silent except for business output or explicit error reporting. No debug prints, stray logging, or noise is allowed in production or test code. Any temporary debug output must be removed before validation or merge.
+* Never weaken or remove validation. Never leave noisy debug prints behind.
+* Never treat Google Sheets as source of truth.
+* Never use large, uncommitted or untracked work (“ghost changes”).
+* Never skip bounded task discipline. All work must be small, bounded, and inspectable.
 
----
 
-## Git and commit/push discipline
 
-* Every meaningful implementation step must produce at least one commit.
+## Git and commit/push discipline (MANDATORY)
+
+* Every meaningful implementation step must produce at least one commit. Large, uncommitted work is strictly forbidden.
 * Completed work must be pushed, not only committed locally. No “done” state is allowed without validation, commit(s), and push.
-* Agents must check `git status` and current branch before and after implementation.
-* Tracking items must reference related commits.
-* Use bounded branches and clear, descriptive commit messages referencing the tracking item.
-* Never leave work only locally modified; Git hygiene is part of every task.
+* Agents must check `git status` and current branch before and after non-trivial work. The current branch, commit status, and push status must be reported truthfully in the final report.
+* Tracking items must reference related commits. Every meaningful implementation step must map to an explicit tracked item.
+* Use bounded feature/* or fix/* branches and clear, descriptive commit messages referencing the tracking item. Never commit directly to `main`.
+* Never leave work only locally modified; Git hygiene is part of every task. Never auto-merge or rewrite published history. Prefer follow-up commits over destructive history rewriting.
 * All PRs and CI runs must be traceable to their corresponding tracking items and commits for full auditability.
+* If work spans multiple bounded edits, prefer multiple small commits over a single large one.
+* The final report for any tracked item must state: current branch, whether commits were created, whether changes were pushed, and what validation was run.
 
----
 
-## Agent context and documentation discipline
+
+## Agent context and documentation discipline (MANDATORY)
 
 * Agents must read and respect all durable project context documentation before performing non-trivial implementation. This includes `AGENTS.md`, `docs/architecture.md`, `docs/testing_conventions.md`, `docs/git_workflow.md`, and `docs/development.md`.
-* Agents must not rely on memory or assumptions; always consult the current documentation.
-* Prompts to copy must stay in Markdown blocks for traceability.
-* All substantial prompt results must leave a trail in files, tests, tracking, or validation output.
-* Only small, bounded tasks are allowed.
+* Agents must not rely on memory or assumptions; always consult the current documentation before any non-trivial change.
+* Prompts to copy must stay in Markdown blocks for traceability. All substantial prompt results must leave a trail in files, tests, tracking, or validation output.
+* Only small, bounded tasks are allowed. Never perform large ghost changes without tracking.
+* Always keep prompts and outputs inspectable. Never claim success from stale validation or incomplete context.
 
----
 
 ## Demo and experiment rules
 
