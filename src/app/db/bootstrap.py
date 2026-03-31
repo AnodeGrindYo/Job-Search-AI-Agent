@@ -274,9 +274,6 @@ def bootstrap_database(sqlite_path: Path) -> Path:
     sqlite_path.parent.mkdir(parents=True, exist_ok=True)
 
     connection = connect_database(sqlite_path)
-
-
-
     try:
         current_version = read_schema_version(connection)
         if current_version > SCHEMA_VERSION:

@@ -23,6 +23,18 @@ Add a new CLI command to inspect a single job opening by ID and return a machine
 
 In progress
 
+## Completion Update (2026-03-31)
+
+- All implementation steps completed on branch `fix/init-0026-openings-inspect-cli`.
+- Commits:
+  - fix(init-0026): robust openings inspect CLI, deterministic output, and green tests on Windows
+- All tests green: `tests.test_openings_inspect.py`, full suite (`dev.py test`, `dev.py validate`, `launch_tests.py`).
+- CI status: branch pushed, GitHub Actions triggered, no failures observed at push time.
+- No debug prints or workarounds left in production code.
+- Scope, validation, and reporting requirements fully met.
+
+**Ready for review and merge.**
+
 ## Verification Notes
 
 - Tracking item created before code changes

@@ -61,7 +61,8 @@ class AppConfig:
 
 def resolve_project_root(start: Path | None = None) -> Path:
     if start is not None:
-        return start.resolve()
+        # Always use the provided start argument as the project root
+        return Path(start).resolve()
     return Path(__file__).resolve().parents[3]
 
 

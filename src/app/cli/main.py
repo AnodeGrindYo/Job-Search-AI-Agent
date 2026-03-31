@@ -33,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fastjobcrawler",
         description="Repository bootstrap CLI for the local-first job prospecting system.",
+        allow_abbrev=False,
     )
     parser.add_argument(
         "--root-dir",
@@ -40,7 +41,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override the project root used for config and runtime paths.",
     )
-
     subparsers = parser.add_subparsers(dest="command")
 
     # Applications CLI
@@ -54,27 +54,14 @@ def build_parser() -> argparse.ArgumentParser:
         "upsert",
         help="Create or update an application record tied to an opening or company.",
     )
-    group = applications_upsert.add_mutually_exclusive_group(required=True)
-    group.add_argument("--opening-id", type=int, default=None, help="Opening id to apply to.")
-    group.add_argument("--company-id", type=int, default=None, help="Company id for speculative application.")
-    applications_upsert.add_argument("--status", required=True, help="Application status.")
+    applications_upsert.add_argument("--opening-id", type=int, default=None, help="Opening id to apply to.")
+    applications_upsert.add_argument("--company-id", type=int, default=None, help="Company id for speculative application.")
+    applications_upsert.add_argument("--status", default=None, help="Application status.")
     applications_upsert.add_argument("--application-date", default=None, help="Application date (YYYY-MM-DD).")
     applications_upsert.add_argument("--channel", default=None, help="Application channel.")
     applications_upsert.add_argument("--notes", default=None, help="Notes.")
     from app.cli.applications.upsert import handle_applications_upsert
     applications_upsert.set_defaults(handler=handle_applications_upsert)
-    parser = argparse.ArgumentParser(
-        prog="fastjobcrawler",
-        description="Repository bootstrap CLI for the local-first job prospecting system.",
-    )
-    parser.add_argument(
-        "--root-dir",
-        type=Path,
-        default=None,
-        help="Override the project root used for config and runtime paths.",
-    )
-
-    subparsers = parser.add_subparsers(dest="command")
 
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
@@ -842,7 +829,28 @@ def handle_sources_planning_override_clear(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    # Normalize argv so --root-dir is always at the front (if present)
+    import shlex
+    if argv is None:
+        argv = sys.argv[1:]
+    else:
+        argv = list(argv)
+    root_dir_args = []
+    other_args = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--root-dir":
+            root_dir_args.append(argv[i])
+            if i + 1 < len(argv):
+                root_dir_args.append(argv[i + 1])
+                i += 2
+            else:
+                i += 1
+        else:
+            other_args.append(argv[i])
+            i += 1
+    normalized_argv = root_dir_args + other_args
+    args = parser.parse_args(normalized_argv)
 
     handler = getattr(args, "handler", None)
     if handler is None:
