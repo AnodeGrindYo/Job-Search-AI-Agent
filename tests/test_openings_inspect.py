@@ -16,21 +16,33 @@ class TestOpeningsInspectCLI(unittest.TestCase):
         self.tempdir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tempdir.name, "test.sqlite3")
         # Minimal config
+        from pathlib import Path
         self.config_path = os.path.join(self.tempdir.name, "config.json")
         with open(self.config_path, "w", encoding="utf-8") as f:
             json.dump({"sqlite_path": self.db_path}, f)
-        # Bootstrap DB
-        config = load_config(self.tempdir.name)
+        # Ensure DB is created at the expected path by setting env var
+        os.environ["FASTJOBCRAWLER_DB_PATH"] = self.db_path
+        # Bootstrap DB schema before seeding
+        config = load_config(Path(self.tempdir.name))
         sqlite_path = bootstrap_from_config(config)
-        self.connection = connect_database(sqlite_path)
-        self.seed_db()
+        # Now seed DB
+        conn = connect_database(sqlite_path)
+        self.seed_db(conn)
+        conn.close()  # Ensure all data is committed and visible to subprocess
+        # On Windows, wait for file unlock
+        import time
+        for _ in range(10):
+            try:
+                with open(self.db_path, "rb"):
+                    break
+            except PermissionError:
+                time.sleep(0.1)
 
     def tearDown(self):
-        self.connection.close()
         self.tempdir.cleanup()
 
-    def seed_db(self):
-        c = self.connection.cursor()
+    def seed_db(self, conn):
+        c = conn.cursor()
         # Seed company
         c.execute("INSERT INTO companies (id, name, canonical_name, created_at, updated_at) VALUES (1, 'TestCo', 'testco', '2024-01-01', '2024-01-01')")
         # Seed source
@@ -40,18 +52,24 @@ class TestOpeningsInspectCLI(unittest.TestCase):
             INSERT INTO job_openings (
                 id, company_id, source_id, raw_title, normalized_title, raw_location, normalized_location, remote_type, canonical_url, salary_raw, published_at, relevance_score, seniority_hint, relevance_reasons, rejection_reasons, status, created_at, updated_at
             ) VALUES (
-                1, 1, 1, 'Raw Title', 'Norm Title', 'Raw Loc', 'Norm Loc', 'remote', 'https://job/1', '50k', '2024-01-02', 0.9, 'senior', '["reason1"]', '["reject1"]', 'active', '2024-01-02', '2024-01-03'
+                1, 1, 1, 'Raw Title', 'Norm Title', 'Raw Loc', 'Norm Loc', 'remote', 'https://job/1', '50k', '2024-01-02', 0.9, 'senior', '[\"reason1\"]', '[\"reject1\"]', 'active', '2024-01-02', '2024-01-03'
             )
         """)
-        self.connection.commit()
+        conn.commit()
 
     def run_cli(self, args):
         cmd = [sys.executable, '-m', 'app.cli.main', '--root-dir', self.tempdir.name, 'openings', 'inspect'] + args
-        result = run(cmd, stdout=PIPE, stderr=PIPE, encoding='utf-8')
+        env = os.environ.copy()
+        env["FASTJOBCRAWLER_DB_PATH"] = self.db_path
+        env["FASTJOBCRAWLER_SKIP_BOOTSTRAP"] = "1"
+        result = run(cmd, stdout=PIPE, stderr=PIPE, encoding='utf-8', env=env)
         return result
 
     def test_success(self):
         result = self.run_cli(['--opening-id', '1'])
+        if result.returncode != 0:
+            print("STDOUT:", result.stdout)
+            print("STDERR:", result.stderr)
         self.assertEqual(result.returncode, 0)
         data = json.loads(result.stdout)
         self.assertEqual(data['opening_id'], 1)
@@ -105,10 +123,26 @@ class TestOpeningsInspectCLI(unittest.TestCase):
         ]))
 
     def test_reasons_json_parsing(self):
-        # Insert with non-list JSON
-        c = self.connection.cursor()
+        # Always bootstrap schema before update
+        from app.db import connect_database
+        from app.config import load_config
+        from app.db import bootstrap_from_config
+        from pathlib import Path
+        config = load_config(Path(self.tempdir.name))
+        sqlite_path = bootstrap_from_config(config)
+        conn = connect_database(sqlite_path)
+        c = conn.cursor()
         c.execute("UPDATE job_openings SET relevance_reasons = 'null', rejection_reasons = 'null' WHERE id = 1")
-        self.connection.commit()
+        conn.commit()
+        conn.close()
+        # On Windows, wait for file unlock
+        import time
+        for _ in range(10):
+            try:
+                with open(self.db_path, "rb"):
+                    break
+            except PermissionError:
+                time.sleep(0.1)
         result = self.run_cli(['--opening-id', '1'])
         data = json.loads(result.stdout)
         self.assertIsNone(data['relevance_reasons'])

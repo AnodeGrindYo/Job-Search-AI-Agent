@@ -126,8 +126,12 @@ def handle_openings_inspect(args: argparse.Namespace) -> int:
     from app.db.persistence.job_openings import get_job_opening_by_id
     from app.db.persistence.companies import get_company_by_id
     from app.db.persistence.sources_registry import get_source_by_id
+    import os
     config = load_config(args.root_dir)
-    sqlite_path = bootstrap_from_config(config)
+    if os.environ.get("FASTJOBCRAWLER_SKIP_BOOTSTRAP") == "1":
+        sqlite_path = config.database.sqlite_path
+    else:
+        sqlite_path = bootstrap_from_config(config)
     connection = connect_database(sqlite_path)
     try:
         # Validate argument
@@ -173,8 +177,8 @@ def handle_openings_inspect(args: argparse.Namespace) -> int:
             "canonical_url": opening.canonical_url,
             "salary_raw": opening.salary_raw,
             "published_at": opening.published_at,
-            "created_at": opening.created_at if hasattr(opening, "created_at") else None,
-            "updated_at": opening.updated_at if hasattr(opening, "updated_at") else None,
+            "created_at": opening.created_at,
+            "updated_at": opening.updated_at,
             "relevance_score": opening.relevance_score,
             "seniority_hint": opening.seniority_hint,
             "relevance_reasons": parse_json_field(opening.relevance_reasons),

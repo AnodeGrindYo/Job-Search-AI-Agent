@@ -28,6 +28,8 @@ JOB_OPENING_COLUMNS = (
     "relevance_reasons",
     "rejection_reasons",
     "status",
+    "created_at",
+    "updated_at",
 )
 
 JOB_OPENING_SELECT = ", ".join(JOB_OPENING_COLUMNS)
@@ -56,6 +58,8 @@ class JobOpeningRecord:
     relevance_reasons: str | None
     rejection_reasons: str | None
     status: str
+    created_at: str
+    updated_at: str
 
     @classmethod
     def from_row(cls, row: tuple[object, ...]) -> "JobOpeningRecord":
@@ -81,6 +85,8 @@ class JobOpeningRecord:
             relevance_reasons=row[18],
             rejection_reasons=row[19],
             status=row[20],
+            created_at=row[21],
+            updated_at=row[22],
         )
 
 
