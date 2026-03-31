@@ -10,7 +10,9 @@ class TestApplicationsUpsertCLI(unittest.TestCase):
     def setUp(self):
         self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_applications_upsert_"))
         self.sqlite_path = self.root_dir / "var" / "fastjobcrawler.sqlite3"
-        self.env = dict(**os.environ, PYTHONPATH=str(Path(__file__).parent.parent / "src"))
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path(__file__).parent.parent / "src")
+        self.env = env
         # Bootstrap DB
         subprocess.run([
             sys.executable, "-m", "app.cli.main", "db", "init", "--root-dir", str(self.root_dir)
