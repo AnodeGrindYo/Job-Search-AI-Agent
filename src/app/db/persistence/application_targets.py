@@ -62,10 +62,8 @@ def _build_lookup(
     apply_url: str | None,
     contact_email: str | None,
 ) -> tuple[str, tuple[object, ...], str]:
-    if apply_url is None and contact_email is None:
-        raise ValueError(
-            "application target lookup requires apply_url or contact_email"
-        )
+    # Allow lookup by minimal key (company_id, apply_type, job_opening_id) for upsert
+    # Do not require apply_url or contact_email for this case
 
     where_parts = ["company_id = ?"]
     parameters: list[object] = [company_id]
@@ -79,15 +77,17 @@ def _build_lookup(
         parameters.append(job_opening_id)
         lookup_parts.append(f"job_opening_id={job_opening_id}")
 
+
     where_parts.append("apply_type = ?")
     parameters.append(apply_type)
     lookup_parts.append(f"apply_type={apply_type!r}")
 
+    # Only add apply_url/contact_email if provided
     if apply_url is not None:
         where_parts.append("apply_url = ?")
         parameters.append(apply_url)
         lookup_parts.append(f"apply_url={apply_url!r}")
-    else:
+    elif contact_email is not None:
         where_parts.append("contact_email = ?")
         parameters.append(contact_email)
         lookup_parts.append(f"contact_email={contact_email!r}")
