@@ -15,6 +15,8 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 * If validation is missing in the repo, say so explicitly.
 * If something was not run, say so explicitly.
 * Keep the documented validation commands exact and current when the workflow changes.
+* No change may be merged unless the GitHub Actions CI is green for the branch or PR.
+* The CI workflow file (`.github/workflows/ci.yml`) must always be kept in sync with the documented local commands. Any change to the workflow or commands must be reflected in both places.
 
 ### Local environment convention
 
@@ -253,6 +255,7 @@ If the change matters, it must leave a record.
 * If validation is incomplete, say exactly what is missing.
 * Do not claim readiness with incomplete validation.
 * All validation must be rerun on the current repository state before claiming readiness.
+* All tests and CLI commands must remain strictly silent except for business output or explicit error reporting. No debug prints, stray logging, or noise is allowed in production or test code. Any temporary debug output must be removed before validation or merge.
 
 ---
 
@@ -264,6 +267,7 @@ If the change matters, it must leave a record.
 * Tracking items must reference related commits.
 * Use bounded branches and clear, descriptive commit messages referencing the tracking item.
 * Never leave work only locally modified; Git hygiene is part of every task.
+* All PRs and CI runs must be traceable to their corresponding tracking items and commits for full auditability.
 
 ---
 
