@@ -34,6 +34,7 @@ from .job_openings import (
     create_job_opening,
     get_job_opening_by_company_and_url,
     get_job_opening_by_id,
+    update_job_opening_scores,
     upsert_job_opening,
 )
 from .sources_registry import (
@@ -81,6 +82,7 @@ __all__ = [
     "list_applications_for_target",
     "update_application",
     "upsert_application_target",
+    "update_job_opening_scores",
     "upsert_company",
     "upsert_company_intelligence",
     "upsert_job_opening",

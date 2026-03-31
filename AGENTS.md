@@ -242,13 +242,38 @@ If the change matters, it must leave a record.
 
 ---
 
+
 ## Test discipline
 
-* no failing test is “unrelated” by default
-* if a test fails after a change, the repo is degraded until the failure is resolved or clearly proven pre-existing
-* add tests when introducing new behavior if automated validation is feasible
-* if validation is incomplete, say exactly what is missing
-* do not claim readiness with incomplete validation
+* Only Python `unittest` is allowed. `pytest` is strictly forbidden for all test discovery, execution, or validation.
+* All test discovery and execution must use `unittest` or repository-native wrappers. Never use `pytest` or any pytest-based runner, even for local or experimental runs.
+* No failing test is “unrelated” by default.
+* If a test fails after a change, the repo is degraded until the failure is resolved or clearly proven pre-existing.
+* Add tests when introducing new behavior if automated validation is feasible.
+* If validation is incomplete, say exactly what is missing.
+* Do not claim readiness with incomplete validation.
+* All validation must be rerun on the current repository state before claiming readiness.
+
+---
+
+## Git and commit/push discipline
+
+* Every meaningful implementation step must produce at least one commit.
+* Completed work must be pushed, not only committed locally. No “done” state is allowed without validation, commit(s), and push.
+* Agents must check `git status` and current branch before and after implementation.
+* Tracking items must reference related commits.
+* Use bounded branches and clear, descriptive commit messages referencing the tracking item.
+* Never leave work only locally modified; Git hygiene is part of every task.
+
+---
+
+## Agent context and documentation discipline
+
+* Agents must read and respect all durable project context documentation before performing non-trivial implementation. This includes `AGENTS.md`, `docs/architecture.md`, `docs/testing_conventions.md`, `docs/git_workflow.md`, and `docs/development.md`.
+* Agents must not rely on memory or assumptions; always consult the current documentation.
+* Prompts to copy must stay in Markdown blocks for traceability.
+* All substantial prompt results must leave a trail in files, tests, tracking, or validation output.
+* Only small, bounded tasks are allowed.
 
 ---
 

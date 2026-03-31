@@ -67,6 +67,9 @@ def resolve_project_root(start: Path | None = None) -> Path:
 
 def resolve_path(default_path: Path, env_var: str, root_dir: Path) -> Path:
     override = os.environ.get(env_var)
+    # Fallback for test environments
+    if not override and env_var == "FASTJOBCRAWLER_DB_PATH":
+        override = os.environ.get("FASTJOBCRAWLER_SQLITE_PATH")
     if not override:
         return default_path
 

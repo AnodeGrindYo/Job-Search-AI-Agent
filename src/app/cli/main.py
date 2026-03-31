@@ -55,9 +55,32 @@ def build_parser() -> argparse.ArgumentParser:
 
     crawl_parser = subparsers.add_parser(
         "crawl",
-        help="Metadata-only crawl runner commands.",
+        help="Crawl runner commands (metadata-only and real execution).",
     )
     crawl_subparsers = crawl_parser.add_subparsers(dest="crawl_command")
+
+    # Real execution entrypoint
+    crawl_execute_crawl4ai = crawl_subparsers.add_parser(
+        "execute-crawl4ai",
+        help="Execute a real Crawl4AI-backed crawl and persist job openings.",
+    )
+    add_crawl_target_selection_arguments(crawl_execute_crawl4ai)
+    crawl_execute_crawl4ai.add_argument(
+        "--generated-at",
+        default=None,
+        help="Optional explicit run generation timestamp for deterministic exports.",
+    )
+    from app.cli.execute_crawl4ai import handle_crawl_execute_crawl4ai
+    crawl_execute_crawl4ai.set_defaults(handler=handle_crawl_execute_crawl4ai)
+
+    # Multi-source crawl run entrypoint
+    crawl_run_parser = crawl_subparsers.add_parser(
+        "run",
+        help="Execute multi-source crawl and persist job openings.",
+    )
+    add_crawl_target_selection_arguments(crawl_run_parser)
+    from app.cli.crawl_run import handle_crawl_run
+    crawl_run_parser.set_defaults(handler=handle_crawl_run)
 
     crawl_run_stub = crawl_subparsers.add_parser(
         "run-stub",
@@ -213,6 +236,30 @@ def build_parser() -> argparse.ArgumentParser:
     sources_planning_override_clear.set_defaults(
         handler=handle_sources_planning_override_clear
     )
+
+    # Openings CLI
+    openings_parser = subparsers.add_parser(
+        "openings",
+        help="Inspect persisted job openings with normalization and scoring.",
+    )
+    openings_subparsers = openings_parser.add_subparsers(dest="openings_command")
+
+    openings_list = openings_subparsers.add_parser(
+        "list",
+        help="List persisted job openings, optionally filtered and sorted by score.",
+    )
+    openings_list.add_argument("--company", type=int, default=None, help="Filter by company_id.")
+    openings_list.add_argument("--source-id", type=int, default=None, help="Filter by source_id.")
+    openings_list.add_argument("--source-name", default=None, help="Filter by source name.")
+    openings_list.add_argument("--normalized-title", default=None, help="Filter by normalized title.")
+    openings_list.add_argument("--remote-type", default=None, help="Filter by remote type.")
+    openings_list.add_argument("--location", default=None, help="Filter by normalized location.")
+    openings_list.add_argument("--min-score", default=None, help="Only show openings with relevance_score >= this value (0.0 to 1.0).")
+    openings_list.add_argument("--status", default=None, help="Filter by status.")
+    openings_list.add_argument("--limit", type=int, default=50, help="Maximum number of openings to return (default: 50).")
+    openings_list.add_argument("--order", choices=["score_desc", "score_asc", "recent"], default="score_desc", help="Sort order: score_desc (default), score_asc, or recent.")
+    from app.cli.openings import handle_openings_list
+    openings_list.set_defaults(handler=handle_openings_list)
 
     return parser
 

@@ -1,4 +1,36 @@
+
 from __future__ import annotations
+
+def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
+    """Return True if all managed tables are compatible for additive migration (only missing supported columns)."""
+    # Only job_openings supports additive migration for these columns
+    additive_columns = {
+        "job_openings": {"seniority_hint", "relevance_reasons", "rejection_reasons"}
+    }
+    rows = connection.execute(
+        """
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'table' AND name NOT LIKE 'sqlite_%';
+        """
+    ).fetchall()
+    existing_tables = {row[0] for row in rows}
+    for table_name, required_columns in REQUIRED_TABLE_COLUMNS.items():
+        if table_name not in existing_tables:
+            continue
+        column_rows = connection.execute(f"PRAGMA table_info({table_name});").fetchall()
+        existing_columns = {row[1] for row in column_rows}
+        missing = [col for col in required_columns if col not in existing_columns]
+        if not missing:
+            continue
+        # Only allow missing columns for job_openings and only if all are in the additive set
+        if table_name == "job_openings":
+            if not set(missing).issubset(additive_columns["job_openings"]):
+                return False
+        else:
+            # Any missing columns in other tables is not allowed for migration
+            return False
+    return True
 
 import sqlite3
 from pathlib import Path
@@ -6,7 +38,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -52,6 +84,9 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "published_at",
         "last_seen_at",
         "relevance_score",
+        "seniority_hint",
+        "relevance_reasons",
+        "rejection_reasons",
         "status",
     ),
     "application_targets": (
@@ -139,6 +174,29 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _migrate_add_columns(connection: sqlite3.Connection) -> None:
+    """Apply additive column migrations that CREATE TABLE IF NOT EXISTS cannot handle.
+
+    Safe to call on any database state: columns that already exist are silently
+    skipped; missing columns are added.
+    """
+    column_rows = connection.execute(
+        "PRAGMA table_info(job_openings);"
+    ).fetchall()
+    existing_columns = {row[1] for row in column_rows}
+
+    new_columns = [
+        ("seniority_hint", "TEXT"),
+        ("relevance_reasons", "TEXT"),
+        ("rejection_reasons", "TEXT"),
+    ]
+    for col_name, col_type in new_columns:
+        if col_name not in existing_columns:
+            connection.execute(
+                f"ALTER TABLE job_openings ADD COLUMN {col_name} {col_type};"
+            )
+
+
 def load_schema_sql(schema_path: Path | None = None) -> str:
     target_path = schema_path or Path(__file__).with_name("schema.sql")
     return target_path.read_text(encoding="utf-8")
@@ -217,6 +275,8 @@ def bootstrap_database(sqlite_path: Path) -> Path:
 
     connection = connect_database(sqlite_path)
 
+
+
     try:
         current_version = read_schema_version(connection)
         if current_version > SCHEMA_VERSION:
@@ -225,19 +285,32 @@ def bootstrap_database(sqlite_path: Path) -> Path:
                 f"{current_version} is newer than supported version {SCHEMA_VERSION}"
             )
 
-        existing_rows = connection.execute(
+        # Check for existing managed tables
+        rows = connection.execute(
             """
             SELECT name
             FROM sqlite_master
             WHERE type = 'table' AND name NOT LIKE 'sqlite_%';
             """
         ).fetchall()
-        existing_tables = {row[0] for row in existing_rows}
-        if existing_tables.intersection(REQUIRED_TABLE_COLUMNS):
-            validate_database_schema(connection, require_all_tables=False)
+        existing_tables = {row[0] for row in rows}
+        has_managed = bool(existing_tables.intersection(REQUIRED_TABLE_COLUMNS))
 
-        connection.executescript(load_schema_sql())
-        validate_database_schema(connection, require_all_tables=True)
+        if has_managed:
+            # If compatible for additive migration, allow it. Otherwise, validate strictly and fail if incompatible.
+            if _is_additive_compatible(connection):
+                connection.executescript(load_schema_sql())
+                _migrate_add_columns(connection)
+                validate_database_schema(connection, require_all_tables=True)
+            else:
+                # Will raise controlled error for incompatible managed tables
+                validate_database_schema(connection, require_all_tables=True)
+        else:
+            # No managed tables, just create schema
+            connection.executescript(load_schema_sql())
+            _migrate_add_columns(connection)
+            validate_database_schema(connection, require_all_tables=True)
+
         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION};")
         connection.commit()
     finally:

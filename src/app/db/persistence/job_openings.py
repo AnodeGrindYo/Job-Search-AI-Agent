@@ -24,6 +24,9 @@ JOB_OPENING_COLUMNS = (
     "published_at",
     "last_seen_at",
     "relevance_score",
+    "seniority_hint",
+    "relevance_reasons",
+    "rejection_reasons",
     "status",
 )
 
@@ -49,6 +52,9 @@ class JobOpeningRecord:
     published_at: str | None
     last_seen_at: str | None
     relevance_score: float | None
+    seniority_hint: str | None
+    relevance_reasons: str | None
+    rejection_reasons: str | None
     status: str
 
     @classmethod
@@ -71,7 +77,10 @@ class JobOpeningRecord:
             published_at=row[14],
             last_seen_at=row[15],
             relevance_score=row[16],
-            status=row[17],
+            seniority_hint=row[17],
+            relevance_reasons=row[18],
+            rejection_reasons=row[19],
+            status=row[20],
         )
 
 
@@ -153,6 +162,9 @@ def create_job_opening(
     published_at: str | None = None,
     last_seen_at: str | None = None,
     relevance_score: float | None = None,
+    seniority_hint: str | None = None,
+    relevance_reasons: str | None = None,
+    rejection_reasons: str | None = None,
     status: str = "discovered",
 ) -> JobOpeningRecord:
     cursor = connection.execute(
@@ -174,9 +186,12 @@ def create_job_opening(
             published_at,
             last_seen_at,
             relevance_score,
+            seniority_hint,
+            relevance_reasons,
+            rejection_reasons,
             status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             company_id,
@@ -195,6 +210,9 @@ def create_job_opening(
             published_at,
             last_seen_at,
             relevance_score,
+            seniority_hint,
+            relevance_reasons,
+            rejection_reasons,
             status,
         ),
     )
@@ -223,6 +241,9 @@ def upsert_job_opening(
     published_at: str | None = None,
     last_seen_at: str | None = None,
     relevance_score: float | None = None,
+    seniority_hint: str | None = None,
+    relevance_reasons: str | None = None,
+    rejection_reasons: str | None = None,
     status: str = "discovered",
 ) -> JobOpeningRecord:
     existing = get_job_opening_by_company_and_url(
@@ -250,6 +271,9 @@ def upsert_job_opening(
             published_at=published_at,
             last_seen_at=last_seen_at,
             relevance_score=relevance_score,
+            seniority_hint=seniority_hint,
+            relevance_reasons=relevance_reasons,
+            rejection_reasons=rejection_reasons,
             status=status,
         )
 
@@ -272,6 +296,9 @@ def upsert_job_opening(
             published_at = ?,
             last_seen_at = ?,
             relevance_score = ?,
+            seniority_hint = ?,
+            relevance_reasons = ?,
+            rejection_reasons = ?,
             status = ?
         WHERE id = ?;
         """,
@@ -291,6 +318,9 @@ def upsert_job_opening(
             published_at,
             last_seen_at,
             relevance_score,
+            seniority_hint,
+            relevance_reasons,
+            rejection_reasons,
             status,
             existing.id,
         ),
@@ -298,4 +328,37 @@ def upsert_job_opening(
     refreshed = get_job_opening_by_id(connection, existing.id)
     if refreshed is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load job opening after upsert")
+    return refreshed
+
+
+def update_job_opening_scores(
+    connection: sqlite3.Connection,
+    job_opening_id: int,
+    *,
+    relevance_score: float | None,
+    seniority_hint: str | None,
+    relevance_reasons: str | None,
+    rejection_reasons: str | None,
+) -> JobOpeningRecord:
+    connection.execute(
+        """
+        UPDATE job_openings
+        SET
+            relevance_score = ?,
+            seniority_hint = ?,
+            relevance_reasons = ?,
+            rejection_reasons = ?
+        WHERE id = ?;
+        """,
+        (
+            relevance_score,
+            seniority_hint,
+            relevance_reasons,
+            rejection_reasons,
+            job_opening_id,
+        ),
+    )
+    refreshed = get_job_opening_by_id(connection, job_opening_id)
+    if refreshed is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("failed to load job opening after score update")
     return refreshed

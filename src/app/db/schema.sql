@@ -84,7 +84,12 @@ CREATE TABLE IF NOT EXISTS job_openings (
     published_at TEXT,
     last_seen_at TEXT,
     relevance_score REAL,
+    seniority_hint TEXT,
+    relevance_reasons TEXT,
+    rejection_reasons TEXT,
     status TEXT NOT NULL DEFAULT 'discovered',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
     FOREIGN KEY(source_id) REFERENCES sources_registry(id) ON DELETE SET NULL
 );
