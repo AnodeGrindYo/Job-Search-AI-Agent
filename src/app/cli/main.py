@@ -383,6 +383,14 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.upsert import handle_companies_upsert
     companies_upsert.set_defaults(handler=handle_companies_upsert)
 
+    # companies sync-from-openings
+    companies_sync_from_openings = companies_subparsers.add_parser(
+        "sync-from-openings",
+        help="Backfill company records from existing job openings.",
+    )
+    from app.cli.companies.sync_from_openings import handle_companies_sync_from_openings
+    companies_sync_from_openings.set_defaults(handler=handle_companies_sync_from_openings)
+
     return parser
 
 
