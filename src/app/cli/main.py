@@ -50,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     applications_subparsers = applications_parser.add_subparsers(dest="applications_command")
 
+
+    # applications upsert
     applications_upsert = applications_subparsers.add_parser(
         "upsert",
         help="Create or update an application record tied to an opening or company.",
@@ -62,6 +64,40 @@ def build_parser() -> argparse.ArgumentParser:
     applications_upsert.add_argument("--notes", default=None, help="Notes.")
     from app.cli.applications.upsert import handle_applications_upsert
     applications_upsert.set_defaults(handler=handle_applications_upsert)
+
+    # applications list
+    applications_list = applications_subparsers.add_parser(
+        "list",
+        help="List applications as JSON, deterministic order, with filters.",
+    )
+    applications_list.add_argument("--status", default=None, help="Filter by application status")
+    applications_list.add_argument("--company-id", default=None, type=int, help="Filter by company id")
+    applications_list.add_argument("--opening-id", default=None, type=int, help="Filter by job opening id")
+    applications_list.add_argument("--limit", default=None, type=int, help="Limit number of results")
+    from app.cli.applications.list import list_applications
+    applications_list.set_defaults(handler=list_applications)
+
+    # applications inspect
+    applications_inspect = applications_subparsers.add_parser(
+        "inspect",
+        help="Inspect a single application by id, output JSON.",
+    )
+    applications_inspect.add_argument("--application-id", required=True, type=int, help="Application id to inspect")
+    from app.cli.applications.inspect import inspect_application
+    applications_inspect.set_defaults(handler=inspect_application)
+
+    # applications update
+    applications_update = applications_subparsers.add_parser(
+        "update",
+        help="Update an application by id, partial update, output JSON.",
+    )
+    applications_update.add_argument("--application-id", required=True, type=int, help="Application id to update")
+    applications_update.add_argument("--status", default=None, help="New status")
+    applications_update.add_argument("--application-date", default=None, help="New application date (YYYY-MM-DD)")
+    applications_update.add_argument("--channel", default=None, help="New channel")
+    applications_update.add_argument("--notes", default=None, help="New notes")
+    from app.cli.applications.update import update_application
+    applications_update.set_defaults(handler=update_application)
 
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")

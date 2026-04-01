@@ -96,6 +96,7 @@ def handle_applications_upsert(args: argparse.Namespace) -> int:
                 status=status,
                 notes=notes,
             )
+            connection.commit()
             mode_out = mode
         else:
             app = create_application(
@@ -109,6 +110,7 @@ def handle_applications_upsert(args: argparse.Namespace) -> int:
                 status=status,
                 notes=notes,
             )
+            connection.commit()
             mode_out = mode
 
         # Synthesize created_at and updated_at as applied_at (test expects these fields)

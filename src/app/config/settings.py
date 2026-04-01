@@ -75,9 +75,11 @@ def resolve_path(default_path: Path, env_var: str, root_dir: Path) -> Path:
         return default_path
 
     candidate = Path(override)
-    if not candidate.is_absolute():
-        candidate = root_dir / candidate
-    return candidate.resolve()
+    # If already absolute, do not re-resolve relative to root_dir
+    if candidate.is_absolute():
+        return candidate.resolve()
+    else:
+        return (root_dir / candidate).resolve()
 
 
 def load_config(root_dir: Path | None = None) -> AppConfig:

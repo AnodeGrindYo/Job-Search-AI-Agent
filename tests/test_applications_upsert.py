@@ -10,6 +10,7 @@ from app.db import bootstrap_from_config
 
 class TestApplicationsUpsertCLI(unittest.TestCase):
 
+
     def _resolve_test_db(self):
         import sqlite3
         root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_applications_upsert_")).resolve()

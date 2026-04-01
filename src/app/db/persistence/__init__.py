@@ -1,3 +1,8 @@
+from .applications_management import (
+    list_applications,
+    inspect_application,
+    update_application_partial,
+)
 """Thin persistence operations for the current core SQLite entities."""
 
 from .application_targets import (
