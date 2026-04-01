@@ -325,6 +325,46 @@ def build_parser() -> argparse.ArgumentParser:
     openings_inspect.add_argument("--opening-id", required=True, help="Job opening id to inspect.")
     openings_inspect.set_defaults(handler=handle_openings_inspect)
 
+    # Companies CLI
+    companies_parser = subparsers.add_parser(
+        "companies",
+        help="Company management commands.",
+    )
+    companies_subparsers = companies_parser.add_subparsers(dest="companies_command")
+
+    # companies list
+    companies_list = companies_subparsers.add_parser(
+        "list",
+        help="List companies as JSON, deterministic order, with filters.",
+    )
+    companies_list.add_argument("--canonical-name", default=None, help="Filter by canonical name")
+    companies_list.add_argument("--limit", default=None, type=int, help="Limit number of results")
+    from app.cli.companies.list import handle_companies_list
+    companies_list.set_defaults(handler=handle_companies_list)
+
+    # companies inspect
+    companies_inspect = companies_subparsers.add_parser(
+        "inspect",
+        help="Inspect a single company by id, output JSON.",
+    )
+    companies_inspect.add_argument("--company-id", required=True, type=int, help="Company id to inspect")
+    from app.cli.companies.inspect import handle_companies_inspect
+    companies_inspect.set_defaults(handler=handle_companies_inspect)
+
+    # companies update
+    companies_update = companies_subparsers.add_parser(
+        "update",
+        help="Update a company by id, partial update, output JSON.",
+    )
+    companies_update.add_argument("--company-id", required=True, type=int, help="Company id to update")
+    from app.db.persistence.companies import COMPANY_COLUMNS
+    for col in COMPANY_COLUMNS:
+        if col == "id":
+            continue
+        companies_update.add_argument(f"--{col.replace('_', '-')}", default=None, help=f"Update field: {col}")
+    from app.cli.companies.update import handle_companies_update
+    companies_update.set_defaults(handler=handle_companies_update)
+
     return parser
 
 
@@ -370,119 +410,6 @@ def handle_crawl_dispatch_stub(args: argparse.Namespace) -> int:
 
     _print_dispatch_decisions(dispatch_decisions)
     return 0
-
-    sources_parser = subparsers.add_parser("sources", help="Source registry commands.")
-    sources_subparsers = sources_parser.add_subparsers(dest="sources_command")
-    sources_seed = sources_subparsers.add_parser(
-        "seed",
-        help="Register the curated local source definitions.",
-    )
-    sources_seed.set_defaults(handler=handle_sources_seed)
-    sources_list = sources_subparsers.add_parser(
-        "list",
-        help="List registered sources from the local source registry.",
-    )
-    sources_list.add_argument(
-        "--source-type",
-        default=None,
-        help="Filter registered sources by source type.",
-    )
-    sources_list.add_argument(
-        "--status",
-        default=None,
-        help="Filter registered sources by source status.",
-    )
-    sources_list.add_argument(
-        "--access-mode",
-        default=None,
-        help="Filter registered sources by source access mode.",
-    )
-    sources_list.set_defaults(handler=handle_sources_list)
-    sources_select = sources_subparsers.add_parser(
-        "select",
-        help="Dry-run crawl-target selection from registered sources and planning metadata.",
-    )
-    add_crawl_target_selection_arguments(sources_select)
-    sources_select.set_defaults(handler=handle_sources_select)
-    sources_prepare_run = sources_subparsers.add_parser(
-        "prepare-run",
-        help="Prepare an explicit metadata-only crawl-run payload from selected sources.",
-    )
-    add_crawl_target_selection_arguments(sources_prepare_run)
-    sources_prepare_run.add_argument(
-        "--generated-at",
-        default=None,
-        help="Optional explicit run generation timestamp for deterministic exports.",
-    )
-    sources_prepare_run.set_defaults(handler=handle_sources_prepare_run)
-    sources_inspect = sources_subparsers.add_parser(
-        "inspect",
-        help="Inspect one registered source and its resolved crawl-planning metadata.",
-    )
-    sources_inspect_lookup_group = sources_inspect.add_mutually_exclusive_group(
-        required=True
-    )
-    sources_inspect_lookup_group.add_argument(
-        "--source-id",
-        type=int,
-        help="Registered source identifier from `sources list`.",
-    )
-    sources_inspect_lookup_group.add_argument(
-        "--source-name",
-        default=None,
-        help="Registered source name for lookup-key inspection.",
-    )
-    sources_inspect.add_argument(
-        "--source-type",
-        default=None,
-        help="Registered source type required with `--source-name`.",
-    )
-    sources_inspect.add_argument(
-        "--root-url",
-        default=None,
-        help="Optional root URL for lookup-key inspection when needed.",
-    )
-    sources_inspect.set_defaults(handler=handle_sources_inspect)
-    sources_planning_override = sources_subparsers.add_parser(
-        "planning-override",
-        help="Set or clear local crawl-planning overrides for a registered source.",
-    )
-    sources_planning_override_subparsers = sources_planning_override.add_subparsers(
-        dest="sources_planning_override_command"
-    )
-    sources_planning_override_set = sources_planning_override_subparsers.add_parser(
-        "set",
-        help="Set a local crawl-planning override for a registered source.",
-    )
-    sources_planning_override_set.add_argument(
-        "--source-id",
-        type=int,
-        required=True,
-        help="Registered source identifier from `sources list`.",
-    )
-    sources_planning_override_set.add_argument(
-        "--payload",
-        required=True,
-        help="JSON object containing one or more crawl-planning override fields.",
-    )
-    sources_planning_override_set.set_defaults(
-        handler=handle_sources_planning_override_set
-    )
-    sources_planning_override_clear = sources_planning_override_subparsers.add_parser(
-        "clear",
-        help="Clear the local crawl-planning override for a registered source.",
-    )
-    sources_planning_override_clear.add_argument(
-        "--source-id",
-        type=int,
-        required=True,
-        help="Registered source identifier from `sources list`.",
-    )
-    sources_planning_override_clear.set_defaults(
-        handler=handle_sources_planning_override_clear
-    )
-
-    return parser
 
 
 def add_crawl_target_selection_arguments(parser: argparse.ArgumentParser) -> None:

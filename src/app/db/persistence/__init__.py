@@ -26,6 +26,7 @@ from .companies import (
     get_company_by_canonical_name,
     get_company_by_id,
     upsert_company,
+    COMPANY_COLUMNS,
 )
 from .company_intelligence import (
     CompanyIntelligenceRecord,
