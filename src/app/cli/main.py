@@ -325,6 +325,21 @@ def build_parser() -> argparse.ArgumentParser:
     openings_inspect.add_argument("--opening-id", required=True, help="Job opening id to inspect.")
     openings_inspect.set_defaults(handler=handle_openings_inspect)
 
+    # openings export
+    openings_export = openings_subparsers.add_parser(
+        "export",
+        help="Export filtered job openings to a CSV or JSON file.",
+    )
+    openings_export.add_argument("--format", required=True, choices=["csv", "json"], help="Output format: csv or json.")
+    openings_export.add_argument("--output", required=True, help="Target file path for export.")
+    openings_export.add_argument("--company", type=int, default=None, help="Filter by company_id.")
+    openings_export.add_argument("--source-name", default=None, help="Filter by source name.")
+    openings_export.add_argument("--remote-type", default=None, help="Filter by remote type.")
+    openings_export.add_argument("--min-score", type=float, default=None, help="Only export openings with relevance_score >= this value.")
+    openings_export.add_argument("--limit", type=int, default=None, help="Maximum number of openings to export.")
+    from app.cli.openings_export import handle_openings_export
+    openings_export.set_defaults(handler=handle_openings_export)
+
     # Companies CLI
     companies_parser = subparsers.add_parser(
         "companies",
