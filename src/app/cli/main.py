@@ -368,6 +368,21 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.openings_export import handle_openings_export
     openings_export.set_defaults(handler=handle_openings_export)
 
+    # openings export-sheets
+    openings_export_sheets = openings_subparsers.add_parser(
+        "export-sheets",
+        help="Export filtered job openings to a Google Sheets worksheet.",
+    )
+    openings_export_sheets.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    openings_export_sheets.add_argument("--worksheet-name", default=None, help="Worksheet name (default: Openings).")
+    openings_export_sheets.add_argument("--company", type=int, default=None, help="Filter by company_id.")
+    openings_export_sheets.add_argument("--source-name", default=None, help="Filter by source name.")
+    openings_export_sheets.add_argument("--remote-type", default=None, help="Filter by remote type.")
+    openings_export_sheets.add_argument("--min-score", type=float, default=None, help="Only export openings with relevance_score >= this value.")
+    openings_export_sheets.add_argument("--limit", type=int, default=None, help="Maximum number of openings to export.")
+    from app.cli.openings_export_sheets import handle_openings_export_sheets
+    openings_export_sheets.set_defaults(handler=handle_openings_export_sheets)
+
     # Companies CLI
     companies_parser = subparsers.add_parser(
         "companies",

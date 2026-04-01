@@ -13,13 +13,14 @@ from the applications export pipeline.  Google Sheets client boundary is
 `gspread` with service-account credentials resolved from environment variables.
 
 ## Status
-in-progress
+done
 
 ## Verification
-- [ ] `python -m unittest tests.test_applications_export_sheets -v` — all pass
-- [ ] `python -m unittest tests.test_applications_export -v` — all pass (regression)
-- [ ] `python dev.py test` — full suite green
-- [ ] `python dev.py validate` — validation green
+- [x] `python -m unittest tests.test_applications_export_sheets -v` — 16/16 OK
+- [x] `python -m unittest tests.test_applications_export -v` — 15/15 OK
+- [x] `python dev.py test` — 248 tests OK
+- [x] `python dev.py validate` — 248 tests OK
+- [x] `gspread` declared as first-class dependency in pyproject.toml and requirements.txt
 
 ## Follow-up
 - PR review and CI pass required before merge.
