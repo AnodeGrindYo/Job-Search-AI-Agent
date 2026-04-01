@@ -397,6 +397,21 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.openings_export_sheets import handle_openings_export_sheets
     openings_export_sheets.set_defaults(handler=handle_openings_export_sheets)
 
+    # openings sync-sheet
+    openings_sync_sheet = openings_subparsers.add_parser(
+        "sync-sheet",
+        help="Synchronize job openings to a Google Sheets worksheet (full refresh).",
+    )
+    openings_sync_sheet.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    openings_sync_sheet.add_argument("--worksheet-name", default=None, help="Worksheet name (default: Openings).")
+    openings_sync_sheet.add_argument("--company", type=int, default=None, help="Filter by company_id.")
+    openings_sync_sheet.add_argument("--source-name", default=None, help="Filter by source name.")
+    openings_sync_sheet.add_argument("--remote-type", default=None, help="Filter by remote type.")
+    openings_sync_sheet.add_argument("--min-score", type=float, default=None, help="Only sync openings with relevance_score >= this value.")
+    openings_sync_sheet.add_argument("--limit", type=int, default=None, help="Maximum number of openings to sync.")
+    from app.cli.openings_sync_sheet import handle_openings_sync_sheet
+    openings_sync_sheet.set_defaults(handler=handle_openings_sync_sheet)
+
     # Companies CLI
     companies_parser = subparsers.add_parser(
         "companies",

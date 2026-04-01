@@ -39,6 +39,7 @@ class TestOpeningsInspectCLI(unittest.TestCase):
                 time.sleep(0.1)
 
     def tearDown(self):
+        os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
         self.tempdir.cleanup()
 
     def seed_db(self, conn):
