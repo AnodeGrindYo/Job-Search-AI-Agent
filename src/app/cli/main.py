@@ -141,6 +141,18 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.applications.sync_sheet import handle_applications_sync_sheet
     applications_sync_sheet.set_defaults(handler=handle_applications_sync_sheet)
 
+    applications_create_from_opening = applications_subparsers.add_parser(
+        "create-from-opening",
+        help="Create an application from an existing opening (idempotent).",
+    )
+    applications_create_from_opening.add_argument("--opening-id", type=int, required=True, help="Opening id to create an application from.")
+    applications_create_from_opening.add_argument("--status", required=True, help="Application status (draft, sent, interview, etc.).")
+    applications_create_from_opening.add_argument("--notes", default=None, help="Optional notes.")
+    applications_create_from_opening.add_argument("--channel", default=None, help="Optional application channel.")
+    applications_create_from_opening.add_argument("--application-date", default=None, help="Optional application date (ISO format).")
+    from app.cli.applications.create_from_opening import handle_applications_create_from_opening
+    applications_create_from_opening.set_defaults(handler=handle_applications_create_from_opening)
+
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
