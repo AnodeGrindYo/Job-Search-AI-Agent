@@ -99,6 +99,20 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.applications.update import update_application
     applications_update.set_defaults(handler=update_application)
 
+    # applications export
+    applications_export = applications_subparsers.add_parser(
+        "export",
+        help="Export applications to CSV or JSON.",
+    )
+    applications_export.add_argument("--format", required=True, help="Output format: csv or json.")
+    applications_export.add_argument("--output", required=True, help="Target file path.")
+    applications_export.add_argument("--status", default=None, help="Filter by application status.")
+    applications_export.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    applications_export.add_argument("--opening-id", type=int, default=None, help="Filter by opening id.")
+    applications_export.add_argument("--limit", type=int, default=None, help="Limit number of exported records.")
+    from app.cli.applications.export import handle_applications_export
+    applications_export.set_defaults(handler=handle_applications_export)
+
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
