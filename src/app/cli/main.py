@@ -542,6 +542,22 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_company_to_sheet import handle_workflow_company_to_sheet
     workflow_company.set_defaults(handler=handle_workflow_company_to_sheet)
 
+    workflow_opening = workflow_subparsers.add_parser(
+        "opening-to-sheet",
+        help="Create/update an application from an opening, then sync applications (and optionally openings) to Google Sheets.",
+    )
+    workflow_opening.add_argument("--opening-id", type=int, required=True, help="Opening id to create application from.")
+    workflow_opening.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    workflow_opening.add_argument("--status", required=True, help="Application status (draft, sent, interview, etc.).")
+    workflow_opening.add_argument("--applications-worksheet", default=None, help="Applications worksheet name (default: Applications).")
+    workflow_opening.add_argument("--openings-worksheet", default=None, help="Openings worksheet name (default: Openings).")
+    workflow_opening.add_argument("--notes", default=None, help="Optional notes for the application.")
+    workflow_opening.add_argument("--channel", default=None, help="Optional application channel.")
+    workflow_opening.add_argument("--application-date", default=None, help="Optional application date (ISO format).")
+    workflow_opening.add_argument("--sync-openings", action="store_true", default=False, help="Also sync openings sheet after application sync.")
+    from app.cli.workflow_opening_to_sheet import handle_workflow_opening_to_sheet
+    workflow_opening.set_defaults(handler=handle_workflow_opening_to_sheet)
+
     return parser
 
 
