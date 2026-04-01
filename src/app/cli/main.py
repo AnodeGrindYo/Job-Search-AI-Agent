@@ -478,6 +478,30 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.sync_from_openings import handle_companies_sync_from_openings
     companies_sync_from_openings.set_defaults(handler=handle_companies_sync_from_openings)
 
+    # Workflow CLI
+    workflow_parser = subparsers.add_parser(
+        "workflow",
+        help="Orchestration workflow commands.",
+    )
+    workflow_subparsers = workflow_parser.add_subparsers(dest="workflow_command")
+
+    workflow_refresh = workflow_subparsers.add_parser(
+        "refresh-to-sheets",
+        help="Run crawl, then sync openings and applications to Google Sheets.",
+    )
+    workflow_refresh.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    workflow_refresh.add_argument("--openings-worksheet", default=None, help="Openings worksheet name (default: Openings).")
+    workflow_refresh.add_argument("--applications-worksheet", default=None, help="Applications worksheet name (default: Applications).")
+    # Crawl target selection arguments
+    add_crawl_target_selection_arguments(workflow_refresh)
+    # Openings sync filter arguments
+    workflow_refresh.add_argument("--company", type=int, default=None, help="Filter openings sync by company_id.")
+    workflow_refresh.add_argument("--remote-type", default=None, help="Filter openings sync by remote type.")
+    workflow_refresh.add_argument("--min-score", type=float, default=None, help="Filter openings sync by minimum relevance score.")
+    workflow_refresh.add_argument("--limit", type=int, default=None, help="Limit records for downstream sync steps.")
+    from app.cli.workflow_refresh_to_sheets import handle_workflow_refresh_to_sheets
+    workflow_refresh.set_defaults(handler=handle_workflow_refresh_to_sheets)
+
     return parser
 
 
