@@ -27,14 +27,6 @@ class TestApplicationsInspect(unittest.TestCase):
         list_result = subprocess.run(list_args, capture_output=True, text=True, env=self.env)
         data = json.loads(list_result.stdout)
         if not data:
-            print("[DIAG] upsert_args:", upsert_args)
-            print("[DIAG] upsert returncode:", upsert_result.returncode)
-            print("[DIAG] upsert stdout:\n", upsert_result.stdout)
-            print("[DIAG] upsert stderr:\n", upsert_result.stderr)
-            print("[DIAG] list_args:", list_args)
-            print("[DIAG] list returncode:", list_result.returncode)
-            print("[DIAG] list stdout:\n", list_result.stdout)
-            print("[DIAG] list stderr:\n", list_result.stderr)
             raise RuntimeError("No application found in setup for inspect test. List output: {}".format(list_result.stdout))
         self.app_id = data[0]["application_id"]
 
@@ -67,10 +59,6 @@ class TestApplicationsInspect(unittest.TestCase):
 
     def test_inspect_valid(self):
         result = self.run_cli(["--application-id", str(self.app_id)])
-        print("\n[DIAG] test_inspect_valid command:", result.args)
-        print("[DIAG] returncode:", result.returncode)
-        print("[DIAG] stdout:\n", result.stdout)
-        print("[DIAG] stderr:\n", result.stderr)
         self.assertEqual(result.returncode, 0)
         data = json.loads(result.stdout)
         self.assertEqual(int(data["application_id"]), int(self.app_id))
