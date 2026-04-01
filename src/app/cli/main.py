@@ -127,6 +127,20 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.applications.export_sheets import handle_applications_export_sheets
     applications_export_sheets.set_defaults(handler=handle_applications_export_sheets)
 
+    # applications sync-sheet
+    applications_sync_sheet = applications_subparsers.add_parser(
+        "sync-sheet",
+        help="Synchronize applications to a Google Sheets worksheet (full refresh).",
+    )
+    applications_sync_sheet.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    applications_sync_sheet.add_argument("--worksheet-name", default=None, help="Worksheet name (default: Applications).")
+    applications_sync_sheet.add_argument("--status", default=None, help="Filter by application status.")
+    applications_sync_sheet.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    applications_sync_sheet.add_argument("--opening-id", type=int, default=None, help="Filter by opening id.")
+    applications_sync_sheet.add_argument("--limit", type=int, default=None, help="Limit number of synced records.")
+    from app.cli.applications.sync_sheet import handle_applications_sync_sheet
+    applications_sync_sheet.set_defaults(handler=handle_applications_sync_sheet)
+
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
