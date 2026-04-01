@@ -365,6 +365,24 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.update import handle_companies_update
     companies_update.set_defaults(handler=handle_companies_update)
 
+    # companies upsert
+    companies_upsert = companies_subparsers.add_parser(
+        "upsert",
+        help="Create or update a company by canonical name, output JSON.",
+    )
+    companies_upsert.add_argument("--name", required=True, help="Company display name")
+    companies_upsert.add_argument("--canonical-name", required=True, help="Stable business key for upsert")
+    companies_upsert.add_argument("--domain", default=None, help="Company domain")
+    companies_upsert.add_argument("--headquarters-city", default=None, help="Headquarters city")
+    companies_upsert.add_argument("--has-toulouse-presence", default=None, help="Boolean: true/false/1/0/yes/no")
+    companies_upsert.add_argument("--careers-url", default=None, help="Careers page URL")
+    companies_upsert.add_argument("--notes", default=None, help="Notes")
+    companies_upsert.add_argument("--company-type", default=None, help="Company type")
+    companies_upsert.add_argument("--sector", default=None, help="Sector")
+    companies_upsert.add_argument("--size-band", default=None, help="Size band")
+    from app.cli.companies.upsert import handle_companies_upsert
+    companies_upsert.set_defaults(handler=handle_companies_upsert)
+
     return parser
 
 
