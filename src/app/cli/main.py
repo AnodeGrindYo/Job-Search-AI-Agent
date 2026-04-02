@@ -750,6 +750,22 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.master_tracker_export import handle_master_tracker_export
     reporting_master_tracker.set_defaults(handler=handle_master_tracker_export)
 
+    reporting_sync_sheet = reporting_subparsers.add_parser(
+        "master-tracker-sync-sheet",
+        help="Synchronize the master tracker projection to a Google Sheets worksheet.",
+    )
+    reporting_sync_sheet.add_argument("--spreadsheet-id", required=True, dest="spreadsheet_id", help="Google Sheets spreadsheet ID.")
+    reporting_sync_sheet.add_argument("--worksheet-name", default=None, dest="worksheet_name", help="Worksheet name (default: master_tracker).")
+    reporting_sync_sheet.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    reporting_sync_sheet.add_argument("--canonical-name", default=None, help="Filter by company canonical name.")
+    reporting_sync_sheet.add_argument("--status", default=None, help="Filter by application status.")
+    reporting_sync_sheet.add_argument("--row-type", default=None, choices=["application_opening", "opening_only", "company_only"], help="Filter by row type.")
+    reporting_sync_sheet.add_argument("--only-actionable", action="store_true", default=False, help="Only include actionable rows.")
+    reporting_sync_sheet.add_argument("--only-needs-review", action="store_true", default=False, help="Only include rows needing manual review.")
+    reporting_sync_sheet.add_argument("--limit", type=int, default=None, help="Limit number of synced records.")
+    from app.cli.master_tracker_sync_sheet import handle_master_tracker_sync_sheet
+    reporting_sync_sheet.set_defaults(handler=handle_master_tracker_sync_sheet)
+
     return parser
 
 
