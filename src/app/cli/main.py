@@ -179,6 +179,22 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.applications.mark_status_and_sync import handle_applications_mark_status_and_sync
     applications_mark_status_and_sync.set_defaults(handler=handle_applications_mark_status_and_sync)
 
+    # applications shortlist-export
+    applications_shortlist_export = applications_subparsers.add_parser(
+        "shortlist-export",
+        help="Export an actionable shortlist of applications to CSV or JSON.",
+    )
+    applications_shortlist_export.add_argument("--format", required=True, help="Output format: csv or json.")
+    applications_shortlist_export.add_argument("--output", required=True, help="Target file path.")
+    applications_shortlist_export.add_argument("--status", action="append", default=None, help="Filter by status (repeatable). Defaults to actionable statuses.")
+    applications_shortlist_export.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    applications_shortlist_export.add_argument("--opening-id", type=int, default=None, help="Filter by opening id.")
+    applications_shortlist_export.add_argument("--channel", default=None, help="Filter by application channel.")
+    applications_shortlist_export.add_argument("--limit", type=int, default=None, help="Limit number of exported records.")
+    applications_shortlist_export.add_argument("--include-notes", default="yes", help="Include notes column: yes or no (default: yes).")
+    from app.cli.applications.shortlist_export import handle_applications_shortlist_export
+    applications_shortlist_export.set_defaults(handler=handle_applications_shortlist_export)
+
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
