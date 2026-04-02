@@ -1,6 +1,6 @@
 # INIT-0051: Web source discovery harvest from existing registry
 
-## Status: in-progress
+## Status: done
 
 ## Scope
 
@@ -37,10 +37,10 @@ dedupe and evidence.
 
 ## Verification
 
-- [ ] All 82 new tests pass
-- [ ] Full suite passes (`python dev.py test`)
-- [ ] Validation passes (`python dev.py validate`)
-- [ ] Existing CLI commands not broken (regression tests included)
+- [x] All 82 new tests pass
+- [x] Full suite passes (`python dev.py test`) — 762 tests OK
+- [x] Validation passes (`python dev.py validate`)
+- [x] Existing CLI commands not broken (regression tests included)
 
 ## Follow-up notes
 
