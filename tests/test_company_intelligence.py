@@ -1,0 +1,958 @@
+"""Comprehensive tests for the company intelligence snapshot pipeline."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.companies import CompanyRecord, get_company_by_id
+from app.db.persistence.company_intelligence import (
+    get_company_intelligence_by_company_id,
+)
+from app.enrichment.company_intelligence import (
+    CompanyIntelligenceSnapshot,
+    build_company_intelligence_snapshot,
+    compute_ai_data_relevance,
+    compute_france_relevance,
+    compute_international_friendliness,
+    compute_remote_friendly_score,
+    compute_toulouse_relevance,
+    derive_careers_url,
+    derive_domain,
+    infer_application_mode,
+    infer_next_action,
+    infer_targeting_bucket,
+    build_inclusion_reason,
+    persist_snapshot,
+    run_intelligence_pipeline,
+    _OpeningEvidence,
+)
+
+
+class _IntelligenceTestBase(unittest.TestCase):
+    """Shared setup for intelligence tests with an in-memory-like temp DB."""
+
+    def setUp(self):
+        self._saved_db_path = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        self.root_dir = Path(
+            tempfile.mkdtemp(prefix="fjc_test_intel_")
+        ).resolve()
+        config = load_config(self.root_dir)
+        self.sqlite_path = config.database.sqlite_path
+        bootstrap_from_config(config)
+        self.connection = connect_database(self.sqlite_path)
+        self.env = os.environ.copy()
+        self.env["PYTHONPATH"] = str(Path(__file__).parent.parent / "src")
+        self.env["FASTJOBCRAWLER_SKIP_BOOTSTRAP"] = "1"
+        self.env["FASTJOBCRAWLER_DB_PATH"] = str(self.sqlite_path)
+
+    def tearDown(self):
+        self.connection.close()
+        shutil.rmtree(self.root_dir)
+        if self._saved_db_path is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db_path
+        else:
+            os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+
+    def _insert_company(
+        self,
+        name="Test Co",
+        canonical_name="test-co",
+        domain=None,
+        careers_url=None,
+        spontaneous_application_possible=False,
+        spontaneous_application_url=None,
+        has_toulouse_presence=False,
+        headquarters_city=None,
+        toulouse_relevance_score=None,
+        sector=None,
+        notes=None,
+        inclusion_reason=None,
+    ):
+        cursor = self.connection.execute(
+            """
+            INSERT INTO companies (
+                name, canonical_name, domain, careers_url,
+                spontaneous_application_possible, spontaneous_application_url,
+                has_toulouse_presence, headquarters_city,
+                toulouse_relevance_score, sector, notes, inclusion_reason
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """,
+            (
+                name, canonical_name, domain, careers_url,
+                1 if spontaneous_application_possible else 0,
+                spontaneous_application_url,
+                1 if has_toulouse_presence else 0,
+                headquarters_city,
+                toulouse_relevance_score, sector, notes, inclusion_reason,
+            ),
+        )
+        self.connection.commit()
+        return cursor.lastrowid
+
+    def _insert_opening(
+        self,
+        company_id,
+        raw_title="Software Engineer",
+        raw_location=None,
+        remote_type=None,
+        posting_url=None,
+        canonical_url=None,
+        relevance_score=None,
+        status="discovered",
+        source_id=None,
+    ):
+        cursor = self.connection.execute(
+            """
+            INSERT INTO job_openings (
+                company_id, raw_title, raw_location, remote_type,
+                posting_url, canonical_url, relevance_score, status, source_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """,
+            (
+                company_id, raw_title, raw_location, remote_type,
+                posting_url, canonical_url, relevance_score, status, source_id,
+            ),
+        )
+        self.connection.commit()
+        return cursor.lastrowid
+
+    def _insert_application(self, company_id, opening_id=None, status="draft"):
+        cursor = self.connection.execute(
+            """
+            INSERT INTO applications (
+                company_id, job_opening_id, application_type, status
+            ) VALUES (?, ?, 'specific', ?);
+            """,
+            (company_id, opening_id, status),
+        )
+        self.connection.commit()
+        return cursor.lastrowid
+
+    def _insert_source(self, source_name="TestSource", source_type="job_board"):
+        cursor = self.connection.execute(
+            """
+            INSERT INTO sources_registry (source_name, source_type)
+            VALUES (?, ?);
+            """,
+            (source_name, source_type),
+        )
+        self.connection.commit()
+        return cursor.lastrowid
+
+    def _build_snapshot(self, company_id):
+        company = get_company_by_id(self.connection, company_id)
+        return build_company_intelligence_snapshot(
+            self.connection,
+            company_id=company.id,
+            canonical_name=company.canonical_name,
+            domain=company.domain,
+            careers_url=company.careers_url,
+            spontaneous_application_possible=company.spontaneous_application_possible,
+            spontaneous_application_url=company.spontaneous_application_url,
+            has_toulouse_presence=company.has_toulouse_presence,
+            headquarters_city=company.headquarters_city,
+            toulouse_relevance_score=company.toulouse_relevance_score,
+            sector=company.sector,
+            notes=company.notes,
+            inclusion_reason=company.inclusion_reason,
+        )
+
+
+# ---------------------------------------------------------------------------
+# 1. Empty DB
+# ---------------------------------------------------------------------------
+
+class TestEmptyDB(_IntelligenceTestBase):
+
+    def test_pipeline_empty_db_returns_zero(self):
+        result = run_intelligence_pipeline(self.connection)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["total_selected"], 0)
+        self.assertEqual(result["total_built"], 0)
+        self.assertEqual(result["total_skipped"], 0)
+        self.assertEqual(result["company_ids_built"], [])
+
+
+# ---------------------------------------------------------------------------
+# 2. Company with no openings and no applications
+# ---------------------------------------------------------------------------
+
+class TestCompanyNoOpeningsNoApps(_IntelligenceTestBase):
+
+    def test_bare_company(self):
+        cid = self._insert_company(canonical_name="bare-co")
+        snap = self._build_snapshot(cid)
+
+        self.assertEqual(snap.company_id, cid)
+        self.assertEqual(snap.canonical_name, "bare-co")
+        self.assertEqual(snap.openings_count, 0)
+        self.assertEqual(snap.applications_count, 0)
+        self.assertFalse(snap.has_live_openings)
+        self.assertEqual(snap.likely_primary_application_mode, "unknown")
+        self.assertEqual(snap.recommended_targeting_bucket, "watchlist")
+        self.assertEqual(snap.recommended_next_action, "monitor_only")
+        self.assertIsNone(snap.latest_opening_title)
+        self.assertIsNone(snap.latest_opening_url)
+        self.assertIsNone(snap.latest_source_name)
+        self.assertEqual(snap.ai_data_relevance_score, 0.0)
+        self.assertEqual(snap.remote_friendly_score, 0.0)
+
+    def test_bare_company_with_domain(self):
+        cid = self._insert_company(
+            canonical_name="domain-co", domain="example.com",
+        )
+        snap = self._build_snapshot(cid)
+        self.assertEqual(snap.normalized_domain, "example.com")
+
+    def test_bare_company_with_careers_url(self):
+        cid = self._insert_company(
+            canonical_name="careers-co",
+            careers_url="https://example.com/careers",
+        )
+        snap = self._build_snapshot(cid)
+        self.assertEqual(snap.preferred_careers_url, "https://example.com/careers")
+        self.assertEqual(snap.normalized_domain, "example.com")
+
+    def test_spontaneous_possible(self):
+        cid = self._insert_company(
+            canonical_name="spon-co",
+            spontaneous_application_possible=True,
+            spontaneous_application_url="https://spon.com/apply",
+        )
+        snap = self._build_snapshot(cid)
+        self.assertTrue(snap.spontaneous_application_possible)
+        self.assertTrue(snap.actionable_without_opening)
+        self.assertEqual(snap.likely_primary_application_mode, "spontaneous")
+
+
+# ---------------------------------------------------------------------------
+# 3. Company with one opening
+# ---------------------------------------------------------------------------
+
+class TestCompanyOneOpening(_IntelligenceTestBase):
+
+    def test_single_opening(self):
+        cid = self._insert_company(canonical_name="one-opening-co")
+        self._insert_opening(
+            cid,
+            raw_title="Python Developer",
+            raw_location="Toulouse",
+            posting_url="https://example.com/jobs/1",
+            status="discovered",
+        )
+        snap = self._build_snapshot(cid)
+
+        self.assertEqual(snap.openings_count, 1)
+        self.assertTrue(snap.has_live_openings)
+        self.assertEqual(snap.latest_opening_title, "Python Developer")
+        self.assertEqual(snap.latest_opening_url, "https://example.com/jobs/1")
+        self.assertEqual(snap.likely_primary_application_mode, "direct_opening")
+        self.assertGreater(snap.ai_data_relevance_score, 0.0)
+        self.assertGreater(snap.toulouse_relevance_score, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. Company with multiple openings
+# ---------------------------------------------------------------------------
+
+class TestCompanyMultipleOpenings(_IntelligenceTestBase):
+
+    def test_multiple_openings(self):
+        cid = self._insert_company(canonical_name="multi-co")
+        self._insert_opening(cid, raw_title="Data Engineer", raw_location="Toulouse")
+        self._insert_opening(cid, raw_title="ML Engineer", raw_location="Remote")
+        self._insert_opening(cid, raw_title="Backend Developer", raw_location="Paris")
+
+        snap = self._build_snapshot(cid)
+
+        self.assertEqual(snap.openings_count, 3)
+        self.assertTrue(snap.has_live_openings)
+        self.assertGreater(snap.ai_data_relevance_score, 0.0)
+
+    def test_latest_opening_is_most_recent_by_id(self):
+        cid = self._insert_company(canonical_name="latest-co")
+        self._insert_opening(cid, raw_title="First Role", posting_url="https://ex.com/1")
+        self._insert_opening(cid, raw_title="Second Role", posting_url="https://ex.com/2")
+
+        snap = self._build_snapshot(cid)
+        # Latest = highest id = second insertion (ORDER BY id DESC)
+        self.assertEqual(snap.latest_opening_title, "Second Role")
+        self.assertEqual(snap.latest_opening_url, "https://ex.com/2")
+
+
+# ---------------------------------------------------------------------------
+# 5. Company with applications but no live opening
+# ---------------------------------------------------------------------------
+
+class TestCompanyWithAppsNoLiveOpening(_IntelligenceTestBase):
+
+    def test_apps_no_live_openings(self):
+        cid = self._insert_company(canonical_name="app-co")
+        oid = self._insert_opening(cid, raw_title="Old Role", status="closed")
+        self._insert_application(cid, opening_id=oid)
+
+        snap = self._build_snapshot(cid)
+
+        self.assertEqual(snap.openings_count, 1)
+        self.assertEqual(snap.applications_count, 1)
+        self.assertFalse(snap.has_live_openings)
+        self.assertEqual(snap.recommended_next_action, "monitor_only")
+
+
+# ---------------------------------------------------------------------------
+# 6. Domain / careers derivation
+# ---------------------------------------------------------------------------
+
+class TestDomainDerivation(unittest.TestCase):
+
+    def test_domain_from_company_field(self):
+        self.assertEqual(derive_domain("example.com", None, []), "example.com")
+
+    def test_domain_strips_www(self):
+        self.assertEqual(derive_domain("www.example.com", None, []), "example.com")
+
+    def test_domain_from_careers_url(self):
+        self.assertEqual(
+            derive_domain(None, "https://www.bigco.com/careers", []),
+            "bigco.com",
+        )
+
+    def test_domain_from_opening_url(self):
+        self.assertEqual(
+            derive_domain(None, None, ["https://jobs.corp.io/opening/123"]),
+            "jobs.corp.io",
+        )
+
+    def test_domain_none_when_no_evidence(self):
+        self.assertIsNone(derive_domain(None, None, []))
+
+    def test_careers_url_from_company(self):
+        self.assertEqual(
+            derive_careers_url("https://co.com/careers", None, []),
+            "https://co.com/careers",
+        )
+
+    def test_careers_url_from_spontaneous(self):
+        self.assertEqual(
+            derive_careers_url(None, "https://co.com/apply", []),
+            "https://co.com/apply",
+        )
+
+    def test_careers_url_from_opening_with_careers_path(self):
+        self.assertEqual(
+            derive_careers_url(None, None, ["https://co.com/careers/python"]),
+            "https://co.com/careers/python",
+        )
+
+    def test_careers_url_fallback_first_opening(self):
+        self.assertEqual(
+            derive_careers_url(None, None, ["https://co.com/xyz"]),
+            "https://co.com/xyz",
+        )
+
+    def test_careers_url_none_when_empty(self):
+        self.assertIsNone(derive_careers_url(None, None, []))
+
+
+# ---------------------------------------------------------------------------
+# 7. AI/data relevance scoring
+# ---------------------------------------------------------------------------
+
+class TestAIDataRelevanceScoring(unittest.TestCase):
+
+    def test_no_signals_returns_zero(self):
+        self.assertEqual(compute_ai_data_relevance([], [], None, None), 0.0)
+
+    def test_python_title_detected(self):
+        score = compute_ai_data_relevance(["Python Developer"], [], None, None)
+        self.assertGreater(score, 0.0)
+
+    def test_ml_and_data_titles(self):
+        titles = ["Machine Learning Engineer", "Data Scientist"]
+        score = compute_ai_data_relevance(titles, [], None, None)
+        self.assertGreaterEqual(score, 0.35)
+
+    def test_sector_contributes(self):
+        score = compute_ai_data_relevance([], [], "AI and Machine Learning", None)
+        self.assertGreater(score, 0.0)
+
+    def test_notes_contribute(self):
+        score = compute_ai_data_relevance(
+            [], [], None, "Uses TensorFlow and deep learning",
+        )
+        self.assertGreater(score, 0.0)
+
+    def test_many_signals_high_score(self):
+        titles = [
+            "Data Engineer",
+            "Machine Learning Engineer",
+            "NLP Researcher",
+            "Data Scientist with Python",
+        ]
+        score = compute_ai_data_relevance(titles, [], "AI company", "Uses PyTorch")
+        self.assertGreaterEqual(score, 0.65)
+
+
+# ---------------------------------------------------------------------------
+# 8. Remote-friendliness scoring
+# ---------------------------------------------------------------------------
+
+class TestRemoteFriendlinessScoring(unittest.TestCase):
+
+    def test_no_openings_returns_zero(self):
+        self.assertEqual(compute_remote_friendly_score([], [], []), 0.0)
+
+    def test_full_remote_opening(self):
+        opening = _OpeningEvidence(
+            opening_id=1, raw_title="Dev", raw_location="Remote",
+            remote_type="full", posting_url=None, canonical_url=None,
+            relevance_score=None, status="discovered", source_id=None,
+            last_seen_at=None,
+        )
+        score = compute_remote_friendly_score([opening], ["Dev"], ["Remote"])
+        self.assertGreaterEqual(score, 0.8)
+
+    def test_hybrid_opening(self):
+        opening = _OpeningEvidence(
+            opening_id=1, raw_title="Dev", raw_location="Paris",
+            remote_type="hybrid", posting_url=None, canonical_url=None,
+            relevance_score=None, status="discovered", source_id=None,
+            last_seen_at=None,
+        )
+        score = compute_remote_friendly_score([opening], ["Dev"], ["Paris"])
+        self.assertGreaterEqual(score, 0.3)
+        self.assertLessEqual(score, 0.7)
+
+    def test_mixed_openings(self):
+        full = _OpeningEvidence(
+            opening_id=1, raw_title="Dev", raw_location=None,
+            remote_type="full", posting_url=None, canonical_url=None,
+            relevance_score=None, status="discovered", source_id=None,
+            last_seen_at=None,
+        )
+        onsite = _OpeningEvidence(
+            opening_id=2, raw_title="Dev", raw_location=None,
+            remote_type="onsite", posting_url=None, canonical_url=None,
+            relevance_score=None, status="discovered", source_id=None,
+            last_seen_at=None,
+        )
+        score = compute_remote_friendly_score([full, onsite], [], [])
+        self.assertGreater(score, 0.0)
+        self.assertLess(score, 1.0)
+
+    def test_text_fallback_full_remote(self):
+        score = compute_remote_friendly_score(
+            [], ["Full Remote Python Developer"], ["full remote"],
+        )
+        self.assertGreaterEqual(score, 0.8)
+
+    def test_text_fallback_remote_mention(self):
+        score = compute_remote_friendly_score(
+            [], ["Dev with télétravail"], ["télétravail"],
+        )
+        self.assertGreater(score, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# 9. Toulouse relevance scoring
+# ---------------------------------------------------------------------------
+
+class TestToulouseRelevanceScoring(unittest.TestCase):
+
+    def test_no_signals_returns_zero(self):
+        self.assertEqual(
+            compute_toulouse_relevance(False, None, None, []),
+            0.0,
+        )
+
+    def test_has_toulouse_presence(self):
+        score = compute_toulouse_relevance(True, None, None, [])
+        self.assertGreaterEqual(score, 0.8)
+
+    def test_headquarters_toulouse(self):
+        score = compute_toulouse_relevance(False, "Toulouse", None, [])
+        self.assertEqual(score, 1.0)
+
+    def test_existing_score_used(self):
+        score = compute_toulouse_relevance(False, None, 0.75, [])
+        self.assertEqual(score, 0.75)
+
+    def test_opening_in_toulouse(self):
+        score = compute_toulouse_relevance(False, None, None, ["Toulouse, France"])
+        self.assertGreaterEqual(score, 0.6)
+
+    def test_opening_in_labege(self):
+        score = compute_toulouse_relevance(False, None, None, ["Labège"])
+        self.assertGreaterEqual(score, 0.6)
+
+
+# ---------------------------------------------------------------------------
+# 10. France relevance scoring
+# ---------------------------------------------------------------------------
+
+class TestFranceRelevanceScoring(unittest.TestCase):
+
+    def test_no_signals_returns_zero(self):
+        self.assertEqual(compute_france_relevance(0.0, None, []), 0.0)
+
+    def test_toulouse_implies_france(self):
+        score = compute_france_relevance(0.8, None, [])
+        self.assertGreaterEqual(score, 0.6)
+
+    def test_paris_location(self):
+        score = compute_france_relevance(0.0, None, ["Paris"])
+        self.assertGreaterEqual(score, 0.5)
+
+    def test_headquarters_france(self):
+        score = compute_france_relevance(0.0, "Lyon", [])
+        self.assertGreaterEqual(score, 0.5)
+
+
+# ---------------------------------------------------------------------------
+# 10b. International friendliness scoring
+# ---------------------------------------------------------------------------
+
+class TestInternationalFriendlinessScoring(unittest.TestCase):
+
+    def test_no_signals_returns_zero(self):
+        self.assertEqual(
+            compute_international_friendliness([], [], None), 0.0,
+        )
+
+    def test_international_keyword(self):
+        score = compute_international_friendliness(
+            ["International Software Engineer"], [], None,
+        )
+        self.assertGreater(score, 0.0)
+
+    def test_eu_remote(self):
+        score = compute_international_friendliness(
+            [], ["EU Remote"], None,
+        )
+        self.assertGreater(score, 0.0)
+
+    def test_com_domain_weak_signal(self):
+        score = compute_international_friendliness([], [], "company.com")
+        self.assertGreater(score, 0.0)
+
+    def test_multiple_signals(self):
+        score = compute_international_friendliness(
+            ["Global Engineering"], ["Anywhere, worldwide"], "corp.com",
+        )
+        self.assertGreaterEqual(score, 0.5)
+
+
+# ---------------------------------------------------------------------------
+# 11. Recommended next action inference
+# ---------------------------------------------------------------------------
+
+class TestNextActionInference(unittest.TestCase):
+
+    def test_already_applied(self):
+        self.assertEqual(
+            infer_next_action("high_priority", True, 1, False, None),
+            "monitor_only",
+        )
+
+    def test_high_priority_live_openings(self):
+        self.assertEqual(
+            infer_next_action("high_priority", True, 0, False, None),
+            "apply_now",
+        )
+
+    def test_high_priority_with_careers(self):
+        self.assertEqual(
+            infer_next_action("high_priority", False, 0, False, "https://co.com/careers"),
+            "inspect_company_careers",
+        )
+
+    def test_high_priority_spontaneous(self):
+        self.assertEqual(
+            infer_next_action("high_priority", False, 0, True, None),
+            "spontaneous_outreach",
+        )
+
+    def test_medium_live_openings(self):
+        self.assertEqual(
+            infer_next_action("medium_priority", True, 0, False, None),
+            "apply_now",
+        )
+
+    def test_low_priority_defaults_monitor(self):
+        self.assertEqual(
+            infer_next_action("low_priority", False, 0, False, None),
+            "monitor_only",
+        )
+
+
+# ---------------------------------------------------------------------------
+# 12. Targeting bucket inference
+# ---------------------------------------------------------------------------
+
+class TestTargetingBucketInference(unittest.TestCase):
+
+    def test_no_evidence_is_watchlist(self):
+        self.assertEqual(
+            infer_targeting_bucket(0, 0, 0.0, 0.0, 0.0, False),
+            "watchlist",
+        )
+
+    def test_live_openings_with_ai_relevance(self):
+        self.assertEqual(
+            infer_targeting_bucket(2, 0, 0.5, 0.0, 0.0, True),
+            "high_priority",
+        )
+
+    def test_live_openings_with_toulouse(self):
+        self.assertEqual(
+            infer_targeting_bucket(1, 0, 0.0, 0.0, 0.8, True),
+            "high_priority",
+        )
+
+    def test_openings_weak_signals(self):
+        self.assertEqual(
+            infer_targeting_bucket(3, 0, 0.1, 0.0, 0.1, False),
+            "low_priority",
+        )
+
+    def test_openings_medium_ai(self):
+        self.assertEqual(
+            infer_targeting_bucket(2, 0, 0.25, 0.0, 0.0, False),
+            "medium_priority",
+        )
+
+
+# ---------------------------------------------------------------------------
+# 13. Only-missing filter
+# ---------------------------------------------------------------------------
+
+class TestOnlyMissingFilter(_IntelligenceTestBase):
+
+    def test_only_missing_skips_existing(self):
+        cid = self._insert_company(canonical_name="already-done-co")
+        # First build
+        result1 = run_intelligence_pipeline(
+            self.connection, company_id=cid,
+        )
+        self.assertEqual(result1["total_built"], 1)
+
+        # Second build with only_missing -> should skip
+        result2 = run_intelligence_pipeline(
+            self.connection, company_id=cid, only_missing=True,
+        )
+        self.assertEqual(result2["total_built"], 0)
+        self.assertEqual(result2["total_skipped"], 1)
+
+    def test_only_missing_builds_missing(self):
+        cid = self._insert_company(canonical_name="missing-co")
+        result = run_intelligence_pipeline(
+            self.connection, company_id=cid, only_missing=True,
+        )
+        self.assertEqual(result["total_built"], 1)
+        self.assertEqual(result["total_skipped"], 0)
+
+
+# ---------------------------------------------------------------------------
+# 14. Limit behavior
+# ---------------------------------------------------------------------------
+
+class TestLimitBehavior(_IntelligenceTestBase):
+
+    def test_limit_restricts_count(self):
+        self._insert_company(canonical_name="co-a")
+        self._insert_company(canonical_name="co-b")
+        self._insert_company(canonical_name="co-c")
+
+        result = run_intelligence_pipeline(self.connection, limit=2)
+        self.assertEqual(result["total_selected"], 2)
+        self.assertEqual(result["total_built"], 2)
+
+    def test_limit_none_processes_all(self):
+        self._insert_company(canonical_name="co-x")
+        self._insert_company(canonical_name="co-y")
+
+        result = run_intelligence_pipeline(self.connection)
+        self.assertEqual(result["total_selected"], 2)
+
+
+# ---------------------------------------------------------------------------
+# 15. Deterministic rerun / idempotence
+# ---------------------------------------------------------------------------
+
+class TestIdempotence(_IntelligenceTestBase):
+
+    def test_rerun_produces_same_result(self):
+        cid = self._insert_company(
+            canonical_name="idem-co", domain="idem.com",
+        )
+        self._insert_opening(cid, raw_title="Python Developer", raw_location="Toulouse")
+
+        result1 = run_intelligence_pipeline(self.connection, company_id=cid)
+        intel1 = get_company_intelligence_by_company_id(self.connection, cid)
+
+        result2 = run_intelligence_pipeline(self.connection, company_id=cid)
+        intel2 = get_company_intelligence_by_company_id(self.connection, cid)
+
+        self.assertEqual(result1["total_built"], 1)
+        self.assertEqual(result2["total_built"], 1)
+        # Same company_intelligence row (upsert, same id)
+        self.assertEqual(intel1.id, intel2.id)
+        self.assertEqual(intel1.investigation_status, intel2.investigation_status)
+        self.assertEqual(intel1.investigation_confidence, intel2.investigation_confidence)
+
+    def test_snapshot_dict_deterministic(self):
+        cid = self._insert_company(canonical_name="det-co")
+        snap1 = self._build_snapshot(cid)
+        snap2 = self._build_snapshot(cid)
+        self.assertEqual(snap1.to_dict(), snap2.to_dict())
+
+
+# ---------------------------------------------------------------------------
+# 16. CLI integration
+# ---------------------------------------------------------------------------
+
+class TestBuildIntelligenceCLI(_IntelligenceTestBase):
+
+    def _run_cli(self, extra_args=None):
+        args = [
+            sys.executable, "-m", "app.cli.main",
+            "companies", "build-intelligence",
+            "--root-dir", str(self.root_dir),
+        ]
+        if extra_args:
+            args.extend(extra_args)
+        return subprocess.run(args, capture_output=True, text=True, env=self.env)
+
+    def test_empty_db(self):
+        result = self._run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["total_selected"], 0)
+
+    def test_single_company(self):
+        cid = self._insert_company(canonical_name="cli-co", domain="cli.com")
+        self._insert_opening(cid, raw_title="Python Developer")
+
+        result = self._run_cli(["--company-id", str(cid)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["total_built"], 1)
+        self.assertIn("snapshot", data)
+        snap = data["snapshot"]
+        self.assertEqual(snap["company_id"], cid)
+        self.assertEqual(snap["canonical_name"], "cli-co")
+        self.assertGreater(snap["ai_data_relevance_score"], 0.0)
+
+    def test_by_canonical_name(self):
+        self._insert_company(canonical_name="named-co")
+        result = self._run_cli(["--canonical-name", "named-co"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["total_built"], 1)
+
+    def test_only_missing_flag(self):
+        cid = self._insert_company(canonical_name="flag-co")
+        # First build
+        r1 = self._run_cli(["--company-id", str(cid)])
+        self.assertEqual(r1.returncode, 0, r1.stderr)
+
+        # Second with --only-missing
+        r2 = self._run_cli(["--company-id", str(cid), "--only-missing"])
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        data = json.loads(r2.stdout)
+        self.assertEqual(data["total_skipped"], 1)
+        self.assertEqual(data["total_built"], 0)
+
+    def test_limit_flag(self):
+        self._insert_company(canonical_name="lim-a")
+        self._insert_company(canonical_name="lim-b")
+        self._insert_company(canonical_name="lim-c")
+
+        result = self._run_cli(["--limit", "2"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["total_selected"], 2)
+
+    def test_summary_json_shape(self):
+        self._insert_company(canonical_name="shape-co")
+        result = self._run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+
+        required_keys = {
+            "status", "total_selected", "total_built",
+            "total_skipped", "company_ids_built", "filters_applied",
+        }
+        self.assertTrue(required_keys.issubset(data.keys()))
+
+
+# ---------------------------------------------------------------------------
+# 17. Persistence integration
+# ---------------------------------------------------------------------------
+
+class TestPersistenceIntegration(_IntelligenceTestBase):
+
+    def test_persist_creates_row(self):
+        cid = self._insert_company(canonical_name="persist-co")
+        snap = self._build_snapshot(cid)
+        persist_snapshot(self.connection, snap)
+        self.connection.commit()
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertEqual(intel.company_id, cid)
+        self.assertEqual(intel.investigation_status, "completed")
+
+    def test_persist_upserts(self):
+        cid = self._insert_company(canonical_name="upsert-co")
+        snap = self._build_snapshot(cid)
+        persist_snapshot(self.connection, snap)
+        self.connection.commit()
+
+        intel1 = get_company_intelligence_by_company_id(self.connection, cid)
+
+        # Add an opening, rebuild, persist
+        self._insert_opening(cid, raw_title="ML Engineer")
+        snap2 = self._build_snapshot(cid)
+        persist_snapshot(self.connection, snap2)
+        self.connection.commit()
+
+        intel2 = get_company_intelligence_by_company_id(self.connection, cid)
+        # Same row (upsert)
+        self.assertEqual(intel1.id, intel2.id)
+        # Data changed (data_signals packs openings_count=N)
+        self.assertIn("openings_count=1", intel2.data_signals)
+
+
+# ---------------------------------------------------------------------------
+# Additional: inclusion reason
+# ---------------------------------------------------------------------------
+
+class TestInclusionReason(unittest.TestCase):
+
+    def test_no_evidence(self):
+        reason = build_inclusion_reason(0, 0, 0.0, 0.0, 0.0, None)
+        self.assertIn("no strong signals", reason)
+
+    def test_with_openings(self):
+        reason = build_inclusion_reason(3, 0, 0.0, 0.0, 0.0, None)
+        self.assertIn("3 opening(s)", reason)
+
+    def test_with_ai_and_toulouse(self):
+        reason = build_inclusion_reason(1, 0, 0.5, 0.8, 0.0, None)
+        self.assertIn("AI/data", reason)
+        self.assertIn("Toulouse", reason)
+
+    def test_existing_reason_preserved(self):
+        reason = build_inclusion_reason(0, 0, 0.0, 0.0, 0.0, "ESN company")
+        self.assertIn("ESN company", reason)
+
+
+# ---------------------------------------------------------------------------
+# Additional: application mode inference
+# ---------------------------------------------------------------------------
+
+class TestApplicationModeInference(unittest.TestCase):
+
+    def test_direct_opening(self):
+        self.assertEqual(
+            infer_application_mode(True, False, None), "direct_opening",
+        )
+
+    def test_spontaneous(self):
+        self.assertEqual(
+            infer_application_mode(False, True, None), "spontaneous",
+        )
+
+    def test_company_careers(self):
+        self.assertEqual(
+            infer_application_mode(False, False, "https://co.com/careers"),
+            "company_careers",
+        )
+
+    def test_unknown(self):
+        self.assertEqual(
+            infer_application_mode(False, False, None), "unknown",
+        )
+
+
+# ---------------------------------------------------------------------------
+# Additional: full snapshot for rich company
+# ---------------------------------------------------------------------------
+
+class TestRichCompanySnapshot(_IntelligenceTestBase):
+
+    def test_rich_company(self):
+        cid = self._insert_company(
+            name="AI Corp",
+            canonical_name="ai-corp",
+            domain="aicorp.com",
+            careers_url="https://aicorp.com/careers",
+            has_toulouse_presence=True,
+            headquarters_city="Toulouse",
+            sector="AI and Machine Learning",
+            notes="Uses PyTorch and TensorFlow",
+        )
+        src_id = self._insert_source("AIJobs.com", "job_board")
+        self._insert_opening(
+            cid,
+            raw_title="Senior ML Engineer",
+            raw_location="Toulouse, full remote",
+            remote_type="full",
+            posting_url="https://aicorp.com/jobs/ml-senior",
+            source_id=src_id,
+        )
+        self._insert_opening(
+            cid,
+            raw_title="Data Scientist Python",
+            raw_location="Toulouse",
+            posting_url="https://aicorp.com/jobs/ds",
+        )
+        self._insert_application(cid)
+
+        snap = self._build_snapshot(cid)
+
+        self.assertEqual(snap.openings_count, 2)
+        self.assertEqual(snap.applications_count, 1)
+        self.assertTrue(snap.has_live_openings)
+        self.assertEqual(snap.normalized_domain, "aicorp.com")
+        self.assertEqual(snap.preferred_careers_url, "https://aicorp.com/careers")
+        self.assertGreaterEqual(snap.ai_data_relevance_score, 0.5)
+        self.assertGreaterEqual(snap.toulouse_relevance_score, 0.8)
+        self.assertGreaterEqual(snap.france_relevance_score, 0.6)
+        self.assertGreater(snap.remote_friendly_score, 0.0)
+        self.assertEqual(snap.latest_source_name, "AIJobs.com")
+        # Already applied -> monitor
+        self.assertEqual(snap.recommended_next_action, "monitor_only")
+
+    def test_pipeline_persists_for_rich_company(self):
+        cid = self._insert_company(
+            canonical_name="rich-pipe-co",
+            domain="rich.io",
+            has_toulouse_presence=True,
+        )
+        self._insert_opening(cid, raw_title="Python Developer", raw_location="Toulouse")
+
+        result = run_intelligence_pipeline(self.connection, company_id=cid)
+        self.assertEqual(result["total_built"], 1)
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertEqual(intel.investigation_status, "completed")
+        self.assertIsNotNone(intel.summary_short)
+        self.assertIn("rich-pipe-co", intel.summary_short)
+
+
+if __name__ == "__main__":
+    unittest.main()

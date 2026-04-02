@@ -638,6 +638,18 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.sync_from_openings import handle_companies_sync_from_openings
     companies_sync_from_openings.set_defaults(handler=handle_companies_sync_from_openings)
 
+    # companies build-intelligence
+    companies_build_intelligence = companies_subparsers.add_parser(
+        "build-intelligence",
+        help="Compute and persist structured company intelligence from local evidence.",
+    )
+    companies_build_intelligence.add_argument("--company-id", type=int, default=None, help="Build for a single company by id.")
+    companies_build_intelligence.add_argument("--canonical-name", default=None, help="Build for a single company by canonical name.")
+    companies_build_intelligence.add_argument("--only-missing", action="store_true", default=False, help="Skip companies that already have intelligence.")
+    companies_build_intelligence.add_argument("--limit", type=int, default=None, help="Limit number of companies to process.")
+    from app.cli.companies.build_intelligence import handle_companies_build_intelligence
+    companies_build_intelligence.set_defaults(handler=handle_companies_build_intelligence)
+
     # companies shortlist-export
     companies_shortlist_export = companies_subparsers.add_parser(
         "shortlist-export",
