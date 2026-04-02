@@ -13,13 +13,61 @@ from app.sources import CURATED_SOURCE_DEFINITIONS
 
 
 EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER = [
+    "AI-Jobs.net",
     "AIJobs.com",
     "AIJobs.net",
     "AIJobs.tech",
     "APEC",
+    "Airbus Careers",
+    "AngelList / Wellfound",
+    "Apside",
+    "Atos / Eviden",
+    "BuiltIn",
+    "CGI",
+    "Cadremploi",
+    "Capgemini",
+    "ChooseYourBoss",
+    "Continental Automotive",
+    "Cord",
+    "DataJobs.com",
+    "EuroRemote",
+    "FlexJobs",
     "France Travail",
+    "Free-Work",
+    "French Tech Toulouse",
+    "Glassdoor France",
+    "Hacker News Who Is Hiring",
+    "HelloWork",
+    "Hired",
+    "Hugging Face Jobs",
+    "Indeed France",
+    "Jobgether",
+    "Jobijoba",
+    "Jooble France",
+    "JustRemote",
+    "La French Tech",
+    "LesJeudis",
+    "LinkedIn Jobs",
+    "ML Jobs List",
+    "Monster France",
+    "Otta",
     "Remote Rocketship",
+    "Remote.co",
+    "RemoteOK",
+    "Remotive",
+    "SimplyHired France",
+    "Sopra Steria",
+    "StackOverflow Jobs",
+    "Station F Jobs",
+    "Talent.com France",
+    "Talent.io",
+    "Thales Careers",
+    "TopTal",
+    "Triplebyte / Karat",
+    "We Work Remotely",
     "Welcome to the Jungle",
+    "Working Nomads",
+    "Y Combinator Work at a Startup",
 ]
 EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER = [
     "AIJobs.com",
@@ -295,12 +343,23 @@ class CliTests(unittest.TestCase):
 
             payload = json.loads(list_buffer.getvalue())
 
+            expected_filtered = sorted(
+                [
+                    d
+                    for d in CURATED_SOURCE_DEFINITIONS
+                    if d.source_type == "job_board"
+                    and d.status == "pending"
+                    and d.access_mode == "html"
+                ],
+                key=lambda d: d.source_name,
+            )
+
             self.assertEqual(seed_exit_code, 0)
             self.assertEqual(list_exit_code, 0)
-            self.assertEqual(payload["count"], len(CURATED_SOURCE_DEFINITIONS))
+            self.assertEqual(payload["count"], len(expected_filtered))
             self.assertEqual(
                 [source["source_name"] for source in payload["sources"]],
-                EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER,
+                [d.source_name for d in expected_filtered],
             )
             self.assertTrue(
                 all(source["source_type"] == "job_board" for source in payload["sources"])
@@ -313,15 +372,7 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(
                 [source["root_url"] for source in payload["sources"]],
-                [
-                    "https://www.aijobs.com/",
-                    "https://aijobs.net/",
-                    "https://www.aijobs.tech/fr/",
-                    "https://www.apec.fr/candidat/recherche-emploi.html/emploi",
-                    "https://candidat.francetravail.fr/offres/recherche",
-                    "https://www.remoterocketship.com/fr/emplois/ingenieur-ia/?page=1&sort=DateAdded&jobTitle=AI+Engineer&locations=France",
-                    "https://www.welcometothejungle.com/fr/jobs",
-                ],
+                [d.root_url for d in expected_filtered],
             )
             self.assertTrue(
                 all("crawl_planning" in source for source in payload["sources"])

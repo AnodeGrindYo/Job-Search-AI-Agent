@@ -427,3 +427,243 @@ def promote_candidate_to_source(
         "candidate_id": candidate.id,
         "promoted_source_id": new_source.id,
     }
+
+
+# ---------------------------------------------------------------------------
+# Candidate source type to registry source type mapping
+# ---------------------------------------------------------------------------
+
+_CANDIDATE_TYPE_TO_SOURCE_TYPE: dict[str, str] = {
+    "job_board": "job_board",
+    "remote_job_board": "job_board",
+    "company_careers_hub": "careers_site",
+    "aggregator": "job_board",
+    "unknown": "job_board",
+}
+
+
+def map_candidate_type_to_source_type(candidate_type: str | None) -> str:
+    """Map a candidate classification type to a real source registry type."""
+    if candidate_type is None:
+        return "job_board"
+    return _CANDIDATE_TYPE_TO_SOURCE_TYPE.get(candidate_type, "job_board")
+
+
+# ---------------------------------------------------------------------------
+# Bulk promotion pipeline
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
+class BulkPromotionResult:
+    """Summary of a bulk promotion run."""
+    candidates_seen: int
+    candidates_eligible: int
+    candidates_promoted: int
+    candidates_skipped_existing: int
+    candidates_skipped_already_promoted: int
+    candidates_rejected: int
+    promoted_source_ids: tuple[int, ...]
+    details: tuple[dict, ...]
+
+
+def bulk_promote_candidates(
+    connection,
+    *,
+    promotable_only: bool = True,
+    min_confidence: float | None = None,
+    source_type_candidate: str | None = None,
+    limit: int | None = None,
+    dry_run: bool = False,
+) -> BulkPromotionResult:
+    """Bulk promote source candidates into the real source registry.
+
+    Applies deterministic rules to select and promote candidates:
+    - Filters by promotable flag, confidence threshold, source type
+    - Deduplicates against existing source registry entries
+    - Skips already-promoted candidates
+    - Maps candidate types to registry source types
+
+    Returns a structured result with counts and per-candidate details.
+    """
+    from app.db.persistence.source_candidates import (
+        list_source_candidates,
+        get_source_candidate_by_id,
+        mark_candidate_promoted,
+    )
+    from app.db.persistence.sources_registry import (
+        get_source_by_lookup_key,
+        create_source,
+        list_sources,
+    )
+
+    candidates = list_source_candidates(
+        connection,
+        promotable_only=promotable_only,
+        min_confidence=min_confidence,
+        source_type_candidate=source_type_candidate,
+        limit=limit,
+    )
+
+    # Build a set of existing source root_urls for fast dedupe
+    all_sources = list_sources(connection)
+    existing_urls: set[str] = set()
+    for src in all_sources:
+        if src.root_url:
+            existing_urls.add(normalize_url_for_dedupe(src.root_url))
+
+    candidates_seen = len(candidates)
+    candidates_eligible = 0
+    candidates_promoted = 0
+    candidates_skipped_existing = 0
+    candidates_skipped_already_promoted = 0
+    candidates_rejected = 0
+    promoted_source_ids: list[int] = []
+    details: list[dict] = []
+
+    for candidate in candidates:
+        # Skip already promoted
+        if candidate.promoted_source_id is not None:
+            candidates_skipped_already_promoted += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "skipped_already_promoted",
+                "reason": f"already promoted to source {candidate.promoted_source_id}",
+            })
+            continue
+
+        # Validate promotable
+        if not candidate.is_promotable:
+            candidates_rejected += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "rejected",
+                "reason": candidate.rejection_reason or "not promotable",
+            })
+            continue
+
+        # Validate confidence
+        if min_confidence is not None and (
+            candidate.confidence_score is None
+            or candidate.confidence_score < min_confidence
+        ):
+            candidates_rejected += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "rejected",
+                "reason": f"confidence {candidate.confidence_score} below threshold {min_confidence}",
+            })
+            continue
+
+        # Validate URL
+        if not candidate.discovered_url:
+            candidates_rejected += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "rejected",
+                "reason": "no discovered URL",
+            })
+            continue
+
+        # Dedupe against existing sources
+        candidate_dedupe = normalize_url_for_dedupe(candidate.discovered_url)
+        if candidate_dedupe in existing_urls:
+            candidates_skipped_existing += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "skipped_existing",
+                "reason": f"source with URL {candidate_dedupe} already registered",
+            })
+            continue
+
+        candidates_eligible += 1
+        source_type = map_candidate_type_to_source_type(
+            candidate.source_type_candidate
+        )
+        source_name = candidate.source_name or candidate.domain or "unknown"
+
+        if dry_run:
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "would_promote",
+                "source_name": source_name,
+                "source_type": source_type,
+                "root_url": candidate.discovered_url,
+                "confidence_score": candidate.confidence_score,
+            })
+            continue
+
+        # Actually promote
+        new_source = create_source(
+            connection,
+            source_name=source_name,
+            source_type=source_type,
+            root_url=candidate.discovered_url,
+            access_mode=candidate.access_mode_candidate or "html",
+            status="pending",
+            notes=f"Bulk promoted from source candidate {candidate.id}",
+        )
+        mark_candidate_promoted(connection, candidate.id, new_source.id)
+        existing_urls.add(candidate_dedupe)
+        promoted_source_ids.append(new_source.id)
+        candidates_promoted += 1
+        details.append({
+            "candidate_id": candidate.id,
+            "action": "promoted",
+            "promoted_source_id": new_source.id,
+            "source_name": source_name,
+            "source_type": source_type,
+        })
+
+    return BulkPromotionResult(
+        candidates_seen=candidates_seen,
+        candidates_eligible=candidates_eligible,
+        candidates_promoted=candidates_promoted,
+        candidates_skipped_existing=candidates_skipped_existing,
+        candidates_skipped_already_promoted=candidates_skipped_already_promoted,
+        candidates_rejected=candidates_rejected,
+        promoted_source_ids=tuple(promoted_source_ids),
+        details=tuple(details),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Source catalog summary
+# ---------------------------------------------------------------------------
+
+def build_catalog_summary(connection) -> dict:
+    """Build a deterministic JSON-serializable summary of the source catalog."""
+    from app.db.persistence.sources_registry import list_sources
+
+    sources = list_sources(connection)
+
+    by_source_type: dict[str, int] = {}
+    by_access_mode: dict[str, int] = {}
+    by_status: dict[str, int] = {}
+    remote_friendly_count = 0
+
+    for src in sources:
+        st = src.source_type or "unknown"
+        by_source_type[st] = by_source_type.get(st, 0) + 1
+
+        am = src.access_mode or "unknown"
+        by_access_mode[am] = by_access_mode.get(am, 0) + 1
+
+        status = src.status or "unknown"
+        by_status[status] = by_status.get(status, 0) + 1
+
+        # Heuristic: check if root_url or notes suggest remote-friendly
+        url = (src.root_url or "").lower()
+        notes = (src.notes or "").lower()
+        if any(
+            kw in url or kw in notes
+            for kw in ("remote", "télétravail", "distributed", "nomad")
+        ):
+            remote_friendly_count += 1
+
+    return {
+        "total_sources": len(sources),
+        "by_source_type": dict(sorted(by_source_type.items())),
+        "by_access_mode": dict(sorted(by_access_mode.items())),
+        "by_status": dict(sorted(by_status.items())),
+        "remote_friendly_count": remote_friendly_count,
+    }

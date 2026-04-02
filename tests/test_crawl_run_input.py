@@ -18,13 +18,61 @@ from app.sources import (
 
 FIXED_GENERATED_AT = "2026-03-30T05:15:00Z"
 EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER = (
+    "AI-Jobs.net",
     "AIJobs.com",
     "AIJobs.net",
     "AIJobs.tech",
     "APEC",
+    "Airbus Careers",
+    "AngelList / Wellfound",
+    "Apside",
+    "Atos / Eviden",
+    "BuiltIn",
+    "CGI",
+    "Cadremploi",
+    "Capgemini",
+    "ChooseYourBoss",
+    "Continental Automotive",
+    "Cord",
+    "DataJobs.com",
+    "EuroRemote",
+    "FlexJobs",
     "France Travail",
+    "Free-Work",
+    "French Tech Toulouse",
+    "Glassdoor France",
+    "Hacker News Who Is Hiring",
+    "HelloWork",
+    "Hired",
+    "Hugging Face Jobs",
+    "Indeed France",
+    "Jobgether",
+    "Jobijoba",
+    "Jooble France",
+    "JustRemote",
+    "La French Tech",
+    "LesJeudis",
+    "LinkedIn Jobs",
+    "ML Jobs List",
+    "Monster France",
+    "Otta",
     "Remote Rocketship",
+    "Remote.co",
+    "RemoteOK",
+    "Remotive",
+    "SimplyHired France",
+    "Sopra Steria",
+    "StackOverflow Jobs",
+    "Station F Jobs",
+    "Talent.com France",
+    "Talent.io",
+    "Thales Careers",
+    "TopTal",
+    "Triplebyte / Karat",
+    "We Work Remotely",
     "Welcome to the Jungle",
+    "Working Nomads",
+    "Y Combinator Work at a Startup",
 )
 EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES = (
     "AIJobs.com",
@@ -103,14 +151,14 @@ class CrawlRunInputTests(unittest.TestCase):
                     )
                 )
 
-                self.assertEqual(payload["source_count"], 7)
+                self.assertEqual(payload["source_count"], 55)
                 self.assertEqual(
                     tuple(source["source_name"] for source in payload["sources"]),
                     EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER,
                 )
                 self.assertEqual(
                     tuple(source["run_order"] for source in payload["sources"]),
-                    (1, 2, 3, 4, 5, 6, 7),
+                    tuple(range(1, 56)),
                 )
             finally:
                 connection.close()

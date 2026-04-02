@@ -454,6 +454,47 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sources_promote_candidate.set_defaults(handler=handle_sources_promote_candidate)
 
+    sources_promote_candidates = sources_subparsers.add_parser(
+        "promote-candidates",
+        help="Bulk promote eligible source candidates into the real source registry.",
+    )
+    sources_promote_candidates.add_argument(
+        "--promotable-only",
+        action="store_true",
+        default=True,
+        help="Only promote candidates flagged as promotable (default: true).",
+    )
+    sources_promote_candidates.add_argument(
+        "--min-confidence",
+        type=float,
+        default=None,
+        help="Minimum confidence score threshold.",
+    )
+    sources_promote_candidates.add_argument(
+        "--source-type-candidate",
+        default=None,
+        help="Filter by candidate source type.",
+    )
+    sources_promote_candidates.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of candidates to process.",
+    )
+    sources_promote_candidates.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Preview promotions without committing changes.",
+    )
+    sources_promote_candidates.set_defaults(handler=handle_sources_promote_candidates)
+
+    sources_catalog_summary = sources_subparsers.add_parser(
+        "catalog-summary",
+        help="Show a summary of the current source catalog.",
+    )
+    sources_catalog_summary.set_defaults(handler=handle_sources_catalog_summary)
+
     # Openings CLI
     openings_parser = subparsers.add_parser(
         "openings",
@@ -1244,6 +1285,61 @@ def handle_sources_promote_candidate(args: argparse.Namespace) -> int:
         connection.close()
 
     print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_promote_candidates(args: argparse.Namespace) -> int:
+    from app.sources.discovery import bulk_promote_candidates
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        report = bulk_promote_candidates(
+            connection,
+            promotable_only=args.promotable_only,
+            min_confidence=args.min_confidence,
+            source_type_candidate=args.source_type_candidate,
+            limit=args.limit,
+            dry_run=args.dry_run,
+        )
+        if not args.dry_run:
+            connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    output = {
+        "candidates_seen": report.candidates_seen,
+        "candidates_eligible": report.candidates_eligible,
+        "candidates_promoted": report.candidates_promoted,
+        "candidates_skipped_existing": report.candidates_skipped_existing,
+        "candidates_skipped_already_promoted": report.candidates_skipped_already_promoted,
+        "candidates_rejected": report.candidates_rejected,
+        "promoted_source_ids": list(report.promoted_source_ids),
+        "dry_run": args.dry_run,
+        "details": list(report.details),
+    }
+    print(json.dumps(output, indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_catalog_summary(args: argparse.Namespace) -> int:
+    from app.sources.discovery import build_catalog_summary
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        summary = build_catalog_summary(connection)
+    finally:
+        connection.close()
+
+    print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
 
 
