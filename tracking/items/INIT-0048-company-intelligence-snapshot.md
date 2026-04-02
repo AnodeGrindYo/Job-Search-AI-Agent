@@ -45,9 +45,11 @@ Deterministic local-evidence enrichment fills this gap.
 
 ## VALIDATION
 
-- `python dev.py test` — all tests pass including 81 new tests.
-- `python dev.py validate` — passed.
-- `python launch_tests.py` — passed.
+- `python dev.py test` — 592 tests OK (includes 81 new intelligence tests).
+- `python dev.py validate` — 592 tests OK.
+- Two bugs found and fixed during testing:
+  1. Operator precedence on `latest_url` when no openings (NoneType crash).
+  2. `latest_source_name` fallback when latest opening has no source_id.
 
 ## RESULT
 
@@ -62,7 +64,8 @@ Pipeline is deterministic, idempotent, and fully local.
 ## GIT SUMMARY
 
 - Branch: `feature/init-0048-company-intelligence-snapshot`
-- Commits: created and pushed.
+- Commit: `8339954` — INIT-0048: add company intelligence snapshot pipeline
+- Pushed: yes, upstream tracking set.
 
 ## NEXT STEP
 
