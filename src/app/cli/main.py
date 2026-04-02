@@ -495,6 +495,76 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sources_catalog_summary.set_defaults(handler=handle_sources_catalog_summary)
 
+    sources_harvest_discovery = sources_subparsers.add_parser(
+        "harvest-discovery",
+        help="Harvest new source candidates from registered sources and seed URLs.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--seed-url",
+        action="append",
+        default=None,
+        dest="seed_urls",
+        help="Explicit seed URL to harvest (repeatable).",
+    )
+    sources_harvest_discovery.add_argument(
+        "--source-id",
+        action="append",
+        type=int,
+        default=None,
+        dest="source_ids",
+        help="Registered source id to use as seed (repeatable).",
+    )
+    sources_harvest_discovery.add_argument(
+        "--source-name",
+        action="append",
+        default=None,
+        dest="source_names",
+        help="Registered source name to use as seed (repeatable).",
+    )
+    sources_harvest_discovery.add_argument(
+        "--limit-sources",
+        type=int,
+        default=None,
+        help="Maximum number of registry sources to use as seeds.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--limit-pages",
+        type=int,
+        default=None,
+        help="Maximum total pages to fetch.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--limit-links-per-page",
+        type=int,
+        default=None,
+        help="Maximum links to extract per page.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--min-confidence",
+        type=float,
+        default=0.0,
+        help="Skip candidates below this confidence threshold.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--include-external-domains",
+        action="store_true",
+        default=True,
+        help="Include links to external domains (default: true).",
+    )
+    sources_harvest_discovery.add_argument(
+        "--no-external-domains",
+        action="store_true",
+        default=False,
+        help="Restrict to same-domain links only.",
+    )
+    sources_harvest_discovery.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Discover candidates without persisting them.",
+    )
+    sources_harvest_discovery.set_defaults(handler=handle_sources_harvest_discovery)
+
     # Openings CLI
     openings_parser = subparsers.add_parser(
         "openings",
@@ -1374,6 +1444,132 @@ def handle_sources_promote_candidates(args: argparse.Namespace) -> int:
         "dry_run": args.dry_run,
         "details": list(report.details),
     }
+    print(json.dumps(output, indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
+    from app.sources.harvest import HarvestCandidate, run_harvest
+    from app.db.persistence.source_candidates import upsert_source_candidate
+    from app.db.persistence.sources_registry import list_sources, get_source_by_id
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    include_external = True
+    if getattr(args, "no_external_domains", False):
+        include_external = False
+
+    try:
+        # Resolve source URLs from registry
+        source_urls: list[tuple[int | None, str]] = []
+        source_ids = getattr(args, "source_ids", None) or []
+        source_names = getattr(args, "source_names", None) or []
+        limit_sources = getattr(args, "limit_sources", None)
+
+        if source_ids or source_names:
+            for sid in source_ids:
+                src = get_source_by_id(connection, sid)
+                if src is None:
+                    print(
+                        json.dumps({"status": "error", "message": f"source id {sid} not found"},
+                                   sort_keys=True),
+                        file=sys.stderr,
+                    )
+                    return 2
+                if src.root_url:
+                    source_urls.append((src.id, src.root_url))
+            for sname in source_names:
+                all_sources = list_sources(connection)
+                matched = [s for s in all_sources if s.source_name == sname]
+                for src in matched:
+                    if src.root_url:
+                        source_urls.append((src.id, src.root_url))
+                if not matched:
+                    print(
+                        json.dumps({"status": "error", "message": f"source name {sname!r} not found"},
+                                   sort_keys=True),
+                        file=sys.stderr,
+                    )
+                    return 2
+        else:
+            all_sources = list_sources(connection)
+            for src in all_sources:
+                if src.root_url:
+                    source_urls.append((src.id, src.root_url))
+
+        if limit_sources is not None and limit_sources > 0:
+            source_urls = source_urls[:limit_sources]
+
+        seed_urls = getattr(args, "seed_urls", None) or []
+
+        if not source_urls and not seed_urls:
+            print(
+                json.dumps({"status": "error", "message": "no sources or seed URLs to harvest from"},
+                           sort_keys=True),
+                file=sys.stderr,
+            )
+            return 2
+
+        import urllib.request
+
+        def fetch_fn(url: str) -> str | None:
+            try:
+                req = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": "FastJobCrawler/0.1 HarvestDiscovery"},
+                )
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    return resp.read().decode("utf-8", errors="replace")
+            except Exception:
+                return None
+
+        def persist_fn(candidate: HarvestCandidate) -> tuple[bool, bool]:
+            record, created = upsert_source_candidate(
+                connection,
+                discovered_url=candidate.candidate_url,
+                source_name=candidate.anchor_text[:200] if candidate.anchor_text else None,
+                source_type_candidate=candidate.candidate_type,
+                access_mode_candidate="html",
+                discovery_method="harvest_from_registry",
+                discovery_query=candidate.evidence_notes[:500] if candidate.evidence_notes else None,
+                discovered_from_url=candidate.discovered_from_url,
+                domain=candidate.domain,
+                title_hint=candidate.anchor_text[:500] if candidate.anchor_text else None,
+                description_hint=candidate.looks_like,
+                confidence_score=candidate.confidence_score,
+                is_promotable=candidate.is_promotable,
+                promotion_reason=candidate.evidence_notes[:500] if candidate.is_promotable else None,
+                rejection_reason=candidate.evidence_notes[:500] if not candidate.is_promotable else None,
+            )
+            return (created, record.is_promotable)
+
+        report, candidates = run_harvest(
+            source_urls=source_urls,
+            seed_urls=seed_urls,
+            fetch_fn=fetch_fn,
+            persist_fn=persist_fn,
+            limit_pages=getattr(args, "limit_pages", None),
+            limit_links_per_page=getattr(args, "limit_links_per_page", None),
+            min_confidence=getattr(args, "min_confidence", 0.0),
+            include_external_domains=include_external,
+            dry_run=getattr(args, "dry_run", False),
+        )
+
+        if not getattr(args, "dry_run", False):
+            connection.commit()
+
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    from dataclasses import asdict
+    output = asdict(report)
+    output["errors"] = list(report.errors)
+    output["dry_run"] = getattr(args, "dry_run", False)
     print(json.dumps(output, indent=2, sort_keys=True))
     return 0
 
