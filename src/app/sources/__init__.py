@@ -1,5 +1,16 @@
 """Source registry adapters and structured source definitions."""
 
+from .discovery import (
+    DISCOVERY_SEEDS,
+    DiscoveryReport,
+    ExtractedCandidate,
+    classify_candidate_url,
+    extract_candidates_from_html,
+    is_promotable,
+    promote_candidate_to_source,
+    run_discovery,
+    score_candidate,
+)
 from .inspection import inspect_source, serialize_registered_source
 from .planning import (
     SourceCrawlPlanning,
@@ -37,6 +48,9 @@ __all__ = [
     "CrawlTargetSelection",
     "CrawlRunInput",
     "CrawlRunSourceInput",
+    "DISCOVERY_SEEDS",
+    "DiscoveryReport",
+    "ExtractedCandidate",
     "RegisteredSource",
     "SourceCrawlPlanning",
     "SourceCrawlPlanningOverride",
@@ -46,9 +60,15 @@ __all__ = [
     "SourceRegistryRepository",
     "SourceSelection",
     "apply_source_crawl_planning_override",
+    "classify_candidate_url",
     "derive_source_crawl_planning",
+    "extract_candidates_from_html",
     "inspect_source",
+    "is_promotable",
     "prepare_crawl_run_input",
+    "promote_candidate_to_source",
+    "run_discovery",
+    "score_candidate",
     "select_crawl_targets",
     "seed_curated_sources",
     "seed_source_definitions",

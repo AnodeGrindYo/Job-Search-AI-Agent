@@ -1,0 +1,468 @@
+from __future__ import annotations
+
+import shutil
+import sqlite3
+import unittest
+from pathlib import Path
+
+from app.db import bootstrap_database, connect_database
+from app.db.persistence.source_candidates import (
+    SourceCandidateRecord,
+    create_source_candidate,
+    extract_domain,
+    get_source_candidate_by_dedupe_key,
+    get_source_candidate_by_id,
+    list_source_candidates,
+    mark_candidate_promoted,
+    normalize_url_for_dedupe,
+    upsert_source_candidate,
+)
+
+
+def make_root(name: str) -> Path:
+    root_dir = Path(".test-work") / name
+    if root_dir.exists():
+        shutil.rmtree(root_dir, ignore_errors=True)
+    root_dir.mkdir(parents=True, exist_ok=True)
+    return root_dir.resolve()
+
+
+def count_rows(connection: sqlite3.Connection, table_name: str) -> int:
+    row = connection.execute(f"SELECT COUNT(*) FROM {table_name};").fetchone()
+    return int(row[0])
+
+
+class NormalizeUrlForDedupeTests(unittest.TestCase):
+    def test_strips_trailing_slash(self) -> None:
+        self.assertEqual(
+            normalize_url_for_dedupe("https://example.com/jobs/"),
+            "https://example.com/jobs",
+        )
+
+    def test_lowercases_host(self) -> None:
+        self.assertEqual(
+            normalize_url_for_dedupe("https://EXAMPLE.COM/Jobs"),
+            "https://example.com/Jobs",
+        )
+
+    def test_removes_default_port_443(self) -> None:
+        self.assertEqual(
+            normalize_url_for_dedupe("https://example.com:443/jobs"),
+            "https://example.com/jobs",
+        )
+
+    def test_removes_default_port_80(self) -> None:
+        self.assertEqual(
+            normalize_url_for_dedupe("http://example.com:80/jobs"),
+            "http://example.com/jobs",
+        )
+
+    def test_preserves_non_default_port(self) -> None:
+        self.assertEqual(
+            normalize_url_for_dedupe("https://example.com:8080/jobs"),
+            "https://example.com:8080/jobs",
+        )
+
+    def test_bare_domain_produces_stable_key(self) -> None:
+        key = normalize_url_for_dedupe("https://example.com/")
+        self.assertEqual(key, "https://example.com")
+
+
+class ExtractDomainTests(unittest.TestCase):
+    def test_extracts_hostname(self) -> None:
+        self.assertEqual(extract_domain("https://www.example.com/jobs"), "www.example.com")
+
+    def test_returns_none_for_no_host(self) -> None:
+        self.assertIsNone(extract_domain("not-a-url"))
+
+
+class SourceCandidateCRUDTests(unittest.TestCase):
+    def test_create_and_get_by_id(self) -> None:
+        root_dir = make_root("sc-crud-create")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://remote-jobs.example.com/dev",
+                    source_name="Remote Jobs Example",
+                    source_type_candidate="remote_job_board",
+                    access_mode_candidate="html",
+                    discovery_method="awesome_list",
+                    discovery_query="remote jobs",
+                    discovered_from_url="https://github.com/example/awesome-list",
+                    confidence_score=0.6,
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                self.assertIsInstance(record, SourceCandidateRecord)
+                self.assertGreater(record.id, 0)
+                self.assertEqual(record.discovered_url, "https://remote-jobs.example.com/dev")
+                self.assertEqual(record.source_name, "Remote Jobs Example")
+                self.assertEqual(record.source_type_candidate, "remote_job_board")
+                self.assertTrue(record.is_promotable)
+                self.assertEqual(record.confidence_score, 0.6)
+                self.assertIsNotNone(record.dedupe_key)
+                self.assertEqual(record.domain, "remote-jobs.example.com")
+
+                fetched = get_source_candidate_by_id(connection, record.id)
+                self.assertIsNotNone(fetched)
+                self.assertEqual(fetched.id, record.id)
+                self.assertEqual(fetched.discovered_url, record.discovered_url)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_get_by_id_returns_none_for_missing(self) -> None:
+        root_dir = make_root("sc-crud-missing")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self.assertIsNone(get_source_candidate_by_id(connection, 999))
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_get_by_dedupe_key(self) -> None:
+        root_dir = make_root("sc-crud-dedupe")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://jobs.example.com/",
+                    source_name="Jobs Example",
+                )
+                connection.commit()
+
+                fetched = get_source_candidate_by_dedupe_key(
+                    connection, record.dedupe_key
+                )
+                self.assertIsNotNone(fetched)
+                self.assertEqual(fetched.id, record.id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_upsert_creates_new_record(self) -> None:
+        root_dir = make_root("sc-upsert-create")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record, created = upsert_source_candidate(
+                    connection,
+                    discovered_url="https://newboard.example.com/jobs",
+                    source_name="New Board",
+                    source_type_candidate="job_board",
+                    confidence_score=0.5,
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                self.assertTrue(created)
+                self.assertEqual(record.source_name, "New Board")
+                self.assertEqual(count_rows(connection, "source_candidates"), 1)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_upsert_updates_existing_record(self) -> None:
+        root_dir = make_root("sc-upsert-update")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record1, created1 = upsert_source_candidate(
+                    connection,
+                    discovered_url="https://board.example.com/",
+                    source_name="Board V1",
+                    confidence_score=0.3,
+                    is_promotable=True,
+                )
+                record2, created2 = upsert_source_candidate(
+                    connection,
+                    discovered_url="https://board.example.com/",
+                    source_name="Board V2",
+                    confidence_score=0.7,
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                self.assertTrue(created1)
+                self.assertFalse(created2)
+                self.assertEqual(record2.source_name, "Board V2")
+                self.assertEqual(record2.confidence_score, 0.7)
+                self.assertEqual(record2.id, record1.id)
+                self.assertEqual(count_rows(connection, "source_candidates"), 1)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_dedupe_key_uniqueness_prevents_duplicates(self) -> None:
+        root_dir = make_root("sc-dedupe-uniq")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                create_source_candidate(
+                    connection,
+                    discovered_url="https://unique.example.com/jobs",
+                )
+                with self.assertRaises(sqlite3.IntegrityError):
+                    create_source_candidate(
+                        connection,
+                        discovered_url="https://unique.example.com/jobs",
+                    )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+
+class ListSourceCandidatesTests(unittest.TestCase):
+    def _seed(self, connection: sqlite3.Connection) -> None:
+        create_source_candidate(
+            connection,
+            discovered_url="https://a-board.example.com/jobs",
+            source_type_candidate="job_board",
+            domain="a-board.example.com",
+            confidence_score=0.6,
+            is_promotable=True,
+        )
+        create_source_candidate(
+            connection,
+            discovered_url="https://remote.example.com/dev",
+            source_type_candidate="remote_job_board",
+            domain="remote.example.com",
+            confidence_score=0.8,
+            is_promotable=True,
+        )
+        create_source_candidate(
+            connection,
+            discovered_url="https://low.example.com/unknown",
+            source_type_candidate="unknown",
+            domain="low.example.com",
+            confidence_score=0.1,
+            is_promotable=False,
+        )
+        connection.commit()
+
+    def test_list_all(self) -> None:
+        root_dir = make_root("sc-list-all")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(connection)
+                self.assertEqual(len(records), 3)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_filter_by_source_type(self) -> None:
+        root_dir = make_root("sc-list-type")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(
+                    connection, source_type_candidate="job_board"
+                )
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0].domain, "a-board.example.com")
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_filter_promotable_only(self) -> None:
+        root_dir = make_root("sc-list-promotable")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(
+                    connection, promotable_only=True
+                )
+                self.assertEqual(len(records), 2)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_filter_by_domain(self) -> None:
+        root_dir = make_root("sc-list-domain")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(
+                    connection, domain="remote.example.com"
+                )
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0].source_type_candidate, "remote_job_board")
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_filter_by_min_confidence(self) -> None:
+        root_dir = make_root("sc-list-confidence")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(
+                    connection, min_confidence=0.5
+                )
+                self.assertEqual(len(records), 2)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_limit(self) -> None:
+        root_dir = make_root("sc-list-limit")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                self._seed(connection)
+                records = list_source_candidates(connection, limit=2)
+                self.assertEqual(len(records), 2)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+
+class MarkCandidatePromotedTests(unittest.TestCase):
+    def test_mark_promoted_links_source_id(self) -> None:
+        root_dir = make_root("sc-mark-promoted")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                # Create a real source in the registry for the FK
+                from app.sources import SourceRegistryRepository, SourceDefinition
+
+                repo = SourceRegistryRepository(connection)
+                source = repo.register(SourceDefinition(
+                    source_name="Promote Target",
+                    source_type="job_board",
+                    root_url="https://promote-target.example.com/",
+                    access_mode="html",
+                    status="pending",
+                ))
+
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://promote.example.com/jobs",
+                    is_promotable=True,
+                )
+                self.assertIsNone(record.promoted_source_id)
+
+                updated = mark_candidate_promoted(
+                    connection, record.id, source.source_id
+                )
+                connection.commit()
+
+                self.assertEqual(updated.promoted_source_id, source.source_id)
+
+                fetched = get_source_candidate_by_id(connection, record.id)
+                self.assertEqual(fetched.promoted_source_id, source.source_id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+
+class RemoteFriendlyHintTests(unittest.TestCase):
+    def test_remote_friendly_hint_round_trips_true(self) -> None:
+        root_dir = make_root("sc-remote-true")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://remote-true.example.com/jobs",
+                    remote_friendly_hint=True,
+                )
+                connection.commit()
+                self.assertTrue(record.remote_friendly_hint)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_remote_friendly_hint_round_trips_false(self) -> None:
+        root_dir = make_root("sc-remote-false")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://remote-false.example.com/jobs",
+                    remote_friendly_hint=False,
+                )
+                connection.commit()
+                self.assertFalse(record.remote_friendly_hint)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_remote_friendly_hint_none_by_default(self) -> None:
+        root_dir = make_root("sc-remote-none")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://remote-none.example.com/jobs",
+                )
+                connection.commit()
+                self.assertIsNone(record.remote_friendly_hint)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

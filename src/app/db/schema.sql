@@ -188,3 +188,44 @@ CREATE TABLE IF NOT EXISTS execution_logs (
 
 CREATE INDEX IF NOT EXISTS idx_execution_logs_run_type_started_at
 ON execution_logs(run_type, started_at);
+
+CREATE TABLE IF NOT EXISTS source_candidates (
+    id INTEGER PRIMARY KEY,
+    discovered_url TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL,
+    root_url TEXT,
+    source_name TEXT,
+    source_type_candidate TEXT,
+    access_mode_candidate TEXT,
+    discovery_method TEXT,
+    discovery_query TEXT,
+    discovered_from_url TEXT,
+    domain TEXT,
+    title_hint TEXT,
+    description_hint TEXT,
+    country_hint TEXT,
+    language_hint TEXT,
+    remote_friendly_hint INTEGER CHECK(remote_friendly_hint IS NULL OR remote_friendly_hint IN (0, 1)),
+    confidence_score REAL,
+    is_promotable INTEGER NOT NULL DEFAULT 0 CHECK(is_promotable IN (0, 1)),
+    promotion_reason TEXT,
+    rejection_reason TEXT,
+    promoted_source_id INTEGER,
+    first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(promoted_source_id) REFERENCES sources_registry(id) ON DELETE SET NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_source_candidates_dedupe_key
+ON source_candidates(dedupe_key);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_domain
+ON source_candidates(domain);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_source_type_candidate
+ON source_candidates(source_type_candidate);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_is_promotable
+ON source_candidates(is_promotable);

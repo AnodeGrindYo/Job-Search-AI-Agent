@@ -38,7 +38,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -170,6 +170,31 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "companies_updated",
         "errors_count",
         "summary",
+    ),
+    "source_candidates": (
+        "id",
+        "discovered_url",
+        "dedupe_key",
+        "root_url",
+        "source_name",
+        "source_type_candidate",
+        "access_mode_candidate",
+        "discovery_method",
+        "discovery_query",
+        "discovered_from_url",
+        "domain",
+        "title_hint",
+        "description_hint",
+        "country_hint",
+        "language_hint",
+        "remote_friendly_hint",
+        "confidence_score",
+        "is_promotable",
+        "promotion_reason",
+        "rejection_reason",
+        "promoted_source_id",
+        "first_seen_at",
+        "last_seen_at",
     ),
 }
 

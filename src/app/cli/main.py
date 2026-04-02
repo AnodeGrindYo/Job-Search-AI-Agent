@@ -389,6 +389,71 @@ def build_parser() -> argparse.ArgumentParser:
         handler=handle_sources_planning_override_clear
     )
 
+    # Source candidate discovery commands
+    sources_discover_candidates = sources_subparsers.add_parser(
+        "discover-candidates",
+        help="Run bounded discovery from configured seeds and persist candidates.",
+    )
+    sources_discover_candidates.set_defaults(handler=handle_sources_discover_candidates)
+
+    sources_list_candidates = sources_subparsers.add_parser(
+        "list-candidates",
+        help="List source discovery candidates as deterministic JSON.",
+    )
+    sources_list_candidates.add_argument(
+        "--source-type-candidate",
+        default=None,
+        help="Filter by candidate source type.",
+    )
+    sources_list_candidates.add_argument(
+        "--promotable-only",
+        action="store_true",
+        default=False,
+        help="Show only promotable candidates.",
+    )
+    sources_list_candidates.add_argument(
+        "--domain",
+        default=None,
+        help="Filter by domain.",
+    )
+    sources_list_candidates.add_argument(
+        "--min-confidence",
+        type=float,
+        default=None,
+        help="Minimum confidence score threshold.",
+    )
+    sources_list_candidates.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Limit number of results.",
+    )
+    sources_list_candidates.set_defaults(handler=handle_sources_list_candidates)
+
+    sources_inspect_candidate = sources_subparsers.add_parser(
+        "inspect-candidate",
+        help="Inspect a single source discovery candidate by id.",
+    )
+    sources_inspect_candidate.add_argument(
+        "--candidate-id",
+        type=int,
+        required=True,
+        help="Source candidate id to inspect.",
+    )
+    sources_inspect_candidate.set_defaults(handler=handle_sources_inspect_candidate)
+
+    sources_promote_candidate = sources_subparsers.add_parser(
+        "promote-candidate",
+        help="Promote a source candidate into the real source registry.",
+    )
+    sources_promote_candidate.add_argument(
+        "--candidate-id",
+        type=int,
+        required=True,
+        help="Source candidate id to promote.",
+    )
+    sources_promote_candidate.set_defaults(handler=handle_sources_promote_candidate)
+
     # Openings CLI
     openings_parser = subparsers.add_parser(
         "openings",
@@ -1031,6 +1096,154 @@ def handle_sources_planning_override_clear(args: argparse.Namespace) -> int:
         connection.close()
 
     _print_source_action("clear", updated_source)
+    return 0
+
+
+def _serialize_source_candidate(record) -> dict:
+    from dataclasses import asdict
+    return asdict(record)
+
+
+def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
+    from app.sources.discovery import (
+        DISCOVERY_SEEDS,
+        ExtractedCandidate,
+        run_discovery,
+    )
+    from app.db.persistence.source_candidates import upsert_source_candidate
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        import urllib.request
+
+        def fetch_fn(url: str) -> str | None:
+            try:
+                req = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": "FastJobCrawler/0.1 SourceDiscovery"},
+                )
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    return resp.read().decode("utf-8", errors="replace")
+            except Exception:
+                return None
+
+        def persist_fn(
+            candidate: ExtractedCandidate,
+            method: str,
+            query: str,
+        ) -> tuple[bool, bool]:
+            record, created = upsert_source_candidate(
+                connection,
+                discovered_url=candidate.url,
+                source_name=candidate.link_text[:200] if candidate.link_text else None,
+                source_type_candidate=candidate.source_type,
+                access_mode_candidate="html",
+                discovery_method=method,
+                discovery_query=query,
+                discovered_from_url=candidate.discovered_from_url,
+                domain=candidate.domain,
+                title_hint=candidate.link_text[:500] if candidate.link_text else None,
+                confidence_score=candidate.confidence_score,
+                is_promotable=candidate.is_promotable,
+            )
+            return (created, record.is_promotable)
+
+        report = run_discovery(
+            seeds=DISCOVERY_SEEDS,
+            fetch_fn=fetch_fn,
+            persist_fn=persist_fn,
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    from dataclasses import asdict
+    print(json.dumps(asdict(report), indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_list_candidates(args: argparse.Namespace) -> int:
+    from app.db.persistence.source_candidates import list_source_candidates
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        records = list_source_candidates(
+            connection,
+            source_type_candidate=args.source_type_candidate,
+            promotable_only=args.promotable_only,
+            domain=args.domain,
+            min_confidence=args.min_confidence,
+            limit=args.limit,
+        )
+    finally:
+        connection.close()
+
+    print(
+        json.dumps(
+            {
+                "count": len(records),
+                "candidates": [_serialize_source_candidate(r) for r in records],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+def handle_sources_inspect_candidate(args: argparse.Namespace) -> int:
+    from app.db.persistence.source_candidates import get_source_candidate_by_id
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        record = get_source_candidate_by_id(connection, args.candidate_id)
+    finally:
+        connection.close()
+
+    if record is None:
+        print(
+            f"Source candidate not found: id={args.candidate_id}",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(json.dumps(_serialize_source_candidate(record), indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_promote_candidate(args: argparse.Namespace) -> int:
+    from app.sources.discovery import promote_candidate_to_source
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        result = promote_candidate_to_source(connection, args.candidate_id)
+        connection.commit()
+    except ValueError as exc:
+        connection.rollback()
+        print(f"Cannot promote candidate: {exc}", file=sys.stderr)
+        return 2
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 
