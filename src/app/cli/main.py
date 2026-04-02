@@ -727,6 +727,29 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_opening_to_sheet import handle_workflow_opening_to_sheet
     workflow_opening.set_defaults(handler=handle_workflow_opening_to_sheet)
 
+    # Reporting CLI
+    reporting_parser = subparsers.add_parser(
+        "reporting",
+        help="Reporting and projection commands.",
+    )
+    reporting_subparsers = reporting_parser.add_subparsers(dest="reporting_command")
+
+    reporting_master_tracker = reporting_subparsers.add_parser(
+        "master-tracker-export",
+        help="Export a consolidated master tracker projection to CSV or JSON.",
+    )
+    reporting_master_tracker.add_argument("--format", required=True, choices=["csv", "json"], help="Output format: csv or json.")
+    reporting_master_tracker.add_argument("--output", required=True, help="Target file path.")
+    reporting_master_tracker.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    reporting_master_tracker.add_argument("--canonical-name", default=None, help="Filter by company canonical name.")
+    reporting_master_tracker.add_argument("--status", default=None, help="Filter by application status.")
+    reporting_master_tracker.add_argument("--row-type", default=None, choices=["application_opening", "opening_only", "company_only"], help="Filter by row type.")
+    reporting_master_tracker.add_argument("--only-actionable", action="store_true", default=False, help="Only include actionable rows.")
+    reporting_master_tracker.add_argument("--only-needs-review", action="store_true", default=False, help="Only include rows needing manual review.")
+    reporting_master_tracker.add_argument("--limit", type=int, default=None, help="Limit number of exported records.")
+    from app.cli.master_tracker_export import handle_master_tracker_export
+    reporting_master_tracker.set_defaults(handler=handle_master_tracker_export)
+
     return parser
 
 
