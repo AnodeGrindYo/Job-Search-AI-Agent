@@ -3,7 +3,7 @@
 - **ID**: INIT-0043
 - **Title**: applications mark-status-and-sync CLI command
 - **Scope**: New orchestration subcommand under `applications`
-- **Status**: in-progress
+- **Status**: done
 - **Branch**: feature/init-0043-applications-mark-status-and-sync
 
 ## Intent
@@ -26,9 +26,14 @@ immediately reflect that change in Google Sheets.
 
 ## Verification
 
-- [ ] New test suite green
-- [ ] Existing applications update tests green
-- [ ] Existing applications sync-sheet tests green
-- [ ] Existing workflow tests green
-- [ ] test_cli green
-- [ ] Full `python dev.py validate` green
+- [x] New test suite green (16/16 OK)
+- [x] Existing applications update tests green (5 OK)
+- [x] Existing applications sync-sheet tests green (16 OK)
+- [x] Existing workflow tests green (all OK)
+- [x] test_cli green (all OK)
+- [x] Full `python dev.py validate` green (exit 0)
+
+## Commit
+
+- **Commit**: 26c6c18
+- **Pushed**: yes
