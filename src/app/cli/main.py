@@ -532,6 +532,27 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.sync_from_openings import handle_companies_sync_from_openings
     companies_sync_from_openings.set_defaults(handler=handle_companies_sync_from_openings)
 
+    # companies shortlist-export
+    companies_shortlist_export = companies_subparsers.add_parser(
+        "shortlist-export",
+        help="Export an actionable shortlist of companies to CSV or JSON.",
+    )
+    companies_shortlist_export.add_argument("--format", required=True, help="Output format: csv or json.")
+    companies_shortlist_export.add_argument("--output", required=True, help="Target file path.")
+    companies_shortlist_export.add_argument("--canonical-name", default=None, help="Filter by canonical name.")
+    companies_shortlist_export.add_argument("--company-type", default=None, help="Filter by company type.")
+    companies_shortlist_export.add_argument("--sector", default=None, help="Filter by sector.")
+    companies_shortlist_export.add_argument("--headquarters-city", default=None, help="Filter by headquarters city.")
+    companies_shortlist_export.add_argument("--has-toulouse-presence", default=None, help="Filter by Toulouse presence: yes or no.")
+    companies_shortlist_export.add_argument("--min-fit-score", type=float, default=None, help="Minimum fit score threshold (default: 0.70).")
+    companies_shortlist_export.add_argument("--min-priority-score", type=float, default=None, help="Minimum priority score threshold (default: 0.70).")
+    companies_shortlist_export.add_argument("--only-without-application", default=None, help="Only include companies with no applications: yes or no (default: no).")
+    companies_shortlist_export.add_argument("--only-with-openings", default=None, help="Only include companies with openings: yes or no (default: no).")
+    companies_shortlist_export.add_argument("--limit", type=int, default=None, help="Limit number of exported records.")
+    companies_shortlist_export.add_argument("--include-notes", default="yes", help="Include notes column: yes or no (default: yes).")
+    from app.cli.companies.shortlist_export import handle_companies_shortlist_export
+    companies_shortlist_export.set_defaults(handler=handle_companies_shortlist_export)
+
     # Workflow CLI
     workflow_parser = subparsers.add_parser(
         "workflow",
