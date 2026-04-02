@@ -165,6 +165,20 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.applications.create_from_company import handle_applications_create_from_company
     applications_create_from_company.set_defaults(handler=handle_applications_create_from_company)
 
+    # applications mark-status-and-sync
+    applications_mark_status_and_sync = applications_subparsers.add_parser(
+        "mark-status-and-sync",
+        help="Update application status and sync to Google Sheets in one step.",
+    )
+    applications_mark_status_and_sync.add_argument("--application-id", required=True, type=int, help="Application id to update.")
+    applications_mark_status_and_sync.add_argument("--status", required=True, help="New application status.")
+    applications_mark_status_and_sync.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    applications_mark_status_and_sync.add_argument("--worksheet-name", default=None, help="Worksheet name (default: Applications).")
+    applications_mark_status_and_sync.add_argument("--notes", default=None, help="Optional notes to attach.")
+    applications_mark_status_and_sync.add_argument("--channel", default=None, help="Optional application channel.")
+    from app.cli.applications.mark_status_and_sync import handle_applications_mark_status_and_sync
+    applications_mark_status_and_sync.set_defaults(handler=handle_applications_mark_status_and_sync)
+
     config_parser = subparsers.add_parser("config", help="Inspect resolved configuration.")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
