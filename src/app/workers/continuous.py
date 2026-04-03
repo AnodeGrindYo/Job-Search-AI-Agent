@@ -1,0 +1,578 @@
+"""Continuous worker for the proof-oriented pipeline.
+
+Runs the existing pipeline steps in bounded cycles until explicitly stopped.
+Uses file-based lock and stop mechanisms under the data directory (var/).
+
+Lock file: ``<data_dir>/worker.lock``  — prevents concurrent workers.
+Stop file: ``<data_dir>/worker.stop``  — checked between steps; triggers graceful exit.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+_WORKFLOW_NAME = "continuous-worker"
+
+LOCK_FILENAME = "worker.lock"
+STOP_FILENAME = "worker.stop"
+
+_STEP_NAMES = [
+    "source_expansion",
+    "candidate_promotion",
+    "company_evidence_harvest",
+    "company_intelligence",
+    "master_tracker_refresh",
+    "sheets_sync",
+]
+
+
+@dataclass
+class CycleBudget:
+    """Per-cycle resource limits."""
+    max_sources_to_expand: int | None = None
+    max_candidate_promotions: int | None = None
+    max_sources_to_crawl: int | None = None
+    max_companies_to_harvest: int | None = None
+    max_companies_to_build_intelligence: int | None = None
+    page_limit: int | None = None
+    links_per_page_limit: int | None = None
+    min_confidence: float = 0.0
+
+
+@dataclass
+class WorkerConfig:
+    """Configuration for the continuous worker."""
+    mode: str = "loop"  # "once" or "loop"
+    max_cycles: int | None = None  # None = unlimited in loop mode
+    sleep_seconds: int = 300
+    continue_on_error: bool = False
+    dry_run: bool = False
+    spreadsheet_id: str | None = None
+    worksheet_name: str = "master_tracker"
+    budget: CycleBudget = field(default_factory=CycleBudget)
+
+
+def _now_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _pid() -> int:
+    return os.getpid()
+
+
+# ---------------------------------------------------------------------------
+# Lock management
+# ---------------------------------------------------------------------------
+
+def _lock_path(data_dir: Path) -> Path:
+    return data_dir / LOCK_FILENAME
+
+
+def _stop_path(data_dir: Path) -> Path:
+    return data_dir / STOP_FILENAME
+
+
+def acquire_lock(data_dir: Path) -> bool:
+    """Try to acquire the worker lock.  Returns True on success."""
+    lock = _lock_path(data_dir)
+    if lock.exists():
+        return False
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(
+        json.dumps({"pid": _pid(), "started_at": _now_iso()}, sort_keys=True),
+        encoding="utf-8",
+    )
+    return True
+
+
+def release_lock(data_dir: Path) -> None:
+    """Remove the lock file if it exists."""
+    lock = _lock_path(data_dir)
+    try:
+        lock.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def read_lock(data_dir: Path) -> dict | None:
+    """Read current lock info or None if unlocked."""
+    lock = _lock_path(data_dir)
+    if not lock.exists():
+        return None
+    try:
+        return json.loads(lock.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+
+
+def is_stop_requested(data_dir: Path) -> bool:
+    """Check if the stop file exists."""
+    return _stop_path(data_dir).exists()
+
+
+def request_stop(data_dir: Path) -> None:
+    """Create the stop file."""
+    stop = _stop_path(data_dir)
+    stop.parent.mkdir(parents=True, exist_ok=True)
+    stop.write_text(
+        json.dumps({"requested_at": _now_iso(), "pid": _pid()}, sort_keys=True),
+        encoding="utf-8",
+    )
+
+
+def clear_stop(data_dir: Path) -> None:
+    """Remove the stop file if present."""
+    try:
+        _stop_path(data_dir).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Cycle step runners (delegate to existing pipeline pieces)
+# ---------------------------------------------------------------------------
+
+def _run_step_source_expansion(connection, budget: CycleBudget, dry_run: bool):
+    """Step 1: expand the source registry."""
+    import argparse
+    from app.cli.workflow_build_proof_tracker import _run_source_expansion
+
+    args = argparse.Namespace(
+        source_limit=budget.max_sources_to_expand,
+        page_limit=budget.page_limit,
+        links_per_page_limit=budget.links_per_page_limit,
+        min_confidence=budget.min_confidence,
+        include_external_domains=True,
+        dry_run=dry_run,
+    )
+    return _run_source_expansion(connection, args)
+
+
+def _run_step_candidate_promotion(connection, budget: CycleBudget, dry_run: bool):
+    """Step 2: promote discovered candidates into the registry."""
+    import argparse
+    from app.cli.workflow_build_proof_tracker import _run_candidate_promotion
+
+    args = argparse.Namespace(
+        candidate_limit=budget.max_candidate_promotions,
+        min_confidence=budget.min_confidence,
+        dry_run=dry_run,
+    )
+    return _run_candidate_promotion(connection, args)
+
+
+def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run: bool):
+    """Step 3: harvest evidence for companies."""
+    import argparse
+    from app.cli.workflow_build_proof_tracker import _run_company_evidence_harvest
+
+    args = argparse.Namespace(
+        company_limit=budget.max_companies_to_harvest,
+        only_missing_company_evidence=True,
+        dry_run=dry_run,
+    )
+    return _run_company_evidence_harvest(connection, args)
+
+
+def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: bool):
+    """Step 4: build company intelligence snapshots."""
+    import argparse
+    from app.cli.workflow_build_proof_tracker import _run_company_intelligence
+
+    args = argparse.Namespace(
+        company_limit=budget.max_companies_to_build_intelligence,
+        only_missing_company_intelligence=True,
+        dry_run=dry_run,
+    )
+    return _run_company_intelligence(connection, args)
+
+
+def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
+    """Step 5: rebuild the master tracker projection (local only, no Sheets)."""
+    from app.reporting.master_tracker import (
+        build_master_tracker_projection,
+        count_row_types,
+    )
+
+    all_rows = build_master_tracker_projection(connection)
+    row_type_counts = count_row_types(all_rows)
+    return {
+        "total_rows": len(all_rows),
+        "row_type_counts": row_type_counts,
+    }
+
+
+def _run_step_sheets_sync(connection, config: WorkerConfig):
+    """Step 6: sync master tracker to Google Sheets (optional, tolerant)."""
+    if not config.spreadsheet_id:
+        return {"status": "skipped", "reason": "no spreadsheet_id configured"}
+
+    try:
+        from app.cli._google_sheets_auth import build_sheets_client
+        client = build_sheets_client()
+    except Exception as exc:
+        return {"status": "skipped", "reason": f"sheets auth failed: {exc}"}
+
+    from app.reporting.master_tracker import (
+        MASTER_TRACKER_COLUMNS,
+        build_master_tracker_projection,
+    )
+
+    all_rows = build_master_tracker_projection(connection)
+    records = [r.to_dict() for r in all_rows]
+    worksheet_name = config.worksheet_name
+
+    if config.dry_run:
+        return {
+            "status": "skipped",
+            "reason": "dry_run",
+            "would_sync_count": len(records),
+        }
+
+    try:
+        spreadsheet = client.open_by_key(config.spreadsheet_id)
+        try:
+            worksheet = spreadsheet.worksheet(worksheet_name)
+        except Exception:
+            worksheet = spreadsheet.add_worksheet(
+                title=worksheet_name,
+                rows=max(len(records) + 1, 100),
+                cols=len(MASTER_TRACKER_COLUMNS),
+            )
+
+        header = list(MASTER_TRACKER_COLUMNS)
+        data_rows = [[_scalar(rec.get(f)) for f in MASTER_TRACKER_COLUMNS] for rec in records]
+        all_sheet_rows = [header] + data_rows
+        worksheet.clear()
+        if all_sheet_rows:
+            worksheet.update(all_sheet_rows, value_input_option="RAW")
+
+        return {
+            "status": "ok",
+            "synced_count": len(records),
+            "spreadsheet_id": config.spreadsheet_id,
+            "worksheet_name": worksheet_name,
+        }
+    except Exception as exc:
+        return {"status": "error", "reason": str(exc)}
+
+
+def _scalar(value):
+    """Coerce a value to a plain JSON-safe scalar for Sheets."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return value
+    return value
+
+
+# ---------------------------------------------------------------------------
+# Single cycle execution
+# ---------------------------------------------------------------------------
+
+_CYCLE_STEP_NAMES = [
+    "source_expansion",
+    "candidate_promotion",
+    "company_evidence_harvest",
+    "company_intelligence",
+    "master_tracker_refresh",
+]
+
+def _get_step_fn(step_name: str):
+    """Look up a cycle step function by name (late binding for testability)."""
+    import app.workers.continuous as _mod
+    return getattr(_mod, f"_run_step_{step_name}")
+
+
+def run_single_cycle(
+    connection,
+    config: WorkerConfig,
+    cycle_index: int,
+    data_dir: Path,
+) -> dict:
+    """Execute one bounded pipeline cycle.
+
+    Records all steps in the workflow run ledger.
+
+    Returns a cycle summary dict with run_id, status, step results.
+    """
+    from app.db.persistence.workflow_runs import (
+        create_workflow_run,
+        create_workflow_run_step,
+        finish_workflow_run,
+        finish_workflow_run_step,
+    )
+
+    t_start = time.monotonic()
+    started_at = _now_iso()
+
+    run_record = create_workflow_run(
+        connection,
+        workflow_name=_WORKFLOW_NAME,
+        triggered_by="continuous-worker",
+        dry_run=config.dry_run,
+        started_at=started_at,
+    )
+    connection.commit()
+
+    step_results: dict[str, object] = {}
+    step_failed: str | None = None
+    step_error_msg: str | None = None
+    stopped_early = False
+
+    # Steps 1-5: take (connection, budget, dry_run)
+    for step_name in _CYCLE_STEP_NAMES:
+        # Check for stop request between steps
+        if is_stop_requested(data_dir):
+            stopped_early = True
+            break
+
+        step_fn = _get_step_fn(step_name)
+
+        step_started = _now_iso()
+        step_t0 = time.monotonic()
+
+        step_record = create_workflow_run_step(
+            connection,
+            workflow_run_id=run_record.id,
+            step_name=step_name,
+            started_at=step_started,
+        )
+        connection.commit()
+
+        try:
+            result = step_fn(connection, config.budget, config.dry_run)
+            step_results[step_name] = result
+            step_elapsed = time.monotonic() - step_t0
+            finish_workflow_run_step(
+                connection,
+                step_record.id,
+                status="ok",
+                finished_at=_now_iso(),
+                duration_seconds=round(step_elapsed, 3),
+                summary_json=json.dumps(result, sort_keys=True) if result is not None else None,
+            )
+            connection.commit()
+        except Exception as exc:
+            step_failed = step_name
+            step_error_msg = str(exc)
+            step_elapsed = time.monotonic() - step_t0
+            step_results[step_name] = {"error": step_error_msg}
+            finish_workflow_run_step(
+                connection,
+                step_record.id,
+                status="error",
+                finished_at=_now_iso(),
+                duration_seconds=round(step_elapsed, 3),
+                error_message=step_error_msg,
+            )
+            connection.commit()
+            break
+
+    # Step 6: sheets_sync (different signature, tolerant)
+    if not step_failed and not stopped_early:
+        if is_stop_requested(data_dir):
+            stopped_early = True
+        else:
+            step_started = _now_iso()
+            step_t0 = time.monotonic()
+
+            step_record = create_workflow_run_step(
+                connection,
+                workflow_run_id=run_record.id,
+                step_name="sheets_sync",
+                started_at=step_started,
+            )
+            connection.commit()
+
+            try:
+                result = _run_step_sheets_sync(connection, config)
+                step_results["sheets_sync"] = result
+                step_elapsed = time.monotonic() - step_t0
+                # Sheets sync returning status=error/skipped is not a step failure
+                finish_workflow_run_step(
+                    connection,
+                    step_record.id,
+                    status="ok",
+                    finished_at=_now_iso(),
+                    duration_seconds=round(step_elapsed, 3),
+                    summary_json=json.dumps(result, sort_keys=True) if result is not None else None,
+                )
+                connection.commit()
+            except Exception as exc:
+                step_error_msg_sheets = str(exc)
+                step_results["sheets_sync"] = {"status": "error", "reason": step_error_msg_sheets}
+                step_elapsed = time.monotonic() - step_t0
+                finish_workflow_run_step(
+                    connection,
+                    step_record.id,
+                    status="error",
+                    finished_at=_now_iso(),
+                    duration_seconds=round(step_elapsed, 3),
+                    error_message=step_error_msg_sheets,
+                )
+                connection.commit()
+                # Sheets sync failure is NOT a cycle failure
+                # unless the error propagates (it shouldn't here)
+
+    # Fill None for unreached steps
+    for sn in _STEP_NAMES:
+        if sn not in step_results:
+            step_results[sn] = None
+
+    t_total = time.monotonic() - t_start
+    if stopped_early:
+        run_status = "stopped"
+    elif step_failed:
+        run_status = "error"
+    else:
+        run_status = "ok"
+
+    run_summary = {
+        "cycle": cycle_index,
+        "status": run_status,
+        "step_failed": step_failed,
+        "stopped_early": stopped_early,
+        "steps": step_results,
+    }
+
+    finish_workflow_run(
+        connection,
+        run_record.id,
+        status=run_status,
+        finished_at=_now_iso(),
+        duration_seconds=round(t_total, 3),
+        summary_json=json.dumps(run_summary, sort_keys=True),
+        error_message=step_error_msg,
+    )
+    connection.commit()
+
+    return {
+        "run_id": run_record.id,
+        "cycle": cycle_index,
+        "status": run_status,
+        "step_failed": step_failed,
+        "stopped_early": stopped_early,
+        "error_message": step_error_msg,
+        "duration_seconds": round(t_total, 3),
+        "steps": step_results,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Main worker loop
+# ---------------------------------------------------------------------------
+
+# Allow tests to replace sleep and print
+_sleep = time.sleep
+_print = print
+
+
+def run_worker(
+    data_dir: Path,
+    sqlite_path: Path,
+    config: WorkerConfig,
+) -> dict:
+    """Run the continuous worker.
+
+    In 'once' mode, runs a single cycle.
+    In 'loop' mode, runs until max_cycles reached, stop requested, or error
+    (unless continue_on_error is set).
+
+    Returns a summary dict.
+    """
+    from app.db import connect_database
+
+    if not acquire_lock(data_dir):
+        lock_info = read_lock(data_dir)
+        return {
+            "status": "rejected",
+            "reason": "another worker is already running",
+            "lock_info": lock_info,
+        }
+
+    # Clear any stale stop file from previous run
+    clear_stop(data_dir)
+
+    cycles_completed = 0
+    cycles_failed = 0
+    run_ids: list[int] = []
+    final_status = "ok"
+    stopped = False
+
+    try:
+        max_cycles = 1 if config.mode == "once" else config.max_cycles
+
+        cycle_index = 0
+        while True:
+            if max_cycles is not None and cycle_index >= max_cycles:
+                break
+
+            if is_stop_requested(data_dir):
+                stopped = True
+                _print(f"[worker] stop requested before cycle {cycle_index}, exiting")
+                break
+
+            _print(f"[worker] starting cycle {cycle_index}")
+
+            connection = connect_database(sqlite_path)
+            try:
+                result = run_single_cycle(connection, config, cycle_index, data_dir)
+            finally:
+                connection.close()
+
+            run_ids.append(result["run_id"])
+
+            if result["stopped_early"]:
+                stopped = True
+                cycles_completed += 1
+                _print(f"[worker] cycle {cycle_index} stopped early")
+                break
+
+            if result["status"] == "ok":
+                cycles_completed += 1
+                _print(f"[worker] cycle {cycle_index} completed ok ({result['duration_seconds']}s)")
+            else:
+                cycles_failed += 1
+                _print(f"[worker] cycle {cycle_index} failed: {result.get('step_failed')}")
+                if not config.continue_on_error:
+                    final_status = "error"
+                    break
+
+            cycle_index += 1
+
+            # Sleep between cycles in loop mode
+            if config.mode == "loop" and (max_cycles is None or cycle_index < max_cycles):
+                if is_stop_requested(data_dir):
+                    stopped = True
+                    _print(f"[worker] stop requested during sleep interval, exiting")
+                    break
+                if config.sleep_seconds > 0:
+                    _print(f"[worker] sleeping {config.sleep_seconds}s before next cycle")
+                    _sleep(config.sleep_seconds)
+
+        if stopped:
+            final_status = "stopped"
+        elif cycles_failed > 0 and final_status != "error":
+            final_status = "partial"
+
+    finally:
+        release_lock(data_dir)
+        clear_stop(data_dir)
+
+    return {
+        "status": final_status,
+        "mode": config.mode,
+        "cycles_completed": cycles_completed,
+        "cycles_failed": cycles_failed,
+        "max_cycles": max_cycles,
+        "stopped": stopped,
+        "run_ids": run_ids,
+        "dry_run": config.dry_run,
+    }

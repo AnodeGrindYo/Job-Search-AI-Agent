@@ -989,6 +989,35 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_run_ledger import handle_workflow_inspect_run
     workflow_inspect_run.set_defaults(handler=handle_workflow_inspect_run)
 
+    workflow_run_cont = workflow_subparsers.add_parser(
+        "run-continuously",
+        help="Run the proof-oriented pipeline in a continuous loop until stopped.",
+    )
+    workflow_run_cont.add_argument("--once", action="store_true", default=False, help="Run a single cycle then exit.")
+    workflow_run_cont.add_argument("--max-cycles", type=int, default=None, help="Maximum number of cycles (default: unlimited in loop mode).")
+    workflow_run_cont.add_argument("--sleep-seconds", type=int, default=300, help="Seconds to wait between cycles (default: 300).")
+    workflow_run_cont.add_argument("--continue-on-error", action="store_true", default=False, help="Continue to next cycle if one fails (default: stop).")
+    workflow_run_cont.add_argument("--dry-run", action="store_true", default=False, help="Preview pipeline without persisting changes.")
+    workflow_run_cont.add_argument("--spreadsheet-id", default=None, help="Google Sheets spreadsheet ID for sync step (optional).")
+    workflow_run_cont.add_argument("--worksheet-name", default=None, help="Master tracker worksheet name (default: master_tracker).")
+    workflow_run_cont.add_argument("--max-sources-expand", type=int, default=None, help="Max sources to expand per cycle.")
+    workflow_run_cont.add_argument("--max-candidate-promotions", type=int, default=None, help="Max candidate promotions per cycle.")
+    workflow_run_cont.add_argument("--max-sources-crawl", type=int, default=None, help="Max sources to crawl per cycle.")
+    workflow_run_cont.add_argument("--max-companies-harvest", type=int, default=None, help="Max companies to harvest evidence for per cycle.")
+    workflow_run_cont.add_argument("--max-companies-intelligence", type=int, default=None, help="Max companies to build intelligence for per cycle.")
+    workflow_run_cont.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
+    workflow_run_cont.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
+    workflow_run_cont.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
+    from app.cli.workflow_run_continuously import handle_workflow_run_continuously
+    workflow_run_cont.set_defaults(handler=handle_workflow_run_continuously)
+
+    workflow_stop = workflow_subparsers.add_parser(
+        "stop-worker",
+        help="Request the running continuous worker to stop gracefully.",
+    )
+    from app.cli.workflow_run_continuously import handle_workflow_stop_worker
+    workflow_stop.set_defaults(handler=handle_workflow_stop_worker)
+
     # Reporting CLI
     reporting_parser = subparsers.add_parser(
         "reporting",
