@@ -1,6 +1,6 @@
 # INIT-0053: Registry-wide source expansion orchestrator
 
-## Status: in-progress
+## Status: done
 
 ## Scope
 
@@ -47,10 +47,10 @@ reporting.
 
 ## Verification
 
-- [ ] All 79 new tests pass (`python -m unittest tests.test_sources_expand_registry -v`)
-- [ ] Full suite passes (`python dev.py test`)
-- [ ] Validation passes (`python dev.py validate`)
-- [ ] Existing CLI commands not broken
+- [x] All 79 new tests pass (`python -m unittest tests.test_sources_expand_registry -v` → 79 tests OK)
+- [x] Full suite passes (`python dev.py test` → 1006 tests in 250s OK)
+- [x] Validation passes (`python dev.py validate` → 1006 tests in 249s OK)
+- [x] Existing CLI commands not broken
 
 ## Follow-up
 
