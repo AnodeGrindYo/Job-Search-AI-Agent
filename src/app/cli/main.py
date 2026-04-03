@@ -928,6 +928,26 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_opening_to_sheet import handle_workflow_opening_to_sheet
     workflow_opening.set_defaults(handler=handle_workflow_opening_to_sheet)
 
+    workflow_proof = workflow_subparsers.add_parser(
+        "build-proof-tracker",
+        help="Full proof-oriented tracker pipeline: expand sources, promote candidates, harvest evidence, build intelligence, sync master tracker.",
+    )
+    workflow_proof.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id for master tracker sync.")
+    workflow_proof.add_argument("--worksheet-name", default=None, help="Master tracker worksheet name (default: master_tracker).")
+    workflow_proof.add_argument("--source-limit", type=int, default=None, help="Max sources to process in expansion step.")
+    workflow_proof.add_argument("--candidate-limit", type=int, default=None, help="Max candidates to promote.")
+    workflow_proof.add_argument("--company-limit", type=int, default=None, help="Max companies for evidence harvest and intelligence build.")
+    workflow_proof.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
+    workflow_proof.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
+    workflow_proof.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold for expansion and promotion (default: 0.0).")
+    workflow_proof.add_argument("--only-missing-company-intelligence", action="store_true", default=False, help="Only build intelligence for companies missing it.")
+    workflow_proof.add_argument("--only-missing-company-evidence", action="store_true", default=False, help="Only harvest evidence for companies missing it.")
+    workflow_proof.add_argument("--dry-run", action="store_true", default=False, help="Preview pipeline without persisting changes.")
+    workflow_proof.add_argument("--include-external-domains", action="store_true", default=True, help="Include external domains in source expansion (default).")
+    workflow_proof.add_argument("--no-external-domains", dest="include_external_domains", action="store_false", help="Restrict expansion to same-domain links only.")
+    from app.cli.workflow_build_proof_tracker import handle_workflow_build_proof_tracker
+    workflow_proof.set_defaults(handler=handle_workflow_build_proof_tracker)
+
     # Reporting CLI
     reporting_parser = subparsers.add_parser(
         "reporting",
