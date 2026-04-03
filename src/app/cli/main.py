@@ -1028,6 +1028,25 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.master_tracker_sync_sheet import handle_master_tracker_sync_sheet
     reporting_sync_sheet.set_defaults(handler=handle_master_tracker_sync_sheet)
 
+    reporting_proof_pack = reporting_subparsers.add_parser(
+        "build-proof-pack",
+        help="Build a proof-oriented export package from existing DB data.",
+    )
+    reporting_proof_pack.add_argument("--output-dir", required=True, dest="output_dir", help="Directory to write proof-pack files into.")
+    reporting_proof_pack.add_argument("--company-id", type=int, default=None, help="Filter by company id.")
+    reporting_proof_pack.add_argument("--canonical-name", default=None, help="Filter by company canonical name.")
+    reporting_proof_pack.add_argument("--status", default=None, help="Filter by application status.")
+    reporting_proof_pack.add_argument("--row-type", default=None, choices=["application_opening", "opening_only", "company_only"], help="Filter by row type.")
+    reporting_proof_pack.add_argument("--only-actionable", action="store_true", default=False, help="Only include actionable rows.")
+    reporting_proof_pack.add_argument("--only-needs-review", action="store_true", default=False, help="Only include rows needing manual review.")
+    reporting_proof_pack.add_argument("--limit", type=int, default=None, help="Limit number of exported records.")
+    reporting_proof_pack.add_argument("--include-json", action="store_true", default=True, dest="include_json", help="Include JSON outputs (default: true).")
+    reporting_proof_pack.add_argument("--no-json", action="store_false", dest="include_json", help="Disable JSON outputs.")
+    reporting_proof_pack.add_argument("--include-csv", action="store_true", default=True, dest="include_csv", help="Include CSV outputs (default: true).")
+    reporting_proof_pack.add_argument("--no-csv", action="store_false", dest="include_csv", help="Disable CSV outputs.")
+    from app.cli.proof_pack_export import handle_proof_pack_export
+    reporting_proof_pack.set_defaults(handler=handle_proof_pack_export)
+
     return parser
 
 
