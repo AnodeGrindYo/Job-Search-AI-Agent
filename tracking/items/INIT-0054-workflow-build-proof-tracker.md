@@ -1,6 +1,6 @@
 # INIT-0054: Workflow build-proof-tracker orchestration command
 
-## Status: in-progress
+## Status: done
 
 ## Scope
 Add a new top-level workflow command `workflow build-proof-tracker` that orchestrates the
@@ -25,6 +25,6 @@ full proof-oriented job search tracker pipeline in a single re-runnable command:
 - `python dev.py validate` passes
 
 ## Verification
-- [ ] Full test suite green
-- [ ] dev.py validate green
-- [ ] Committed and pushed
+- [x] Full test suite green (1032 tests, 285.871s)
+- [x] dev.py validate green (EXIT:0)
+- [x] Committed (ae03793) and pushed to origin/feature/init-0054-workflow-build-proof-tracker
