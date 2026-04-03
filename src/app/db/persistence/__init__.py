@@ -66,6 +66,17 @@ from .sources_registry import (
     upsert_source_crawl_planning_override,
     upsert_source,
 )
+from .workflow_runs import (
+    WorkflowRunRecord,
+    WorkflowRunStepRecord,
+    create_workflow_run,
+    create_workflow_run_step,
+    finish_workflow_run,
+    finish_workflow_run_step,
+    get_workflow_run_by_id,
+    list_workflow_run_steps,
+    list_workflow_runs,
+)
 
 __all__ = [
     "ApplicationRecord",
@@ -114,4 +125,13 @@ __all__ = [
     "upsert_source_candidate",
     "upsert_source_crawl_planning_override",
     "upsert_source",
+    "WorkflowRunRecord",
+    "WorkflowRunStepRecord",
+    "create_workflow_run",
+    "create_workflow_run_step",
+    "finish_workflow_run",
+    "finish_workflow_run_step",
+    "get_workflow_run_by_id",
+    "list_workflow_run_steps",
+    "list_workflow_runs",
 ]

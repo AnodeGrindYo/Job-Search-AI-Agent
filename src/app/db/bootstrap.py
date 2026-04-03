@@ -38,7 +38,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -195,6 +195,29 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "promoted_source_id",
         "first_seen_at",
         "last_seen_at",
+    ),
+    "workflow_runs": (
+        "id",
+        "workflow_name",
+        "status",
+        "started_at",
+        "finished_at",
+        "duration_seconds",
+        "triggered_by",
+        "dry_run",
+        "summary_json",
+        "error_message",
+    ),
+    "workflow_run_steps": (
+        "id",
+        "workflow_run_id",
+        "step_name",
+        "status",
+        "started_at",
+        "finished_at",
+        "duration_seconds",
+        "summary_json",
+        "error_message",
     ),
 }
 

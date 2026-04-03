@@ -229,3 +229,44 @@ ON source_candidates(source_type_candidate);
 
 CREATE INDEX IF NOT EXISTS idx_source_candidates_is_promotable
 ON source_candidates(is_promotable);
+
+CREATE TABLE IF NOT EXISTS workflow_runs (
+    id INTEGER PRIMARY KEY,
+    workflow_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',
+    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TEXT,
+    duration_seconds REAL,
+    triggered_by TEXT NOT NULL DEFAULT 'cli',
+    dry_run INTEGER NOT NULL DEFAULT 0 CHECK(dry_run IN (0, 1)),
+    summary_json TEXT,
+    error_message TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow_name
+ON workflow_runs(workflow_name);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_status
+ON workflow_runs(status);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_started_at
+ON workflow_runs(started_at);
+
+CREATE TABLE IF NOT EXISTS workflow_run_steps (
+    id INTEGER PRIMARY KEY,
+    workflow_run_id INTEGER NOT NULL,
+    step_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',
+    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TEXT,
+    duration_seconds REAL,
+    summary_json TEXT,
+    error_message TEXT,
+    FOREIGN KEY(workflow_run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_workflow_run_id
+ON workflow_run_steps(workflow_run_id);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_step_name
+ON workflow_run_steps(step_name);

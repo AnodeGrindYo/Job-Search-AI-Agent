@@ -948,6 +948,47 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_build_proof_tracker import handle_workflow_build_proof_tracker
     workflow_proof.set_defaults(handler=handle_workflow_build_proof_tracker)
 
+    workflow_recurring = workflow_subparsers.add_parser(
+        "recurring-proof-run",
+        help="Run the proof-tracker pipeline in a bounded recurring loop with durable run ledger.",
+    )
+    workflow_recurring.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id for master tracker sync.")
+    workflow_recurring.add_argument("--worksheet-name", default=None, help="Master tracker worksheet name (default: master_tracker).")
+    workflow_recurring.add_argument("--iterations", type=int, default=1, help="Number of proof-run iterations (default: 1).")
+    workflow_recurring.add_argument("--interval-seconds", type=int, default=0, help="Seconds to wait between iterations (default: 0).")
+    workflow_recurring.add_argument("--source-limit", type=int, default=None, help="Max sources to process in expansion step.")
+    workflow_recurring.add_argument("--candidate-limit", type=int, default=None, help="Max candidates to promote.")
+    workflow_recurring.add_argument("--company-limit", type=int, default=None, help="Max companies for evidence harvest and intelligence build.")
+    workflow_recurring.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
+    workflow_recurring.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
+    workflow_recurring.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold for expansion and promotion.")
+    workflow_recurring.add_argument("--only-missing-company-intelligence", action="store_true", default=False, help="Only build intelligence for companies missing it.")
+    workflow_recurring.add_argument("--only-missing-company-evidence", action="store_true", default=False, help="Only harvest evidence for companies missing it.")
+    workflow_recurring.add_argument("--dry-run", action="store_true", default=False, help="Preview pipeline without persisting changes.")
+    workflow_recurring.add_argument("--continue-on-error", action="store_true", default=False, help="Continue to next iteration if one fails (default: stop).")
+    workflow_recurring.add_argument("--include-external-domains", action="store_true", default=True, help="Include external domains in source expansion (default).")
+    workflow_recurring.add_argument("--no-external-domains", dest="include_external_domains", action="store_false", help="Restrict expansion to same-domain links only.")
+    from app.cli.workflow_recurring_proof_run import handle_workflow_recurring_proof_run
+    workflow_recurring.set_defaults(handler=handle_workflow_recurring_proof_run)
+
+    workflow_list_runs = workflow_subparsers.add_parser(
+        "list-runs",
+        help="List workflow runs from the durable run ledger.",
+    )
+    workflow_list_runs.add_argument("--workflow-name", default=None, help="Filter by workflow name.")
+    workflow_list_runs.add_argument("--status", default=None, help="Filter by run status (ok, error, running).")
+    workflow_list_runs.add_argument("--limit", type=int, default=None, help="Limit number of returned runs.")
+    from app.cli.workflow_run_ledger import handle_workflow_list_runs
+    workflow_list_runs.set_defaults(handler=handle_workflow_list_runs)
+
+    workflow_inspect_run = workflow_subparsers.add_parser(
+        "inspect-run",
+        help="Inspect a single workflow run by id, including step details.",
+    )
+    workflow_inspect_run.add_argument("--run-id", type=int, required=True, help="Workflow run id to inspect.")
+    from app.cli.workflow_run_ledger import handle_workflow_inspect_run
+    workflow_inspect_run.set_defaults(handler=handle_workflow_inspect_run)
+
     # Reporting CLI
     reporting_parser = subparsers.add_parser(
         "reporting",
