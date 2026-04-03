@@ -746,10 +746,9 @@ class TestCompanyIntelligenceStep(unittest.TestCase):
 
 class TestMasterTrackerSyncStep(unittest.TestCase):
 
-    @patch("app.cli.workflow_build_proof_tracker._resolve_credentials_path", return_value="/fake/creds.json")
     @patch("app.reporting.master_tracker.count_row_types", return_value={"application_opening": 2})
     @patch("app.reporting.master_tracker.build_master_tracker_projection")
-    def test_dry_run_skips_sheets(self, mock_build, mock_count, mock_creds):
+    def test_dry_run_skips_sheets(self, mock_build, mock_count):
         mock_row = MagicMock()
         mock_row.to_dict.return_value = {"row_type": "company_only"}
         mock_build.return_value = [mock_row]
@@ -761,8 +760,10 @@ class TestMasterTrackerSyncStep(unittest.TestCase):
         self.assertEqual(result["synced_count"], 1)
         # gspread should NOT be imported/used in dry-run
 
-    @patch("app.cli.workflow_build_proof_tracker._resolve_credentials_path", return_value=None)
-    def test_missing_credentials_raises(self, mock_creds):
+    @patch("app.cli.workflow_build_proof_tracker.build_sheets_client", side_effect=RuntimeError("No credentials"))
+    @patch("app.reporting.master_tracker.count_row_types", return_value={})
+    @patch("app.reporting.master_tracker.build_master_tracker_projection", return_value=[])
+    def test_missing_credentials_raises(self, mock_build, mock_count, mock_client):
         conn = _mock_connection()
         args = _make_args()
 

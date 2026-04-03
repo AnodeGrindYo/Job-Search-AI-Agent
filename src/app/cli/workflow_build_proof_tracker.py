@@ -19,6 +19,8 @@ import os
 import sys
 import urllib.request
 
+from app.cli._google_sheets_auth import build_sheets_client
+
 _this_module = sys.modules[__name__]
 
 
@@ -149,13 +151,6 @@ def _run_master_tracker_sync(connection, args):
         count_row_types,
     )
 
-    credentials_path = _resolve_credentials_path()
-    if not credentials_path:
-        raise RuntimeError(
-            "Google credentials not found. Set GOOGLE_APPLICATION_CREDENTIALS or "
-            "FASTJOBCRAWLER_GOOGLE_CREDENTIALS to a valid service-account JSON file path."
-        )
-
     spreadsheet_id = args.spreadsheet_id
     worksheet_name = getattr(args, "worksheet_name", None) or "master_tracker"
 
@@ -164,9 +159,7 @@ def _run_master_tracker_sync(connection, args):
     row_type_counts = count_row_types(all_rows)
 
     if not getattr(args, "dry_run", False):
-        import gspread
-
-        client = gspread.service_account(filename=credentials_path)
+        client = build_sheets_client()
         spreadsheet = client.open_by_key(spreadsheet_id)
 
         try:
@@ -199,15 +192,6 @@ def _run_master_tracker_sync(connection, args):
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _resolve_credentials_path():
-    """Return the path to a Google service-account JSON file, or ``None``."""
-    path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
-    if path and os.path.isfile(path):
-        return path
-    path = os.environ.get("FASTJOBCRAWLER_GOOGLE_CREDENTIALS")
-    if path and os.path.isfile(path):
-        return path
-    return None
 
 
 def _scalar(value):

@@ -31,6 +31,8 @@ class ApplicationsExportSheetsCLITests(unittest.TestCase):
         # Remove any real credentials to keep tests isolated
         self.env.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
         self.env.pop("FASTJOBCRAWLER_GOOGLE_CREDENTIALS", None)
+        # Isolate OAuth cache so build_sheets_client cannot find cached tokens
+        self.env["APPDATA"] = str(self.root_dir)
 
     def tearDown(self):
         shutil.rmtree(self.root_dir)
@@ -168,7 +170,7 @@ class ApplicationsExportSheetsUnitTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"GOOGLE_APPLICATION_CREDENTIALS": self.creds_path}):
             with patch(
-                "app.cli.applications.export_sheets._build_sheets_client",
+                "app.cli.applications.export_sheets.build_sheets_client",
                 return_value=mock_client,
             ):
                 import io
