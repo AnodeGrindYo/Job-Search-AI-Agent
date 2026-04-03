@@ -565,6 +565,121 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sources_harvest_discovery.set_defaults(handler=handle_sources_harvest_discovery)
 
+    # --- expand-registry ---
+    sources_expand_registry = sources_subparsers.add_parser(
+        "expand-registry",
+        help="Run registry-wide source expansion: harvest discovery candidates across many registered sources.",
+    )
+    sources_expand_registry.add_argument(
+        "--source-id",
+        type=int,
+        default=None,
+        help="Select a single registered source by id.",
+    )
+    sources_expand_registry.add_argument(
+        "--source-name",
+        default=None,
+        help="Select registered sources matching this name.",
+    )
+    sources_expand_registry.add_argument(
+        "--source-type",
+        default=None,
+        help="Filter seed sources by source type.",
+    )
+    sources_expand_registry.add_argument(
+        "--root-url",
+        default=None,
+        help="Filter seed sources by root URL.",
+    )
+    sources_expand_registry.add_argument(
+        "--status",
+        default=None,
+        help="Filter seed sources by status.",
+    )
+    sources_expand_registry.add_argument(
+        "--access-mode",
+        default=None,
+        help="Filter seed sources by access mode.",
+    )
+    sources_expand_registry.add_argument(
+        "--crawl-priority",
+        default=None,
+        help="Filter seed sources by crawl priority (requires planning override).",
+    )
+    sources_expand_registry.add_argument(
+        "--target-scope",
+        default=None,
+        help="Filter seed sources by target scope (requires planning override).",
+    )
+    sources_expand_registry.add_argument(
+        "--limit-sources",
+        type=int,
+        default=None,
+        help="Maximum number of registry sources to process.",
+    )
+    sources_expand_registry.add_argument(
+        "--limit-pages-per-source",
+        type=int,
+        default=None,
+        help="Maximum pages to fetch per source.",
+    )
+    sources_expand_registry.add_argument(
+        "--limit-links-per-page",
+        type=int,
+        default=None,
+        help="Maximum links to extract per page.",
+    )
+    sources_expand_registry.add_argument(
+        "--min-confidence",
+        type=float,
+        default=0.0,
+        help="Skip candidates below this confidence threshold (0.0 to 1.0).",
+    )
+    sources_expand_registry.add_argument(
+        "--include-external-domains",
+        action="store_true",
+        default=True,
+        help="Include links to external domains (default: true).",
+    )
+    sources_expand_registry.add_argument(
+        "--no-external-domains",
+        action="store_true",
+        default=False,
+        help="Restrict to same-domain links only.",
+    )
+    sources_expand_registry.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Discover candidates without persisting them.",
+    )
+    sources_expand_registry.add_argument(
+        "--only-job-board",
+        action="store_true",
+        default=False,
+        help="Only include job_board and remote_board candidates.",
+    )
+    sources_expand_registry.add_argument(
+        "--only-company-careers",
+        action="store_true",
+        default=False,
+        help="Only include company_careers and ats_endpoint candidates.",
+    )
+    sources_expand_registry.add_argument(
+        "--only-aggregator",
+        action="store_true",
+        default=False,
+        help="Only include aggregator candidates.",
+    )
+    sources_expand_registry.add_argument(
+        "--skip-existing-root-urls",
+        action="store_true",
+        default=False,
+        help="Skip candidates whose normalized root_url already exists in sources_registry.",
+    )
+    from app.cli.sources_expand_registry import handle_sources_expand_registry
+    sources_expand_registry.set_defaults(handler=handle_sources_expand_registry)
+
     # Openings CLI
     openings_parser = subparsers.add_parser(
         "openings",
