@@ -720,6 +720,22 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.build_intelligence import handle_companies_build_intelligence
     companies_build_intelligence.set_defaults(handler=handle_companies_build_intelligence)
 
+    # companies harvest-intelligence
+    companies_harvest_intelligence = companies_subparsers.add_parser(
+        "harvest-intelligence",
+        help="Harvest company evidence from known URLs (domain, careers, openings).",
+    )
+    companies_harvest_intelligence.add_argument("--company-id", type=int, default=None, help="Harvest for a single company by id.")
+    companies_harvest_intelligence.add_argument("--canonical-name", default=None, help="Harvest for a single company by canonical name.")
+    companies_harvest_intelligence.add_argument("--only-missing", action="store_true", default=False, help="Skip companies already harvested.")
+    companies_harvest_intelligence.add_argument("--limit", type=int, default=None, help="Limit number of companies to process.")
+    companies_harvest_intelligence.add_argument("--max-pages-per-company", type=int, default=10, help="Max pages to fetch per company (default: 10).")
+    companies_harvest_intelligence.add_argument("--include-opening-urls", action="store_true", default=False, help="Include URLs from linked job openings.")
+    companies_harvest_intelligence.add_argument("--include-source-urls", action="store_true", default=False, help="Include root URLs from linked sources.")
+    companies_harvest_intelligence.add_argument("--dry-run", action="store_true", default=False, help="Skip persistence, only report findings.")
+    from app.cli.companies.harvest_intelligence import handle_companies_harvest_intelligence
+    companies_harvest_intelligence.set_defaults(handler=handle_companies_harvest_intelligence)
+
     # companies shortlist-export
     companies_shortlist_export = companies_subparsers.add_parser(
         "shortlist-export",
