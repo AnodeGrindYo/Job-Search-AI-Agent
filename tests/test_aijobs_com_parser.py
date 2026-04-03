@@ -28,6 +28,9 @@ class TestParseAijobsCom(unittest.TestCase):
     def test_first_job_url(self):
         self.assertEqual(self.jobs[0]["url"], "https://www.aijobs.com/job/789")
 
+    def test_first_job_location(self):
+        self.assertEqual(self.jobs[0]["location"], "Remote Worldwide")
+
     def test_remote_location_sets_remote_flag(self):
         self.assertEqual(self.jobs[0]["remote"], "remote")
 
@@ -47,10 +50,10 @@ class TestParseAijobsCom(unittest.TestCase):
         self.assertEqual(parse_aijobs_com("<html></html>"), [])
 
     def test_missing_optional_fields_do_not_crash(self):
-        minimal = '<html><body><div class="job-listing-item"><a href="/job/1">Link</a></div></body></html>'
+        minimal = '<html><body><div class="job-listings-item"><a class="job-details-link" href="/job/1"><h3>Test</h3></a></div></body></html>'
         jobs = parse_aijobs_com(minimal)
         self.assertEqual(len(jobs), 1)
-        self.assertIsNone(jobs[0]["title"])
+        self.assertEqual(jobs[0]["title"], "Test")
         self.assertIsNone(jobs[0]["company"])
 
 

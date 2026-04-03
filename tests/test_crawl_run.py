@@ -369,7 +369,7 @@ class CrawlRunMultiSourceTests(unittest.TestCase):
             job = get_job_opening_by_company_and_url(
                 connection,
                 company_id=company.id,
-                canonical_url="https://www.remoterocketship.com/jobs/ai-engineer-123",
+                canonical_url="https://www.remoterocketship.com/fr/entreprise/acme-ai/emplois/ai-engineer-123",
             )
             self.assertIsNotNone(job)
         finally:
