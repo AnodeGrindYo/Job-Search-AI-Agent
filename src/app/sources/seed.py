@@ -194,8 +194,8 @@ CURATED_SOURCE_DEFINITIONS = (
         root_url="https://weworkremotely.com/categories/remote-programming-jobs",
         access_mode="html",
         parser_name="weworkremotely_programming",
-        status="pending",
-        notes="Major remote-only programming job board.",
+        status="seed",
+        notes="Major remote-only programming job board. Parser: weworkremotely.",
     ),
     SourceDefinition(
         source_name="RemoteOK",

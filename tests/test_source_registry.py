@@ -801,7 +801,12 @@ class SourceRegistryFoundationTests(unittest.TestCase):
                     tuple(
                         definition.lookup_key
                         for definition in sorted(
-                            CURATED_SOURCE_DEFINITIONS,
+                            (
+                                d
+                                for d in CURATED_SOURCE_DEFINITIONS
+                                if d.status == "pending"
+                                and (d.access_mode or "html") == "html"
+                            ),
                             key=lambda definition: (
                                 definition.source_name,
                                 definition.source_type,

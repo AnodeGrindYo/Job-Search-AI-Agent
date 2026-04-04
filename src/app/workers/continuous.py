@@ -234,7 +234,9 @@ def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
     """Step 3: crawl registered sources with parsers to create job openings."""
     from app.crawlers.run_sources import run_crawl_sources
 
-    fetch_fn = _make_urllib_fetch_fn("FastJobCrawler/0.1 CrawlOpenings")
+    fetch_fn = _make_urllib_fetch_fn(
+        "Mozilla/5.0 (compatible; FastJobCrawler/0.1; +https://github.com/user/fastjobcrawler)"
+    )
 
     return run_crawl_sources(
         connection,

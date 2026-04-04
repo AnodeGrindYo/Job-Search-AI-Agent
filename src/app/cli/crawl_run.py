@@ -1,9 +1,9 @@
-﻿"""
+"""
 Multi-source crawl execution handler.
 
 Iterates sources selected from the registry, fetches each via Crawl4AI,
 parses jobs using the parser registry, and persists results with
-deduplication via upsert_job_opening.  Scoring is applied after each
+deduplication via upsert_job_opening. Scoring is applied after each
 successful upsert so persisted openings carry relevance data immediately.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from app.config import load_config
 from app.crawlers.crawl4ai_adapter import Crawl4AIAdapter
 from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.companies import upsert_company
-from app.db.persistence.job_openings import update_job_opening_scores, upsert_job_opening
+from app.db.persistence.job_openings import upsert_job_opening
 from app.parsers.registry import get_parser_for_source
 from app.scoring.normalizer import infer_remote_type, infer_seniority, normalize_location, normalize_title
 from app.scoring.scorer import score_job_opening
@@ -26,7 +26,6 @@ from app.sources import (
     SourceRegistryRepository,
     select_crawl_targets,
 )
-
 
 def handle_crawl_run(args: argparse.Namespace) -> int:
     config = load_config(args.root_dir)
@@ -139,7 +138,7 @@ def handle_crawl_run(args: argparse.Namespace) -> int:
                     reasons_json = json.dumps(reasons) if reasons else None
                     rejections_json = json.dumps(rejections) if rejections else None
 
-                    record = upsert_job_opening(
+                    upsert_job_opening(
                         connection,
                         company_id=company_record.id,
                         source_id=source_id,

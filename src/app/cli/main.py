@@ -1105,6 +1105,16 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.proof_pack_export import handle_proof_pack_export
     reporting_proof_pack.set_defaults(handler=handle_proof_pack_export)
 
+    reporting_init_sheet = reporting_subparsers.add_parser(
+        "init-sheet",
+        help="Create or open a Google Sheets spreadsheet and sync the master tracker.",
+    )
+    reporting_init_sheet.add_argument("--spreadsheet-id", default=None, dest="spreadsheet_id", help="Existing spreadsheet ID (creates new if omitted).")
+    reporting_init_sheet.add_argument("--title", default=None, help="Title for new spreadsheet (default: FastJobCrawler Master Tracker).")
+    reporting_init_sheet.add_argument("--worksheet-name", default=None, dest="worksheet_name", help="Worksheet name (default: master_tracker).")
+    from app.cli.init_sheet import handle_init_sheet
+    reporting_init_sheet.set_defaults(handler=handle_init_sheet)
+
     return parser
 
 
