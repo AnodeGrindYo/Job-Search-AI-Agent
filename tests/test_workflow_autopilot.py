@@ -589,6 +589,42 @@ class TestRunCrawlSources(unittest.TestCase):
         }
         self.assertTrue(required_keys.issubset(result.keys()))
 
+    def test_seeded_wwr_sources_are_all_selected_for_crawl(self):
+        """After seeding, all 5 WWR sources should be eligible and selected."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.sources import SourceRegistryRepository, seed_curated_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            repository = SourceRegistryRepository(conn)
+            seed_curated_sources(repository)
+
+            fetched_urls = []
+
+            def mock_fetch(url):
+                fetched_urls.append(url)
+                return None  # simulate fetch failure (we just want to see selection)
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=mock_fetch,
+                dry_run=False,
+            )
+
+            wwr_urls = [
+                u for u in fetched_urls
+                if "weworkremotely.com" in u
+            ]
+            self.assertEqual(len(wwr_urls), 5, f"Expected 5 WWR URLs fetched, got: {wwr_urls}")
+
+            wwr_sources = [
+                s for s in result["sources"]
+                if s["source_name"] == "We Work Remotely"
+            ]
+            self.assertEqual(len(wwr_sources), 5)
+        finally:
+            conn.close()
+
 
 # ===========================================================================
 # Evidence harvest fetcher fix

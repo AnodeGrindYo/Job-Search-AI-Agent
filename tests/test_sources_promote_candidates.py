@@ -452,6 +452,11 @@ class CatalogSummaryTests(unittest.TestCase):
                 self.assertEqual(summary["by_access_mode"], {})
                 self.assertEqual(summary["by_status"], {})
                 self.assertEqual(summary["remote_friendly_count"], 0)
+                self.assertEqual(summary["parseable_count"], 0)
+                self.assertEqual(summary["crawl_eligible_count"], 0)
+                self.assertEqual(summary["crawl_ready_sources"], [])
+                self.assertEqual(summary["total_openings_collected"], 0)
+                self.assertEqual(summary["openings_by_source"], {})
             finally:
                 connection.close()
         finally:
@@ -509,6 +514,11 @@ class CatalogSummaryTests(unittest.TestCase):
                 self.assertEqual(summary["by_status"]["pending"], 2)
                 self.assertEqual(summary["by_status"]["active"], 2)
                 self.assertGreaterEqual(summary["remote_friendly_count"], 1)
+                self.assertIn("parseable_count", summary)
+                self.assertIn("crawl_eligible_count", summary)
+                self.assertIn("crawl_ready_sources", summary)
+                self.assertIn("total_openings_collected", summary)
+                self.assertIn("openings_by_source", summary)
             finally:
                 connection.close()
         finally:

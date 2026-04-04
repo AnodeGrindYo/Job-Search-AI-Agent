@@ -371,6 +371,73 @@ class SourceSeedTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
+    def test_seed_curated_sources_includes_all_wwr_category_sources(self) -> None:
+        """Verify all We Work Remotely category sources are seeded with status=seed."""
+        from app.parsers.registry import get_parser_for_source
+
+        root_dir = make_root("source-seed-wwr-categories")
+
+        expected_wwr_urls = (
+            "https://weworkremotely.com/categories/remote-programming-jobs",
+            "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs",
+            "https://weworkremotely.com/categories/remote-data-jobs",
+            "https://weworkremotely.com/categories/remote-product-jobs",
+            "https://weworkremotely.com/remote-jobs",
+        )
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+                seed_curated_sources(repository)
+
+                for url in expected_wwr_urls:
+                    registered = repository.get_by_lookup_key(
+                        source_name="We Work Remotely",
+                        source_type="job_board",
+                        root_url=url,
+                    )
+                    self.assertIsNotNone(
+                        registered,
+                        f"WWR source not found for URL: {url}",
+                    )
+                    self.assertEqual(registered.definition.source_name, "We Work Remotely")
+                    self.assertEqual(registered.definition.source_type, "job_board")
+                    self.assertEqual(registered.definition.access_mode, "html")
+                    self.assertEqual(registered.definition.status, "seed")
+                    self.assertIsNotNone(
+                        get_parser_for_source(registered.definition.source_name),
+                        f"No parser found for WWR source: {url}",
+                    )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_wwr_seed_sources_are_eligible_for_crawl(self) -> None:
+        """Verify all seeded WWR sources pass the crawl eligibility checks in run_crawl_sources."""
+        from app.parsers.registry import get_parser_for_source
+
+        wwr_definitions = [
+            d for d in CURATED_SOURCE_DEFINITIONS
+            if d.source_name == "We Work Remotely"
+        ]
+        self.assertEqual(len(wwr_definitions), 5, "Expected 5 WWR curated sources")
+
+        for d in wwr_definitions:
+            self.assertIsNotNone(d.root_url, f"WWR source missing root_url: {d.parser_name}")
+            self.assertIsNotNone(
+                get_parser_for_source(d.source_name),
+                f"No parser for WWR source: {d.parser_name}",
+            )
+            self.assertIn(
+                d.status,
+                ("active", "seed", "discovered", "promoted"),
+                f"WWR source {d.parser_name} has status={d.status}, not crawl-eligible",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

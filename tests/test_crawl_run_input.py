@@ -70,6 +70,10 @@ EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER = (
     "TopTal",
     "Triplebyte / Karat",
     "We Work Remotely",
+    "We Work Remotely",
+    "We Work Remotely",
+    "We Work Remotely",
+    "We Work Remotely",
     "Welcome to the Jungle",
     "Working Nomads",
     "Y Combinator Work at a Startup",
@@ -151,14 +155,14 @@ class CrawlRunInputTests(unittest.TestCase):
                     )
                 )
 
-                self.assertEqual(payload["source_count"], 55)
+                self.assertEqual(payload["source_count"], 59)
                 self.assertEqual(
                     tuple(source["source_name"] for source in payload["sources"]),
                     EXPECTED_CURATED_SOURCE_NAMES_IN_LIST_ORDER,
                 )
                 self.assertEqual(
                     tuple(source["run_order"] for source in payload["sources"]),
-                    tuple(range(1, 56)),
+                    tuple(range(1, 60)),
                 )
             finally:
                 connection.close()

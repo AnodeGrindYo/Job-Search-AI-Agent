@@ -633,6 +633,7 @@ def bulk_promote_candidates(
 def build_catalog_summary(connection) -> dict:
     """Build a deterministic JSON-serializable summary of the source catalog."""
     from app.db.persistence.sources_registry import list_sources
+    from app.parsers.registry import get_parser_for_source
 
     sources = list_sources(connection)
 
@@ -640,6 +641,10 @@ def build_catalog_summary(connection) -> dict:
     by_access_mode: dict[str, int] = {}
     by_status: dict[str, int] = {}
     remote_friendly_count = 0
+    parseable_count = 0
+    crawl_eligible_count = 0
+    crawl_eligible_statuses = frozenset({"active", "seed", "discovered", "promoted"})
+    crawl_ready_sources: list[dict] = []
 
     for src in sources:
         st = src.source_type or "unknown"
@@ -660,10 +665,44 @@ def build_catalog_summary(connection) -> dict:
         ):
             remote_friendly_count += 1
 
+        has_parser = get_parser_for_source(src.source_name) is not None
+        if has_parser:
+            parseable_count += 1
+        if has_parser and src.root_url and src.status in crawl_eligible_statuses:
+            crawl_eligible_count += 1
+            crawl_ready_sources.append({
+                "source_id": src.id,
+                "source_name": src.source_name,
+                "root_url": src.root_url,
+                "status": src.status,
+            })
+
+    # Openings per source (only for sources that exist in registry)
+    openings_by_source: dict[str, int] = {}
+    try:
+        rows = connection.execute(
+            "SELECT s.source_name, s.root_url, COUNT(o.id) "
+            "FROM job_openings o "
+            "JOIN sources_registry s ON o.source_id = s.id "
+            "GROUP BY s.id ORDER BY COUNT(o.id) DESC;"
+        ).fetchall()
+        for row in rows:
+            label = f"{row[0]} | {row[1] or '?'}"
+            openings_by_source[label] = row[2]
+    except Exception:
+        pass  # table may not exist yet
+
+    total_openings = sum(openings_by_source.values())
+
     return {
         "total_sources": len(sources),
         "by_source_type": dict(sorted(by_source_type.items())),
         "by_access_mode": dict(sorted(by_access_mode.items())),
         "by_status": dict(sorted(by_status.items())),
         "remote_friendly_count": remote_friendly_count,
+        "parseable_count": parseable_count,
+        "crawl_eligible_count": crawl_eligible_count,
+        "crawl_ready_sources": crawl_ready_sources,
+        "total_openings_collected": total_openings,
+        "openings_by_source": openings_by_source,
     }
