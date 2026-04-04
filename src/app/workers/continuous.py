@@ -243,6 +243,7 @@ def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
         fetch_fn=fetch_fn,
         max_sources=budget.max_sources_to_crawl,
         dry_run=dry_run,
+        enable_llm_extraction=True,
     )
 
 

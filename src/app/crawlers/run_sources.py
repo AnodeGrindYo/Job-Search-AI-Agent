@@ -4,6 +4,11 @@ Selects sources from the registry that have parsers, fetches each via
 a pluggable *fetch_fn*, parses jobs, and upserts companies + openings.
 Returns a deterministic summary dict.
 
+Supports two extraction modes:
+- **CSS parsers** (existing): hand-coded per-source parsers for job boards.
+- **LLM extraction** (new): local LLM extracts structured job data from
+  careers pages when ``enable_llm_extraction=True``.
+
 This module is used by the autopilot worker and can be called from any
 context that provides a database connection and a fetch function.
 """
@@ -24,6 +29,7 @@ def run_crawl_sources(
     max_sources: int | None = None,
     source_ids: list[int] | None = None,
     dry_run: bool = False,
+    enable_llm_extraction: bool = False,
 ) -> dict:
     """Crawl registered sources and persist discovered openings.
 
@@ -33,6 +39,8 @@ def run_crawl_sources(
         max_sources: Maximum number of sources to crawl (None = all).
         source_ids: Optional list of specific source IDs to crawl.
         dry_run: If True, skip persistence.
+        enable_llm_extraction: If True, also process ``company_careers``
+            sources via LLM extraction (requires a running Ollama instance).
 
     Returns:
         Summary dict with total_selected, total_crawled, total_parsed,
@@ -41,7 +49,7 @@ def run_crawl_sources(
     from app.db.persistence.companies import upsert_company
     from app.db.persistence.job_openings import upsert_job_opening
     from app.db.persistence.sources_registry import list_sources
-    from app.parsers.registry import get_parser_for_source
+    from app.parsers.registry import get_parser_for_source, is_llm_parseable_source
     from app.scoring.normalizer import (
         infer_remote_type,
         infer_seniority,
@@ -53,14 +61,18 @@ def run_crawl_sources(
     # Select sources that have a status suitable for crawling
     all_sources = list_sources(connection)
 
-    # Filter to active sources with parsers
+    # Filter to active sources with parsers (CSS or LLM)
     eligible = []
     for src in all_sources:
         if source_ids is not None and src.id not in source_ids:
             continue
         if not src.root_url:
             continue
-        if get_parser_for_source(src.source_name) is None:
+        has_css_parser = get_parser_for_source(src.source_name) is not None
+        has_llm_parser = (
+            enable_llm_extraction and is_llm_parseable_source(src.source_type)
+        )
+        if not has_css_parser and not has_llm_parser:
             continue
         if src.status not in (None, "active", "seed", "discovered", "promoted"):
             continue
@@ -78,7 +90,13 @@ def run_crawl_sources(
 
     for src in eligible:
         parser = get_parser_for_source(src.source_name)
-        if parser is None:
+        use_llm = (
+            parser is None
+            and enable_llm_extraction
+            and is_llm_parseable_source(src.source_type)
+        )
+
+        if parser is None and not use_llm:
             continue  # already filtered, but defensive
 
         try:
@@ -95,7 +113,16 @@ def run_crawl_sources(
                 continue
 
             total_crawled += 1
-            jobs = parser(html)
+
+            if use_llm:
+                from app.parsers.llm_careers import (
+                    parse_careers_page,
+                    simplify_html_for_llm,
+                )
+                simplified = simplify_html_for_llm(html)
+                jobs = parse_careers_page(simplified, src.source_name)
+            else:
+                jobs = parser(html)
             source_parsed = len(jobs)
             total_parsed += source_parsed
 

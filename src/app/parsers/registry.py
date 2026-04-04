@@ -24,6 +24,10 @@ _REGISTRY: dict = {
     "we work remotely": parse_weworkremotely,
 }
 
+# Source types that should be parsed with the LLM extraction pipeline
+# instead of hand-coded CSS parsers.
+_LLM_PARSEABLE_SOURCE_TYPES = frozenset({"company_careers"})
+
 
 def get_parser_for_source(source_name: str):
     """Return the parser function for the given source name, or None if unsupported."""
@@ -31,3 +35,8 @@ def get_parser_for_source(source_name: str):
     if normalized in _AIJOBS_TECH_COMPATIBLE_SOURCES:
         return parse_aijobs_tech
     return _REGISTRY.get(normalized)
+
+
+def is_llm_parseable_source(source_type: str) -> bool:
+    """Return True if the source type uses LLM-based extraction."""
+    return source_type.strip().lower() in _LLM_PARSEABLE_SOURCE_TYPES
