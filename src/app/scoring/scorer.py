@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+from app.scoring.normalizer import infer_remote_type
+
 
 # ---------------------------------------------------------------------------
 # Keyword lists – deterministic, editable in one place
@@ -46,6 +48,15 @@ _POSITIVE_LOCATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 _NEGATIVE_LOCATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(non[- ]?remote|présentiel\s+obligatoire|no\s+remote)\b", re.IGNORECASE), "No remote"),
 ]
+
+# Toulouse metropolitan area – used to reject onsite jobs outside this zone
+_TOULOUSE_AREA_PATTERN = re.compile(
+    r"\b(toulouse|labège|labege|balma|blagnac|colomiers|ramonville"
+    r"|tournefeuille|cugnaux|basso\s*cambo|castanet|saint[- ]orens"
+    r"|aucamville|fenouillet|l['\u2019]union|launaguet|muret|portet"
+    r"|haute[- ]garonne|occitanie|31\d{3})\b",
+    re.IGNORECASE,
+)
 
 # Score weights
 _WEIGHT_POSITIVE_TITLE = 0.35
@@ -90,6 +101,12 @@ def score_job_opening(
     for pattern, label in _NEGATIVE_LOCATION_PATTERNS:
         if pattern.search(combined):
             rejections.append(label)
+
+    # --- location relevance: onsite/hybrid must be Toulouse area ----------
+    remote_type = infer_remote_type(raw_title, location_text)
+    if remote_type != "full" and location_text:
+        if not _TOULOUSE_AREA_PATTERN.search(location_text):
+            rejections.append("Onsite/hybrid outside Toulouse area")
 
     # --- score calculation -----------------------------------------------
     if rejections:
