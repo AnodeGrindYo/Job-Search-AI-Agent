@@ -294,8 +294,28 @@ def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: b
     }
 
 
+def _sync_worksheet(spreadsheet, worksheet_name: str, fields: list[str], records: list[dict]):
+    """Write header + data rows to a single worksheet."""
+    try:
+        worksheet = spreadsheet.worksheet(worksheet_name)
+    except Exception:
+        worksheet = spreadsheet.add_worksheet(
+            title=worksheet_name,
+            rows=max(len(records) + 1, 100),
+            cols=len(fields),
+        )
+
+    header = list(fields)
+    data_rows = [[_scalar(rec.get(f)) for f in fields] for rec in records]
+    all_sheet_rows = [header] + data_rows
+    worksheet.clear()
+    if all_sheet_rows:
+        worksheet.update(all_sheet_rows, value_input_option="RAW")
+    return len(records)
+
+
 def _run_step_sheets_sync(connection, config: WorkerConfig):
-    """Step 6: sync master tracker to Google Sheets (optional, tolerant)."""
+    """Step 6: sync all worksheets to Google Sheets (optional, tolerant)."""
     if not config.spreadsheet_id:
         return {"status": "skipped", "reason": "no spreadsheet_id configured"}
 
@@ -305,48 +325,70 @@ def _run_step_sheets_sync(connection, config: WorkerConfig):
     except Exception as exc:
         return {"status": "skipped", "reason": f"sheets auth failed: {exc}"}
 
-    from app.reporting.master_tracker import (
-        MASTER_TRACKER_COLUMNS,
-        build_master_tracker_projection,
-    )
-
-    all_rows = build_master_tracker_projection(connection)
-    records = [r.to_dict() for r in all_rows]
-    worksheet_name = config.worksheet_name
-
     if config.dry_run:
-        return {
-            "status": "skipped",
-            "reason": "dry_run",
-            "would_sync_count": len(records),
-        }
+        return {"status": "skipped", "reason": "dry_run"}
 
     try:
         spreadsheet = client.open_by_key(config.spreadsheet_id)
-        try:
-            worksheet = spreadsheet.worksheet(worksheet_name)
-        except Exception:
-            worksheet = spreadsheet.add_worksheet(
-                title=worksheet_name,
-                rows=max(len(records) + 1, 100),
-                cols=len(MASTER_TRACKER_COLUMNS),
-            )
-
-        header = list(MASTER_TRACKER_COLUMNS)
-        data_rows = [[_scalar(rec.get(f)) for f in MASTER_TRACKER_COLUMNS] for rec in records]
-        all_sheet_rows = [header] + data_rows
-        worksheet.clear()
-        if all_sheet_rows:
-            worksheet.update(all_sheet_rows, value_input_option="RAW")
-
-        return {
-            "status": "ok",
-            "synced_count": len(records),
-            "spreadsheet_id": config.spreadsheet_id,
-            "worksheet_name": worksheet_name,
-        }
     except Exception as exc:
-        return {"status": "error", "reason": str(exc)}
+        return {"status": "error", "reason": f"cannot open spreadsheet: {exc}"}
+
+    results = {}
+
+    # 1) Master tracker
+    try:
+        from app.reporting.master_tracker import (
+            MASTER_TRACKER_COLUMNS,
+            build_master_tracker_projection,
+        )
+        mt_rows = build_master_tracker_projection(connection)
+        mt_records = [r.to_dict() for r in mt_rows]
+        n = _sync_worksheet(spreadsheet, config.worksheet_name, list(MASTER_TRACKER_COLUMNS), mt_records)
+        results["master_tracker"] = {"status": "ok", "synced_count": n}
+    except Exception as exc:
+        results["master_tracker"] = {"status": "error", "reason": str(exc)}
+
+    # 2) Openings
+    try:
+        from app.cli._openings_export_common import (
+            EXPORT_FIELDS as OPENINGS_FIELDS,
+            query_openings,
+            rows_to_records as openings_to_records,
+        )
+        from types import SimpleNamespace
+        stub_args = SimpleNamespace(
+            company=None, source_name=None, remote_type=None, min_score=None, limit=None,
+        )
+        op_rows = query_openings(connection, stub_args)
+        op_records = openings_to_records(op_rows)
+        n = _sync_worksheet(spreadsheet, "openings", list(OPENINGS_FIELDS), op_records)
+        results["openings"] = {"status": "ok", "synced_count": n}
+    except Exception as exc:
+        results["openings"] = {"status": "error", "reason": str(exc)}
+
+    # 3) Applications
+    try:
+        from app.cli.applications._export_common import (
+            EXPORT_FIELDS as APPLICATIONS_FIELDS,
+            query_applications,
+            rows_to_records as applications_to_records,
+        )
+        from types import SimpleNamespace
+        stub_args = SimpleNamespace(
+            status=None, company_id=None, opening_id=None, limit=None,
+        )
+        app_rows = query_applications(connection, stub_args)
+        app_records = applications_to_records(app_rows)
+        n = _sync_worksheet(spreadsheet, "applications", list(APPLICATIONS_FIELDS), app_records)
+        results["applications"] = {"status": "ok", "synced_count": n}
+    except Exception as exc:
+        results["applications"] = {"status": "error", "reason": str(exc)}
+
+    return {
+        "status": "ok",
+        "spreadsheet_id": config.spreadsheet_id,
+        "worksheets": results,
+    }
 
 
 def _scalar(value):
