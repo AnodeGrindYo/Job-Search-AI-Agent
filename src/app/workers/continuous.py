@@ -384,6 +384,24 @@ def _run_step_sheets_sync(connection, config: WorkerConfig):
     except Exception as exc:
         results["applications"] = {"status": "error", "reason": str(exc)}
 
+    # 4) Companies
+    try:
+        from app.cli.companies._export_common import (
+            EXPORT_FIELDS as COMPANIES_FIELDS,
+            query_companies,
+            rows_to_records as companies_to_records,
+        )
+        from types import SimpleNamespace
+        stub_args = SimpleNamespace(
+            company_type=None, has_toulouse_presence=None, limit=None,
+        )
+        co_rows = query_companies(connection, stub_args)
+        co_records = companies_to_records(co_rows)
+        n = _sync_worksheet(spreadsheet, "companies", list(COMPANIES_FIELDS), co_records)
+        results["companies"] = {"status": "ok", "synced_count": n}
+    except Exception as exc:
+        results["companies"] = {"status": "error", "reason": str(exc)}
+
     return {
         "status": "ok",
         "spreadsheet_id": config.spreadsheet_id,

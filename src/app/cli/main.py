@@ -851,6 +851,19 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.companies.harvest_intelligence import handle_companies_harvest_intelligence
     companies_harvest_intelligence.set_defaults(handler=handle_companies_harvest_intelligence)
 
+    # companies sync-sheet
+    companies_sync_sheet = companies_subparsers.add_parser(
+        "sync-sheet",
+        help="Synchronize companies to a Google Sheets worksheet.",
+    )
+    companies_sync_sheet.add_argument("--spreadsheet-id", required=True, help="Google Sheets spreadsheet id.")
+    companies_sync_sheet.add_argument("--worksheet-name", default=None, help="Worksheet name (default: companies).")
+    companies_sync_sheet.add_argument("--company-type", default=None, help="Filter by company type.")
+    companies_sync_sheet.add_argument("--has-toulouse-presence", default=None, help="Filter by Toulouse presence: yes or no.")
+    companies_sync_sheet.add_argument("--limit", type=int, default=None, help="Limit number of synced records.")
+    from app.cli.companies.sync_sheet import handle_companies_sync_sheet
+    companies_sync_sheet.set_defaults(handler=handle_companies_sync_sheet)
+
     # companies shortlist-export
     companies_shortlist_export = companies_subparsers.add_parser(
         "shortlist-export",

@@ -46,7 +46,7 @@
 param(
     [string]$SpreadsheetId,
     [switch]$Once,
-    [int]$SleepSeconds = 300,
+    [int]$SleepSeconds = 60,
     [int]$MaxCycles = 0,
     [switch]$DryRun,
     [switch]$ContinueOnError,
