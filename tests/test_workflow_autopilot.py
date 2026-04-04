@@ -1,0 +1,717 @@
+"""Tests for ``workflow autopilot`` and the enhanced continuous worker pipeline
+(INIT-0058).
+
+Tests cover:
+    - Autopilot CLI handler (once/loop/stop)
+    - New pipeline steps: seed_discovery, crawl_openings
+    - Evidence harvest fetcher fix
+    - 8-step cycle ordering
+    - Budget propagation
+    - run_crawl_sources module
+    - Integration with existing worker infrastructure
+
+All underlying pipeline step functions and network I/O are mocked.
+No live network, no Google Sheets, no real external I/O.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import tempfile
+import unittest
+from io import StringIO
+from pathlib import Path
+from unittest.mock import MagicMock, patch, call
+
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.workflow_runs import (
+    get_workflow_run_by_id,
+    list_workflow_run_steps,
+    list_workflow_runs,
+)
+from app.workers.continuous import (
+    LOCK_FILENAME,
+    STOP_FILENAME,
+    CycleBudget,
+    WorkerConfig,
+    _CYCLE_STEP_NAMES,
+    _STEP_NAMES,
+    _WORKFLOW_NAME,
+    acquire_lock,
+    clear_stop,
+    is_stop_requested,
+    read_lock,
+    release_lock,
+    request_stop,
+    run_single_cycle,
+    run_worker,
+)
+from app.cli.workflow_autopilot import (
+    handle_workflow_autopilot,
+    handle_workflow_stop_autopilot,
+)
+
+
+# ---------------------------------------------------------------------------
+# Mock step results
+# ---------------------------------------------------------------------------
+
+def _ok_seed_discovery(conn, budget, dry_run):
+    return {"pages_scanned": 2, "candidates_created": 5}
+
+
+def _ok_expansion(conn, budget, dry_run):
+    return {"status": "ok", "processed_source_count": 2}
+
+
+def _ok_promotion(conn, budget, dry_run):
+    return {"candidates_promoted": 2, "dry_run": False}
+
+
+def _ok_crawl_openings(conn, budget, dry_run):
+    return {"total_selected": 2, "total_parsed": 10, "total_persisted": 8}
+
+
+def _ok_evidence(conn, budget, dry_run):
+    return {"status": "ok", "total_harvested": 2}
+
+
+def _ok_intelligence(conn, budget, dry_run):
+    return {"status": "ok", "total_built": 2}
+
+
+def _ok_tracker_refresh(conn, budget, dry_run):
+    return {"total_rows": 4, "row_type_counts": {"application_opening": 2, "opening_only": 2}}
+
+
+def _ok_sheets_sync(conn, config):
+    return {"status": "ok", "synced_count": 4}
+
+
+def _make_args(**overrides):
+    defaults = dict(
+        root_dir=None,
+        once=False,
+        max_cycles=None,
+        sleep_seconds=0,
+        continue_on_error=False,
+        dry_run=False,
+        spreadsheet_id=None,
+        worksheet_name="master_tracker",
+        max_sources_expand=None,
+        max_candidate_promotions=None,
+        max_sources_crawl=None,
+        max_companies_harvest=None,
+        max_companies_intelligence=None,
+        page_limit=None,
+        links_per_page_limit=None,
+        min_confidence=0.0,
+    )
+    defaults.update(overrides)
+    return argparse.Namespace(**defaults)
+
+
+def _all_steps_patches():
+    """Return context managers that mock all 8 cycle steps to succeed."""
+    return [
+        patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
+        patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
+        patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion),
+        patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
+        patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
+        patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
+        patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
+        patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
+    ]
+
+
+class _BaseAutopilotTest(unittest.TestCase):
+    """Base with common setUp/tearDown."""
+
+    def setUp(self):
+        self._saved_db_path = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_ap_")).resolve()
+        config = load_config(self.root_dir)
+        self.data_dir = config.paths.data_dir
+        self.sqlite_path = config.database.sqlite_path
+        bootstrap_from_config(config)
+
+    def tearDown(self):
+        if self._saved_db_path is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db_path
+        elif "FASTJOBCRAWLER_DB_PATH" in os.environ:
+            del os.environ["FASTJOBCRAWLER_DB_PATH"]
+        for fn in (LOCK_FILENAME, STOP_FILENAME):
+            p = self.data_dir / fn
+            if p.exists():
+                p.unlink()
+
+
+# ===========================================================================
+# Step names and ordering
+# ===========================================================================
+
+class TestStepNames(unittest.TestCase):
+    def test_cycle_step_names_has_7_entries(self):
+        self.assertEqual(len(_CYCLE_STEP_NAMES), 7)
+
+    def test_all_step_names_has_8_entries(self):
+        self.assertEqual(len(_STEP_NAMES), 8)
+
+    def test_step_order(self):
+        expected = [
+            "seed_discovery",
+            "source_expansion",
+            "candidate_promotion",
+            "crawl_openings",
+            "company_evidence_harvest",
+            "company_intelligence",
+            "master_tracker_refresh",
+            "sheets_sync",
+        ]
+        self.assertEqual(_STEP_NAMES, expected)
+
+    def test_cycle_steps_exclude_sheets_sync(self):
+        self.assertNotIn("sheets_sync", _CYCLE_STEP_NAMES)
+        self.assertIn("sheets_sync", _STEP_NAMES)
+
+    def test_new_steps_present(self):
+        self.assertIn("seed_discovery", _CYCLE_STEP_NAMES)
+        self.assertIn("crawl_openings", _CYCLE_STEP_NAMES)
+
+    def test_seed_discovery_is_first(self):
+        self.assertEqual(_CYCLE_STEP_NAMES[0], "seed_discovery")
+
+    def test_crawl_openings_after_candidate_promotion(self):
+        promo_idx = _CYCLE_STEP_NAMES.index("candidate_promotion")
+        crawl_idx = _CYCLE_STEP_NAMES.index("crawl_openings")
+        self.assertEqual(crawl_idx, promo_idx + 1)
+
+
+# ===========================================================================
+# Autopilot CLI handler tests
+# ===========================================================================
+
+class TestAutopilotOnce(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    @patch("app.workers.continuous._print")
+    def test_once_mode_via_autopilot(self, mock_wprint, mock_stdout):
+        args = _make_args(root_dir=self.root_dir, once=True)
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            code = handle_workflow_autopilot(args)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(code, 0)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["mode"], "once")
+        self.assertEqual(data["cycles_completed"], 1)
+
+
+class TestAutopilotLoop(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    @patch("app.workers.continuous._sleep")
+    @patch("app.workers.continuous._print")
+    def test_loop_mode_via_autopilot(self, mock_wprint, mock_sleep, mock_stdout):
+        args = _make_args(root_dir=self.root_dir, once=False, max_cycles=2, sleep_seconds=1)
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            code = handle_workflow_autopilot(args)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(code, 0)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["mode"], "loop")
+        self.assertEqual(data["cycles_completed"], 2)
+
+
+class TestAutopilotRejected(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    def test_rejected_returns_exit_1(self, mock_stdout):
+        acquire_lock(self.data_dir)
+        args = _make_args(root_dir=self.root_dir, once=True)
+        code = handle_workflow_autopilot(args)
+
+        self.assertEqual(code, 1)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "rejected")
+        release_lock(self.data_dir)
+
+
+class TestAutopilotError(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    @patch("app.workers.continuous._print")
+    def test_error_returns_exit_2(self, mock_wprint, mock_stdout):
+        args = _make_args(root_dir=self.root_dir, once=True)
+
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=RuntimeError("boom")):
+            code = handle_workflow_autopilot(args)
+
+        self.assertEqual(code, 2)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "error")
+
+
+class TestAutopilotDryRun(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    @patch("app.workers.continuous._print")
+    def test_dry_run_flag_propagated(self, mock_wprint, mock_stdout):
+        args = _make_args(root_dir=self.root_dir, once=True, dry_run=True)
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            code = handle_workflow_autopilot(args)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(code, 0)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertTrue(data["dry_run"])
+
+
+# ===========================================================================
+# Stop autopilot tests
+# ===========================================================================
+
+class TestStopAutopilot(_BaseAutopilotTest):
+    @patch("sys.stdout", new_callable=StringIO)
+    def test_stop_no_worker(self, mock_stdout):
+        args = _make_args(root_dir=self.root_dir)
+        code = handle_workflow_stop_autopilot(args)
+        self.assertEqual(code, 1)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "no_worker")
+
+    @patch("sys.stdout", new_callable=StringIO)
+    def test_stop_active_worker(self, mock_stdout):
+        acquire_lock(self.data_dir)
+        args = _make_args(root_dir=self.root_dir)
+        code = handle_workflow_stop_autopilot(args)
+        self.assertEqual(code, 0)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "stop_requested")
+        self.assertTrue(is_stop_requested(self.data_dir))
+        release_lock(self.data_dir)
+        clear_stop(self.data_dir)
+
+    @patch("sys.stdout", new_callable=StringIO)
+    def test_stop_already_requested(self, mock_stdout):
+        acquire_lock(self.data_dir)
+        request_stop(self.data_dir)
+        args = _make_args(root_dir=self.root_dir)
+        code = handle_workflow_stop_autopilot(args)
+        self.assertEqual(code, 0)
+        data = json.loads(mock_stdout.getvalue())
+        self.assertEqual(data["status"], "already_requested")
+        release_lock(self.data_dir)
+        clear_stop(self.data_dir)
+
+
+# ===========================================================================
+# Budget propagation tests
+# ===========================================================================
+
+class TestBudgetPropagation(_BaseAutopilotTest):
+    @patch("app.workers.continuous._print")
+    def test_budget_values_reach_step_functions(self, mock_print):
+        config = WorkerConfig(
+            mode="once",
+            budget=CycleBudget(
+                max_sources_to_expand=5,
+                max_candidate_promotions=10,
+                max_sources_to_crawl=3,
+                max_companies_to_harvest=7,
+                max_companies_to_build_intelligence=4,
+            ),
+        )
+
+        captured_budgets = []
+
+        def _capture_budget(name):
+            def fn(conn, budget, dry_run):
+                captured_budgets.append((name, budget))
+                return {"status": "ok"}
+            return fn
+
+        patches = [
+            patch("app.workers.continuous._run_step_seed_discovery", side_effect=_capture_budget("seed_discovery")),
+            patch("app.workers.continuous._run_step_source_expansion", side_effect=_capture_budget("source_expansion")),
+            patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_capture_budget("candidate_promotion")),
+            patch("app.workers.continuous._run_step_crawl_openings", side_effect=_capture_budget("crawl_openings")),
+            patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_capture_budget("company_evidence_harvest")),
+            patch("app.workers.continuous._run_step_company_intelligence", side_effect=_capture_budget("company_intelligence")),
+            patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_capture_budget("master_tracker_refresh")),
+            patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
+        ]
+        for p in patches:
+            p.start()
+        try:
+            result = run_worker(self.data_dir, self.sqlite_path, config)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(len(captured_budgets), 7)
+        for name, budget in captured_budgets:
+            self.assertEqual(budget.max_sources_to_expand, 5)
+            self.assertEqual(budget.max_candidate_promotions, 10)
+            self.assertEqual(budget.max_sources_to_crawl, 3)
+            self.assertEqual(budget.max_companies_to_harvest, 7)
+            self.assertEqual(budget.max_companies_to_build_intelligence, 4)
+
+
+# ===========================================================================
+# Full cycle ledger with 8 steps
+# ===========================================================================
+
+class TestFullCycleLedger(_BaseAutopilotTest):
+    @patch("app.workers.continuous._print")
+    def test_8_steps_recorded_in_ledger(self, mock_print):
+        config = WorkerConfig(mode="once")
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            result = run_worker(self.data_dir, self.sqlite_path, config)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(result["status"], "ok")
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            runs = list_workflow_runs(conn, workflow_name=_WORKFLOW_NAME)
+            self.assertEqual(len(runs), 1)
+
+            steps = list_workflow_run_steps(conn, runs[0].id)
+            self.assertEqual(len(steps), 8)
+            step_names = [s.step_name for s in steps]
+            self.assertEqual(step_names, _STEP_NAMES)
+            for step in steps:
+                self.assertEqual(step.status, "ok")
+        finally:
+            conn.close()
+
+
+# ===========================================================================
+# Step execution order
+# ===========================================================================
+
+class TestStepExecutionOrder(_BaseAutopilotTest):
+    @patch("app.workers.continuous._print")
+    def test_steps_executed_in_order(self, mock_print):
+        config = WorkerConfig(mode="once")
+        call_order = []
+
+        def _track(name):
+            def _fn(conn, budget, dry_run):
+                call_order.append(name)
+                return {"tracked": name}
+            return _fn
+
+        def _track_sync(conn, cfg):
+            call_order.append("sheets_sync")
+            return {"status": "ok"}
+
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_track("seed_discovery")), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_track("source_expansion")), \
+             patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_track("candidate_promotion")), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_track("crawl_openings")), \
+             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
+             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
+             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
+             patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
+            result = run_worker(self.data_dir, self.sqlite_path, config)
+
+        self.assertEqual(call_order, _STEP_NAMES)
+
+
+# ===========================================================================
+# JSON summary shape
+# ===========================================================================
+
+class TestJSONSummaryShape(_BaseAutopilotTest):
+    @patch("app.workers.continuous._print")
+    def test_cycle_result_includes_all_steps(self, mock_print):
+        conn = connect_database(self.sqlite_path)
+        config = WorkerConfig(mode="once")
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            cycle_result = run_single_cycle(conn, config, 0, self.data_dir)
+        finally:
+            for p in patches:
+                p.stop()
+            conn.close()
+
+        self.assertIsInstance(cycle_result["steps"], dict)
+        for sn in _STEP_NAMES:
+            self.assertIn(sn, cycle_result["steps"])
+
+
+# ===========================================================================
+# run_crawl_sources module tests
+# ===========================================================================
+
+class TestRunCrawlSources(unittest.TestCase):
+    def setUp(self):
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_rcs_")).resolve()
+        self._saved_db_path = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        config = load_config(self.root_dir)
+        self.sqlite_path = config.database.sqlite_path
+        bootstrap_from_config(config)
+
+    def tearDown(self):
+        if self._saved_db_path is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db_path
+        elif "FASTJOBCRAWLER_DB_PATH" in os.environ:
+            del os.environ["FASTJOBCRAWLER_DB_PATH"]
+
+    def test_no_sources_returns_zero_summary(self):
+        from app.crawlers.run_sources import run_crawl_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: None,
+                dry_run=False,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 0)
+        self.assertEqual(result["total_parsed"], 0)
+        self.assertEqual(result["total_persisted"], 0)
+
+    def test_dry_run_skips_persistence(self):
+        from app.crawlers.run_sources import run_crawl_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: "<html>mock</html>",
+                dry_run=True,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_persisted"], 0)
+
+    def test_max_sources_limits_selection(self):
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db.persistence.sources_registry import create_source
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            # Create sources; only ones with parsers will be selected
+            for i in range(5):
+                create_source(
+                    conn,
+                    source_name=f"test_source_{i}",
+                    root_url=f"https://example.com/jobs/{i}",
+                    source_type="job_board",
+                    access_mode="html",
+                    status="active",
+                )
+            conn.commit()
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: "<html>test</html>",
+                max_sources=2,
+                dry_run=True,
+            )
+        finally:
+            conn.close()
+
+        # No matching parsers so total_selected should be 0
+        # (test sources don't have registered parsers)
+        self.assertEqual(result["total_selected"], 0)
+
+    def test_source_ids_filter(self):
+        from app.crawlers.run_sources import run_crawl_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: None,
+                source_ids=[999],
+                dry_run=False,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 0)
+
+    def test_summary_dict_has_required_keys(self):
+        from app.crawlers.run_sources import run_crawl_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: None,
+                dry_run=False,
+            )
+        finally:
+            conn.close()
+
+        required_keys = {
+            "total_selected", "total_crawled", "total_failed",
+            "total_parsed", "total_persisted", "sources",
+        }
+        self.assertTrue(required_keys.issubset(result.keys()))
+
+
+# ===========================================================================
+# Evidence harvest fetcher fix
+# ===========================================================================
+
+class TestEvidenceHarvestFetcherFix(unittest.TestCase):
+    def test_worker_step_passes_real_fetcher(self):
+        """Verify the worker step calls run_evidence_harvest_pipeline with
+        a fetcher that is NOT the _null_fetcher."""
+        from app.workers.continuous import _run_step_company_evidence_harvest
+
+        captured_kwargs = {}
+
+        def _capture_pipeline(*args, **kwargs):
+            captured_kwargs.update(kwargs)
+            return {"status": "ok", "total_harvested": 0}
+
+        budget = CycleBudget(max_companies_to_harvest=5)
+        mock_conn = MagicMock()
+
+        # The import is inside the function body, so patch at definition site
+        with patch("app.enrichment.company_evidence_harvest.run_evidence_harvest_pipeline", side_effect=_capture_pipeline):
+            _run_step_company_evidence_harvest(mock_conn, budget, False)
+
+        self.assertIn("fetcher", captured_kwargs)
+        self.assertIsNotNone(captured_kwargs["fetcher"])
+        self.assertTrue(callable(captured_kwargs["fetcher"]))
+
+    def test_workflow_build_proof_tracker_passes_fetcher(self):
+        """Verify the workflow build-proof-tracker step passes a fetcher."""
+        from app.cli.workflow_build_proof_tracker import _run_company_evidence_harvest
+
+        captured_kwargs = {}
+
+        def _capture_pipeline(*args, **kwargs):
+            captured_kwargs.update(kwargs)
+            return {"status": "ok", "total_harvested": 0}
+
+        mock_conn = MagicMock()
+        args = argparse.Namespace(
+            only_missing_company_evidence=True,
+            company_limit=3,
+            dry_run=False,
+        )
+
+        with patch("app.enrichment.company_evidence_harvest.run_evidence_harvest_pipeline", side_effect=_capture_pipeline):
+            _run_company_evidence_harvest(mock_conn, args)
+
+        self.assertIn("fetcher", captured_kwargs)
+        self.assertIsNotNone(captured_kwargs["fetcher"])
+        self.assertTrue(callable(captured_kwargs["fetcher"]))
+
+
+# ===========================================================================
+# Seed discovery step tests
+# ===========================================================================
+
+class TestSeedDiscoveryStep(_BaseAutopilotTest):
+    def test_step_function_exists(self):
+        from app.workers.continuous import _run_step_seed_discovery
+        self.assertTrue(callable(_run_step_seed_discovery))
+
+    def test_dry_run_returns_skipped(self):
+        from app.workers.continuous import _run_step_seed_discovery
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            result = _run_step_seed_discovery(conn, CycleBudget(), dry_run=True)
+        finally:
+            conn.close()
+
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["reason"], "dry_run")
+
+
+class TestCrawlOpeningsStep(_BaseAutopilotTest):
+    def test_step_function_exists(self):
+        from app.workers.continuous import _run_step_crawl_openings
+        self.assertTrue(callable(_run_step_crawl_openings))
+
+    def test_step_calls_run_crawl_sources(self):
+        from app.workers.continuous import _run_step_crawl_openings
+
+        mock_result = {"total_selected": 0, "total_parsed": 0, "total_persisted": 0}
+
+        with patch("app.crawlers.run_sources.run_crawl_sources", return_value=mock_result) as mock_fn:
+            conn = connect_database(self.sqlite_path)
+            try:
+                budget = CycleBudget(max_sources_to_crawl=5)
+                result = _run_step_crawl_openings(conn, budget, dry_run=False)
+            finally:
+                conn.close()
+
+            mock_fn.assert_called_once()
+            call_kwargs = mock_fn.call_args
+            self.assertEqual(call_kwargs.kwargs["max_sources"], 5)
+            self.assertFalse(call_kwargs.kwargs["dry_run"])
+
+
+# ===========================================================================
+# No duplicate explosion (restart safety)
+# ===========================================================================
+
+class TestRestartSafety(_BaseAutopilotTest):
+    @patch("app.workers.continuous._print")
+    def test_two_once_cycles_produce_two_runs(self, mock_print):
+        """Running autopilot once, then once again should create separate runs."""
+        config = WorkerConfig(mode="once")
+
+        patches = _all_steps_patches()
+        for p in patches:
+            p.start()
+        try:
+            result1 = run_worker(self.data_dir, self.sqlite_path, config)
+            result2 = run_worker(self.data_dir, self.sqlite_path, config)
+        finally:
+            for p in patches:
+                p.stop()
+
+        self.assertEqual(result1["status"], "ok")
+        self.assertEqual(result2["status"], "ok")
+        self.assertNotEqual(result1["run_ids"], result2["run_ids"])
+
+
+if __name__ == "__main__":
+    unittest.main()

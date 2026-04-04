@@ -1018,6 +1018,35 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_run_continuously import handle_workflow_stop_worker
     workflow_stop.set_defaults(handler=handle_workflow_stop_worker)
 
+    workflow_autopilot = workflow_subparsers.add_parser(
+        "autopilot",
+        help="Run the full accumulation pipeline: seed discovery, source expansion, candidate promotion, crawl openings, evidence harvest, intelligence, master tracker, Sheets sync.",
+    )
+    workflow_autopilot.add_argument("--once", action="store_true", default=False, help="Run a single cycle then exit.")
+    workflow_autopilot.add_argument("--max-cycles", type=int, default=None, help="Maximum number of cycles (default: unlimited in loop mode).")
+    workflow_autopilot.add_argument("--sleep-seconds", type=int, default=300, help="Seconds to wait between cycles (default: 300).")
+    workflow_autopilot.add_argument("--continue-on-error", action="store_true", default=False, help="Continue to next cycle if one fails (default: stop).")
+    workflow_autopilot.add_argument("--dry-run", action="store_true", default=False, help="Preview pipeline without persisting changes.")
+    workflow_autopilot.add_argument("--spreadsheet-id", default=None, help="Google Sheets spreadsheet ID for sync step (optional).")
+    workflow_autopilot.add_argument("--worksheet-name", default=None, help="Master tracker worksheet name (default: master_tracker).")
+    workflow_autopilot.add_argument("--max-sources-expand", type=int, default=None, help="Max sources to expand per cycle.")
+    workflow_autopilot.add_argument("--max-candidate-promotions", type=int, default=None, help="Max candidate promotions per cycle.")
+    workflow_autopilot.add_argument("--max-sources-crawl", type=int, default=None, help="Max sources to crawl per cycle.")
+    workflow_autopilot.add_argument("--max-companies-harvest", type=int, default=None, help="Max companies to harvest evidence for per cycle.")
+    workflow_autopilot.add_argument("--max-companies-intelligence", type=int, default=None, help="Max companies to build intelligence for per cycle.")
+    workflow_autopilot.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
+    workflow_autopilot.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
+    workflow_autopilot.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
+    from app.cli.workflow_autopilot import handle_workflow_autopilot
+    workflow_autopilot.set_defaults(handler=handle_workflow_autopilot)
+
+    workflow_stop_autopilot = workflow_subparsers.add_parser(
+        "stop-autopilot",
+        help="Request the running autopilot worker to stop gracefully.",
+    )
+    from app.cli.workflow_autopilot import handle_workflow_stop_autopilot
+    workflow_stop_autopilot.set_defaults(handler=handle_workflow_stop_autopilot)
+
     # Reporting CLI
     reporting_parser = subparsers.add_parser(
         "reporting",

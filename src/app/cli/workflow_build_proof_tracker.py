@@ -117,6 +117,17 @@ def _run_company_evidence_harvest(connection, args):
     """Step C: harvest evidence (URLs, pages) for companies."""
     from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
 
+    def _fetch_fn(url: str) -> str | None:
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "FastJobCrawler/0.1 EvidenceHarvest"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception:
+            return None
+
     return run_evidence_harvest_pipeline(
         connection,
         company_id=None,
@@ -127,6 +138,7 @@ def _run_company_evidence_harvest(connection, args):
         include_opening_urls=True,
         include_source_urls=False,
         dry_run=getattr(args, "dry_run", False),
+        fetcher=_fetch_fn,
     )
 
 

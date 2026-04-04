@@ -23,8 +23,10 @@ LOCK_FILENAME = "worker.lock"
 STOP_FILENAME = "worker.stop"
 
 _STEP_NAMES = [
+    "seed_discovery",
     "source_expansion",
     "candidate_promotion",
+    "crawl_openings",
     "company_evidence_harvest",
     "company_intelligence",
     "master_tracker_refresh",
@@ -138,6 +140,67 @@ def clear_stop(data_dir: Path) -> None:
 # Cycle step runners (delegate to existing pipeline pieces)
 # ---------------------------------------------------------------------------
 
+def _make_urllib_fetch_fn(user_agent: str = "FastJobCrawler/0.1 Autopilot"):
+    """Build a simple urllib-based fetch function."""
+    import urllib.request
+
+    def fetch_fn(url: str) -> str | None:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": user_agent})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception:
+            return None
+
+    return fetch_fn
+
+
+def _run_step_seed_discovery(connection, budget: CycleBudget, dry_run: bool):
+    """Step 0: discover new source candidates from curated seeds."""
+    from app.sources.discovery import (
+        DISCOVERY_SEEDS,
+        ExtractedCandidate,
+        run_discovery,
+    )
+    from app.db.persistence.source_candidates import upsert_source_candidate
+
+    fetch_fn = _make_urllib_fetch_fn("FastJobCrawler/0.1 SeedDiscovery")
+
+    def persist_fn(
+        candidate: ExtractedCandidate,
+        method: str,
+        query: str,
+    ) -> tuple[bool, bool]:
+        record, created = upsert_source_candidate(
+            connection,
+            discovered_url=candidate.url,
+            source_name=candidate.link_text[:200] if candidate.link_text else None,
+            source_type_candidate=candidate.source_type,
+            access_mode_candidate="html",
+            discovery_method=method,
+            discovery_query=query,
+            discovered_from_url=candidate.discovered_from_url,
+            domain=candidate.domain,
+            title_hint=candidate.link_text[:500] if candidate.link_text else None,
+            confidence_score=candidate.confidence_score,
+            is_promotable=candidate.is_promotable,
+        )
+        return (created, record.is_promotable)
+
+    if dry_run:
+        return {"status": "skipped", "reason": "dry_run"}
+
+    report = run_discovery(
+        seeds=DISCOVERY_SEEDS,
+        fetch_fn=fetch_fn,
+        persist_fn=persist_fn,
+    )
+    connection.commit()
+
+    from dataclasses import asdict
+    return asdict(report)
+
+
 def _run_step_source_expansion(connection, budget: CycleBudget, dry_run: bool):
     """Step 1: expand the source registry."""
     import argparse
@@ -167,17 +230,38 @@ def _run_step_candidate_promotion(connection, budget: CycleBudget, dry_run: bool
     return _run_candidate_promotion(connection, args)
 
 
-def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run: bool):
-    """Step 3: harvest evidence for companies."""
-    import argparse
-    from app.cli.workflow_build_proof_tracker import _run_company_evidence_harvest
+def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
+    """Step 3: crawl registered sources with parsers to create job openings."""
+    from app.crawlers.run_sources import run_crawl_sources
 
-    args = argparse.Namespace(
-        company_limit=budget.max_companies_to_harvest,
-        only_missing_company_evidence=True,
+    fetch_fn = _make_urllib_fetch_fn("FastJobCrawler/0.1 CrawlOpenings")
+
+    return run_crawl_sources(
+        connection,
+        fetch_fn=fetch_fn,
+        max_sources=budget.max_sources_to_crawl,
         dry_run=dry_run,
     )
-    return _run_company_evidence_harvest(connection, args)
+
+
+def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run: bool):
+    """Step 4: harvest evidence for companies."""
+    from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
+
+    fetcher = _make_urllib_fetch_fn("FastJobCrawler/0.1 EvidenceHarvest")
+
+    return run_evidence_harvest_pipeline(
+        connection,
+        company_id=None,
+        canonical_name=None,
+        only_missing=True,
+        limit=budget.max_companies_to_harvest,
+        max_pages_per_company=10,
+        include_opening_urls=True,
+        include_source_urls=False,
+        dry_run=dry_run,
+        fetcher=fetcher,
+    )
 
 
 def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: bool):
@@ -277,8 +361,10 @@ def _scalar(value):
 # ---------------------------------------------------------------------------
 
 _CYCLE_STEP_NAMES = [
+    "seed_discovery",
     "source_expansion",
     "candidate_promotion",
+    "crawl_openings",
     "company_evidence_harvest",
     "company_intelligence",
     "master_tracker_refresh",

@@ -50,12 +50,20 @@ from app.cli.workflow_run_continuously import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+def _ok_seed_discovery(conn, budget, dry_run):
+    return {"pages_scanned": 2, "candidates_created": 5}
+
+
 def _ok_expansion(conn, budget, dry_run):
     return {"status": "ok", "processed_source_count": 2}
 
 
 def _ok_promotion(conn, budget, dry_run):
     return {"candidates_promoted": 2, "dry_run": False}
+
+
+def _ok_crawl_openings(conn, budget, dry_run):
+    return {"total_selected": 2, "total_parsed": 10, "total_persisted": 8}
 
 
 def _ok_evidence(conn, budget, dry_run):
@@ -98,10 +106,12 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 6 cycle steps to succeed."""
+    """Return context managers that mock all 8 cycle steps to succeed."""
     return [
+        patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
         patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion),
+        patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
@@ -216,7 +226,7 @@ class TestSingleCycleSuccess(_BaseWorkerTest):
             self.assertIsNotNone(run.finished_at)
 
             steps = list_workflow_run_steps(conn2, result["run_id"])
-            self.assertEqual(len(steps), 6)
+            self.assertEqual(len(steps), 8)
             for step in steps:
                 self.assertEqual(step.status, "ok")
         finally:
@@ -228,8 +238,10 @@ class TestSingleCycleStepFailure(_BaseWorkerTest):
         conn = connect_database(self.sqlite_path)
         config = WorkerConfig(mode="once")
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=RuntimeError("harvest boom")):
             result = run_single_cycle(conn, config, 0, self.data_dir)
         conn.close()
@@ -250,17 +262,18 @@ class TestSingleCycleStopMidCycle(_BaseWorkerTest):
         config = WorkerConfig(mode="once")
 
         call_count = [0]
-        original_is_stop = is_stop_requested
 
         def _fake_is_stop(data_dir):
             call_count[0] += 1
-            # After 2 steps complete, stop is requested
-            if call_count[0] >= 3:
+            # After 3 steps complete, stop is requested
+            if call_count[0] >= 4:
                 return True
             return False
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous.is_stop_requested", side_effect=_fake_is_stop):
             result = run_single_cycle(conn, config, 0, self.data_dir)
@@ -280,8 +293,10 @@ class TestSheetsSyncSkipped(_BaseWorkerTest):
         config = WorkerConfig(mode="once", spreadsheet_id=None)
 
         patches = [
+            patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
             patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
             patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion),
+            patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
@@ -306,8 +321,10 @@ class TestSheetsSyncAuthFailure(_BaseWorkerTest):
         conn = connect_database(self.sqlite_path)
         config = WorkerConfig(mode="once", spreadsheet_id="FAKE_SHEET")
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
@@ -496,7 +513,7 @@ class TestLockReleasedOnFailure(_BaseWorkerTest):
     def test_lock_released_after_failure(self, mock_print):
         config = WorkerConfig(mode="once")
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=RuntimeError("boom")):
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=RuntimeError("boom")):
             result = run_worker(self.data_dir, self.sqlite_path, config)
 
         self.assertEqual(result["status"], "error")
@@ -521,8 +538,10 @@ class TestContinueOnError(_BaseWorkerTest):
                 raise RuntimeError("first cycle fails")
             return {"status": "ok", "processed_source_count": 1}
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=_fail_first_expansion), \
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_fail_first_expansion), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
@@ -541,7 +560,7 @@ class TestFailFastBehavior(_BaseWorkerTest):
     def test_stops_on_first_failure_by_default(self, mock_sleep, mock_print):
         config = WorkerConfig(mode="loop", max_cycles=5, sleep_seconds=0, continue_on_error=False)
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=RuntimeError("boom")):
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=RuntimeError("boom")):
             result = run_worker(self.data_dir, self.sqlite_path, config)
 
         self.assertEqual(result["status"], "error")
@@ -577,7 +596,7 @@ class TestLedgerRecording(_BaseWorkerTest):
             self.assertEqual(runs[0].status, "ok")
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 6)
+            self.assertEqual(len(steps), 8)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
         finally:
@@ -754,8 +773,10 @@ class TestPipelineStepsInvokedCorrectly(_BaseWorkerTest):
             call_order.append("sheets_sync")
             return {"status": "ok"}
 
-        with patch("app.workers.continuous._run_step_source_expansion", side_effect=_track("source_expansion")), \
+        with patch("app.workers.continuous._run_step_seed_discovery", side_effect=_track("seed_discovery")), \
+             patch("app.workers.continuous._run_step_source_expansion", side_effect=_track("source_expansion")), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_track("candidate_promotion")), \
+             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_track("crawl_openings")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
