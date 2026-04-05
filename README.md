@@ -18,11 +18,11 @@
   <a href="https://github.com/AnodeGrindYo/Job-Search-AI-Agent">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platform">
   </a>
-  <a href="https://img.shields.io/badge/tests-1306-brightgreen">
-    <img src="https://img.shields.io/badge/tests-1306%20passed-brightgreen.svg" alt="Tests">
+  <a href="https://img.shields.io/badge/tests-1331-brightgreen">
+    <img src="https://img.shields.io/badge/tests-1331%20passed-brightgreen.svg" alt="Tests">
   </a>
-  <a href="https://img.shields.io/badge/coverage-64%20test%20files-blue">
-    <img src="https://img.shields.io/badge/test%20files-64-blue.svg" alt="Test files">
+  <a href="https://img.shields.io/badge/coverage-69%20test%20files-blue">
+    <img src="https://img.shields.io/badge/test%20files-69-blue.svg" alt="Test files">
   </a>
   <a href="https://img.shields.io/badge/license-private-lightgrey">
     <img src="https://img.shields.io/badge/license-private-lightgrey.svg" alt="License">
@@ -112,7 +112,7 @@ Each complete cycle performs:
 | 4 | **Crawl Openings** | Runs Crawl4AI against selected sources with site-specific parsers, extracts job openings |
 | 5 | **Evidence Harvest** | Fetches career pages, about pages, and company metadata for discovered companies |
 | 6 | **Company Intelligence** | Builds deterministic intelligence snapshots — scoring AI/data relevance, remote-friendliness, Toulouse proximity, application readiness |
-| 7 | **Motivation Letters** | Generates tailored cover letters and application emails via local LLM (Ollama + qwen3:8b) for each relevant target — openings with positive relevance score and companies suitable for spontaneous applications |
+| 7 | **Motivation Letters** | Generates tailored cover letters and application emails via local LLM (Ollama + qwen3:8b) for each relevant target — bilingual (French for France-based companies, English for international), with automatic PDF rendering |
 | 8 | **Master Tracker** | Computes a unified view combining companies, openings, applications, and intelligence into a single prioritized projection |
 | 9 | **Sheets Sync** | Pushes the master tracker to Google Sheets for real-time operational visibility |
 
@@ -133,7 +133,8 @@ The cycle is **additive**: each run enriches the database. Source candidates dis
 | **CLI** | argparse | 70+ subcommands organized in 7 domain groups |
 | **CI** | GitHub Actions | Automated install → bootstrap → test → validate on every push |
 | **LLM (letters)** | [Ollama](https://ollama.com/) + qwen3:8b | Local inference for motivation letter & application email generation |
-| **Testing** | unittest (Python stdlib) | 1,300+ tests across 65 test files — no external test framework |
+| **PDF** | [fpdf2](https://py-pdf.github.io/fpdf2/) | Pure-Python PDF rendering for professionally formatted letter output |
+| **Testing** | unittest (Python stdlib) | 1,300+ tests across 69 test files — no external test framework |
 
 ---
 
@@ -201,8 +202,9 @@ CompanyIntelligenceSnapshot
 
 The local model layer uses **Ollama** with **qwen3:8b** for:
 
-- **Motivation letters**: Tailored cover letters for each relevant target (opening or spontaneous application)
+- **Motivation letters**: Tailored cover letters for each relevant target (opening or spontaneous application), bilingual — French for France-based companies, English for international targets
 - **Application emails**: Professional emails aligned with the generated cover letter
+- **PDF rendering**: Each letter is also output as a professionally formatted A4 PDF (Calibri font, clean section layout)
 - **Company & opening context**: Company intelligence + opening details are injected into the LLM prompt alongside the user's profile
 
 The enrichment pipeline (Qwen3.5 / Nemotron) is architected as a **fallible enricher**, not a decision-maker:
@@ -254,7 +256,7 @@ python dev.py bootstrap
 ### Verify Installation
 
 ```bash
-# Run the test suite (1,200+ tests)
+# Run the test suite (1,300+ tests)
 python dev.py test
 
 # Run full validation
@@ -328,7 +330,7 @@ python scripts/setup_google_sheets.py
 
 ### Motivation Letter Generation
 
-FastJobCrawler generates **tailored cover letters and application emails** for every relevant target using a local LLM (Ollama + qwen3:8b).
+FastJobCrawler generates **tailored cover letters and application emails** for every relevant target using a local LLM (Ollama + qwen3:8b). Letters are **bilingual**: French for France-based companies, English for international targets.
 
 **Prerequisites:**
 1. Install [Ollama](https://ollama.com/) and pull the model: `ollama pull qwen3:8b`
@@ -350,13 +352,22 @@ fastjobcrawler workflow generate-letters --dry-run
 fastjobcrawler workflow generate-letters --model qwen3:8b
 ```
 
+**PDF conversion** — letters are also rendered as professionally formatted A4 PDFs (Calibri font, clean layout):
+
+```powershell
+# Batch-convert all existing Markdown letters to PDF (skips already converted)
+fastjobcrawler workflow convert-letters-pdf
+```
+
+> PDFs are also generated automatically alongside Markdown when running `generate-letters` or the autopilot.
+
 **Via autopilot** (automatically runs as step 7):
 
 ```powershell
 .\scripts\run_autopilot.ps1 -MaxMotivationLetters 20
 ```
 
-**Output:** each target gets a Markdown file at `var/letters/{company_name}/{job_title_or_candidature_spontanee}.md` containing the cover letter and the application email.
+**Output:** each target gets both a Markdown file and a PDF at `var/letters/{company_name}/{job_title_or_candidature_spontanee}.md|.pdf` containing the cover letter and the application email.
 
 ---
 
@@ -446,7 +457,8 @@ FastJobCrawler exposes **70+ CLI subcommands** organized in 7 domain groups:
 | `inspect-run` | View detailed run diagnostics |
 | `run-continuously` | Run continuous worker |
 | `stop` | Request graceful stop |
-| `generate-letters` | Generate motivation letters & emails via local LLM for all relevant targets |
+| `generate-letters` | Generate motivation letters & emails via local LLM for all relevant targets (bilingual, auto-PDF) |
+| `convert-letters-pdf` | Batch-convert existing Markdown letters to professionally formatted PDFs |
 | `autopilot` | Full 9-step autonomous pipeline |
 | `stop-autopilot` | Request autopilot graceful stop |
 
@@ -552,7 +564,7 @@ Evidence Harvest (career pages, about pages)
 Company Intelligence (computed snapshots)
     │
     ▼
-Motivation Letters (LLM-generated cover letters & emails)
+Motivation Letters (LLM-generated cover letters & emails, bilingual, PDF)
     │
     ▼
 Master Tracker (unified projection)
@@ -591,13 +603,13 @@ fastjobcrawler/
 │   ├── crawlers/               # Crawl4AI adapter, task dispatch, run execution
 │   ├── db/                     # Schema, bootstrap, migrations, persistence
 │   ├── enrichment/             # Company intelligence computation
-│   ├── llm/                    # LLM-powered motivation letter & email generation (Ollama)
+│   ├── llm/                    # LLM-powered motivation letter & email generation (Ollama) + PDF rendering
 │   ├── parsers/                # Site-specific parsers (AIJobs, WWR, etc.)
 │   ├── scoring/                # Normalizer + deterministic scorer
 │   ├── sources/                # Source registry, seeds, discovery, promotion
 │   ├── sync/                   # Google Sheets projection layer
 │   └── workers/                # Continuous worker, autopilot controller
-├── tests/                      # 65 test files, 1,300+ tests (unittest)
+├── tests/                      # 69 test files, 1,300+ tests (unittest)
 ├── user_data/                  # User profile export (JSON, for letter generation)
 ├── scripts/
 │   ├── setup_google_sheets.py  # One-time spreadsheet creation
@@ -618,14 +630,14 @@ fastjobcrawler/
 ```bash
 python dev.py install     # Editable install with dependency resolution
 python dev.py bootstrap   # Create local database and runtime directories
-python dev.py test        # Run the full test suite (unittest, ~1,200 tests)
+python dev.py test        # Run the full test suite (unittest, ~1,300 tests)
 python dev.py validate    # Full validation: tests + bootstrap smoke check
 ```
 
 ### Testing Philosophy
 
 - **Framework**: Python `unittest` only — no pytest, no external runners
-- **Coverage**: 64 test files covering every CLI command, every parser, every scorer, every database operation
+- **Coverage**: 69 test files covering every CLI command, every parser, every scorer, every database operation
 - **Isolation**: Each test creates an ephemeral SQLite database — no test pollution
 - **Mocking**: Google Sheets operations are mocked at the gspread boundary — no real API calls in CI
 - **CI**: GitHub Actions runs install → bootstrap → test → validate on every push and PR
@@ -674,6 +686,8 @@ Two methods are supported:
 - [ ] Crawlee integration as complementary crawl orchestrator for industrial-scale operations
 - [ ] France Travail API integration for structured offer feeds
 - [x] ~~Resume/cover letter generation per company using LLM-inferred positioning~~ (shipped: `workflow generate-letters`)
+- [x] ~~Bilingual letter generation (French / English) based on company location~~ (shipped)
+- [x] ~~PDF export of motivation letters~~ (shipped: `workflow convert-letters-pdf`)
 - [ ] Application follow-up automation with recommended timing and messaging
 - [ ] Dashboard analytics with trend detection (new openings velocity, market signals)
 
@@ -685,6 +699,7 @@ Built with:
 - [Crawl4AI](https://github.com/unclecode/crawl4ai) — The LLM-friendly web crawler
 - [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/) — HTML parsing
 - [gspread](https://gspread.readthedocs.io/) — Google Sheets for Python
+- [fpdf2](https://py-pdf.github.io/fpdf2/) — Pure-Python PDF generation
 - [Qwen3.5](https://huggingface.co/Qwen) — Local LLM for enrichment
 - [Nemotron-Cascade](https://build.nvidia.com/) — Local LLM for deep reasoning
 
