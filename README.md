@@ -1,5 +1,5 @@
 <p align="center">
-  <h1 align="center">🤖 FastJobCrawler</h1>
+  <h1 align="center">FastJobCrawler</h1>
   <p align="center">
     <strong>An autonomous AI agent that turns weeks of job searching into hours.</strong>
   </p>
@@ -18,8 +18,8 @@
   <a href="https://github.com/AnodeGrindYo/Job-Search-AI-Agent">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platform">
   </a>
-  <a href="https://img.shields.io/badge/tests-1227-brightgreen">
-    <img src="https://img.shields.io/badge/tests-1227%20passed-brightgreen.svg" alt="Tests">
+  <a href="https://img.shields.io/badge/tests-1306-brightgreen">
+    <img src="https://img.shields.io/badge/tests-1306%20passed-brightgreen.svg" alt="Tests">
   </a>
   <a href="https://img.shields.io/badge/coverage-64%20test%20files-blue">
     <img src="https://img.shields.io/badge/test%20files-64-blue.svg" alt="Test files">
@@ -54,7 +54,7 @@ The system implements the core principles of **agentic AI**:
 
 | Principle | Implementation |
 |-----------|---------------|
-| **Autonomy** | 8-step self-driving cycle that runs unattended for hours or days |
+| **Autonomy** | 9-step self-driving cycle that runs unattended for hours or days |
 | **Perception** | Web crawling with site-specific parsers that adapt to different HTML structures |
 | **Reasoning** | Deterministic scoring + local LLM enrichment to qualify companies and openings |
 | **Planning** | Budget-controlled cycle planner that decides what to crawl, harvest, and enrich next |
@@ -74,7 +74,7 @@ This is not "call an LLM API and return the result." It is a **persistent, state
 │                    AUTOPILOT CONTROLLER                         │
 │         (file-based lock · graceful stop · budget control)      │
 └────────┬──────────────────────────────────────────────┬─────────┘
-         │              8-Step Cycle                     │
+│         │              9-Step Cycle                     │
          ▼                                              ▼
 ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
 │ 1. Seed      │→ │ 2. Expand    │→ │ 3. Promote   │→ │ 4. Crawl     │
@@ -82,10 +82,16 @@ This is not "call an LLM API and return the result." It is a **persistent, state
 └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘
          │                                              │
          ▼                                              ▼
-┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-│ 5. Evidence  │→ │ 6. Company   │→ │ 7. Master    │→ │ 8. Sheets    │
-│  Harvest     │  │ Intelligence │  │  Tracker     │  │  Sync        │
-└──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘
+┌──────────────┐  ┌──────────────┐  ┌──────────────┐
+│ 5. Evidence  │→ │ 6. Company   │→ │ 7. Motivation│
+│  Harvest     │  │ Intelligence │  │  Letters     │
+└──────────────┘  └──────────────┘  └──────────────┘
+         │                                              │
+         ▼                                              ▼
+┌──────────────┐  ┌──────────────┐
+│ 8. Master    │→ │ 9. Sheets    │
+│  Tracker     │  │  Sync        │
+└──────────────┘  └──────────────┘
          │                                              │
          ▼                                              ▼
 ┌─────────────────────────────────┐  ┌─────────────────────────────┐
@@ -94,7 +100,7 @@ This is not "call an LLM API and return the result." It is a **persistent, state
 └─────────────────────────────────┘  └─────────────────────────────┘
 ```
 
-### The 8-Step Autonomous Cycle
+### The 9-Step Autonomous Cycle
 
 Each complete cycle performs:
 
@@ -106,8 +112,9 @@ Each complete cycle performs:
 | 4 | **Crawl Openings** | Runs Crawl4AI against selected sources with site-specific parsers, extracts job openings |
 | 5 | **Evidence Harvest** | Fetches career pages, about pages, and company metadata for discovered companies |
 | 6 | **Company Intelligence** | Builds deterministic intelligence snapshots — scoring AI/data relevance, remote-friendliness, Toulouse proximity, application readiness |
-| 7 | **Master Tracker** | Computes a unified view combining companies, openings, applications, and intelligence into a single prioritized projection |
-| 8 | **Sheets Sync** | Pushes the master tracker to Google Sheets for real-time operational visibility |
+| 7 | **Motivation Letters** | Generates tailored cover letters and application emails via local LLM (Ollama + qwen3:8b) for each relevant target — openings with positive relevance score and companies suitable for spontaneous applications |
+| 8 | **Master Tracker** | Computes a unified view combining companies, openings, applications, and intelligence into a single prioritized projection |
+| 9 | **Sheets Sync** | Pushes the master tracker to Google Sheets for real-time operational visibility |
 
 The cycle is **additive**: each run enriches the database. Source candidates discovered in cycle N are promoted in cycle N+1. Companies found through openings in cycle N get intelligence built in cycle N+1. The system converges toward a comprehensive, high-fidelity map of the job market.
 
@@ -125,7 +132,8 @@ The cycle is **additive**: each run enriches the database. Source candidates dis
 | **Sync** | [gspread](https://gspread.readthedocs.io/) | Google Sheets API for live dashboard projection |
 | **CLI** | argparse | 70+ subcommands organized in 7 domain groups |
 | **CI** | GitHub Actions | Automated install → bootstrap → test → validate on every push |
-| **Testing** | unittest (Python stdlib) | 1,200+ tests across 64 test files — no external test framework |
+| **LLM (letters)** | [Ollama](https://ollama.com/) + qwen3:8b | Local inference for motivation letter & application email generation |
+| **Testing** | unittest (Python stdlib) | 1,300+ tests across 65 test files — no external test framework |
 
 ---
 
@@ -189,9 +197,15 @@ CompanyIntelligenceSnapshot
 └── inclusion_reason                           # Why this company is relevant
 ```
 
-### Tier 3: LLM-Powered Enrichment (planned)
+### Tier 3: LLM-Powered Enrichment
 
-The local model layer (Qwen3.5 / Nemotron) is architected as a **fallible enricher**, not a decision-maker:
+The local model layer uses **Ollama** with **qwen3:8b** for:
+
+- **Motivation letters**: Tailored cover letters for each relevant target (opening or spontaneous application)
+- **Application emails**: Professional emails aligned with the generated cover letter
+- **Company & opening context**: Company intelligence + opening details are injected into the LLM prompt alongside the user's profile
+
+The enrichment pipeline (Qwen3.5 / Nemotron) is architected as a **fallible enricher**, not a decision-maker:
 
 - Model outputs are treated as **interpretation**, never ground truth
 - Core business rules remain in deterministic code
@@ -256,7 +270,7 @@ fastjobcrawler config show
 
 ### One-Command Autopilot
 
-The simplest way to run FastJobCrawler is the **autopilot** mode — it runs the full 8-step cycle continuously:
+The simplest way to run FastJobCrawler is the **autopilot** mode — it runs the full 9-step cycle continuously:
 
 ```bash
 # Single cycle (good for testing)
@@ -311,6 +325,38 @@ A ready-to-use PowerShell launcher script is provided:
 # 3. Create the spreadsheet with pre-built worksheets:
 python scripts/setup_google_sheets.py
 ```
+
+### Motivation Letter Generation
+
+FastJobCrawler generates **tailored cover letters and application emails** for every relevant target using a local LLM (Ollama + qwen3:8b).
+
+**Prerequisites:**
+1. Install [Ollama](https://ollama.com/) and pull the model: `ollama pull qwen3:8b`
+2. Export your user profile to `user_data/` in `jobcrawler.user_export.llm.v1` JSON format
+
+**Standalone usage:**
+
+```powershell
+# Generate for ALL relevant targets (openings with relevance > 0 + spontaneous application companies)
+fastjobcrawler workflow generate-letters
+
+# Limit to N targets
+fastjobcrawler workflow generate-letters --limit 10
+
+# Preview without writing to disk
+fastjobcrawler workflow generate-letters --dry-run
+
+# Use a different Ollama model
+fastjobcrawler workflow generate-letters --model qwen3:8b
+```
+
+**Via autopilot** (automatically runs as step 7):
+
+```powershell
+.\scripts\run_autopilot.ps1 -MaxMotivationLetters 20
+```
+
+**Output:** each target gets a Markdown file at `var/letters/{company_name}/{job_title_or_candidature_spontanee}.md` containing the cover letter and the application email.
 
 ---
 
@@ -400,7 +446,8 @@ FastJobCrawler exposes **70+ CLI subcommands** organized in 7 domain groups:
 | `inspect-run` | View detailed run diagnostics |
 | `run-continuously` | Run continuous worker |
 | `stop` | Request graceful stop |
-| `autopilot` | Full 8-step autonomous pipeline |
+| `generate-letters` | Generate motivation letters & emails via local LLM for all relevant targets |
+| `autopilot` | Full 9-step autonomous pipeline |
 | `stop-autopilot` | Request autopilot graceful stop |
 
 ### `fastjobcrawler reporting` — Reports & Dashboards
@@ -505,6 +552,9 @@ Evidence Harvest (career pages, about pages)
 Company Intelligence (computed snapshots)
     │
     ▼
+Motivation Letters (LLM-generated cover letters & emails)
+    │
+    ▼
 Master Tracker (unified projection)
     │
     ▼
@@ -541,16 +591,18 @@ fastjobcrawler/
 │   ├── crawlers/               # Crawl4AI adapter, task dispatch, run execution
 │   ├── db/                     # Schema, bootstrap, migrations, persistence
 │   ├── enrichment/             # Company intelligence computation
+│   ├── llm/                    # LLM-powered motivation letter & email generation (Ollama)
 │   ├── parsers/                # Site-specific parsers (AIJobs, WWR, etc.)
 │   ├── scoring/                # Normalizer + deterministic scorer
 │   ├── sources/                # Source registry, seeds, discovery, promotion
 │   ├── sync/                   # Google Sheets projection layer
 │   └── workers/                # Continuous worker, autopilot controller
-├── tests/                      # 64 test files, 1,200+ tests (unittest)
+├── tests/                      # 65 test files, 1,300+ tests (unittest)
+├── user_data/                  # User profile export (JSON, for letter generation)
 ├── scripts/
 │   ├── setup_google_sheets.py  # One-time spreadsheet creation
 │   └── run_autopilot.ps1       # PowerShell launcher for continuous mode
-├── var/                        # Runtime data (SQLite DB, worker locks)
+├── var/                        # Runtime data (SQLite DB, worker locks, generated letters)
 ├── tracking/                   # Implementation tracking items
 ├── docs/                       # Architecture, development, git workflow
 ├── dev.py                      # Repository-native dev commands
@@ -621,7 +673,7 @@ Two methods are supported:
 - [ ] Nemotron-Cascade for complex company arbitration and ambiguity resolution
 - [ ] Crawlee integration as complementary crawl orchestrator for industrial-scale operations
 - [ ] France Travail API integration for structured offer feeds
-- [ ] Resume/cover letter generation per company using LLM-inferred positioning
+- [x] ~~Resume/cover letter generation per company using LLM-inferred positioning~~ (shipped: `workflow generate-letters`)
 - [ ] Application follow-up automation with recommended timing and messaging
 - [ ] Dashboard analytics with trend detection (new openings velocity, market signals)
 
