@@ -349,6 +349,10 @@ def query_targets(connection: sqlite3.Connection) -> list[dict[str, Any]]:
 # Pipeline orchestrator
 # ---------------------------------------------------------------------------
 
+# Callback type for progress reporting
+ProgressCallback = Any  # Callable[[int, int, str, str], None] | None
+
+
 def run_motivation_pipeline(
     connection: sqlite3.Connection,
     user_data_dir: Path,
@@ -358,10 +362,16 @@ def run_motivation_pipeline(
     base_url: str = "http://localhost:11434",
     limit: int | None = None,
     dry_run: bool = False,
+    on_progress: ProgressCallback = None,
 ) -> dict[str, Any]:
     """Generate motivation letters for all pending targets.
 
     Skips targets that already have an output file (idempotent).
+
+    *on_progress*, when provided, is called as
+    ``on_progress(current, total, company_name, status)`` after each
+    target is processed (status is ``"ok"`` or ``"error"``) and once at
+    the start with ``on_progress(0, total, "", "start")``.
     """
     try:
         user_data = load_user_data(user_data_dir)
@@ -389,10 +399,14 @@ def run_motivation_pipeline(
             "pending": len(pending),
         }
 
+    if on_progress:
+        on_progress(0, len(pending), "", "start")
+
     generated = 0
     errors = 0
 
-    for target, out_path in pending:
+    for idx, (target, out_path) in enumerate(pending, 1):
+        company_name = target["company"]["name"]
         company_ctx = build_company_context(
             target["company"], target.get("intelligence"),
         )
@@ -412,7 +426,6 @@ def run_motivation_pipeline(
                 model=model, base_url=base_url,
             )
 
-            company_name = target["company"]["name"]
             if target["opening"]:
                 title = target["opening"]["raw_title"]
                 header = f"# Candidature — {company_name} — {title}"
@@ -429,8 +442,12 @@ def run_motivation_pipeline(
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(content, encoding="utf-8")
             generated += 1
+            if on_progress:
+                on_progress(idx, len(pending), company_name, "ok")
         except Exception:
             errors += 1
+            if on_progress:
+                on_progress(idx, len(pending), company_name, "error")
 
     return {
         "status": "ok",

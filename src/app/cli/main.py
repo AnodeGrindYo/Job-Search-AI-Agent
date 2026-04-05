@@ -1073,7 +1073,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     workflow_generate_letters = workflow_subparsers.add_parser(
         "generate-letters",
-        help="Generate motivation letters and application emails for all pending targets.",
+        help="Generate motivation letters and application emails for all pending targets. "
+             "Output: var/letters/{company}/{opening}.md (letter + email per target).",
     )
     workflow_generate_letters.add_argument("--limit", type=int, default=None, help="Max number of letters to generate.")
     workflow_generate_letters.add_argument("--dry-run", action="store_true", default=False, help="Preview targets without generating.")
