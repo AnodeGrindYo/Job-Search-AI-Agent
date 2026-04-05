@@ -17,6 +17,7 @@ from app.llm.motivation_writer import (
     build_company_context,
     build_opening_context,
     build_user_context,
+    detect_language,
     load_user_data,
     query_targets,
     run_motivation_pipeline,
@@ -81,10 +82,10 @@ class _MotivationTestBase(unittest.TestCase):
         else:
             os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
 
-    def _insert_company(self, name="TestCo", careers_url=None, sector=None):
+    def _insert_company(self, name="TestCo", careers_url=None, sector=None, headquarters_city=None):
         cur = self.connection.execute(
-            "INSERT INTO companies (name, canonical_name, careers_url, sector) VALUES (?, ?, ?, ?)",
-            (name, name.lower().replace(" ", "-"), careers_url, sector),
+            "INSERT INTO companies (name, canonical_name, careers_url, sector, headquarters_city) VALUES (?, ?, ?, ?, ?)",
+            (name, name.lower().replace(" ", "-"), careers_url, sector, headquarters_city),
         )
         self.connection.commit()
         return cur.lastrowid
@@ -170,6 +171,28 @@ class TestBuildUserContext(unittest.TestCase):
         ctx = build_user_context(data)
         self.assertIn("Alice Test", ctx)
         self.assertIn("Python", ctx)
+
+
+class TestDetectLanguage(unittest.TestCase):
+
+    def test_france_hq(self):
+        self.assertEqual(detect_language({"headquarters_city": "Toulouse"}), "fr")
+
+    def test_france_opening_location(self):
+        company = {"headquarters_city": ""}
+        opening = {"raw_location": "Paris, France"}
+        self.assertEqual(detect_language(company, opening), "fr")
+
+    def test_foreign(self):
+        company = {"headquarters_city": "San Francisco"}
+        self.assertEqual(detect_language(company), "en")
+
+    def test_no_location(self):
+        self.assertEqual(detect_language({}), "en")
+
+    def test_region_match(self):
+        company = {"headquarters_city": "Occitanie"}
+        self.assertEqual(detect_language(company), "fr")
 
 
 class TestBuildCompanyContext(unittest.TestCase):
@@ -265,7 +288,7 @@ class TestRunMotivationPipeline(_MotivationTestBase):
     @patch("app.llm.motivation_writer.generate_cover_letter", return_value="Madame, Monsieur, lettre mock.")
     @patch("app.llm.motivation_writer.generate_application_email", return_value="Objet: Candidature\n\nEmail mock.")
     def test_generates_files(self, mock_email, mock_letter):
-        cid = self._insert_company("PipelineCo", careers_url="https://pipe.co/j")
+        cid = self._insert_company("PipelineCo", careers_url="https://pipe.co/j", headquarters_city="Toulouse")
         self._insert_opening(cid, "Dev Python", relevance_score=6)
 
         result = run_motivation_pipeline(
@@ -343,6 +366,23 @@ class TestRunMotivationPipeline(_MotivationTestBase):
         files = list(self.output_dir.rglob("*.md"))
         self.assertEqual(len(files), 1)
         self.assertIn("candidature_spontanee", files[0].name)
+
+
+    @patch("app.llm.motivation_writer.generate_cover_letter", return_value="L")
+    @patch("app.llm.motivation_writer.generate_application_email", return_value="E")
+    def test_generates_english_for_foreign_company(self, mock_email, mock_letter):
+        cid = self._insert_company("USCorp", careers_url="https://us.co/j", headquarters_city="San Francisco")
+        self._insert_opening(cid, "ML Engineer", relevance_score=8)
+
+        result = run_motivation_pipeline(
+            self.connection, self.user_data_dir, self.output_dir,
+        )
+        self.assertEqual(result["generated"], 1)
+        files = list(self.output_dir.rglob("*.md"))
+        content = files[0].read_text(encoding="utf-8")
+        self.assertIn("Cover Letter", content)
+        self.assertIn("Application Email", content)
+        self.assertIn("Application", content.split("\n")[0])
 
 
 if __name__ == "__main__":

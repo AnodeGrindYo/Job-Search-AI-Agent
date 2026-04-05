@@ -127,17 +127,61 @@ def build_opening_context(opening: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Language detection
+# ---------------------------------------------------------------------------
+
+_FRANCE_MARKERS = {
+    "france", "paris", "lyon", "marseille", "toulouse", "bordeaux",
+    "nantes", "strasbourg", "lille", "nice", "montpellier", "rennes",
+    "grenoble", "aix-en-provence", "saint-etienne", "clermont-ferrand",
+    "toulon", "dijon", "angers", "le mans", "reims", "brest",
+    "rouen", "metz", "orléans", "mulhouse", "caen", "perpignan",
+    "nancy", "avignon", "poitiers", "la rochelle", "pau", "bayonne",
+    "île-de-france", "ile-de-france", "occitanie", "nouvelle-aquitaine",
+    "auvergne-rhône-alpes", "hauts-de-france", "bretagne", "normandie",
+    "grand est", "pays de la loire", "provence-alpes-côte d'azur",
+    "centre-val de loire", "bourgogne-franche-comté", "corse",
+}
+
+
+def detect_language(
+    company: dict[str, Any],
+    opening: dict[str, Any] | None = None,
+) -> str:
+    """Return ``'fr'`` for France-based targets, ``'en'`` otherwise."""
+    texts: list[str] = []
+    hq = company.get("headquarters_city") or ""
+    if hq:
+        texts.append(hq)
+    if opening:
+        loc = opening.get("raw_location") or ""
+        if loc:
+            texts.append(loc)
+    blob = " ".join(texts).lower()
+    for marker in _FRANCE_MARKERS:
+        if marker in blob:
+            return "fr"
+    return "en"
+
+
+# ---------------------------------------------------------------------------
 # LLM prompt templates
 # ---------------------------------------------------------------------------
 
-_SYSTEM = (
+_SYSTEM_FR = (
     "Tu es un expert en rédaction de lettres de motivation pour le secteur tech "
     "et IA en France. Tu rédiges des lettres percutantes, personnalisées et "
     "authentiques qui font la différence. Tu ne mets jamais de date dans les "
     "lettres. Tu écris toujours en français."
 )
 
-_LETTER_PROMPT = """\
+_SYSTEM_EN = (
+    "You are an expert cover-letter writer for the tech and AI sector. "
+    "You write compelling, personalized and authentic letters that make a "
+    "difference. You never include dates in letters. You always write in English."
+)
+
+_LETTER_PROMPT_FR = """\
 Rédige une lettre de motivation exceptionnelle pour la candidature suivante.
 
 ## Profil du candidat
@@ -158,7 +202,28 @@ Rédige une lettre de motivation exceptionnelle pour la candidature suivante.
 - Format: lettre de motivation formelle, prête à être envoyée
 - Commence directement par "Madame, Monsieur," sans en-tête d'adresse"""
 
-_EMAIL_PROMPT = """\
+_LETTER_PROMPT_EN = """\
+Write an outstanding cover letter for the following application.
+
+## Candidate profile
+{user_context}
+
+## Target company
+{company_context}
+
+{opening_section}
+
+## Instructions
+- The letter must be compelling, personalized, and show genuine understanding of the company
+- Highlight the skills and projects most relevant to THIS position / THIS company
+- Draw a natural link between the candidate's background and the company's needs
+- Be authentic and enthusiastic yet professional
+- Do NOT include any date, any placeholder in brackets
+- Write in English
+- Format: formal cover letter, ready to send
+- Start directly with "Dear Hiring Manager," without address header"""
+
+_EMAIL_PROMPT_FR = """\
 Rédige un email de candidature court et percutant pour accompagner l'envoi d'un CV.
 
 ## Profil du candidat
@@ -179,18 +244,45 @@ Rédige un email de candidature court et percutant pour accompagner l'envoi d'un
 - Format: email prêt à envoyer avec objet et corps
 - Commence par "Objet: " puis saute une ligne et écris le corps de l'email"""
 
+_EMAIL_PROMPT_EN = """\
+Write a short, punchy application email to accompany a CV submission.
+
+## Candidate profile
+{user_context}
+
+## Target company
+{company_context}
+
+{opening_section}
+
+## Instructions
+- The email must be short (10-15 lines max), direct and captivating
+- Punchy hook right from the first sentence
+- Mention 2-3 key strengths of the candidate relevant to the company/position
+- End with a clear call to action (suggest an interview)
+- Do NOT include any date, any placeholder in brackets
+- Write in English
+- Format: ready-to-send email with subject line and body
+- Start with "Subject: " then skip a line and write the body"""
+
 
 def _strip_thinking(text: str) -> str:
     """Remove ``<think>…</think>`` blocks emitted by reasoning models."""
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
 
-def _opening_section(opening_context: str | None) -> str:
+def _opening_section(opening_context: str | None, lang: str = "fr") -> str:
     if opening_context:
-        return f"## Offre d'emploi\n{opening_context}"
+        heading = "Offre d'emploi" if lang == "fr" else "Job opening"
+        return f"## {heading}\n{opening_context}"
+    if lang == "fr":
+        return (
+            "## Type de candidature\n"
+            "Candidature spontanée (l'entreprise n'a pas d'offre publiée correspondante)"
+        )
     return (
-        "## Type de candidature\n"
-        "Candidature spontanée (l'entreprise n'a pas d'offre publiée correspondante)"
+        "## Application type\n"
+        "Spontaneous application (no matching published opening found)"
     )
 
 
@@ -203,18 +295,21 @@ def generate_cover_letter(
     company_context: str,
     opening_context: str | None = None,
     *,
+    lang: str = "fr",
     model: str = "qwen3:8b",
     base_url: str = "http://localhost:11434",
 ) -> str:
-    """Generate a formal French cover letter via local Ollama."""
+    """Generate a formal cover letter via local Ollama (fr or en)."""
     from app.llm.ollama_client import generate
 
-    prompt = _LETTER_PROMPT.format(
+    template = _LETTER_PROMPT_FR if lang == "fr" else _LETTER_PROMPT_EN
+    system = _SYSTEM_FR if lang == "fr" else _SYSTEM_EN
+    prompt = template.format(
         user_context=user_context,
         company_context=company_context,
-        opening_section=_opening_section(opening_context),
+        opening_section=_opening_section(opening_context, lang=lang),
     )
-    raw = generate(prompt, model=model, system=_SYSTEM, base_url=base_url, temperature=0.7)
+    raw = generate(prompt, model=model, system=system, base_url=base_url, temperature=0.7)
     return _strip_thinking(raw)
 
 
@@ -223,18 +318,21 @@ def generate_application_email(
     company_context: str,
     opening_context: str | None = None,
     *,
+    lang: str = "fr",
     model: str = "qwen3:8b",
     base_url: str = "http://localhost:11434",
 ) -> str:
-    """Generate a short, punchy application email via local Ollama."""
+    """Generate a short, punchy application email via local Ollama (fr or en)."""
     from app.llm.ollama_client import generate
 
-    prompt = _EMAIL_PROMPT.format(
+    template = _EMAIL_PROMPT_FR if lang == "fr" else _EMAIL_PROMPT_EN
+    system = _SYSTEM_FR if lang == "fr" else _SYSTEM_EN
+    prompt = template.format(
         user_context=user_context,
         company_context=company_context,
-        opening_section=_opening_section(opening_context),
+        opening_section=_opening_section(opening_context, lang=lang),
     )
-    raw = generate(prompt, model=model, system=_SYSTEM, base_url=base_url, temperature=0.7)
+    raw = generate(prompt, model=model, system=system, base_url=base_url, temperature=0.7)
     return _strip_thinking(raw)
 
 
@@ -416,38 +514,51 @@ def run_motivation_pipeline(
             else None
         )
 
+        lang = detect_language(target["company"], target.get("opening"))
+
         try:
             letter = generate_cover_letter(
                 user_context, company_ctx, opening_ctx,
-                model=model, base_url=base_url,
+                lang=lang, model=model, base_url=base_url,
             )
             email = generate_application_email(
                 user_context, company_ctx, opening_ctx,
-                model=model, base_url=base_url,
+                lang=lang, model=model, base_url=base_url,
             )
 
-            if target["opening"]:
-                title = target["opening"]["raw_title"]
-                header = f"# Candidature — {company_name} — {title}"
+            if lang == "fr":
+                if target["opening"]:
+                    title = target["opening"]["raw_title"]
+                    header = f"# Candidature — {company_name} — {title}"
+                else:
+                    header = f"# Candidature spontanée — {company_name}"
+                letter_heading = "## Lettre de motivation"
+                email_heading = "## Email de candidature"
             else:
-                header = f"# Candidature spontanée — {company_name}"
+                if target["opening"]:
+                    title = target["opening"]["raw_title"]
+                    header = f"# Application — {company_name} — {title}"
+                else:
+                    header = f"# Spontaneous Application — {company_name}"
+                letter_heading = "## Cover Letter"
+                email_heading = "## Application Email"
 
             content = (
                 f"{header}\n\n"
-                f"## Lettre de motivation\n\n{letter}\n\n"
+                f"{letter_heading}\n\n{letter}\n\n"
                 f"---\n\n"
-                f"## Email de candidature\n\n{email}\n"
+                f"{email_heading}\n\n{email}\n"
             )
 
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(content, encoding="utf-8")
             generated += 1
             if on_progress:
-                on_progress(idx, len(pending), company_name, "ok")
+                on_progress(idx, len(pending), f"{company_name} [{lang.upper()}]", "ok")
         except Exception:
             errors += 1
             if on_progress:
-                on_progress(idx, len(pending), company_name, "error")
+                on_progress(idx, len(pending), f"{company_name} [{lang.upper()}]", "error")
 
     return {
         "status": "ok",
