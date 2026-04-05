@@ -1082,6 +1082,14 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_generate_letters import handle_workflow_generate_letters
     workflow_generate_letters.set_defaults(handler=handle_workflow_generate_letters)
 
+    workflow_convert_pdf = workflow_subparsers.add_parser(
+        "convert-letters-pdf",
+        help="Convert existing Markdown letters to professionally formatted PDFs. "
+             "Skips files that already have a .pdf sibling.",
+    )
+    from app.cli.workflow_convert_letters_pdf import handle_workflow_convert_letters_pdf
+    workflow_convert_pdf.set_defaults(handler=handle_workflow_convert_letters_pdf)
+
     workflow_stop_autopilot = workflow_subparsers.add_parser(
         "stop-autopilot",
         help="Request the running autopilot worker to stop gracefully.",

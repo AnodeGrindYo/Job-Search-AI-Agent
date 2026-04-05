@@ -13,6 +13,7 @@ dependencies = [
 	"crawl4ai",
 	"beautifulsoup4",
 	"gspread",
+	"fpdf2",
 ]
 
 [project.scripts]

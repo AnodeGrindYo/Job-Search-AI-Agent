@@ -552,6 +552,14 @@ def run_motivation_pipeline(
 
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(content, encoding="utf-8")
+
+            # Generate PDF alongside Markdown
+            try:
+                from app.llm.letter_pdf import render_letter_pdf
+                render_letter_pdf(content, out_path.with_suffix(".pdf"))
+            except Exception:
+                pass  # PDF is best-effort; MD is the primary artifact
+
             generated += 1
             if on_progress:
                 on_progress(idx, len(pending), f"{company_name} [{lang.upper()}]", "ok")
