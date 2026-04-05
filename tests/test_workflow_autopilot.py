@@ -84,6 +84,10 @@ def _ok_intelligence(conn, budget, dry_run):
     return {"status": "ok", "total_built": 2}
 
 
+def _ok_motivation_letters(conn, budget, dry_run):
+    return {"status": "ok", "generated": 0}
+
+
 def _ok_tracker_refresh(conn, budget, dry_run):
     return {"total_rows": 4, "row_type_counts": {"application_opening": 2, "opening_only": 2}}
 
@@ -107,6 +111,7 @@ def _make_args(**overrides):
         max_sources_crawl=None,
         max_companies_harvest=None,
         max_companies_intelligence=None,
+        max_motivation_letters=None,
         page_limit=None,
         links_per_page_limit=None,
         min_confidence=0.0,
@@ -116,7 +121,7 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 8 cycle steps to succeed."""
+    """Return context managers that mock all 9 cycle steps to succeed."""
     return [
         patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
@@ -124,6 +129,7 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
+        patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -156,11 +162,11 @@ class _BaseAutopilotTest(unittest.TestCase):
 # ===========================================================================
 
 class TestStepNames(unittest.TestCase):
-    def test_cycle_step_names_has_7_entries(self):
-        self.assertEqual(len(_CYCLE_STEP_NAMES), 7)
+    def test_cycle_step_names_has_8_entries(self):
+        self.assertEqual(len(_CYCLE_STEP_NAMES), 8)
 
-    def test_all_step_names_has_8_entries(self):
-        self.assertEqual(len(_STEP_NAMES), 8)
+    def test_all_step_names_has_9_entries(self):
+        self.assertEqual(len(_STEP_NAMES), 9)
 
     def test_step_order(self):
         expected = [
@@ -170,6 +176,7 @@ class TestStepNames(unittest.TestCase):
             "crawl_openings",
             "company_evidence_harvest",
             "company_intelligence",
+            "motivation_letters",
             "master_tracker_refresh",
             "sheets_sync",
         ]
@@ -359,6 +366,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_capture_budget("crawl_openings")),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_capture_budget("company_evidence_harvest")),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_capture_budget("company_intelligence")),
+            patch("app.workers.continuous._run_step_motivation_letters", side_effect=_capture_budget("motivation_letters")),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_capture_budget("master_tracker_refresh")),
             patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
         ]
@@ -371,7 +379,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
                 p.stop()
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(len(captured_budgets), 7)
+        self.assertEqual(len(captured_budgets), 8)
         for name, budget in captured_budgets:
             self.assertEqual(budget.max_sources_to_expand, 5)
             self.assertEqual(budget.max_candidate_promotions, 10)
@@ -381,12 +389,12 @@ class TestBudgetPropagation(_BaseAutopilotTest):
 
 
 # ===========================================================================
-# Full cycle ledger with 8 steps
+# Full cycle ledger with 9 steps
 # ===========================================================================
 
 class TestFullCycleLedger(_BaseAutopilotTest):
     @patch("app.workers.continuous._print")
-    def test_8_steps_recorded_in_ledger(self, mock_print):
+    def test_9_steps_recorded_in_ledger(self, mock_print):
         config = WorkerConfig(mode="once")
 
         patches = _all_steps_patches()
@@ -406,7 +414,7 @@ class TestFullCycleLedger(_BaseAutopilotTest):
             self.assertEqual(len(runs), 1)
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 8)
+            self.assertEqual(len(steps), 9)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
             for step in steps:
@@ -441,6 +449,7 @@ class TestStepExecutionOrder(_BaseAutopilotTest):
              patch("app.workers.continuous._run_step_crawl_openings", side_effect=_track("crawl_openings")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
+             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_track("motivation_letters")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)

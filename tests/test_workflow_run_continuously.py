@@ -74,6 +74,10 @@ def _ok_intelligence(conn, budget, dry_run):
     return {"status": "ok", "total_built": 2}
 
 
+def _ok_motivation_letters(conn, budget, dry_run):
+    return {"status": "ok", "generated": 0}
+
+
 def _ok_tracker_refresh(conn, budget, dry_run):
     return {"total_rows": 4, "row_type_counts": {"application_opening": 2, "opening_only": 2}}
 
@@ -97,6 +101,7 @@ def _make_args(**overrides):
         max_sources_crawl=None,
         max_companies_harvest=None,
         max_companies_intelligence=None,
+        max_motivation_letters=None,
         page_limit=None,
         links_per_page_limit=None,
         min_confidence=0.0,
@@ -106,7 +111,7 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 8 cycle steps to succeed."""
+    """Return context managers that mock all 9 cycle steps to succeed."""
     return [
         patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
@@ -114,6 +119,7 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
+        patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -226,7 +232,7 @@ class TestSingleCycleSuccess(_BaseWorkerTest):
             self.assertIsNotNone(run.finished_at)
 
             steps = list_workflow_run_steps(conn2, result["run_id"])
-            self.assertEqual(len(steps), 8)
+            self.assertEqual(len(steps), 9)
             for step in steps:
                 self.assertEqual(step.status, "ok")
         finally:
@@ -252,6 +258,7 @@ class TestSingleCycleStepFailure(_BaseWorkerTest):
 
         # Unreached steps should be None
         self.assertIsNone(result["steps"]["company_intelligence"])
+        self.assertIsNone(result["steps"]["motivation_letters"])
         self.assertIsNone(result["steps"]["master_tracker_refresh"])
         self.assertIsNone(result["steps"]["sheets_sync"])
 
@@ -299,6 +306,7 @@ class TestSheetsSyncSkipped(_BaseWorkerTest):
             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
+            patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         ]
         for p in patches:
@@ -327,6 +335,7 @@ class TestSheetsSyncAuthFailure(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
+             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
              patch("app.workers.continuous._run_step_sheets_sync", return_value={"status": "skipped", "reason": "sheets auth failed: no creds"}):
             result = run_single_cycle(conn, config, 0, self.data_dir)
@@ -544,6 +553,7 @@ class TestContinueOnError(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
+             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)
@@ -596,7 +606,7 @@ class TestLedgerRecording(_BaseWorkerTest):
             self.assertEqual(runs[0].status, "ok")
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 8)
+            self.assertEqual(len(steps), 9)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
         finally:
@@ -779,6 +789,7 @@ class TestPipelineStepsInvokedCorrectly(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_crawl_openings", side_effect=_track("crawl_openings")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
+             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_track("motivation_letters")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)

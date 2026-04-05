@@ -1037,6 +1037,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_run_cont.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
     workflow_run_cont.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
     workflow_run_cont.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
+    workflow_run_cont.add_argument("--max-motivation-letters", type=int, default=None, help="Max motivation letters to generate per cycle.")
     from app.cli.workflow_run_continuously import handle_workflow_run_continuously
     workflow_run_cont.set_defaults(handler=handle_workflow_run_continuously)
 
@@ -1066,8 +1067,19 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_autopilot.add_argument("--page-limit", type=int, default=None, help="Max pages per source in expansion step.")
     workflow_autopilot.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
     workflow_autopilot.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
+    workflow_autopilot.add_argument("--max-motivation-letters", type=int, default=None, help="Max motivation letters to generate per cycle.")
     from app.cli.workflow_autopilot import handle_workflow_autopilot
     workflow_autopilot.set_defaults(handler=handle_workflow_autopilot)
+
+    workflow_generate_letters = workflow_subparsers.add_parser(
+        "generate-letters",
+        help="Generate motivation letters and application emails for all pending targets.",
+    )
+    workflow_generate_letters.add_argument("--limit", type=int, default=None, help="Max number of letters to generate.")
+    workflow_generate_letters.add_argument("--dry-run", action="store_true", default=False, help="Preview targets without generating.")
+    workflow_generate_letters.add_argument("--model", default=None, help="Ollama model name (default: from config).")
+    from app.cli.workflow_generate_letters import handle_workflow_generate_letters
+    workflow_generate_letters.set_defaults(handler=handle_workflow_generate_letters)
 
     workflow_stop_autopilot = workflow_subparsers.add_parser(
         "stop-autopilot",

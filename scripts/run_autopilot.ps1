@@ -3,15 +3,16 @@
   Launch FastJobCrawler in continuous autopilot mode.
 
 .DESCRIPTION
-  This script bootstraps the database and launches the full 8-step autopilot pipeline:
+  This script bootstraps the database and launches the full 9-step autopilot pipeline:
     1. seed_discovery        – Find new source candidates from curated seeds
     2. source_expansion      – Expand the source registry  
     3. candidate_promotion   – Promote discovered candidates into registry
     4. crawl_openings        – Crawl registered sources, create job openings
     5. company_evidence_harvest – Harvest evidence for companies
     6. company_intelligence  – Build company intelligence snapshots
-    7. master_tracker_refresh – Rebuild master tracker projection (local)
-    8. sheets_sync           – Sync master tracker to Google Sheets (if configured)
+    7. motivation_letters    – Generate cover letters & emails via local LLM
+    8. master_tracker_refresh – Rebuild master tracker projection (local)
+    9. sheets_sync           – Sync master tracker to Google Sheets (if configured)
 
 .PARAMETER SpreadsheetId
   Google Sheets spreadsheet ID for syncing the master tracker.
@@ -57,6 +58,7 @@ param(
     [int]$MaxSourcesCrawl = 5,
     [int]$MaxCompaniesHarvest = 10,
     [int]$MaxCompaniesIntelligence = 10,
+    [int]$MaxMotivationLetters = 5,
     [int]$PageLimit = 3,
     [int]$LinksPerPageLimit = 20,
     [double]$MinConfidence = 0.0
@@ -122,6 +124,7 @@ if ($MaxCandidatePromotions -gt 0) { $CliArgs += "--max-candidate-promotions", $
 if ($MaxSourcesCrawl -gt 0) { $CliArgs += "--max-sources-crawl", $MaxSourcesCrawl }
 if ($MaxCompaniesHarvest -gt 0) { $CliArgs += "--max-companies-harvest", $MaxCompaniesHarvest }
 if ($MaxCompaniesIntelligence -gt 0) { $CliArgs += "--max-companies-intelligence", $MaxCompaniesIntelligence }
+if ($MaxMotivationLetters -gt 0) { $CliArgs += "--max-motivation-letters", $MaxMotivationLetters }
 if ($PageLimit -gt 0) { $CliArgs += "--page-limit", $PageLimit }
 if ($LinksPerPageLimit -gt 0) { $CliArgs += "--links-per-page-limit", $LinksPerPageLimit }
 if ($MinConfidence -gt 0) { $CliArgs += "--min-confidence", $MinConfidence }

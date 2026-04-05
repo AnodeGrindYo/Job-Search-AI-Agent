@@ -29,6 +29,7 @@ _STEP_NAMES = [
     "crawl_openings",
     "company_evidence_harvest",
     "company_intelligence",
+    "motivation_letters",
     "master_tracker_refresh",
     "sheets_sync",
 ]
@@ -42,6 +43,7 @@ class CycleBudget:
     max_sources_to_crawl: int | None = None
     max_companies_to_harvest: int | None = None
     max_companies_to_build_intelligence: int | None = None
+    max_motivation_letters: int | None = None
     page_limit: int | None = None
     links_per_page_limit: int | None = None
     min_confidence: float = 0.0
@@ -280,6 +282,24 @@ def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: boo
     return _run_company_intelligence(connection, args)
 
 
+def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool):
+    """Step: generate motivation letters and application emails via local LLM."""
+    from app.config.settings import load_config
+    from app.llm.motivation_writer import run_motivation_pipeline
+
+    config = load_config()
+    user_data_dir = config.paths.root_dir / "user_data"
+    output_dir = config.paths.data_dir / "letters"
+
+    return run_motivation_pipeline(
+        connection,
+        user_data_dir=user_data_dir,
+        output_dir=output_dir,
+        limit=budget.max_motivation_letters,
+        dry_run=dry_run,
+    )
+
+
 def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
     """Step 5: rebuild the master tracker projection (local only, no Sheets)."""
     from app.reporting.master_tracker import (
@@ -430,6 +450,7 @@ _CYCLE_STEP_NAMES = [
     "crawl_openings",
     "company_evidence_harvest",
     "company_intelligence",
+    "motivation_letters",
     "master_tracker_refresh",
 ]
 
