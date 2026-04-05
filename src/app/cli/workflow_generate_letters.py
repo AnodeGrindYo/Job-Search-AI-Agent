@@ -10,11 +10,12 @@ import sys
 def handle_workflow_generate_letters(args: argparse.Namespace) -> int:
     """Generate motivation letters and application emails for pending targets."""
     from app.config import load_config
-    from app.db import bootstrap_from_config
+    from app.db import bootstrap_from_config, connect_database
     from app.llm.motivation_writer import run_motivation_pipeline
 
     config = load_config()
-    connection = bootstrap_from_config(config)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
 
     user_data_dir = config.paths.root_dir / "user_data"
     output_dir = config.paths.data_dir / "letters"
