@@ -19,3 +19,4 @@ pytest-cache-files-*/
 .env
 
 .env
+user_data/
