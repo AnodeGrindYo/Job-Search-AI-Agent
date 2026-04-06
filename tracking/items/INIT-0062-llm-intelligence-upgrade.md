@@ -161,16 +161,17 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase F: Adaptive Autopilot (LLM as planner)
 
-**INIT-0062j — World state snapshot for planner** — Status: PLANNED
-- New function: build a structured summary of system state:
-  - Source counts (total, recently discovered, unprocessed candidates)
-  - Opening counts by freshness (< 1d, < 7d, < 30d)
-  - Companies without intelligence, without motivation letters
-  - Last cycle results (new openings, errors, yield)
-  - Budget consumed vs remaining
-- Returns a compact JSON/dict suitable as LLM context
-- Files: `src/app/llm/planner.py` (new)
-- Tests: `tests/test_planner.py`
+**INIT-0062j — World state snapshot for planner** — Status: DONE
+- New module: `src/app/llm/planner.py`
+  - `build_world_state(connection)` → compact JSON-serialisable dict
+  - 7 section builders: sources, source_candidates, companies, openings,
+    intelligence, applications, recent_runs
+  - Helpers: `_scalar()`, `_avg()`, `_status_counts()`, `_table_exists()`
+  - All sections defensive — missing tables produce empty dicts
+- Tests: `tests/test_planner.py` — 21 tests across 8 classes
+  - Base `_DBTestCase` with setUp/tearDown for clean connection lifecycle
+  - Covers each section empty/populated, missing table, integration, JSON serialisability
+- Full regression: 1679 tests OK
 
 **INIT-0062k — LLM cycle planner** — Status: PLANNED
 - LLM receives world state snapshot + available steps
