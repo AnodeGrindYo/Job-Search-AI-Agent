@@ -15,6 +15,7 @@ dependencies = [
 	"gspread",
 	"fpdf2",
 	"selenium",
+	"duckduckgo-search",
 ]
 
 [project.scripts]

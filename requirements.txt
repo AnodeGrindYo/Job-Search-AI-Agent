@@ -2,3 +2,4 @@ crawl4ai
 beautifulsoup4
 gspread
 fpdf2
+duckduckgo-search

@@ -541,6 +541,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="Run discovery without persisting candidates.",
     )
+    sources_discover_active.add_argument(
+        "--verbose", "-v",
+        action="store_true",
+        default=False,
+        help="Print step-by-step progress to stderr.",
+    )
     sources_discover_active.set_defaults(handler=handle_sources_discover_active)
 
     sources_harvest_discovery = sources_subparsers.add_parser(
@@ -2021,6 +2027,7 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
             delay_seconds=getattr(args, "delay", 2.0),
             min_relevance=getattr(args, "min_relevance", 0.0),
             dry_run=getattr(args, "dry_run", False),
+            verbose=getattr(args, "verbose", False),
         )
 
         if not getattr(args, "dry_run", False):

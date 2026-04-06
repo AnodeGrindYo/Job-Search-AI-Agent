@@ -60,6 +60,7 @@ def run_active_discovery(
     max_results_per_query: int = 15,
     min_relevance: float = 0.0,
     dry_run: bool = False,
+    verbose: bool = False,
 ) -> ActiveDiscoveryReport:
     """Run the full active discovery pipeline.
 
@@ -87,11 +88,16 @@ def run_active_discovery(
     Returns:
         ActiveDiscoveryReport with full pipeline statistics.
     """
+    import sys
     from app.sources.query_generator import (
         build_registry_context,
         generate_discovery_queries,
     )
     from app.sources.web_search import execute_web_searches
+
+    def _log(msg: str) -> None:
+        if verbose:
+            print(msg, file=sys.stderr, flush=True)
 
     errors: list[str] = []
     candidates: list[DiscoveryCandidate] = []
@@ -99,14 +105,18 @@ def run_active_discovery(
     skipped_count = 0
 
     # --- Step 1: Build registry context ---
+    _log("[1/5] Building registry context...")
     context = build_registry_context(list(sources))
+    _log(f"       {context.total_sources} sources, {len(context.known_domains)} known domains")
 
     # --- Step 2: Generate search queries via LLM ---
+    _log(f"[2/5] Generating search queries via LLM ({model})...")
     try:
         queries = generate_discovery_queries(
             context, model=model, generate_fn=generate_fn,
         )
     except Exception as exc:
+        _log(f"       ERROR: {exc}")
         errors.append(f"Query generation failed: {exc}")
         return ActiveDiscoveryReport(
             queries_generated=0,
@@ -123,8 +133,11 @@ def run_active_discovery(
         queries = queries[:limit_queries]
 
     queries_generated = len(queries)
+    for i, q in enumerate(queries, 1):
+        _log(f"       Query {i}: {q}")
 
     # --- Step 3: Execute web searches ---
+    _log(f"[3/5] Searching DuckDuckGo ({queries_generated} queries, {delay_seconds}s delay)...")
     search_report = execute_web_searches(
         queries,
         fetch_fn=fetch_fn,
@@ -133,6 +146,7 @@ def run_active_discovery(
     )
 
     urls_found = search_report.unique_urls
+    _log(f"       Found {urls_found} unique URLs")
 
     # Filter out known domains
     known_domains = set(context.known_domains)
@@ -142,6 +156,7 @@ def run_active_discovery(
         domain = (urlparse(result.url).hostname or "").lower()
         if domain and domain not in known_domains:
             novel_results.append(result)
+    _log(f"       {len(novel_results)} novel URLs after filtering known domains")
 
     # --- Step 4: Classify each novel URL via LLM ---
     if classify_fn is None:
@@ -150,8 +165,10 @@ def run_active_discovery(
 
     urls_classified = 0
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _log(f"[4/5] Classifying {len(novel_results)} URLs via LLM...")
 
-    for result in novel_results:
+    for idx, result in enumerate(novel_results, 1):
+        _log(f"       [{idx}/{len(novel_results)}] {result.url}")
         try:
             classification = classify_fn(
                 result.url,
@@ -160,7 +177,9 @@ def run_active_discovery(
                 model=model,
             )
             urls_classified += 1
+            _log(f"         → {classification.site_type} | relevance={classification.relevance_score:.2f} | {classification.geography}")
         except Exception as exc:
+            _log(f"         → ERROR: {exc}")
             errors.append(f"Classification failed for {result.url}: {exc}")
             continue
 
@@ -185,6 +204,7 @@ def run_active_discovery(
         # --- Step 5: Persist if not dry-run ---
         was_persisted = False
         if not dry_run and persist_fn is not None:
+            _log(f"         → Persisting...")
             try:
                 was_persisted = persist_fn(
                     discovered_url=result.url,
@@ -209,7 +229,11 @@ def run_active_discovery(
                 )
                 if was_persisted:
                     persisted_count += 1
+                    _log(f"         → PERSISTED (new)")
+                else:
+                    _log(f"         → already known")
             except Exception as exc:
+                _log(f"         → PERSIST ERROR: {exc}")
                 errors.append(f"Persist failed for {result.url}: {exc}")
 
         candidate = DiscoveryCandidate(
@@ -225,6 +249,8 @@ def run_active_discovery(
             persisted=was_persisted,
         )
         candidates.append(candidate)
+
+    _log(f"[5/5] Done. {persisted_count} persisted, {skipped_count} skipped, {len(errors)} errors.")
 
     return ActiveDiscoveryReport(
         queries_generated=queries_generated,

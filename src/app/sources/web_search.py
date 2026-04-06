@@ -123,6 +123,7 @@ def execute_web_searches(
     queries: list[str],
     *,
     fetch_fn=None,
+    search_fn=None,
     delay_seconds: float = 2.0,
     max_results_per_query: int = 15,
 ) -> WebSearchReport:
@@ -130,15 +131,20 @@ def execute_web_searches(
 
     Args:
         queries: Search query strings.
-        fetch_fn: Callable(url) -> str|None. Defaults to a real HTTP fetch.
+        fetch_fn: Callable(url) -> str|None for HTML fetch+parse path.
+            Used by tests to inject mocked HTML responses.
+        search_fn: Callable(query) -> list[SearchResult].  Takes
+            precedence over *fetch_fn*.  When neither is supplied the
+            default implementation tries the ``duckduckgo_search``
+            library, falling back to raw HTML fetch.
         delay_seconds: Pause between queries for rate limiting.
         max_results_per_query: Max results to keep per query.
 
     Returns:
         WebSearchReport with deduplicated results.
     """
-    if fetch_fn is None:
-        fetch_fn = _default_fetch
+    if search_fn is None and fetch_fn is None:
+        search_fn = _default_ddgs_search
 
     all_results: list[SearchResult] = []
     seen_urls: set[str] = set()
@@ -148,13 +154,16 @@ def execute_web_searches(
         if i > 0 and delay_seconds > 0:
             time.sleep(delay_seconds)
 
-        search_url = build_duckduckgo_url(query)
-        html = fetch_fn(search_url)
-        if html is None:
-            continue
+        if search_fn is not None:
+            results = search_fn(query)
+        else:
+            search_url = build_duckduckgo_url(query)
+            html = fetch_fn(search_url)
+            if html is None:
+                continue
+            results = parse_duckduckgo_html(html)
 
         queries_executed += 1
-        results = parse_duckduckgo_html(html)
 
         for result in results[:max_results_per_query]:
             if result.url not in seen_urls:
@@ -167,6 +176,37 @@ def execute_web_searches(
         unique_urls=len(seen_urls),
         results=tuple(all_results),
     )
+
+
+def _default_ddgs_search(query: str) -> list[SearchResult]:
+    """Default search using the ``duckduckgo_search`` library.
+
+    Falls back to the raw HTML fetch path if the library is missing.
+    """
+    try:
+        from duckduckgo_search import DDGS
+    except ImportError:
+        # Fallback: build URL, fetch HTML, parse
+        html = _default_fetch(build_duckduckgo_url(query))
+        if html is None:
+            return []
+        return parse_duckduckgo_html(html)
+
+    results: list[SearchResult] = []
+    try:
+        ddgs = DDGS()
+        for r in ddgs.text(query, max_results=20):
+            url = r.get("href", "")
+            if not url:
+                continue
+            results.append(SearchResult(
+                url=url,
+                title=r.get("title", ""),
+                snippet=r.get("body", ""),
+            ))
+    except Exception:
+        return []
+    return results
 
 
 def _default_fetch(url: str) -> str | None:
