@@ -47,7 +47,11 @@ CREATE TABLE IF NOT EXISTS sources_registry (
     success_rate REAL,
     last_checked_at TEXT,
     next_check_at TEXT,
-    notes TEXT
+    notes TEXT,
+    openings_extracted_count INTEGER DEFAULT 0,
+    openings_relevant_count INTEGER DEFAULT 0,
+    yield_score REAL,
+    last_yield_computed_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_sources_registry_status

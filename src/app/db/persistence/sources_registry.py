@@ -20,6 +20,10 @@ SOURCE_COLUMNS = (
     "last_checked_at",
     "next_check_at",
     "notes",
+    "openings_extracted_count",
+    "openings_relevant_count",
+    "yield_score",
+    "last_yield_computed_at",
 )
 
 SOURCE_SELECT = ", ".join(SOURCE_COLUMNS)
@@ -53,6 +57,10 @@ class SourceRecord:
     last_checked_at: str | None
     next_check_at: str | None
     notes: str | None
+    openings_extracted_count: int
+    openings_relevant_count: int
+    yield_score: float | None
+    last_yield_computed_at: str | None
 
     @classmethod
     def from_row(cls, row: tuple[object, ...]) -> "SourceRecord":
@@ -69,6 +77,10 @@ class SourceRecord:
             last_checked_at=row[9],
             next_check_at=row[10],
             notes=row[11],
+            openings_extracted_count=row[12] if row[12] is not None else 0,
+            openings_relevant_count=row[13] if row[13] is not None else 0,
+            yield_score=row[14],
+            last_yield_computed_at=row[15],
         )
 
 
@@ -436,3 +448,32 @@ def upsert_source(
     if refreshed is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load source after upsert")
     return refreshed
+
+
+def update_source_yield(
+    connection: sqlite3.Connection,
+    source_id: int,
+    *,
+    openings_extracted_count: int,
+    openings_relevant_count: int,
+    yield_score: float | None,
+    last_yield_computed_at: str,
+) -> None:
+    """Update the yield tracking columns for a source."""
+    connection.execute(
+        """
+        UPDATE sources_registry
+        SET openings_extracted_count = ?,
+            openings_relevant_count = ?,
+            yield_score = ?,
+            last_yield_computed_at = ?
+        WHERE id = ?;
+        """,
+        (
+            openings_extracted_count,
+            openings_relevant_count,
+            yield_score,
+            last_yield_computed_at,
+            source_id,
+        ),
+    )
