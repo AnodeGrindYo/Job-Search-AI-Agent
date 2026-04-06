@@ -1,6 +1,6 @@
 # INIT-0061 — LLM-Driven Source Discovery
 
-## Status: PLANNED
+## Status: DONE
 
 ## Objective
 
