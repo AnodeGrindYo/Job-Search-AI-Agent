@@ -213,6 +213,12 @@ CREATE TABLE IF NOT EXISTS source_candidates (
     promoted_source_id INTEGER,
     first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    llm_score REAL,
+    llm_reasoning TEXT,
+    llm_site_type TEXT,
+    llm_geography TEXT,
+    llm_job_domain TEXT,
+    llm_assessed_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(promoted_source_id) REFERENCES sources_registry(id) ON DELETE SET NULL

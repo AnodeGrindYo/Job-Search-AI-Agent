@@ -451,6 +451,11 @@ class HarvestCandidate:
     discovered_from_source_id: int | None
     evidence_notes: str
     looks_like: str  # "board_listing" | "careers_homepage" | "direct_application" | "unknown"
+    llm_score: float | None = None
+    llm_reasoning: str | None = None
+    llm_site_type: str | None = None
+    llm_geography: str | None = None
+    llm_job_domain: str | None = None
 
 
 def _infer_looks_like(url: str, candidate_type: str) -> str:
@@ -536,6 +541,8 @@ def run_harvest(
     seed_urls: list[str],
     fetch_fn: Callable[[str], str | None],
     persist_fn: Callable[[HarvestCandidate], tuple[bool, bool]],
+    llm_classify_fn: Callable[[str, str, str], object] | None = None,
+    llm_min_heuristic: float = 0.2,
     limit_pages: int | None = None,
     limit_links_per_page: int | None = None,
     min_confidence: float = 0.0,
@@ -549,6 +556,10 @@ def run_harvest(
         seed_urls: Explicit seed URLs from CLI.
         fetch_fn: Callable(url) -> html_content | None.
         persist_fn: Callable(candidate) -> (created, is_promotable). Ignored in dry_run.
+        llm_classify_fn: Optional callable(url, page_content, link_text) -> LLMSourceClassification.
+            When provided, candidates with heuristic confidence >= llm_min_heuristic
+            are enriched with LLM classification data.
+        llm_min_heuristic: Minimum heuristic confidence to trigger LLM classification.
         limit_pages: Max pages to fetch total.
         limit_links_per_page: Max links to extract per page.
         min_confidence: Skip candidates below this threshold.
@@ -607,6 +618,9 @@ def run_harvest(
             discovered_from_source_id=source_id,
             min_confidence=min_confidence,
             seen_urls=seen_urls,
+            llm_classify_fn=llm_classify_fn,
+            llm_min_heuristic=llm_min_heuristic,
+            page_content=html,
         )
 
         for candidate in page_candidates:
@@ -656,6 +670,9 @@ def run_harvest(
                     discovered_from_source_id=source_id,
                     min_confidence=min_confidence,
                     seen_urls=seen_urls,
+                    llm_classify_fn=llm_classify_fn,
+                    llm_min_heuristic=llm_min_heuristic,
+                    page_content=follow_html,
                 )
 
                 for candidate in follow_candidates:
@@ -707,6 +724,9 @@ def _process_links(
     discovered_from_source_id: int | None,
     min_confidence: float,
     seen_urls: set[str],
+    llm_classify_fn: Callable[[str, str, str], object] | None = None,
+    llm_min_heuristic: float = 0.2,
+    page_content: str = "",
 ) -> list[HarvestCandidate]:
     """Classify and score extracted links into harvest candidates."""
     candidates: list[HarvestCandidate] = []
@@ -730,6 +750,28 @@ def _process_links(
             discovered_from_source_id,
         )
 
+        # LLM enrichment for candidates above heuristic threshold
+        llm_score = None
+        llm_reasoning = None
+        llm_site_type = None
+        llm_geography = None
+        llm_job_domain = None
+
+        if llm_classify_fn is not None and confidence >= llm_min_heuristic:
+            try:
+                classification = llm_classify_fn(
+                    link.url,
+                    page_content,
+                    link.anchor_text,
+                )
+                llm_score = classification.relevance_score
+                llm_reasoning = classification.reasoning
+                llm_site_type = classification.site_type
+                llm_geography = classification.geography
+                llm_job_domain = classification.job_domain
+            except Exception:
+                pass  # LLM failure is non-fatal; heuristic score stands
+
         candidates.append(HarvestCandidate(
             candidate_url=link.url,
             normalized_url=link.normalized_url,
@@ -742,6 +784,11 @@ def _process_links(
             discovered_from_source_id=discovered_from_source_id,
             evidence_notes=evidence,
             looks_like=looks_like,
+            llm_score=llm_score,
+            llm_reasoning=llm_reasoning,
+            llm_site_type=llm_site_type,
+            llm_geography=llm_geography,
+            llm_job_domain=llm_job_domain,
         ))
 
     return candidates

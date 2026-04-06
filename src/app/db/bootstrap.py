@@ -3,9 +3,13 @@ from __future__ import annotations
 
 def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
     """Return True if all managed tables are compatible for additive migration (only missing supported columns)."""
-    # Only job_openings supports additive migration for these columns
+    # Tables that support additive migration (only missing supported columns)
     additive_columns = {
-        "job_openings": {"seniority_hint", "relevance_reasons", "rejection_reasons"}
+        "job_openings": {"seniority_hint", "relevance_reasons", "rejection_reasons"},
+        "source_candidates": {
+            "llm_score", "llm_reasoning", "llm_site_type",
+            "llm_geography", "llm_job_domain", "llm_assessed_at",
+        },
     }
     rows = connection.execute(
         """
@@ -23,9 +27,9 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         missing = [col for col in required_columns if col not in existing_columns]
         if not missing:
             continue
-        # Only allow missing columns for job_openings and only if all are in the additive set
-        if table_name == "job_openings":
-            if not set(missing).issubset(additive_columns["job_openings"]):
+        # Only allow missing columns for tables in the additive set
+        if table_name in additive_columns:
+            if not set(missing).issubset(additive_columns[table_name]):
                 return False
         else:
             # Any missing columns in other tables is not allowed for migration
@@ -38,7 +42,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -195,6 +199,12 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "promoted_source_id",
         "first_seen_at",
         "last_seen_at",
+        "llm_score",
+        "llm_reasoning",
+        "llm_site_type",
+        "llm_geography",
+        "llm_job_domain",
+        "llm_assessed_at",
     ),
     "workflow_runs": (
         "id",
@@ -228,20 +238,44 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     Safe to call on any database state: columns that already exist are silently
     skipped; missing columns are added.
     """
+    _migrate_table_columns(
+        connection,
+        "job_openings",
+        [
+            ("seniority_hint", "TEXT"),
+            ("relevance_reasons", "TEXT"),
+            ("rejection_reasons", "TEXT"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
+        "source_candidates",
+        [
+            ("llm_score", "REAL"),
+            ("llm_reasoning", "TEXT"),
+            ("llm_site_type", "TEXT"),
+            ("llm_geography", "TEXT"),
+            ("llm_job_domain", "TEXT"),
+            ("llm_assessed_at", "TEXT"),
+        ],
+    )
+
+
+def _migrate_table_columns(
+    connection: sqlite3.Connection,
+    table_name: str,
+    columns: list[tuple[str, str]],
+) -> None:
+    """Add missing columns to a table. Silently skip columns that already exist."""
     column_rows = connection.execute(
-        "PRAGMA table_info(job_openings);"
+        f"PRAGMA table_info({table_name});"
     ).fetchall()
     existing_columns = {row[1] for row in column_rows}
 
-    new_columns = [
-        ("seniority_hint", "TEXT"),
-        ("relevance_reasons", "TEXT"),
-        ("rejection_reasons", "TEXT"),
-    ]
-    for col_name, col_type in new_columns:
+    for col_name, col_type in columns:
         if col_name not in existing_columns:
             connection.execute(
-                f"ALTER TABLE job_openings ADD COLUMN {col_name} {col_type};"
+                f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type};"
             )
 
 

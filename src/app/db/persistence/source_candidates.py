@@ -33,6 +33,12 @@ SOURCE_CANDIDATE_COLUMNS = (
     "last_seen_at",
     "created_at",
     "updated_at",
+    "llm_score",
+    "llm_reasoning",
+    "llm_site_type",
+    "llm_geography",
+    "llm_job_domain",
+    "llm_assessed_at",
 )
 
 SOURCE_CANDIDATE_SELECT = ", ".join(SOURCE_CANDIDATE_COLUMNS)
@@ -90,6 +96,12 @@ class SourceCandidateRecord:
     last_seen_at: str
     created_at: str
     updated_at: str
+    llm_score: float | None
+    llm_reasoning: str | None
+    llm_site_type: str | None
+    llm_geography: str | None
+    llm_job_domain: str | None
+    llm_assessed_at: str | None
 
     @classmethod
     def from_row(cls, row: tuple[object, ...]) -> "SourceCandidateRecord":
@@ -119,6 +131,12 @@ class SourceCandidateRecord:
             last_seen_at=row[22],
             created_at=row[23],
             updated_at=row[24],
+            llm_score=float(row[25]) if row[25] is not None else None,
+            llm_reasoning=row[26],
+            llm_site_type=row[27],
+            llm_geography=row[28],
+            llm_job_domain=row[29],
+            llm_assessed_at=row[30],
         )
 
 
@@ -172,6 +190,12 @@ def create_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    llm_score: float | None = None,
+    llm_reasoning: str | None = None,
+    llm_site_type: str | None = None,
+    llm_geography: str | None = None,
+    llm_job_domain: str | None = None,
+    llm_assessed_at: str | None = None,
 ) -> SourceCandidateRecord:
     if dedupe_key is None:
         dedupe_key = normalize_url_for_dedupe(discovered_url)
@@ -190,9 +214,11 @@ def create_source_candidate(
             discovery_method, discovery_query, discovered_from_url,
             domain, title_hint, description_hint,
             country_hint, language_hint, remote_friendly_hint,
-            confidence_score, is_promotable, promotion_reason, rejection_reason
+            confidence_score, is_promotable, promotion_reason, rejection_reason,
+            llm_score, llm_reasoning, llm_site_type,
+            llm_geography, llm_job_domain, llm_assessed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             discovered_url,
@@ -214,6 +240,12 @@ def create_source_candidate(
             1 if is_promotable else 0,
             promotion_reason,
             rejection_reason,
+            llm_score,
+            llm_reasoning,
+            llm_site_type,
+            llm_geography,
+            llm_job_domain,
+            llm_assessed_at,
         ),
     )
     record = get_source_candidate_by_id(connection, cursor.lastrowid)
@@ -244,6 +276,12 @@ def upsert_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    llm_score: float | None = None,
+    llm_reasoning: str | None = None,
+    llm_site_type: str | None = None,
+    llm_geography: str | None = None,
+    llm_job_domain: str | None = None,
+    llm_assessed_at: str | None = None,
 ) -> tuple[SourceCandidateRecord, bool]:
     """Upsert a source candidate by dedupe key.
 
@@ -277,7 +315,13 @@ def upsert_source_candidate(
                 confidence_score = COALESCE(?, confidence_score),
                 is_promotable = ?,
                 promotion_reason = COALESCE(?, promotion_reason),
-                rejection_reason = COALESCE(?, rejection_reason)
+                rejection_reason = COALESCE(?, rejection_reason),
+                llm_score = COALESCE(?, llm_score),
+                llm_reasoning = COALESCE(?, llm_reasoning),
+                llm_site_type = COALESCE(?, llm_site_type),
+                llm_geography = COALESCE(?, llm_geography),
+                llm_job_domain = COALESCE(?, llm_job_domain),
+                llm_assessed_at = COALESCE(?, llm_assessed_at)
             WHERE id = ?;
             """,
             (
@@ -293,6 +337,12 @@ def upsert_source_candidate(
                 1 if is_promotable else 0,
                 promotion_reason,
                 rejection_reason,
+                llm_score,
+                llm_reasoning,
+                llm_site_type,
+                llm_geography,
+                llm_job_domain,
+                llm_assessed_at,
                 existing.id,
             ),
         )
@@ -322,6 +372,12 @@ def upsert_source_candidate(
         is_promotable=is_promotable,
         promotion_reason=promotion_reason,
         rejection_reason=rejection_reason,
+        llm_score=llm_score,
+        llm_reasoning=llm_reasoning,
+        llm_site_type=llm_site_type,
+        llm_geography=llm_geography,
+        llm_job_domain=llm_job_domain,
+        llm_assessed_at=llm_assessed_at,
     )
     return (record, True)
 
