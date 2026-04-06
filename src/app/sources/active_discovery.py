@@ -93,7 +93,7 @@ def run_active_discovery(
         build_registry_context,
         generate_discovery_queries,
     )
-    from app.sources.web_search import execute_web_searches
+    from app.sources.web_search import execute_web_searches, reformulate_query
 
     def _log(msg: str) -> None:
         if verbose:
@@ -138,15 +138,34 @@ def run_active_discovery(
 
     # --- Step 3: Execute web searches ---
     _log(f"[3/5] Searching DuckDuckGo ({queries_generated} queries, {delay_seconds}s delay)...")
+
+    # Build reformulation closure when LLM is available
+    _reformulate_fn = None
+    if generate_fn is not None:
+        def _reformulate_fn(failed_query: str) -> list[str]:
+            _log(f"       → Reformulating: {failed_query!r}")
+            alts = reformulate_query(
+                failed_query, generate_fn=generate_fn, model=model,
+            )
+            for a in alts:
+                _log(f"         alt: {a}")
+            return alts
+
     search_report = execute_web_searches(
         queries,
         fetch_fn=fetch_fn,
+        reformulate_fn=_reformulate_fn,
         delay_seconds=delay_seconds,
         max_results_per_query=max_results_per_query,
     )
 
     urls_found = search_report.unique_urls
     _log(f"       Found {urls_found} unique URLs")
+    if search_report.reformulations_attempted:
+        _log(
+            f"       Reformulations: {search_report.reformulations_successful}"
+            f"/{search_report.reformulations_attempted} successful"
+        )
 
     # Filter out known domains
     known_domains = set(context.known_domains)

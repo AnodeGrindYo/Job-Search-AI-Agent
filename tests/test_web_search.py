@@ -13,6 +13,7 @@ from app.sources.web_search import (
     build_duckduckgo_url,
     execute_web_searches,
     parse_duckduckgo_html,
+    reformulate_query,
     _extract_real_url,
 )
 
@@ -213,6 +214,170 @@ class TestExecuteWebSearches(unittest.TestCase):
         )
         self.assertEqual(report.queries_executed, 0)
         self.assertEqual(report.total_results, 0)
+
+
+# ---------------------------------------------------------------------------
+# Reformulation tests
+# ---------------------------------------------------------------------------
+
+
+class TestReformulateQuery(unittest.TestCase):
+    def test_returns_alternatives(self) -> None:
+        def fake_llm(prompt, model="qwen3:8b"):
+            return '["alt query one", "alt query two", "alt query three"]'
+
+        result = reformulate_query("original query", generate_fn=fake_llm)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(result[0], "alt query one")
+
+    def test_returns_empty_without_generate_fn(self) -> None:
+        result = reformulate_query("original query")
+        self.assertEqual(result, [])
+
+    def test_handles_llm_error_gracefully(self) -> None:
+        def bad_llm(prompt, model="qwen3:8b"):
+            raise RuntimeError("LLM offline")
+
+        result = reformulate_query("original query", generate_fn=bad_llm)
+        self.assertEqual(result, [])
+
+    def test_handles_malformed_json(self) -> None:
+        def bad_json_llm(prompt, model="qwen3:8b"):
+            return "not json at all"
+
+        result = reformulate_query("original query", generate_fn=bad_json_llm)
+        self.assertEqual(result, [])
+
+    def test_strips_thinking_tags(self) -> None:
+        def thinking_llm(prompt, model="qwen3:8b"):
+            return '<think>reasoning here</think>["a", "b", "c"]'
+
+        result = reformulate_query("original query", generate_fn=thinking_llm)
+        self.assertEqual(len(result), 3)
+
+    def test_strips_markdown_code_fence(self) -> None:
+        def fenced_llm(prompt, model="qwen3:8b"):
+            return '```json\n["a", "b"]\n```'
+
+        result = reformulate_query("original query", generate_fn=fenced_llm)
+        self.assertEqual(len(result), 2)
+
+    def test_caps_at_three(self) -> None:
+        def verbose_llm(prompt, model="qwen3:8b"):
+            return '["a", "b", "c", "d", "e"]'
+
+        result = reformulate_query("original query", generate_fn=verbose_llm)
+        self.assertEqual(len(result), 3)
+
+
+class TestExecuteWebSearchesReformulation(unittest.TestCase):
+    def test_reformulation_on_zero_results(self) -> None:
+        call_log: list[str] = []
+
+        def mock_search(query: str) -> list[SearchResult]:
+            call_log.append(query)
+            if query == "original query":
+                return []
+            return [SearchResult(url="https://found.example.com", title="Found", snippet="yes")]
+
+        def mock_reformulate(failed_query: str) -> list[str]:
+            return ["reformulated query"]
+
+        report = execute_web_searches(
+            ["original query"],
+            search_fn=mock_search,
+            reformulate_fn=mock_reformulate,
+            delay_seconds=0,
+        )
+        self.assertEqual(report.reformulations_attempted, 1)
+        self.assertEqual(report.reformulations_successful, 1)
+        self.assertEqual(report.total_results, 1)
+        self.assertIn("original query", call_log)
+        self.assertIn("reformulated query", call_log)
+
+    def test_no_reformulation_when_results_exist(self) -> None:
+        reformulate_called = False
+
+        def mock_search(query: str) -> list[SearchResult]:
+            return [SearchResult(url="https://a.example.com", title="A", snippet="")]
+
+        def mock_reformulate(failed_query: str) -> list[str]:
+            nonlocal reformulate_called
+            reformulate_called = True
+            return ["should not be used"]
+
+        report = execute_web_searches(
+            ["good query"],
+            search_fn=mock_search,
+            reformulate_fn=mock_reformulate,
+            delay_seconds=0,
+        )
+        self.assertFalse(reformulate_called)
+        self.assertEqual(report.reformulations_attempted, 0)
+
+    def test_no_reformulation_when_fn_is_none(self) -> None:
+        def mock_search(query: str) -> list[SearchResult]:
+            return []
+
+        report = execute_web_searches(
+            ["query"],
+            search_fn=mock_search,
+            reformulate_fn=None,
+            delay_seconds=0,
+        )
+        self.assertEqual(report.reformulations_attempted, 0)
+        self.assertEqual(report.total_results, 0)
+
+    def test_reformulation_all_alternatives_fail(self) -> None:
+        def mock_search(query: str) -> list[SearchResult]:
+            return []
+
+        def mock_reformulate(failed_query: str) -> list[str]:
+            return ["alt1", "alt2"]
+
+        report = execute_web_searches(
+            ["original"],
+            search_fn=mock_search,
+            reformulate_fn=mock_reformulate,
+            delay_seconds=0,
+        )
+        self.assertEqual(report.reformulations_attempted, 1)
+        self.assertEqual(report.reformulations_successful, 0)
+        self.assertEqual(report.total_results, 0)
+
+    def test_reformulation_stops_on_first_success(self) -> None:
+        searched: list[str] = []
+
+        def mock_search(query: str) -> list[SearchResult]:
+            searched.append(query)
+            if query == "alt2":
+                return [SearchResult(url="https://x.com", title="X", snippet="")]
+            return []
+
+        def mock_reformulate(fq: str) -> list[str]:
+            return ["alt1", "alt2", "alt3"]
+
+        report = execute_web_searches(
+            ["orig"],
+            search_fn=mock_search,
+            reformulate_fn=mock_reformulate,
+            delay_seconds=0,
+        )
+        self.assertEqual(report.reformulations_successful, 1)
+        # alt3 should NOT have been searched since alt2 succeeded
+        self.assertNotIn("alt3", searched)
+
+    def test_report_has_reformulation_fields_default(self) -> None:
+        def mock_search(query: str) -> list[SearchResult]:
+            return [SearchResult(url="https://a.com", title="A", snippet="")]
+
+        report = execute_web_searches(
+            ["q"],
+            search_fn=mock_search,
+            delay_seconds=0,
+        )
+        self.assertEqual(report.reformulations_attempted, 0)
+        self.assertEqual(report.reformulations_successful, 0)
 
 
 if __name__ == "__main__":

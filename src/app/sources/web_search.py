@@ -117,6 +117,52 @@ class WebSearchReport:
     total_results: int
     unique_urls: int
     results: tuple[SearchResult, ...]
+    reformulations_attempted: int = 0
+    reformulations_successful: int = 0
+
+
+def reformulate_query(
+    failed_query: str,
+    *,
+    generate_fn=None,
+    model: str = "qwen3:8b",
+) -> list[str]:
+    """Ask the LLM to reformulate a search query that returned no results.
+
+    Returns up to 3 alternative queries. Returns an empty list on error.
+    """
+    if generate_fn is None:
+        return []
+
+    prompt = (
+        "The following web search query returned zero results:\n"
+        f"  \"{failed_query}\"\n\n"
+        "Generate 3 alternative search queries that are likely to find "
+        "relevant results. Try different keywords, synonyms, broader or "
+        "narrower scope, and different phrasings.\n\n"
+        "Return ONLY a JSON array of 3 strings, nothing else.\n"
+        "Example: [\"query one\", \"query two\", \"query three\"]"
+    )
+
+    try:
+        import json
+        raw = generate_fn(prompt, model=model)
+        # Strip markdown code fences and thinking tags if present
+        text = raw.strip()
+        if "<think>" in text:
+            idx = text.rfind("</think>")
+            if idx != -1:
+                text = text[idx + len("</think>"):].strip()
+        text = text.strip("`").strip()
+        if text.startswith("json"):
+            text = text[4:].strip()
+
+        parsed = json.loads(text)
+        if isinstance(parsed, list):
+            return [str(q).strip() for q in parsed if str(q).strip()][:3]
+    except Exception:
+        pass
+    return []
 
 
 def execute_web_searches(
@@ -124,6 +170,7 @@ def execute_web_searches(
     *,
     fetch_fn=None,
     search_fn=None,
+    reformulate_fn=None,
     delay_seconds: float = 2.0,
     max_results_per_query: int = 15,
 ) -> WebSearchReport:
@@ -137,6 +184,9 @@ def execute_web_searches(
             precedence over *fetch_fn*.  When neither is supplied the
             default implementation tries the ``duckduckgo_search``
             library, falling back to raw HTML fetch.
+        reformulate_fn: Callable(failed_query) -> list[str].  When a
+            query returns zero results and this is provided, it is called
+            to get alternative queries which are then retried.
         delay_seconds: Pause between queries for rate limiting.
         max_results_per_query: Max results to keep per query.
 
@@ -149,21 +199,43 @@ def execute_web_searches(
     all_results: list[SearchResult] = []
     seen_urls: set[str] = set()
     queries_executed = 0
+    reformulations_attempted = 0
+    reformulations_successful = 0
+
+    def _run_query(query: str) -> list[SearchResult] | None:
+        """Run a single search query. Returns None if the fetch failed."""
+        if search_fn is not None:
+            return search_fn(query)
+        search_url = build_duckduckgo_url(query)
+        html = fetch_fn(search_url)
+        if html is None:
+            return None
+        return parse_duckduckgo_html(html)
 
     for i, query in enumerate(queries):
         if i > 0 and delay_seconds > 0:
             time.sleep(delay_seconds)
 
-        if search_fn is not None:
-            results = search_fn(query)
-        else:
-            search_url = build_duckduckgo_url(query)
-            html = fetch_fn(search_url)
-            if html is None:
-                continue
-            results = parse_duckduckgo_html(html)
-
+        results = _run_query(query)
+        if results is None:
+            continue
         queries_executed += 1
+
+        # --- LLM reformulation on zero results ---
+        if not results and reformulate_fn is not None:
+            reformulations_attempted += 1
+            alt_queries = reformulate_fn(query)
+            for alt_q in alt_queries:
+                if delay_seconds > 0:
+                    time.sleep(delay_seconds)
+                alt_results = _run_query(alt_q)
+                if alt_results is None:
+                    continue
+                queries_executed += 1
+                if alt_results:
+                    results = alt_results
+                    reformulations_successful += 1
+                    break
 
         for result in results[:max_results_per_query]:
             if result.url not in seen_urls:
@@ -175,6 +247,8 @@ def execute_web_searches(
         total_results=len(all_results),
         unique_urls=len(seen_urls),
         results=tuple(all_results),
+        reformulations_attempted=reformulations_attempted,
+        reformulations_successful=reformulations_successful,
     )
 
 
