@@ -201,11 +201,39 @@ def score_candidate(
     return min(score, 1.0)
 
 
-def is_promotable(confidence_score: float, source_type: str) -> bool:
-    """Determine if a candidate is promotable to the source registry."""
+def compute_combined_score(
+    heuristic_score: float,
+    *,
+    llm_score: float | None = None,
+    heuristic_weight: float = 0.4,
+) -> float:
+    """Compute a combined confidence score from heuristic and LLM scores.
+
+    When *llm_score* is available the combined score blends both signals:
+        ``heuristic_weight * heuristic + (1 - heuristic_weight) * llm``
+
+    When *llm_score* is ``None``, the heuristic score is returned unchanged.
+    """
+    if llm_score is None:
+        return heuristic_score
+    llm_weight = 1.0 - heuristic_weight
+    return round(heuristic_weight * heuristic_score + llm_weight * llm_score, 4)
+
+
+def is_promotable(
+    confidence_score: float,
+    source_type: str,
+    *,
+    llm_score: float | None = None,
+) -> bool:
+    """Determine if a candidate is promotable to the source registry.
+
+    Uses the combined score (heuristic + LLM) when an LLM score is present.
+    """
     if source_type == "unknown":
         return False
-    return confidence_score >= 0.3
+    effective = compute_combined_score(confidence_score, llm_score=llm_score)
+    return effective >= 0.3
 
 
 @dataclass(frozen=True, slots=True)
@@ -471,6 +499,7 @@ def bulk_promote_candidates(
     *,
     promotable_only: bool = True,
     min_confidence: float | None = None,
+    min_llm_score: float | None = None,
     source_type_candidate: str | None = None,
     limit: int | None = None,
     dry_run: bool = False,
@@ -500,6 +529,7 @@ def bulk_promote_candidates(
         connection,
         promotable_only=promotable_only,
         min_confidence=min_confidence,
+        min_llm_score=min_llm_score,
         source_type_candidate=source_type_candidate,
         limit=limit,
     )

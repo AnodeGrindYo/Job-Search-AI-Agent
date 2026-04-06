@@ -298,6 +298,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Filter registered sources by source access mode.",
     )
+    sources_list.add_argument(
+        "--brief",
+        action="store_true",
+        default=False,
+        help="Print one line per source: id, name, url. No JSON.",
+    )
+    sources_list.add_argument(
+        "--sites",
+        action="store_true",
+        default=False,
+        help="Print unique site names with URL count per site.",
+    )
     sources_list.set_defaults(handler=handle_sources_list)
 
     sources_select = sources_subparsers.add_parser(
@@ -469,6 +481,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="Minimum confidence score threshold.",
+    )
+    sources_promote_candidates.add_argument(
+        "--min-llm-score",
+        type=float,
+        default=None,
+        help="Minimum LLM score threshold (only candidates with llm_score >= value).",
     )
     sources_promote_candidates.add_argument(
         "--source-type-candidate",
@@ -1323,18 +1341,32 @@ def handle_sources_list(args: argparse.Namespace) -> int:
     finally:
         connection.close()
 
-    print(
-        json.dumps(
-            {
-                "count": len(sources),
-                "sources": [
-                    serialize_registered_source(source) for source in sources
-                ],
-            },
-            indent=2,
-            sort_keys=True,
+    if getattr(args, "sites", False):
+        site_counts: dict[str, int] = {}
+        for s in sources:
+            name = s.definition.source_name.replace("\n", " ").replace("\r", " ").strip()
+            site_counts[name] = site_counts.get(name, 0) + 1
+        for name, count in sorted(site_counts.items()):
+            print(f"{name}\t({count} url{'s' if count > 1 else ''})")
+        print(f"\n{len(site_counts)} sites")
+    elif getattr(args, "brief", False):
+        for s in sources:
+            name = s.definition.source_name.replace("\n", " ").replace("\r", " ").strip()
+            url = s.definition.root_url
+            print(f"{s.source_id}\t{name}\t{url}")
+    else:
+        print(
+            json.dumps(
+                {
+                    "count": len(sources),
+                    "sources": [
+                        serialize_registered_source(source) for source in sources
+                    ],
+                },
+                indent=2,
+                sort_keys=True,
+            )
         )
-    )
     return 0
 
 
@@ -1766,6 +1798,7 @@ def handle_sources_promote_candidates(args: argparse.Namespace) -> int:
             connection,
             promotable_only=args.promotable_only,
             min_confidence=args.min_confidence,
+            min_llm_score=args.min_llm_score,
             source_type_candidate=args.source_type_candidate,
             limit=args.limit,
             dry_run=args.dry_run,

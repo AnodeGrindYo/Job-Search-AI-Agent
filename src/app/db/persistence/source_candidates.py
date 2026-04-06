@@ -389,6 +389,7 @@ def list_source_candidates(
     promotable_only: bool = False,
     domain: str | None = None,
     min_confidence: float | None = None,
+    min_llm_score: float | None = None,
     limit: int | None = None,
 ) -> tuple[SourceCandidateRecord, ...]:
     filters: list[str] = []
@@ -408,6 +409,10 @@ def list_source_candidates(
     if min_confidence is not None:
         filters.append("confidence_score >= ?")
         parameters.append(min_confidence)
+
+    if min_llm_score is not None:
+        filters.append("llm_score >= ?")
+        parameters.append(min_llm_score)
 
     where_clause = ""
     if filters:
