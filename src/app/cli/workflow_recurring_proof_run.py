@@ -17,6 +17,7 @@ _WORKFLOW_NAME = "build-proof-tracker"
 _STEP_NAMES = [
     "source_expansion",
     "candidate_promotion",
+    "yield_computation",
     "company_evidence_harvest",
     "company_intelligence",
     "master_tracker_sync",
@@ -43,6 +44,7 @@ def _run_single_iteration(connection, args, iteration_index: int) -> dict:
         _run_company_intelligence,
         _run_master_tracker_sync,
         _run_source_expansion,
+        _run_yield_computation,
     )
     _this = sys.modules[__name__]
 
@@ -66,6 +68,7 @@ def _run_single_iteration(connection, args, iteration_index: int) -> dict:
     step_fns = {
         "source_expansion": _run_source_expansion,
         "candidate_promotion": _run_candidate_promotion,
+        "yield_computation": _run_yield_computation,
         "company_evidence_harvest": _run_company_evidence_harvest,
         "company_intelligence": _run_company_intelligence,
         "master_tracker_sync": _run_master_tracker_sync,

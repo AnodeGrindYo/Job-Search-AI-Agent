@@ -48,6 +48,10 @@ def _ok_promotion():
     return {"candidates_promoted": 2, "dry_run": False}
 
 
+def _ok_yield():
+    return {"sources_computed": 3, "dry_run": False}
+
+
 def _ok_evidence():
     return {"status": "ok", "total_harvested": 2}
 
@@ -87,6 +91,7 @@ def _all_steps_succeed():
     return [
         patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion()),
         patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion()),
+        patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield()),
         patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence()),
         patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence()),
         patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync()),
@@ -140,7 +145,7 @@ class TestSingleIterationSuccess(_BaseRecurringTest):
             self.assertIsNotNone(run.summary_json)
 
             steps = list_workflow_run_steps(conn2, result["run_id"])
-            self.assertEqual(len(steps), 5)
+            self.assertEqual(len(steps), 6)
             for step in steps:
                 self.assertEqual(step.status, "ok")
                 self.assertIsNotNone(step.finished_at)
@@ -261,6 +266,7 @@ class TestHandleRecurringFailFast(_BaseRecurringTest):
 
         with patch("app.cli.workflow_build_proof_tracker._run_source_expansion", side_effect=expansion_fail_second), \
              patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion()), \
+             patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield()), \
              patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence()), \
              patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence()), \
              patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync()):
@@ -289,6 +295,7 @@ class TestHandleRecurringContinueOnError(_BaseRecurringTest):
 
         with patch("app.cli.workflow_build_proof_tracker._run_source_expansion", side_effect=expansion_fail_second), \
              patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion()), \
+             patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield()), \
              patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence()), \
              patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence()), \
              patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync()):
@@ -311,7 +318,7 @@ class TestHandleRecurringMissingArgs(_BaseRecurringTest):
 
 
 class TestStepRecording(_BaseRecurringTest):
-    def test_all_five_steps_recorded(self):
+    def test_all_six_steps_recorded(self):
         conn = connect_database(self.sqlite_path)
         args = _make_args(root_dir=self.root_dir)
 

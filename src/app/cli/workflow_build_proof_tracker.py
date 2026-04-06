@@ -113,6 +113,20 @@ def _run_candidate_promotion(connection, args):
     }
 
 
+def _run_yield_computation(connection, args):
+    """Step B2: recompute per-source yield scores after promotions."""
+    from app.sources.quality_tracking import update_all_source_yields
+
+    dry_run = getattr(args, "dry_run", False)
+    yields = update_all_source_yields(connection)
+    if not dry_run:
+        connection.commit()
+    return {
+        "sources_computed": len(yields),
+        "dry_run": dry_run,
+    }
+
+
 def _run_company_evidence_harvest(connection, args):
     """Step C: harvest evidence (URLs, pages) for companies."""
     from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
@@ -222,6 +236,7 @@ def _scalar(value):
 _STEPS = [
     ("source_expansion", "_run_source_expansion"),
     ("candidate_promotion", "_run_candidate_promotion"),
+    ("yield_computation", "_run_yield_computation"),
     ("company_evidence_harvest", "_run_company_evidence_harvest"),
     ("company_intelligence", "_run_company_intelligence"),
     ("master_tracker_sync", "_run_master_tracker_sync"),
@@ -280,6 +295,7 @@ def handle_workflow_build_proof_tracker(args: argparse.Namespace) -> int:
         "status": "error" if step_failed else "ok",
         "step_failed": step_failed,
         "worksheet_name": worksheet_name,
+        "yield_computation": step_results.get("yield_computation"),
     }
 
     print(json.dumps(summary, sort_keys=True))

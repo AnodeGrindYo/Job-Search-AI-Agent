@@ -105,14 +105,22 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase D: Feedback Loop (learn from results)
 
-**INIT-0062g — Compute yield_score from crawl results** — Status: PLANNED
-- After each crawl run, calculate per-source yield:
-  - `yield_score = relevant_openings / pages_crawled` (or similar metric)
-  - `relevant_openings` = openings with normalizer score > threshold
-- Update `sources_registry.yield_score` and `last_yield_computed_at`
-- columns already exist in schema (added in INIT-0061g) but never populated
-- Files: new function in `src/app/sources/` or `src/app/enrichment/`
-- Tests: `tests/test_yield_computation.py`
+**INIT-0062g — Compute yield_score from crawl results** — Status: DONE
+- New module: `src/app/sources/quality_tracking.py` (implemented in 0061g)
+  - `compute_source_yield()` computes per-source yield score
+  - `update_all_source_yields()` recomputes all sources + persists
+- Integrated into `crawl_run.py`: calls `update_all_source_yields(connection)` after crawl when `total_persisted > 0`
+- Integrated into `workflow_build_proof_tracker.py`:
+  - New `_run_yield_computation()` step function
+  - Inserted after candidate_promotion, before evidence_harvest
+  - `_STEPS` list: 5 → 6 steps
+  - Summary dict updated with `yield_computation` key
+- Integrated into `workflow_recurring_proof_run.py`:
+  - Updated `_STEP_NAMES`, `step_fns` dict, and imports
+- Tests: 28 tests in `test_workflow_build_proof_tracker.py` (2 new, all updated)
+- Tests: 23 tests in `test_workflow_recurring_proof_run.py` (all updated)
+- Tests: 6 tests in `test_crawl_run.py` (all pass with yield integration)
+- Full regression: 1611 tests OK
 
 **INIT-0062h — Feed yield data into discovery queries** — Status: PLANNED
 - Build real `YieldFeedback` from DB (top/bottom sources, gaps)

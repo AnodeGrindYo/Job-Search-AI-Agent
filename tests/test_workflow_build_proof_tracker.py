@@ -24,6 +24,7 @@ from app.cli.workflow_build_proof_tracker import (
     _run_company_intelligence,
     _run_master_tracker_sync,
     _run_source_expansion,
+    _run_yield_computation,
     handle_workflow_build_proof_tracker,
 )
 
@@ -56,6 +57,13 @@ def _ok_promotion():
         "candidates_skipped_existing": 1,
         "candidates_skipped_already_promoted": 0,
         "candidates_rejected": 0,
+        "dry_run": False,
+    }
+
+
+def _ok_yield():
+    return {
+        "sources_computed": 3,
         "dry_run": False,
     }
 
@@ -138,13 +146,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_happy_path_all_steps_succeed(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
@@ -163,6 +172,7 @@ class TestBuildProofTracker(unittest.TestCase):
         # All step summaries populated
         self.assertIsNotNone(data["source_expansion"])
         self.assertIsNotNone(data["candidate_promotion"])
+        self.assertIsNotNone(data["yield_computation"])
         self.assertIsNotNone(data["company_evidence_harvest"])
         self.assertIsNotNone(data["company_intelligence"])
         self.assertIsNotNone(data["master_tracker_sync"])
@@ -190,6 +200,7 @@ class TestBuildProofTracker(unittest.TestCase):
         self.assertIn("error", data["source_expansion"])
         # Steps after failure are None
         self.assertIsNone(data["candidate_promotion"])
+        self.assertIsNone(data["yield_computation"])
         self.assertIsNone(data["company_evidence_harvest"])
         self.assertIsNone(data["company_intelligence"])
         self.assertIsNone(data["master_tracker_sync"])
@@ -217,6 +228,7 @@ class TestBuildProofTracker(unittest.TestCase):
         # Source expansion completed
         self.assertIsNotNone(data["source_expansion"])
         # Rest is None
+        self.assertIsNone(data["yield_computation"])
         self.assertIsNone(data["company_evidence_harvest"])
         self.assertIsNone(data["company_intelligence"])
         self.assertIsNone(data["master_tracker_sync"])
@@ -226,12 +238,13 @@ class TestBuildProofTracker(unittest.TestCase):
     # =======================================================================
 
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", side_effect=RuntimeError("harvest boom"))
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
-    def test_fail_fast_evidence_harvest(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev):
+    def test_fail_fast_evidence_harvest(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
 
@@ -244,6 +257,7 @@ class TestBuildProofTracker(unittest.TestCase):
         self.assertEqual(data["step_failed"], "company_evidence_harvest")
         self.assertIsNotNone(data["source_expansion"])
         self.assertIsNotNone(data["candidate_promotion"])
+        self.assertIsNotNone(data["yield_computation"])
         self.assertIsNone(data["company_intelligence"])
         self.assertIsNone(data["master_tracker_sync"])
 
@@ -253,12 +267,13 @@ class TestBuildProofTracker(unittest.TestCase):
 
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", side_effect=ValueError("intel fail"))
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
-    def test_fail_fast_company_intelligence(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel):
+    def test_fail_fast_company_intelligence(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
 
@@ -271,6 +286,7 @@ class TestBuildProofTracker(unittest.TestCase):
         self.assertEqual(data["step_failed"], "company_intelligence")
         self.assertIsNotNone(data["source_expansion"])
         self.assertIsNotNone(data["candidate_promotion"])
+        self.assertIsNotNone(data["yield_computation"])
         self.assertIsNotNone(data["company_evidence_harvest"])
         self.assertIsNone(data["master_tracker_sync"])
 
@@ -281,12 +297,13 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", side_effect=RuntimeError("sheets down"))
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
-    def test_fail_fast_master_tracker_sync(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync):
+    def test_fail_fast_master_tracker_sync(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
 
@@ -300,6 +317,7 @@ class TestBuildProofTracker(unittest.TestCase):
         # All prior steps completed
         self.assertIsNotNone(data["source_expansion"])
         self.assertIsNotNone(data["candidate_promotion"])
+        self.assertIsNotNone(data["yield_computation"])
         self.assertIsNotNone(data["company_evidence_harvest"])
         self.assertIsNotNone(data["company_intelligence"])
         # Sync step has error
@@ -312,13 +330,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_dry_run_flag_propagated(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         conn = _mock_connection()
         mock_connect.return_value = conn
@@ -332,7 +351,7 @@ class TestBuildProofTracker(unittest.TestCase):
         data = json.loads(buf.getvalue())
         self.assertTrue(data["dry_run"])
         # Verify args passed to each step contained dry_run=True
-        for mock_fn in (mock_exp, mock_promo, mock_ev, mock_intel, mock_sync):
+        for mock_fn in (mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync):
             call_args = mock_fn.call_args
             passed_args = call_args[0][1]  # second positional is args namespace
             self.assertTrue(passed_args.dry_run)
@@ -344,13 +363,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_argument_passthrough(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         args = _make_args(
@@ -370,7 +390,7 @@ class TestBuildProofTracker(unittest.TestCase):
 
         self.assertEqual(code, 0)
         # Verify the same args namespace was passed to each step
-        for mock_fn in (mock_exp, mock_promo, mock_ev, mock_intel, mock_sync):
+        for mock_fn in (mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync):
             call_args = mock_fn.call_args
             passed_args = call_args[0][1]
             self.assertEqual(passed_args.source_limit, 5)
@@ -385,13 +405,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_deterministic_json_shape(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
@@ -412,6 +433,7 @@ class TestBuildProofTracker(unittest.TestCase):
             "status",
             "step_failed",
             "worksheet_name",
+            "yield_computation",
         ])
         self.assertEqual(sorted(data.keys()), expected_keys)
         # Keys are sorted in the output
@@ -437,13 +459,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_cli_integration(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         from app.cli.main import main
@@ -464,13 +487,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_idempotent_rerun(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         """Two consecutive runs with identical args yield identical structure/status."""
         mock_connect.return_value = _mock_connection()
@@ -507,6 +531,9 @@ class TestBuildProofTracker(unittest.TestCase):
         "total_errors": 0, "company_ids_harvested": [], "company_ids_skipped": [],
         "errors": [], "filters_applied": []
     })
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value={
+        "sources_computed": 0, "dry_run": False,
+    })
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value={
         "candidates_seen": 0, "candidates_eligible": 0, "candidates_promoted": 0,
         "candidates_skipped_existing": 0, "candidates_skipped_already_promoted": 0,
@@ -522,7 +549,7 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_zero_results_not_errors(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         args = _make_args()
@@ -554,11 +581,12 @@ class TestBuildProofTracker(unittest.TestCase):
     # =======================================================================
 
     def test_steps_count(self):
-        self.assertEqual(len(_STEPS), 5)
+        self.assertEqual(len(_STEPS), 6)
         step_names = [name for name, _ in _STEPS]
         self.assertEqual(step_names, [
             "source_expansion",
             "candidate_promotion",
+            "yield_computation",
             "company_evidence_harvest",
             "company_intelligence",
             "master_tracker_sync",
@@ -590,12 +618,13 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
-    def test_connection_closed_on_success(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync):
+    def test_connection_closed_on_success(self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync):
         conn = _mock_connection()
         mock_connect.return_value = conn
         args = _make_args()
@@ -613,13 +642,14 @@ class TestBuildProofTracker(unittest.TestCase):
     @patch("app.cli.workflow_build_proof_tracker._run_master_tracker_sync", return_value=_ok_tracker_sync())
     @patch("app.cli.workflow_build_proof_tracker._run_company_intelligence", return_value=_ok_intelligence())
     @patch("app.cli.workflow_build_proof_tracker._run_company_evidence_harvest", return_value=_ok_evidence())
+    @patch("app.cli.workflow_build_proof_tracker._run_yield_computation", return_value=_ok_yield())
     @patch("app.cli.workflow_build_proof_tracker._run_candidate_promotion", return_value=_ok_promotion())
     @patch("app.cli.workflow_build_proof_tracker._run_source_expansion", return_value=_ok_expansion())
     @patch("app.db.connect_database")
     @patch("app.db.bootstrap_from_config", return_value=":memory:")
     @patch("app.config.load_config")
     def test_custom_worksheet_name(
-        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_ev, mock_intel, mock_sync
+        self, mock_config, mock_bootstrap, mock_connect, mock_exp, mock_promo, mock_yield, mock_ev, mock_intel, mock_sync
     ):
         mock_connect.return_value = _mock_connection()
         args = _make_args(worksheet_name="MyTracker")
@@ -742,6 +772,38 @@ class TestCompanyIntelligenceStep(unittest.TestCase):
         call_kwargs = mock_pipeline.call_args
         self.assertTrue(call_kwargs[1]["only_missing"])
         self.assertEqual(call_kwargs[1]["limit"], 3)
+
+
+class TestYieldComputationStep(unittest.TestCase):
+    """Direct tests on _run_yield_computation."""
+
+    @patch("app.sources.quality_tracking.update_all_source_yields")
+    def test_calls_update_and_commits(self, mock_update):
+        from app.sources.quality_tracking import SourceYield
+        mock_update.return_value = [
+            SourceYield(source_id=1, openings_extracted=5, openings_relevant=3, yield_score=0.6),
+        ]
+        conn = _mock_connection()
+        args = _make_args(dry_run=False)
+
+        result = _run_yield_computation(conn, args)
+
+        mock_update.assert_called_once_with(conn)
+        conn.commit.assert_called_once()
+        self.assertEqual(result["sources_computed"], 1)
+        self.assertFalse(result["dry_run"])
+
+    @patch("app.sources.quality_tracking.update_all_source_yields")
+    def test_dry_run_no_commit(self, mock_update):
+        mock_update.return_value = []
+        conn = _mock_connection()
+        args = _make_args(dry_run=True)
+
+        result = _run_yield_computation(conn, args)
+
+        mock_update.assert_called_once_with(conn)
+        conn.commit.assert_not_called()
+        self.assertTrue(result["dry_run"])
 
 
 class TestMasterTrackerSyncStep(unittest.TestCase):

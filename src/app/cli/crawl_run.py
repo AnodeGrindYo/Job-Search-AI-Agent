@@ -190,6 +190,12 @@ def handle_crawl_run(args: argparse.Namespace) -> int:
         else:
             overall_status = "error"
 
+        # Recompute yield scores after crawl
+        if total_persisted > 0:
+            from app.sources.quality_tracking import update_all_source_yields
+            update_all_source_yields(connection)
+            connection.commit()
+
     finally:
         connection.close()
 
