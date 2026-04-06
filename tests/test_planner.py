@@ -1,19 +1,24 @@
-"""Tests for the world state snapshot (INIT-0062j)."""
+"""Tests for the world state snapshot and LLM cycle planner (INIT-0062j/k)."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import unittest
+import unittest.mock
 
 from app.llm.planner import (
+    DEFAULT_STEPS,
     _applications_section,
     _candidates_section,
     _companies_section,
     _intelligence_section,
     _openings_section,
+    _parse_plan_response,
     _recent_runs_section,
     _sources_section,
     build_world_state,
+    plan_cycle,
 )
 
 
@@ -337,6 +342,148 @@ class TestBuildWorldState(_DBTestCase):
         state = build_world_state(self.conn)
         text = json.dumps(state)
         self.assertIsInstance(text, str)
+
+
+# ---------------------------------------------------------------------------
+# TestParsePlanResponse
+# ---------------------------------------------------------------------------
+
+class TestParsePlanResponse(unittest.TestCase):
+    def test_valid_json(self):
+        resp = json.dumps({
+            "steps": list(DEFAULT_STEPS),
+            "reasoning": "Default order is fine.",
+        })
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertEqual(result, list(DEFAULT_STEPS))
+
+    def test_reordered(self):
+        reordered = list(reversed(DEFAULT_STEPS))
+        resp = json.dumps({"steps": reordered, "reasoning": "reversed"})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertEqual(result, reordered)
+
+    def test_with_thinking_tags(self):
+        resp = "<think>Let me think...</think>" + json.dumps({
+            "steps": list(DEFAULT_STEPS),
+            "reasoning": "ok",
+        })
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertEqual(result, list(DEFAULT_STEPS))
+
+    def test_with_code_fence(self):
+        inner = json.dumps({"steps": list(DEFAULT_STEPS), "reasoning": "ok"})
+        resp = f"```json\n{inner}\n```"
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertEqual(result, list(DEFAULT_STEPS))
+
+    def test_missing_step(self):
+        incomplete = list(DEFAULT_STEPS[:-1])
+        resp = json.dumps({"steps": incomplete, "reasoning": "oops"})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+    def test_duplicate_step(self):
+        duped = list(DEFAULT_STEPS) + [DEFAULT_STEPS[0]]
+        resp = json.dumps({"steps": duped, "reasoning": "bad"})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+    def test_unknown_step(self):
+        bad = list(DEFAULT_STEPS[:-1]) + ["nonexistent_step"]
+        resp = json.dumps({"steps": bad, "reasoning": "bad"})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+    def test_not_json(self):
+        result = _parse_plan_response("This is not JSON at all.", DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+    def test_json_without_steps_key(self):
+        resp = json.dumps({"plan": list(DEFAULT_STEPS)})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+    def test_steps_not_list(self):
+        resp = json.dumps({"steps": "all of them"})
+        result = _parse_plan_response(resp, DEFAULT_STEPS)
+        self.assertIsNone(result)
+
+
+# ---------------------------------------------------------------------------
+# TestPlanCycle
+# ---------------------------------------------------------------------------
+
+class TestPlanCycle(unittest.TestCase):
+    def test_no_generate_fn_returns_fallback(self):
+        state = {"snapshot_at": "2025-01-01T00:00:00Z"}
+        result = plan_cycle(state, generate_fn=None)
+        self.assertEqual(result["method"], "fallback")
+        self.assertEqual(result["steps"], list(DEFAULT_STEPS))
+
+    def test_valid_llm_response(self):
+        reordered = list(reversed(DEFAULT_STEPS))
+        llm_response = json.dumps({
+            "steps": reordered,
+            "reasoning": "Reversed for testing",
+        })
+
+        def mock_generate(prompt):
+            return llm_response
+
+        state = {"snapshot_at": "2025-01-01T00:00:00Z"}
+        result = plan_cycle(state, generate_fn=mock_generate)
+        self.assertEqual(result["method"], "llm")
+        self.assertEqual(result["steps"], reordered)
+        self.assertEqual(result["reasoning"], "Reversed for testing")
+
+    @unittest.mock.patch("app.llm.planner.log")
+    def test_llm_exception_falls_back(self, _mock_log):
+        def mock_generate(prompt):
+            raise ConnectionError("Ollama is down")
+
+        state = {"snapshot_at": "2025-01-01T00:00:00Z"}
+        result = plan_cycle(state, generate_fn=mock_generate)
+        self.assertEqual(result["method"], "fallback")
+        self.assertIn("failed", result["reasoning"])
+
+    @unittest.mock.patch("app.llm.planner.log")
+    def test_unparseable_response_falls_back(self, _mock_log):
+        def mock_generate(prompt):
+            return "I don't know what to do!"
+
+        state = {"snapshot_at": "2025-01-01T00:00:00Z"}
+        result = plan_cycle(state, generate_fn=mock_generate)
+        self.assertEqual(result["method"], "fallback")
+        self.assertIn("parsed", result["reasoning"])
+
+    def test_custom_available_steps(self):
+        custom = ["crawl_openings", "sheets_sync"]
+        llm_response = json.dumps({
+            "steps": ["sheets_sync", "crawl_openings"],
+            "reasoning": "Sync first",
+        })
+
+        def mock_generate(prompt):
+            return llm_response
+
+        result = plan_cycle({}, generate_fn=mock_generate, available_steps=custom)
+        self.assertEqual(result["steps"], ["sheets_sync", "crawl_openings"])
+        self.assertEqual(result["method"], "llm")
+
+    def test_llm_response_with_thinking_tags(self):
+        inner = json.dumps({
+            "steps": list(DEFAULT_STEPS),
+            "reasoning": "Standard order is fine.",
+        })
+        llm_response = f"<think>Let me consider the state...</think>{inner}"
+
+        def mock_generate(prompt):
+            return llm_response
+
+        result = plan_cycle({}, generate_fn=mock_generate)
+        self.assertEqual(result["method"], "llm")
+        self.assertEqual(result["steps"], list(DEFAULT_STEPS))
 
 
 if __name__ == "__main__":

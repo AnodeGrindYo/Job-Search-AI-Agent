@@ -10,8 +10,16 @@ which pipeline steps to prioritise in the next cycle.
 
 from __future__ import annotations
 
+import json
+import logging
+import re
 import sqlite3
 from datetime import datetime, timezone
+from typing import Callable
+
+log = logging.getLogger(__name__)
+
+GenerateFn = Callable[[str], str]
 
 
 def _now_iso() -> str:
@@ -202,4 +210,159 @@ def build_world_state(connection: sqlite3.Connection) -> dict:
         "intelligence": _intelligence_section(connection),
         "applications": _applications_section(connection),
         "recent_runs": _recent_runs_section(connection),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Default step ordering (used as fallback when LLM planner fails)
+# ---------------------------------------------------------------------------
+
+DEFAULT_STEPS: list[str] = [
+    "seed_discovery",
+    "source_expansion",
+    "candidate_promotion",
+    "crawl_openings",
+    "company_evidence_harvest",
+    "company_intelligence",
+    "motivation_letters",
+    "master_tracker_refresh",
+]
+
+_SYSTEM_PROMPT = """\
+You are a pipeline scheduler for a job-prospecting system.
+You receive a JSON snapshot of the current system state and a list of
+available pipeline steps.  Your job is to return a JSON object with:
+- "steps": an ordered list of step names (most important first)
+- "reasoning": a short explanation of why you chose this order
+
+Rules:
+- Return ONLY valid JSON, no markdown fences, no extra text.
+- Every step in the available list must appear exactly once in your output.
+- Prioritise steps that address the biggest gaps in the current state.
+"""
+
+_USER_TEMPLATE = """\
+System state:
+{state_json}
+
+Available steps:
+{steps_json}
+
+Return the ordered plan as JSON.
+"""
+
+
+def _build_plan_prompt(world_state: dict, available_steps: list[str]) -> str:
+    return _USER_TEMPLATE.format(
+        state_json=json.dumps(world_state, indent=2),
+        steps_json=json.dumps(available_steps),
+    )
+
+
+_THINKING_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+_FENCE_RE = re.compile(r"```(?:json)?\s*\n?(.*?)\n?\s*```", re.DOTALL)
+
+
+def _parse_plan_response(text: str, available_steps: list[str]) -> list[str] | None:
+    """Extract an ordered step list from the LLM response.
+
+    Returns None if the response cannot be parsed into a valid plan.
+    """
+    cleaned = _THINKING_RE.sub("", text).strip()
+    fence_match = _FENCE_RE.search(cleaned)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    steps = data.get("steps")
+    if not isinstance(steps, list):
+        return None
+
+    # Validate: every step must be a known step, no duplicates, complete list
+    step_set = set(available_steps)
+    seen: set[str] = set()
+    result: list[str] = []
+    for s in steps:
+        if not isinstance(s, str):
+            return None
+        if s not in step_set:
+            return None
+        if s in seen:
+            return None
+        seen.add(s)
+        result.append(s)
+
+    if seen != step_set:
+        return None
+
+    return result
+
+
+def plan_cycle(
+    world_state: dict,
+    generate_fn: GenerateFn | None = None,
+    available_steps: list[str] | None = None,
+) -> dict:
+    """Ask the LLM to prioritise pipeline steps for the next cycle.
+
+    Returns a dict with:
+    - ``steps``: ordered list of step names
+    - ``reasoning``: LLM explanation (or fallback notice)
+    - ``method``: ``"llm"`` or ``"fallback"``
+
+    If the LLM is unavailable or returns an invalid plan, falls back
+    to the default step order.
+    """
+    steps = list(available_steps) if available_steps else list(DEFAULT_STEPS)
+
+    if generate_fn is None:
+        return {
+            "steps": steps,
+            "reasoning": "No LLM generate function provided; using default order.",
+            "method": "fallback",
+        }
+
+    prompt = _build_plan_prompt(world_state, steps)
+
+    try:
+        raw = generate_fn(prompt)
+    except Exception as exc:
+        log.warning("LLM planner call failed: %s", exc)
+        return {
+            "steps": steps,
+            "reasoning": f"LLM call failed ({exc}); using default order.",
+            "method": "fallback",
+        }
+
+    parsed = _parse_plan_response(raw, steps)
+    if parsed is None:
+        log.warning("LLM planner returned unparseable response")
+        return {
+            "steps": steps,
+            "reasoning": "LLM response could not be parsed; using default order.",
+            "method": "fallback",
+        }
+
+    # Extract reasoning from the parsed JSON
+    cleaned = _THINKING_RE.sub("", raw).strip()
+    fence_match = _FENCE_RE.search(cleaned)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+    try:
+        data = json.loads(cleaned)
+        reasoning = data.get("reasoning", "")
+    except (json.JSONDecodeError, AttributeError):
+        reasoning = ""
+
+    return {
+        "steps": parsed,
+        "reasoning": reasoning,
+        "method": "llm",
     }

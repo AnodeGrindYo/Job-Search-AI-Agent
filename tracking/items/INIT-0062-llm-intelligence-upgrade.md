@@ -173,15 +173,19 @@ universal job parsing, feedback-driven learning, adaptive planning.
   - Covers each section empty/populated, missing table, integration, JSON serialisability
 - Full regression: 1679 tests OK
 
-**INIT-0062k — LLM cycle planner** — Status: PLANNED
-- LLM receives world state snapshot + available steps
-- Returns an ordered list of steps to execute this cycle, with reasoning:
-  - "Many unprocessed candidates → prioritize promotion + crawl"
-  - "No new sources in 3 days → prioritize discovery"
-  - "10 companies without analysis → prioritize intelligence"
-- Fallback: if LLM planner fails, use fixed step order (current behaviour)
-- Files: `src/app/llm/planner.py`, `src/app/workers/continuous.py`
-- Tests: `tests/test_planner.py`
+**INIT-0062k — LLM cycle planner** — Status: DONE
+- Extended `src/app/llm/planner.py` with:
+  - `plan_cycle(world_state, generate_fn, available_steps)` → ordered plan dict
+  - `_parse_plan_response(text, available_steps)` → validated step list or None
+  - `_build_plan_prompt(world_state, steps)` → prompt string
+  - `DEFAULT_STEPS` list matching `_CYCLE_STEP_NAMES` in continuous worker
+  - System prompt instructs LLM to return `{steps, reasoning}` JSON
+  - Fallback to default order when: no generate_fn, LLM exception, unparseable response
+  - Strict validation: all steps present, no duplicates, no unknowns
+- Tests: 16 new tests in `tests/test_planner.py` (37 total)
+  - `TestParsePlanResponse`: 10 tests (valid, reordered, thinking tags, fences, missing/duplicate/unknown/no-JSON)
+  - `TestPlanCycle`: 6 tests (no generate, valid LLM, exception fallback, parse fallback, custom steps, thinking tags)
+- Full regression: 1695 tests OK
 
 ---
 
