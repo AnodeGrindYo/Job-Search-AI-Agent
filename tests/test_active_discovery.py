@@ -597,5 +597,55 @@ class TestGenerateRescueQueries(unittest.TestCase):
         self.assertIn("rescue", prompt.lower())
 
 
+# ---------------------------------------------------------------------------
+# Yield feedback passthrough
+# ---------------------------------------------------------------------------
+
+class TestYieldFeedbackPassthrough(unittest.TestCase):
+    """Verify that yield feedback flows from run_active_discovery to the prompt."""
+
+    def test_feedback_reaches_prompt(self):
+        from app.sources.query_generator import YieldFeedback
+
+        feedback = YieldFeedback(
+            top_sources=(("good-site.com", 0.85),),
+            low_sources=(("bad-site.com", 0.05),),
+            gaps=("few aggregator sources with yield data",),
+        )
+
+        captured_prompts: list[str] = []
+
+        def capturing_generate(prompt, *, model="qwen3:8b"):
+            captured_prompts.append(prompt)
+            return '["query1", "query2"]'
+
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known.com")],
+            generate_fn=capturing_generate,
+            fetch_fn=lambda url: None,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            feedback=feedback,
+        )
+
+        self.assertGreater(len(captured_prompts), 0)
+        first_prompt = captured_prompts[0]
+        self.assertIn("good-site.com", first_prompt)
+        self.assertIn("bad-site.com", first_prompt)
+        self.assertIn("aggregator", first_prompt)
+
+    def test_none_feedback_works(self):
+        """Pipeline works fine without feedback."""
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known.com")],
+            generate_fn=_fake_generate_fn,
+            fetch_fn=lambda url: None,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            feedback=None,
+        )
+        self.assertEqual(report.queries_generated, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

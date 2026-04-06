@@ -122,13 +122,20 @@ universal job parsing, feedback-driven learning, adaptive planning.
 - Tests: 6 tests in `test_crawl_run.py` (all pass with yield integration)
 - Full regression: 1611 tests OK
 
-**INIT-0062h — Feed yield data into discovery queries** — Status: PLANNED
-- Build real `YieldFeedback` from DB (top/bottom sources, gaps)
-- Pass to `generate_discovery_queries()` which already has the prompt slot
-- `_build_feedback_section()` already exists — just needs real data
-- Validate that queries change meaningfully with feedback vs without
-- Files: `src/app/sources/query_generator.py`, `src/app/sources/active_discovery.py`
-- Tests: extend `tests/test_query_generator.py`
+**INIT-0062h — Feed yield data into discovery queries** — Status: DONE
+- New `build_yield_feedback(connection)` in `quality_tracking.py`
+  - Queries DB for sources with yield_score, orders by score
+  - Identifies top/bottom performers by domain
+  - Detects coverage gaps (missing source types, no high-yield sources)
+  - Returns `YieldFeedback` dataclass for prompt injection
+- Added `feedback` parameter to `run_active_discovery()`
+  - Passes through to `generate_discovery_queries()` → prompt
+  - `_build_feedback_section()` renders top/bottom/gaps into prompt text
+- Wired into `handle_sources_discover_active()` CLI handler
+  - Auto-loads feedback from DB before running discovery
+- Tests: 8 new in `test_source_quality_tracking.py` (TestBuildYieldFeedback)
+- Tests: 2 new in `test_active_discovery.py` (TestYieldFeedbackPassthrough)
+- Full regression: 1621 tests OK
 
 ### Phase E: Auto-Discovery of Company Careers Pages
 

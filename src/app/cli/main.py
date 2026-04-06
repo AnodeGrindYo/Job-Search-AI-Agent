@@ -2006,6 +2006,7 @@ def handle_sources_catalog_summary(args: argparse.Namespace) -> int:
 
 def handle_sources_discover_active(args: argparse.Namespace) -> int:
     from app.sources.active_discovery import run_active_discovery
+    from app.sources.quality_tracking import build_yield_feedback
     from app.db.persistence.source_candidates import upsert_source_candidate
     from app.db.persistence.sources_registry import list_sources
 
@@ -2015,6 +2016,7 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
 
     try:
         sources = list_sources(connection)
+        feedback = build_yield_feedback(connection)
 
         def persist_fn(**kwargs):
             record, created = upsert_source_candidate(connection, **kwargs)
@@ -2028,6 +2030,7 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
             min_relevance=getattr(args, "min_relevance", 0.0),
             dry_run=getattr(args, "dry_run", False),
             verbose=getattr(args, "verbose", False),
+            feedback=feedback,
         )
 
         if not getattr(args, "dry_run", False):

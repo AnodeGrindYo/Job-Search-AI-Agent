@@ -63,6 +63,7 @@ def run_active_discovery(
     min_relevance: float = 0.0,
     dry_run: bool = False,
     verbose: bool = False,
+    feedback=None,
 ) -> ActiveDiscoveryReport:
     """Run the full active discovery pipeline.
 
@@ -117,7 +118,7 @@ def run_active_discovery(
     _log(f"[2/6] Generating search queries via LLM ({model})...")
     try:
         queries = generate_discovery_queries(
-            context, model=model, generate_fn=generate_fn,
+            context, model=model, generate_fn=generate_fn, feedback=feedback,
         )
     except Exception as exc:
         _log(f"       ERROR: {exc}")

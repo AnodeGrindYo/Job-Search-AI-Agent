@@ -96,3 +96,62 @@ def update_all_source_yields(
         results.append(sy)
 
     return results
+
+
+def build_yield_feedback(
+    connection: sqlite3.Connection,
+    *,
+    top_n: int = 5,
+    bottom_n: int = 5,
+) -> "YieldFeedback":
+    """Build a YieldFeedback from persisted yield data.
+
+    Queries the sources_registry for sources with computed yield_score,
+    identifies top/bottom performers, and detects coverage gaps.
+
+    Returns a YieldFeedback suitable for passing to generate_discovery_queries().
+    """
+    from app.sources.query_generator import YieldFeedback
+    from urllib.parse import urlparse
+
+    rows = connection.execute(
+        """SELECT source_name, root_url, yield_score, source_type
+           FROM sources_registry
+           WHERE yield_score IS NOT NULL
+           ORDER BY yield_score DESC;"""
+    ).fetchall()
+
+    if not rows:
+        return YieldFeedback(top_sources=(), low_sources=(), gaps=())
+
+    scored: list[tuple[str, float, str]] = []
+    for name, root_url, score, stype in rows:
+        domain = ""
+        if root_url:
+            domain = (urlparse(root_url).hostname or "").lower()
+        label = domain or name
+        scored.append((label, float(score), stype))
+
+    top = tuple((label, sc) for label, sc, _ in scored[:top_n])
+    bottom = tuple((label, sc) for label, sc, _ in scored[-bottom_n:] if sc < 0.5)
+
+    # Coverage gap detection
+    type_counts: dict[str, int] = {}
+    for _, _, stype in scored:
+        type_counts[stype] = type_counts.get(stype, 0) + 1
+
+    gaps: list[str] = []
+    expected_types = {"job_board", "company_careers", "aggregator"}
+    for t in expected_types:
+        if type_counts.get(t, 0) < 2:
+            gaps.append(f"few {t} sources with yield data")
+
+    high_yield = [s for s in scored if s[1] >= 0.5]
+    if not high_yield:
+        gaps.append("no high-yield sources found yet")
+
+    return YieldFeedback(
+        top_sources=top,
+        low_sources=bottom,
+        gaps=tuple(gaps),
+    )
