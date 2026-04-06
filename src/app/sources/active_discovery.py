@@ -45,6 +45,8 @@ class ActiveDiscoveryReport:
     candidates_skipped: int
     errors: tuple[str, ...]
     candidates: tuple[DiscoveryCandidate, ...]
+    rescue_queries_generated: int = 0
+    rescue_urls_found: int = 0
 
 
 def run_active_discovery(
@@ -92,6 +94,8 @@ def run_active_discovery(
     from app.sources.query_generator import (
         build_registry_context,
         generate_discovery_queries,
+        generate_rescue_queries,
+        SearchSessionSummary,
     )
     from app.sources.web_search import execute_web_searches, reformulate_query
 
@@ -105,12 +109,12 @@ def run_active_discovery(
     skipped_count = 0
 
     # --- Step 1: Build registry context ---
-    _log("[1/5] Building registry context...")
+    _log("[1/6] Building registry context...")
     context = build_registry_context(list(sources))
     _log(f"       {context.total_sources} sources, {len(context.known_domains)} known domains")
 
     # --- Step 2: Generate search queries via LLM ---
-    _log(f"[2/5] Generating search queries via LLM ({model})...")
+    _log(f"[2/6] Generating search queries via LLM ({model})...")
     try:
         queries = generate_discovery_queries(
             context, model=model, generate_fn=generate_fn,
@@ -137,7 +141,7 @@ def run_active_discovery(
         _log(f"       Query {i}: {q}")
 
     # --- Step 3: Execute web searches ---
-    _log(f"[3/5] Searching DuckDuckGo ({queries_generated} queries, {delay_seconds}s delay)...")
+    _log(f"[3/6] Searching DuckDuckGo ({queries_generated} queries, {delay_seconds}s delay)...")
 
     # Build reformulation closure when LLM is available
     _reformulate_fn = None
@@ -170,12 +174,89 @@ def run_active_discovery(
     # Filter out known domains
     known_domains = set(context.known_domains)
     novel_results = []
+    seen_urls = set()
     for result in search_report.results:
         from urllib.parse import urlparse
         domain = (urlparse(result.url).hostname or "").lower()
-        if domain and domain not in known_domains:
+        if domain and domain not in known_domains and result.url not in seen_urls:
             novel_results.append(result)
+            seen_urls.add(result.url)
     _log(f"       {len(novel_results)} novel URLs after filtering known domains")
+
+    # Track novel domains found so far for rescue summary
+    novel_domains = set()
+    for r in novel_results:
+        from urllib.parse import urlparse as _up
+        d = (_up(r.url).hostname or "").lower()
+        if d:
+            novel_domains.add(d)
+
+    # --- Step 3b: Rescue queries (post-cycle reflection) ---
+    rescue_queries_generated = 0
+    rescue_urls_found = 0
+
+    if generate_fn is not None:
+        _log("[4/6] Post-cycle reflection — generating rescue queries...")
+
+        # Build summary of what the initial search found
+        queries_with_results: list[str] = []
+        queries_without_results: list[str] = []
+        for q in queries:
+            matching = [r for r in search_report.results
+                        if q.lower() in (r.title or "").lower()
+                        or q.lower() in (r.snippet or "").lower()]
+            if matching:
+                queries_with_results.append(q)
+            else:
+                queries_without_results.append(q)
+        # Simple heuristic: if total results are proportional, distribute
+        # queries evenly; for precision, use per-query tracking if available.
+        # Fallback: if we can't tell, mark all as "with results" when we have
+        # results and none as "without" (conservative).
+        if not queries_with_results and not queries_without_results:
+            if search_report.total_results > 0:
+                queries_with_results = list(queries)
+            else:
+                queries_without_results = list(queries)
+
+        session_summary = SearchSessionSummary(
+            queries_with_results=tuple(queries_with_results),
+            queries_without_results=tuple(queries_without_results),
+            site_types_found={},  # not yet classified at this stage
+            total_novel_urls=len(novel_results),
+            domains_found=tuple(sorted(novel_domains)),
+        )
+
+        try:
+            rescue_queries = generate_rescue_queries(
+                session_summary, context,
+                model=model, generate_fn=generate_fn,
+            )
+            rescue_queries_generated = len(rescue_queries)
+            for i, rq in enumerate(rescue_queries, 1):
+                _log(f"       Rescue query {i}: {rq}")
+
+            if rescue_queries:
+                rescue_report = execute_web_searches(
+                    rescue_queries,
+                    fetch_fn=fetch_fn,
+                    reformulate_fn=_reformulate_fn,
+                    delay_seconds=delay_seconds,
+                    max_results_per_query=max_results_per_query,
+                )
+                # Merge rescue results into novel_results
+                for result in rescue_report.results:
+                    rd = (urlparse(result.url).hostname or "").lower()
+                    if (rd and rd not in known_domains
+                            and result.url not in seen_urls):
+                        novel_results.append(result)
+                        seen_urls.add(result.url)
+                        rescue_urls_found += 1
+
+                _log(f"       Rescue: {rescue_urls_found} new novel URLs from {rescue_queries_generated} rescue queries")
+        except Exception as exc:
+            _log(f"       Rescue query generation failed: {exc}")
+            errors.append(f"Rescue query generation failed: {exc}")
 
     # --- Step 4: Classify each novel URL via LLM ---
     if classify_fn is None:
@@ -184,7 +265,7 @@ def run_active_discovery(
 
     urls_classified = 0
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    _log(f"[4/5] Classifying {len(novel_results)} URLs via LLM...")
+    _log(f"[5/6] Classifying {len(novel_results)} URLs via LLM...")
 
     for idx, result in enumerate(novel_results, 1):
         _log(f"       [{idx}/{len(novel_results)}] {result.url}")
@@ -269,7 +350,7 @@ def run_active_discovery(
         )
         candidates.append(candidate)
 
-    _log(f"[5/5] Done. {persisted_count} persisted, {skipped_count} skipped, {len(errors)} errors.")
+    _log(f"[6/6] Done. {persisted_count} persisted, {skipped_count} skipped, {len(errors)} errors.")
 
     return ActiveDiscoveryReport(
         queries_generated=queries_generated,
@@ -280,4 +361,6 @@ def run_active_discovery(
         candidates_skipped=skipped_count,
         errors=tuple(errors),
         candidates=tuple(candidates),
+        rescue_queries_generated=rescue_queries_generated,
+        rescue_urls_found=rescue_urls_found,
     )

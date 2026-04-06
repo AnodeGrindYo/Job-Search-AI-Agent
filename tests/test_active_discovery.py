@@ -362,5 +362,240 @@ class TestDiscoveryCandidate(unittest.TestCase):
         self.assertFalse(c.persisted)
 
 
+# ---------------------------------------------------------------------------
+# Tests: Post-cycle rescue queries (INIT-0062b)
+# ---------------------------------------------------------------------------
+
+def _make_generate_fn_with_rescue(rescue_response='["rescue toulouse dev", "rescue AI france"]'):
+    """Return a generate_fn that serves initial queries then rescue queries."""
+    call_count = {"n": 0}
+
+    def gen(prompt: str, *, model: str = "qwen3:8b") -> str:
+        call_count["n"] += 1
+        if "rescue" in prompt.lower() or "gap" in prompt.lower():
+            return rescue_response
+        return '["toulouse job board", "remote dev France"]'
+
+    return gen
+
+
+def _rescue_fetch_fn(url: str) -> str | None:
+    """Return DDG HTML with different results for initial vs rescue queries."""
+    # Rescue queries contain "rescue" in the search URL query string
+    if "rescue" in url.lower():
+        return (
+            '<div class="result">'
+            '<a class="result__a" href="https://rescue-site.fr/jobs">Rescue Site</a>'
+            '<a class="result__snippet" href="https://rescue-site.fr/jobs">'
+            'Found via rescue query</a>'
+            '</div>'
+        )
+    # Initial queries return standard results
+    return _fake_fetch_fn(url)
+
+
+class TestRescueQueries(unittest.TestCase):
+    """Test post-cycle rescue query reflection (INIT-0062b)."""
+
+    def test_rescue_queries_generated_and_executed(self):
+        """Rescue queries should be generated and searched after initial pass."""
+        gen = _make_generate_fn_with_rescue()
+        persist_calls = []
+
+        def persist_fn(**kwargs):
+            persist_calls.append(kwargs)
+            return True
+
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known-site.com")],
+            generate_fn=gen,
+            fetch_fn=_rescue_fetch_fn,
+            classify_fn=_fake_classify_fn,
+            persist_fn=persist_fn,
+            delay_seconds=0,
+        )
+
+        self.assertGreater(report.rescue_queries_generated, 0)
+        # Rescue URLs should have been found and merged
+        self.assertGreater(report.rescue_urls_found, 0)
+        # rescue-site.fr should appear in persisted candidates
+        rescue_urls = [c["discovered_url"] for c in persist_calls
+                       if "rescue-site.fr" in c["discovered_url"]]
+        self.assertGreater(len(rescue_urls), 0)
+
+    def test_rescue_report_fields_default_to_zero(self):
+        """When no generate_fn, rescue fields should be 0."""
+        report = run_active_discovery(
+            [],
+            generate_fn=None,
+            fetch_fn=_fake_fetch_fn,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            dry_run=True,
+        )
+        self.assertEqual(report.rescue_queries_generated, 0)
+        self.assertEqual(report.rescue_urls_found, 0)
+
+    def test_rescue_no_duplicates_with_initial_results(self):
+        """Rescue should not re-add URLs already found in initial search."""
+        def fetch_always_same(url):
+            return (
+                '<a class="result__a" href="https://example-jobs.fr/careers">'
+                'Example Jobs</a>'
+            )
+
+        gen = _make_generate_fn_with_rescue()
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known-site.com")],
+            generate_fn=gen,
+            fetch_fn=fetch_always_same,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            dry_run=True,
+        )
+
+        # All results point to the same URL, so rescue should add 0 new
+        self.assertEqual(report.rescue_urls_found, 0)
+
+    def test_rescue_failure_does_not_crash_pipeline(self):
+        """If rescue query generation fails, pipeline continues."""
+        call_count = {"n": 0}
+
+        def gen(prompt, *, model="qwen3:8b"):
+            call_count["n"] += 1
+            if "rescue" in prompt.lower() or "gap" in prompt.lower():
+                raise RuntimeError("LLM overloaded")
+            return '["toulouse job board"]'
+
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known-site.com")],
+            generate_fn=gen,
+            fetch_fn=_fake_fetch_fn,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            dry_run=True,
+        )
+
+        # Pipeline should complete despite rescue failure
+        self.assertIsInstance(report, ActiveDiscoveryReport)
+        self.assertEqual(report.rescue_queries_generated, 0)
+        self.assertGreater(len(report.errors), 0)
+        self.assertIn("Rescue query generation failed", report.errors[-1])
+
+    def test_rescue_queries_empty_response(self):
+        """If LLM returns empty rescue queries, no crash."""
+        gen = _make_generate_fn_with_rescue(rescue_response='[]')
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known-site.com")],
+            generate_fn=gen,
+            fetch_fn=_fake_fetch_fn,
+            classify_fn=_fake_classify_fn,
+            delay_seconds=0,
+            dry_run=True,
+        )
+
+        self.assertEqual(report.rescue_queries_generated, 0)
+        self.assertEqual(report.rescue_urls_found, 0)
+
+    def test_rescue_urls_classified_and_persisted(self):
+        """URLs found via rescue queries should be classified and persisted."""
+        gen = _make_generate_fn_with_rescue()
+        persist_calls = []
+
+        def persist_fn(**kwargs):
+            persist_calls.append(kwargs)
+            return True
+
+        report = run_active_discovery(
+            [FakeSource(root_url="https://known-site.com")],
+            generate_fn=gen,
+            fetch_fn=_rescue_fetch_fn,
+            classify_fn=_fake_classify_fn,
+            persist_fn=persist_fn,
+            delay_seconds=0,
+        )
+
+        # At least some candidates from rescue should be classified
+        self.assertGreater(report.urls_classified, 0)
+        # All classified candidates should have been offered for persistence
+        self.assertGreater(report.candidates_persisted, 0)
+
+
+class TestSearchSessionSummary(unittest.TestCase):
+    """Test the SearchSessionSummary dataclass from query_generator."""
+
+    def test_dataclass_fields(self):
+        from app.sources.query_generator import SearchSessionSummary
+        s = SearchSessionSummary(
+            queries_with_results=("q1",),
+            queries_without_results=("q2",),
+            site_types_found={"job_board": 3},
+            total_novel_urls=5,
+            domains_found=("example.com",),
+        )
+        self.assertEqual(s.queries_with_results, ("q1",))
+        self.assertEqual(s.total_novel_urls, 5)
+
+
+class TestGenerateRescueQueries(unittest.TestCase):
+    """Test the generate_rescue_queries function directly."""
+
+    def test_returns_list_of_queries(self):
+        from app.sources.query_generator import (
+            generate_rescue_queries,
+            SearchSessionSummary,
+            RegistryContext,
+        )
+
+        summary = SearchSessionSummary(
+            queries_with_results=("dev jobs toulouse",),
+            queries_without_results=("obscure niche query",),
+            site_types_found={"job_board": 2},
+            total_novel_urls=3,
+            domains_found=("example.com",),
+        )
+        context = RegistryContext(
+            known_domains=("known-site.com",),
+            source_types={"job_board": 5},
+            total_sources=5,
+        )
+
+        def gen(prompt, *, model="qwen3:8b"):
+            return '["freelance toulouse", "ESN recrutement dev", "startup emploi IA"]'
+
+        result = generate_rescue_queries(
+            summary, context, generate_fn=gen, model="qwen3:8b",
+        )
+        self.assertEqual(len(result), 3)
+        self.assertIn("freelance toulouse", result)
+
+    def test_rescue_prompt_contains_session_data(self):
+        from app.sources.query_generator import (
+            _build_rescue_prompt,
+            SearchSessionSummary,
+            RegistryContext,
+        )
+
+        summary = SearchSessionSummary(
+            queries_with_results=("dev jobs toulouse",),
+            queries_without_results=("niche query failed",),
+            site_types_found={"job_board": 2},
+            total_novel_urls=5,
+            domains_found=("newsite.com",),
+        )
+        context = RegistryContext(
+            known_domains=("old.com",),
+            source_types={"job_board": 3},
+            total_sources=3,
+        )
+
+        prompt = _build_rescue_prompt(summary, context)
+        self.assertIn("dev jobs toulouse", prompt)
+        self.assertIn("niche query failed", prompt)
+        self.assertIn("newsite.com", prompt)
+        self.assertIn("old.com", prompt)
+        self.assertIn("rescue", prompt.lower())
+
+
 if __name__ == "__main__":
     unittest.main()

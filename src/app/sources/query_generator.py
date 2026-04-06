@@ -179,6 +179,87 @@ def generate_discovery_queries(
     return parse_query_response(response)
 
 
+# ------------------------------------------------------------------
+# Rescue query generation (post-cycle reflection)
+# ------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
+class SearchSessionSummary:
+    """Summary of a completed search session for LLM reflection."""
+    queries_with_results: tuple[str, ...]
+    queries_without_results: tuple[str, ...]
+    site_types_found: dict[str, int]
+    total_novel_urls: int
+    domains_found: tuple[str, ...]
+
+
+def _build_rescue_prompt(
+    summary: SearchSessionSummary,
+    context: RegistryContext,
+) -> str:
+    """Build the prompt for rescue query generation."""
+    worked = "\n".join(f"  - {q}" for q in summary.queries_with_results) or "  (none)"
+    failed = "\n".join(f"  - {q}" for q in summary.queries_without_results) or "  (none)"
+    types = ", ".join(
+        f"{k}: {v}" for k, v in sorted(summary.site_types_found.items())
+    ) if summary.site_types_found else "(none yet)"
+    domains = ", ".join(summary.domains_found[:30]) if summary.domains_found else "(none)"
+    known = ", ".join(context.known_domains[:30]) if context.known_domains else "(none)"
+
+    return f"""You are helping expand a job search source registry.
+
+A search session just completed with these results:
+
+Queries that found results:
+{worked}
+
+Queries that found NO results:
+{failed}
+
+Total novel URLs found: {summary.total_novel_urls}
+Site types discovered so far: {types}
+New domains found this session: {domains}
+Already known domains: {known}
+
+Analyze the gaps:
+- What types of sites are MISSING? (e.g. freelance platforms, ESN career pages, startup job boards, regional boards)
+- What geographies or specialties were underserved?
+- What reformulations of failed queries might work?
+
+Generate exactly 5 "rescue" search queries to fill the identified gaps.
+Each query should target a specific gap and be different from the queries already tried.
+
+Return ONLY a JSON array of 5 query strings, no other text.
+Example: ["rescue query 1", "rescue query 2", ...]"""
+
+
+def generate_rescue_queries(
+    summary: SearchSessionSummary,
+    context: RegistryContext,
+    *,
+    model: str = "qwen3:8b",
+    generate_fn=None,
+) -> list[str]:
+    """Ask the LLM to generate rescue queries based on search session results.
+
+    Args:
+        summary: Summary of the completed search session.
+        context: Current registry state summary.
+        model: Ollama model name.
+        generate_fn: Optional callable(prompt, model=...) -> str.
+
+    Returns:
+        A list of rescue query strings (typically 5).
+    """
+    if generate_fn is None:
+        from app.llm.ollama_client import generate
+        generate_fn = generate
+
+    prompt = _build_rescue_prompt(summary, context)
+    response = generate_fn(prompt, model=model)
+    return parse_query_response(response)
+
+
 def build_yield_feedback(
     sources,
     *,
