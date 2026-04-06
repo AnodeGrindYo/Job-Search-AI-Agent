@@ -258,7 +258,11 @@ def _create_promotion_db() -> sqlite3.Connection:
             success_rate REAL,
             last_checked_at TEXT,
             next_check_at TEXT,
-            notes TEXT
+            notes TEXT,
+            openings_extracted_count INTEGER,
+            openings_relevant_count INTEGER,
+            yield_score REAL,
+            last_yield_computed_at TEXT
         )
     """)
     # Two promotable candidates: one with high LLM score, one with low
