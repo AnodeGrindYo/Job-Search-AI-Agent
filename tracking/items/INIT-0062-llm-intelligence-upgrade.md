@@ -32,14 +32,15 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase A: Self-Correcting Search (respond to user's core frustration)
 
-**INIT-0062a — Search retry with LLM reformulation** — Status: PLANNED
-- When a DuckDuckGo query returns 0 results, ask LLM to reformulate
-- LLM receives: the failed query, the search context, known domains
-- LLM returns: 2-3 reformulated queries (synonyms, broader terms, FR↔EN)
-- Retry with reformulated queries before moving to next original query
-- Add `reformulation_count` and `reformulated_from` to search tracking
+**INIT-0062a — Search retry with LLM reformulation** — Status: DONE
+- Commit: 8475296 on feature/init-0062-llm-intelligence-upgrade
+- Added `reformulate_query()` in `web_search.py`
+- Added `reformulate_fn` param to `execute_web_searches()` with retry logic
+- Wired into `active_discovery.py` step 3 via closure
+- Added `reformulations_attempted/successful` stats to `WebSearchReport`
+- 13 new tests in `test_web_search.py`, all pass
 - Files: `src/app/sources/web_search.py`, `src/app/sources/active_discovery.py`
-- Tests: extend `tests/test_web_search.py`, `tests/test_active_discovery.py`
+- Tests: `tests/test_web_search.py`
 
 **INIT-0062b — Post-cycle search reflection** — Status: PLANNED
 - After all queries are executed, LLM receives a summary:
