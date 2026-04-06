@@ -4,10 +4,13 @@ Selects sources from the registry that have parsers, fetches each via
 a pluggable *fetch_fn*, parses jobs, and upserts companies + openings.
 Returns a deterministic summary dict.
 
-Supports two extraction modes:
+Supports three extraction modes:
 - **CSS parsers** (existing): hand-coded per-source parsers for job boards.
-- **LLM extraction** (new): local LLM extracts structured job data from
-  careers pages when ``enable_llm_extraction=True``.
+- **LLM careers** (existing): specialized LLM extraction for company
+  careers pages (``source_type == "company_careers"``).
+- **LLM generic** (new): generic LLM extraction for any job page.
+  Used as fallback when no CSS parser is registered and
+  ``enable_llm_extraction=True``.
 
 This module is used by the autopilot worker and can be called from any
 context that provides a database connection and a fetch function.
@@ -39,8 +42,10 @@ def run_crawl_sources(
         max_sources: Maximum number of sources to crawl (None = all).
         source_ids: Optional list of specific source IDs to crawl.
         dry_run: If True, skip persistence.
-        enable_llm_extraction: If True, also process ``company_careers``
-            sources via LLM extraction (requires a running Ollama instance).
+        enable_llm_extraction: If True, sources without a CSS parser
+            are processed via LLM extraction.  ``company_careers`` sources
+            use the specialised careers parser; all other types use the
+            generic LLM job extractor (requires a running Ollama instance).
 
     Returns:
         Summary dict with total_selected, total_crawled, total_parsed,
@@ -69,10 +74,10 @@ def run_crawl_sources(
         if not src.root_url:
             continue
         has_css_parser = get_parser_for_source(src.source_name) is not None
-        has_llm_parser = (
-            enable_llm_extraction and is_llm_parseable_source(src.source_type)
-        )
-        if not has_css_parser and not has_llm_parser:
+        # LLM extraction: company_careers uses specialized parser,
+        # all other sources use the generic LLM extractor as fallback.
+        can_use_llm = enable_llm_extraction and not has_css_parser
+        if not has_css_parser and not can_use_llm:
             continue
         if src.status not in (None, "active", "seed", "discovered", "promoted"):
             continue
@@ -90,11 +95,12 @@ def run_crawl_sources(
 
     for src in eligible:
         parser = get_parser_for_source(src.source_name)
-        use_llm = (
-            parser is None
-            and enable_llm_extraction
-            and is_llm_parseable_source(src.source_type)
+        use_llm = parser is None and enable_llm_extraction
+        # Determine which LLM path: specialized careers parser or generic extractor
+        use_llm_careers = (
+            use_llm and is_llm_parseable_source(src.source_type)
         )
+        use_llm_generic = use_llm and not use_llm_careers
 
         if parser is None and not use_llm:
             continue  # already filtered, but defensive
@@ -106,6 +112,7 @@ def run_crawl_sources(
                     "source_id": src.id,
                     "source_name": src.source_name,
                     "status": "fetch_failed",
+                    "parser_type": "none",
                     "parsed": 0,
                     "persisted": 0,
                 })
@@ -114,15 +121,21 @@ def run_crawl_sources(
 
             total_crawled += 1
 
-            if use_llm:
+            if use_llm_careers:
                 from app.parsers.llm_careers import (
                     parse_careers_page,
                     simplify_html_for_llm,
                 )
                 simplified = simplify_html_for_llm(html)
                 jobs = parse_careers_page(simplified, src.source_name)
+                parser_type = "llm_careers"
+            elif use_llm_generic:
+                from app.parsers.llm_job_extractor import extract_jobs
+                jobs = extract_jobs(html, src.source_name)
+                parser_type = "llm_generic"
             else:
                 jobs = parser(html)
+                parser_type = "css"
             source_parsed = len(jobs)
             total_parsed += source_parsed
 
@@ -182,6 +195,7 @@ def run_crawl_sources(
                 "source_id": src.id,
                 "source_name": src.source_name,
                 "status": "ok",
+                "parser_type": parser_type,
                 "parsed": source_parsed,
                 "persisted": source_persisted,
             })
@@ -192,6 +206,7 @@ def run_crawl_sources(
                 "source_id": src.id,
                 "source_name": src.source_name,
                 "status": "error",
+                "parser_type": "unknown",
                 "error": str(exc),
                 "parsed": 0,
                 "persisted": 0,

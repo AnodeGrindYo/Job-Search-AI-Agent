@@ -54,23 +54,24 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase B: Universal LLM Parser (unblock 90% of sources)
 
-**INIT-0062c — Generic LLM job extractor** — Status: PLANNED
+**INIT-0062c — Generic LLM job extractor** — Status: DONE
 - New module: `src/app/parsers/llm_job_extractor.py`
-- Input: raw HTML (intelligently truncated) from any job page
-- LLM identifies page structure (listing page, single job, careers hub)
-- Extracts structured data: title, URL, location, contract type, stack, company
-- Returns list of `ParsedOpening` objects compatible with existing pipeline
-- Fallback chain: CSS parser (if registered) → LLM extractor → skip
-- Tests: `tests/test_llm_job_extractor.py` with mocked LLM + sample HTML
+- Two-phase approach: classify page type (job_listing, single_job, careers_hub, irrelevant), then extract with type-specific prompt
+- Extracts structured data: title, URL, location, contract_type, stack, company, remote, salary, published, snippet
+- Reuses `simplify_html_for_llm` and `_parse_llm_json` from `llm_careers.py` (DRY)
+- `generate_fn` parameter for dependency injection (testable without mock.patch)
+- 46 tests in `tests/test_llm_job_extractor.py`, all pass
+- Files: `src/app/parsers/llm_job_extractor.py`, `tests/test_llm_job_extractor.py`
 
-**INIT-0062d — Auto-select parser in crawl pipeline** — Status: PLANNED
-- In `src/app/crawlers/run_sources.py`, when no CSS parser exists for a source:
-  - Automatically use the LLM extractor from 0062c
-  - Log which parser was used (CSS vs LLM) for debugging
-- Gate behind `enable_llm_extraction` config (default: True)
-- Track parser type used per crawl run for yield analysis
-- Files: `src/app/crawlers/run_sources.py`
-- Tests: extend `tests/test_crawl_runner.py`
+**INIT-0062d — Auto-select parser in crawl pipeline** — Status: DONE
+- Modified `src/app/crawlers/run_sources.py` with 3-way parser selection:
+  - CSS parser (registered sources) → `parser_type: "css"`
+  - LLM careers (`company_careers` type) → `parser_type: "llm_careers"`
+  - LLM generic (all other types without CSS) → `parser_type: "llm_generic"`
+- Added `parser_type` field to all source summary dicts (incl. error/fetch_failed)
+- `enable_llm_extraction=True` now makes ANY source without CSS parser eligible
+- 8 new tests in `RunCrawlSourcesGenericLlmTests` class in `tests/test_llm_careers.py`
+- Files: `src/app/crawlers/run_sources.py`, `tests/test_llm_careers.py`
 
 ### Phase C: LLM-Powered Company Intelligence (understand, don't just regex)
 

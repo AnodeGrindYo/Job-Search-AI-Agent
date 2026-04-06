@@ -494,5 +494,350 @@ class RunCrawlSourcesLlmTests(unittest.TestCase):
         self.assertGreater(result["total_selected"], 1)
 
 
+class RunCrawlSourcesGenericLlmTests(unittest.TestCase):
+    """Integration tests: run_crawl_sources with generic LLM extraction (0062d).
+
+    Sources without a CSS parser and with a non-company_careers source_type
+    should be routed through llm_job_extractor.extract_jobs when
+    enable_llm_extraction=True.
+    """
+
+    def setUp(self):
+        from app.config import load_config
+        from app.db import bootstrap_from_config, connect_database
+
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_generic_llm_")).resolve()
+        self._saved_db_path = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        config = load_config(self.root_dir)
+        self.sqlite_path = config.database.sqlite_path
+        bootstrap_from_config(config)
+
+    def tearDown(self):
+        if self._saved_db_path is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db_path
+        elif "FASTJOBCRAWLER_DB_PATH" in os.environ:
+            del os.environ["FASTJOBCRAWLER_DB_PATH"]
+
+    def test_generic_source_uses_llm_generic_extractor(self):
+        """A job_board source without CSS uses generic LLM extraction."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        llm_jobs = [
+            {"title": "Dev Python", "company": "TechCorp", "url": "https://board.io/1",
+             "location": "Toulouse", "remote": "hybrid"},
+        ]
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Unknown Board",
+                root_url="https://board.io/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            with patch(
+                "app.parsers.llm_job_extractor.extract_jobs",
+                return_value=llm_jobs,
+            ):
+                result = run_crawl_sources(
+                    conn,
+                    fetch_fn=lambda url: "<html><p>Dev Python</p></html>",
+                    enable_llm_extraction=True,
+                    dry_run=True,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 1)
+        self.assertEqual(result["total_crawled"], 1)
+        self.assertEqual(result["total_parsed"], 1)
+        self.assertEqual(result["sources"][0]["parser_type"], "llm_generic")
+
+    def test_generic_source_disabled_when_llm_off(self):
+        """Generic sources are skipped when enable_llm_extraction=False."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Unknown Board",
+                root_url="https://board.io/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: "<html>stuff</html>",
+                enable_llm_extraction=False,
+                dry_run=True,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 0)
+
+    def test_company_careers_still_uses_specialized_parser(self):
+        """company_careers source_type routes to llm_careers, not generic."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        careers_output = json.dumps([
+            {"title": "DevOps", "url": "https://esn.fr/devops"},
+        ])
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="My ESN",
+                root_url="https://esn.fr/careers",
+                source_type="company_careers",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            with patch("app.llm.ollama_client.generate", return_value=careers_output):
+                result = run_crawl_sources(
+                    conn,
+                    fetch_fn=lambda url: "<html><p>DevOps</p></html>",
+                    enable_llm_extraction=True,
+                    dry_run=True,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 1)
+        self.assertEqual(result["sources"][0]["parser_type"], "llm_careers")
+
+    def test_parser_type_css_for_known_source(self):
+        """Sources with registered CSS parsers report parser_type='css'."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Remote Rocketship",
+                root_url="https://www.remoterocketship.com/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: "<html><div class='job'></div></html>",
+                enable_llm_extraction=True,
+                dry_run=True,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 1)
+        self.assertEqual(result["sources"][0]["parser_type"], "css")
+
+    def test_generic_llm_persists_opening(self):
+        """Generic LLM-extracted jobs get persisted to job_openings table."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        llm_jobs = [
+            {
+                "title": "Ingénieur Cloud",
+                "company": "CloudCorp",
+                "url": "https://niche-board.io/cloud-eng",
+                "location": "Remote",
+                "remote": "full",
+                "salary": "55-65k",
+                "contract_type": "CDI",
+                "stack": "AWS, Terraform",
+                "published": None,
+                "snippet": "Mission cloud",
+            },
+        ]
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Niche Board",
+                root_url="https://niche-board.io/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            with patch(
+                "app.parsers.llm_job_extractor.extract_jobs",
+                return_value=llm_jobs,
+            ):
+                result = run_crawl_sources(
+                    conn,
+                    fetch_fn=lambda url: "<html><p>Cloud Engineer</p></html>",
+                    enable_llm_extraction=True,
+                    dry_run=False,
+                )
+
+            self.assertEqual(result["total_persisted"], 1)
+
+            row = conn.execute(
+                "SELECT raw_title, canonical_url FROM job_openings "
+                "WHERE canonical_url = ?",
+                ("https://niche-board.io/cloud-eng",),
+            ).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row[0], "Ingénieur Cloud")
+        finally:
+            conn.close()
+
+    def test_generic_llm_fetch_failure(self):
+        """Fetch failure on a generic source records parser_type='none'."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Flaky Board",
+                root_url="https://flaky.io/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=lambda url: None,
+                enable_llm_extraction=True,
+                dry_run=False,
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 1)
+        self.assertEqual(result["total_failed"], 1)
+        self.assertEqual(result["sources"][0]["status"], "fetch_failed")
+        self.assertEqual(result["sources"][0]["parser_type"], "none")
+
+    def test_generic_llm_extraction_error_graceful(self):
+        """If generic LLM extractor raises, the source is marked as error."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            create_source(
+                conn,
+                source_name="Error Board",
+                root_url="https://error-board.io/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            with patch(
+                "app.parsers.llm_job_extractor.extract_jobs",
+                side_effect=ConnectionError("Ollama down"),
+            ):
+                result = run_crawl_sources(
+                    conn,
+                    fetch_fn=lambda url: "<html>stuff</html>",
+                    enable_llm_extraction=True,
+                    dry_run=False,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_failed"], 1)
+        self.assertEqual(result["sources"][0]["status"], "error")
+        self.assertEqual(result["sources"][0]["parser_type"], "unknown")
+
+    def test_mixed_sources_all_parser_types(self):
+        """Run with CSS, company_careers, and generic sources together."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.db import connect_database
+        from app.db.persistence.sources_registry import create_source
+
+        careers_output = json.dumps([
+            {"title": "Backend Dev", "url": "https://esn.fr/backend"},
+        ])
+        generic_jobs = [
+            {"title": "Frontend Dev", "company": "WebCo",
+             "url": "https://niche.io/frontend"},
+        ]
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            # CSS source
+            create_source(
+                conn,
+                source_name="Remote Rocketship",
+                root_url="https://www.remoterocketship.com/jobs",
+                source_type="job_board",
+                access_mode="html",
+                status="active",
+            )
+            # LLM careers source
+            create_source(
+                conn,
+                source_name="ESN Careers",
+                root_url="https://esn.fr/careers",
+                source_type="company_careers",
+                access_mode="html",
+                status="active",
+            )
+            # Generic LLM source
+            create_source(
+                conn,
+                source_name="Niche Board",
+                root_url="https://niche.io/jobs",
+                source_type="aggregator",
+                access_mode="html",
+                status="active",
+            )
+            conn.commit()
+
+            with patch("app.llm.ollama_client.generate", return_value=careers_output), \
+                 patch("app.parsers.llm_job_extractor.extract_jobs", return_value=generic_jobs):
+                result = run_crawl_sources(
+                    conn,
+                    fetch_fn=lambda url: "<html><p>Jobs here</p></html>",
+                    enable_llm_extraction=True,
+                    dry_run=True,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(result["total_selected"], 3)
+        parser_types = {s["source_name"]: s["parser_type"] for s in result["sources"]}
+        self.assertEqual(parser_types["Remote Rocketship"], "css")
+        self.assertEqual(parser_types["ESN Careers"], "llm_careers")
+        self.assertEqual(parser_types["Niche Board"], "llm_generic")
+
+
 if __name__ == "__main__":
     unittest.main()
