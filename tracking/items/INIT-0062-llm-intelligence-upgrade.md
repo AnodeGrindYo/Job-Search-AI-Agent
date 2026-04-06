@@ -1,0 +1,246 @@
+# INIT-0062 — LLM Intelligence Upgrade
+
+## Status: IN PROGRESS
+
+## Objective
+
+Transform the current mechanical batch pipeline into a genuinely intelligent
+agent system where the LLM acts as a **reasoning brain**, not just a
+point-tool for classification or text generation.
+
+Current state: fixed 8-step cycle, no feedback loops, no self-correction,
+no adaptive behaviour, heuristic-only company intelligence, 3 CSS parsers
+for 40+ sources.
+
+Target state: self-correcting search, LLM-powered company analysis,
+universal job parsing, feedback-driven learning, adaptive planning.
+
+---
+
+## Guiding Principles
+
+- **Local-first**: All LLM calls through Ollama (Qwen3:8b primary, Nemotron secondary)
+- **Additive**: Enhance existing pipeline, don't rewrite from scratch
+- **Fallible**: LLM outputs are enrichment, not ground truth
+- **Deterministic rules in code, reasoning in models**
+- **Bounded work**: Each sub-item is one trackable, testable unit
+- **Feedback over heuristics**: Prefer learned performance data over hardcoded rules
+
+---
+
+## Implementation Plan
+
+### Phase A: Self-Correcting Search (respond to user's core frustration)
+
+**INIT-0062a — Search retry with LLM reformulation** — Status: PLANNED
+- When a DuckDuckGo query returns 0 results, ask LLM to reformulate
+- LLM receives: the failed query, the search context, known domains
+- LLM returns: 2-3 reformulated queries (synonyms, broader terms, FR↔EN)
+- Retry with reformulated queries before moving to next original query
+- Add `reformulation_count` and `reformulated_from` to search tracking
+- Files: `src/app/sources/web_search.py`, `src/app/sources/active_discovery.py`
+- Tests: extend `tests/test_web_search.py`, `tests/test_active_discovery.py`
+
+**INIT-0062b — Post-cycle search reflection** — Status: PLANNED
+- After all queries are executed, LLM receives a summary:
+  - Which queries found results, which found nothing
+  - Types of sites discovered vs gaps remaining
+  - Total yield of the search session
+- LLM generates 3-5 "rescue queries" targeting identified gaps
+- Execute rescue queries as a second pass
+- Files: `src/app/sources/active_discovery.py`, `src/app/sources/query_generator.py`
+- Tests: extend existing discovery tests
+
+### Phase B: Universal LLM Parser (unblock 90% of sources)
+
+**INIT-0062c — Generic LLM job extractor** — Status: PLANNED
+- New module: `src/app/parsers/llm_job_extractor.py`
+- Input: raw HTML (intelligently truncated) from any job page
+- LLM identifies page structure (listing page, single job, careers hub)
+- Extracts structured data: title, URL, location, contract type, stack, company
+- Returns list of `ParsedOpening` objects compatible with existing pipeline
+- Fallback chain: CSS parser (if registered) → LLM extractor → skip
+- Tests: `tests/test_llm_job_extractor.py` with mocked LLM + sample HTML
+
+**INIT-0062d — Auto-select parser in crawl pipeline** — Status: PLANNED
+- In `src/app/crawlers/run_sources.py`, when no CSS parser exists for a source:
+  - Automatically use the LLM extractor from 0062c
+  - Log which parser was used (CSS vs LLM) for debugging
+- Gate behind `enable_llm_extraction` config (default: True)
+- Track parser type used per crawl run for yield analysis
+- Files: `src/app/crawlers/run_sources.py`
+- Tests: extend `tests/test_crawl_runner.py`
+
+### Phase C: LLM-Powered Company Intelligence (understand, don't just regex)
+
+**INIT-0062e — LLM company analyst module** — Status: PLANNED
+- New module: `src/app/llm/company_analyst.py`
+- Input: company record + all openings + all evidence collected
+- LLM produces structured analysis:
+  - `summary_activity`: what the company does (2-3 sentences)
+  - `summary_tech_stack`: identified technologies and tools
+  - `summary_culture`: work culture signals (remote, startup, corporate...)
+  - `best_positioning_angle`: how to position candidacy for this company
+  - `fit_score`: 0-1 with reasoning
+  - `weak_signals`: things regex can't catch (growth indicators, red flags)
+- Prompt includes user profile context (dev/AI, Toulouse, remote-friendly)
+- Tests: `tests/test_company_analyst.py` with mocked LLM
+
+**INIT-0062f — Integrate LLM analysis into company intelligence pipeline** — Status: PLANNED
+- After heuristic scoring in `company_intelligence.py`, call LLM analyst
+- Store LLM fields in company intelligence snapshot
+- Schema: add `llm_summary_activity`, `llm_positioning_angle`,
+  `llm_fit_score`, `llm_analysis_at` to relevant table(s)
+- LLM analysis runs only when heuristic score > 0.3 (skip obvious mismatches)
+- CLI: `--skip-llm` flag to run heuristic-only when needed
+- Files: `src/app/enrichment/company_intelligence.py`, schema
+- Tests: extend `tests/test_company_intelligence.py`
+
+### Phase D: Feedback Loop (learn from results)
+
+**INIT-0062g — Compute yield_score from crawl results** — Status: PLANNED
+- After each crawl run, calculate per-source yield:
+  - `yield_score = relevant_openings / pages_crawled` (or similar metric)
+  - `relevant_openings` = openings with normalizer score > threshold
+- Update `sources_registry.yield_score` and `last_yield_computed_at`
+- columns already exist in schema (added in INIT-0061g) but never populated
+- Files: new function in `src/app/sources/` or `src/app/enrichment/`
+- Tests: `tests/test_yield_computation.py`
+
+**INIT-0062h — Feed yield data into discovery queries** — Status: PLANNED
+- Build real `YieldFeedback` from DB (top/bottom sources, gaps)
+- Pass to `generate_discovery_queries()` which already has the prompt slot
+- `_build_feedback_section()` already exists — just needs real data
+- Validate that queries change meaningfully with feedback vs without
+- Files: `src/app/sources/query_generator.py`, `src/app/sources/active_discovery.py`
+- Tests: extend `tests/test_query_generator.py`
+
+### Phase E: Auto-Discovery of Company Careers Pages
+
+**INIT-0062i — Careers URL auto-discovery** — Status: PLANNED
+- For companies with a known website but no `careers_url`:
+  - Crawl the homepage
+  - LLM identifies the careers/jobs link (not always /careers or /jobs)
+  - Store discovered URL in company record
+- Lightweight: reuses existing crawl infra + LLM
+- Files: new function in `src/app/enrichment/` or `src/app/sources/`
+- Tests: `tests/test_careers_discovery.py`
+
+### Phase F: Adaptive Autopilot (LLM as planner)
+
+**INIT-0062j — World state snapshot for planner** — Status: PLANNED
+- New function: build a structured summary of system state:
+  - Source counts (total, recently discovered, unprocessed candidates)
+  - Opening counts by freshness (< 1d, < 7d, < 30d)
+  - Companies without intelligence, without motivation letters
+  - Last cycle results (new openings, errors, yield)
+  - Budget consumed vs remaining
+- Returns a compact JSON/dict suitable as LLM context
+- Files: `src/app/llm/planner.py` (new)
+- Tests: `tests/test_planner.py`
+
+**INIT-0062k — LLM cycle planner** — Status: PLANNED
+- LLM receives world state snapshot + available steps
+- Returns an ordered list of steps to execute this cycle, with reasoning:
+  - "Many unprocessed candidates → prioritize promotion + crawl"
+  - "No new sources in 3 days → prioritize discovery"
+  - "10 companies without analysis → prioritize intelligence"
+- Fallback: if LLM planner fails, use fixed step order (current behaviour)
+- Files: `src/app/llm/planner.py`, `src/app/workers/continuous.py`
+- Tests: `tests/test_planner.py`
+
+---
+
+## Dependency Graph
+
+```
+0062a (search retry) ──┐
+0062b (reflection)  ───┤── can be done in parallel
+                       │
+0062c (LLM parser)  ───┤── independent
+0062d (auto-select) ───┘── depends on 0062c
+                       
+0062e (analyst)     ───┐── independent
+0062f (integrate)   ───┘── depends on 0062e
+
+0062g (yield)       ───┐── independent  
+0062h (feedback)    ───┘── depends on 0062g
+
+0062i (careers)     ────── independent (can be done anytime)
+
+0062j (world state) ───┐── independent
+0062k (planner)     ───┘── depends on 0062j, benefits from 0062g
+```
+
+## Recommended Execution Order
+
+1. **0062a** — Search retry with LLM reformulation (user's core ask)
+2. **0062c** — Generic LLM job extractor (biggest bottleneck)  
+3. **0062d** — Auto-select parser in crawl pipeline (depends on 0062c)
+4. **0062b** — Post-cycle search reflection
+5. **0062e** — LLM company analyst module
+6. **0062f** — Integrate into company intelligence (depends on 0062e)
+7. **0062g** — Compute yield_score
+8. **0062h** — Feed yield into discovery (depends on 0062g)
+9. **0062i** — Careers URL auto-discovery
+10. **0062j** — World state snapshot
+11. **0062k** — LLM cycle planner (depends on 0062j)
+
+---
+
+## Schema Changes Required
+
+```sql
+-- Phase C (0062f): LLM company analysis fields
+-- Target table TBD (company_intelligence or companies)
+ALTER TABLE companies ADD COLUMN llm_summary_activity TEXT;
+ALTER TABLE companies ADD COLUMN llm_summary_tech_stack TEXT;
+ALTER TABLE companies ADD COLUMN llm_summary_culture TEXT;
+ALTER TABLE companies ADD COLUMN llm_positioning_angle TEXT;
+ALTER TABLE companies ADD COLUMN llm_fit_score REAL;
+ALTER TABLE companies ADD COLUMN llm_weak_signals TEXT;
+ALTER TABLE companies ADD COLUMN llm_analysis_at TEXT;
+
+-- Phase D (0062g): yield_score columns already exist (INIT-0061g)
+-- Just need to populate them
+```
+
+---
+
+## File Inventory
+
+### New Files
+| File | Sub-item | Purpose |
+|------|----------|---------|
+| `src/app/parsers/llm_job_extractor.py` | 0062c | Universal LLM job parser |
+| `src/app/llm/company_analyst.py` | 0062e | LLM company analysis |
+| `src/app/llm/planner.py` | 0062j-k | Adaptive cycle planner |
+| `tests/test_llm_job_extractor.py` | 0062c | Parser tests |
+| `tests/test_company_analyst.py` | 0062e | Analyst tests |
+| `tests/test_yield_computation.py` | 0062g | Yield calc tests |
+| `tests/test_careers_discovery.py` | 0062i | Careers URL tests |
+| `tests/test_planner.py` | 0062j-k | Planner tests |
+
+### Modified Files
+| File | Sub-item | Changes |
+|------|----------|---------|
+| `src/app/sources/web_search.py` | 0062a | Retry logic with LLM reformulation |
+| `src/app/sources/active_discovery.py` | 0062a-b | Retry integration, reflection pass |
+| `src/app/sources/query_generator.py` | 0062b, 0062h | Reflection queries, real feedback |
+| `src/app/crawlers/run_sources.py` | 0062d | LLM parser auto-selection |
+| `src/app/enrichment/company_intelligence.py` | 0062f | LLM analysis integration |
+| `src/app/workers/continuous.py` | 0062k | Adaptive step selection |
+| `src/app/db/schema.sql` | 0062f | LLM company analysis columns |
+| `src/app/cli/main.py` | various | New flags and options |
+
+---
+
+## Verification Strategy
+
+Each sub-item must:
+1. Have unit tests (mocked LLM — no live Ollama in CI)
+2. Pass `python dev.py validate` (full test suite, no regressions)
+3. Be committed and pushed before claiming done
+4. Update this tracking doc with status change
+
+Integration testing (with live Ollama) happens manually via CLI commands.
