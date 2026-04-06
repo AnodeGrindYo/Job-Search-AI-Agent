@@ -513,6 +513,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sources_catalog_summary.set_defaults(handler=handle_sources_catalog_summary)
 
+    sources_discover_active = sources_subparsers.add_parser(
+        "discover-active",
+        help="Run LLM-driven active discovery: generate search queries, web-search, classify, persist.",
+    )
+    sources_discover_active.add_argument(
+        "--limit-queries",
+        type=int,
+        default=None,
+        help="Maximum number of search queries to generate and execute.",
+    )
+    sources_discover_active.add_argument(
+        "--min-relevance",
+        type=float,
+        default=0.0,
+        help="Minimum LLM relevance score to persist a candidate (0.0–1.0).",
+    )
+    sources_discover_active.add_argument(
+        "--delay",
+        type=float,
+        default=2.0,
+        help="Delay in seconds between web search requests.",
+    )
+    sources_discover_active.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Run discovery without persisting candidates.",
+    )
+    sources_discover_active.set_defaults(handler=handle_sources_discover_active)
+
     sources_harvest_discovery = sources_subparsers.add_parser(
         "harvest-discovery",
         help="Harvest new source candidates from registered sources and seed URLs.",
@@ -1965,6 +1995,66 @@ def handle_sources_catalog_summary(args: argparse.Namespace) -> int:
         connection.close()
 
     print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_discover_active(args: argparse.Namespace) -> int:
+    from app.sources.active_discovery import run_active_discovery
+    from app.db.persistence.source_candidates import upsert_source_candidate
+    from app.db.persistence.sources_registry import list_sources
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        sources = list_sources(connection)
+
+        def persist_fn(**kwargs):
+            record, created = upsert_source_candidate(connection, **kwargs)
+            return created
+
+        report = run_active_discovery(
+            sources,
+            persist_fn=persist_fn,
+            limit_queries=getattr(args, "limit_queries", None),
+            delay_seconds=getattr(args, "delay", 2.0),
+            min_relevance=getattr(args, "min_relevance", 0.0),
+            dry_run=getattr(args, "dry_run", False),
+        )
+
+        if not getattr(args, "dry_run", False):
+            connection.commit()
+
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    output = {
+        "queries_generated": report.queries_generated,
+        "queries_searched": report.queries_searched,
+        "urls_found": report.urls_found,
+        "urls_classified": report.urls_classified,
+        "candidates_persisted": report.candidates_persisted,
+        "candidates_skipped": report.candidates_skipped,
+        "errors": list(report.errors),
+        "dry_run": getattr(args, "dry_run", False),
+        "candidates": [
+            {
+                "url": c.url,
+                "title": c.title,
+                "llm_site_type": c.llm_site_type,
+                "llm_relevance_score": c.llm_relevance_score,
+                "llm_geography": c.llm_geography,
+                "llm_job_domain": c.llm_job_domain,
+                "persisted": c.persisted,
+            }
+            for c in report.candidates
+        ],
+    }
+    print(json.dumps(output, indent=2, sort_keys=True))
     return 0
 
 
