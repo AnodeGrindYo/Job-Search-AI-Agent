@@ -139,14 +139,25 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase E: Auto-Discovery of Company Careers Pages
 
-**INIT-0062i — Careers URL auto-discovery** — Status: PLANNED
-- For companies with a known website but no `careers_url`:
-  - Crawl the homepage
-  - LLM identifies the careers/jobs link (not always /careers or /jobs)
-  - Store discovered URL in company record
-- Lightweight: reuses existing crawl infra + LLM
-- Files: new function in `src/app/enrichment/` or `src/app/sources/`
-- Tests: `tests/test_careers_discovery.py`
+**INIT-0062i — Careers URL auto-discovery** — Status: DONE
+- New module: `src/app/enrichment/careers_discovery.py`
+  - `discover_careers_url(html, base_url, company_name, generate_fn=None)`:
+    - Regex-first (path patterns + anchor text patterns) for speed
+    - LLM fallback: simplifies HTML to link list, asks LLM to identify careers link
+    - Validates: rejects homepage URL, resolves relative URLs
+  - `run_careers_discovery(connection, fetcher, generate_fn, limit, dry_run)`:
+    - Selects companies where domain IS NOT NULL and careers_url IS NULL/empty
+    - Fetches homepage, runs discovery, persists to DB (unless dry_run)
+    - Returns summary dict with per-company results
+  - `CareersDiscoveryResult` dataclass, `FetcherFn`/`GenerateFn` type aliases
+- Regex patterns: `/careers`, `/jobs`, `/recrutement`, `/emploi`, `/join-us`, etc.
+- Anchor text patterns: "hiring", "join us", "recrutement", "we're hiring", etc.
+- LLM prompt: link-focused (not full page parse), compact, structured JSON output
+- Tests: 37 new in `tests/test_careers_discovery.py`
+  - TestExtractLinks (5), TestRegexFindCareersUrl (6), TestSimplifyForDiscovery (2)
+  - TestParseLlmJson (5), TestDiscoverCareersUrl (10), TestRunCareersDiscovery (9)
+  - TestCareersDiscoveryResult (1)
+- Full regression: 1658 tests OK
 
 ### Phase F: Adaptive Autopilot (LLM as planner)
 
