@@ -1,0 +1,141 @@
+"""LLM-driven search query generator for autonomous source discovery.
+
+Given the current state of the source registry (known sites, types, gaps),
+asks the local LLM to generate targeted web search queries to find NEW
+job boards, career sites, and hiring pages not already in the registry.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class RegistryContext:
+    """Summarised state of the source registry for prompt context."""
+    known_domains: tuple[str, ...]
+    source_types: dict[str, int]
+    total_sources: int
+
+
+def build_registry_context(
+    sources: list | tuple,
+) -> RegistryContext:
+    """Build a RegistryContext from a list of SourceRecord-like objects."""
+    domains: list[str] = []
+    type_counts: dict[str, int] = {}
+    for src in sources:
+        if getattr(src, "root_url", None):
+            from urllib.parse import urlparse
+            host = urlparse(src.root_url).hostname or ""
+            if host:
+                domains.append(host.lower())
+        st = getattr(src, "source_type", "unknown")
+        type_counts[st] = type_counts.get(st, 0) + 1
+    return RegistryContext(
+        known_domains=tuple(sorted(set(domains))),
+        source_types=type_counts,
+        total_sources=len(sources),
+    )
+
+
+def _build_query_generation_prompt(context: RegistryContext) -> str:
+    """Build the prompt sent to the LLM for query generation."""
+    known_list = ", ".join(context.known_domains[:50]) if context.known_domains else "(none)"
+    type_summary = ", ".join(
+        f"{k}: {v}" for k, v in sorted(context.source_types.items())
+    ) if context.source_types else "(none)"
+
+    return f"""You are helping expand a job search source registry.
+
+Currently known sites ({context.total_sources} total):
+{known_list}
+
+Source type distribution: {type_summary}
+
+Generate exactly 10 search queries to find NEW job boards, career sites,
+or company hiring pages that we don't already know about.
+
+Focus on:
+- Developer, AI/ML, and tech positions
+- Toulouse and Occitanie region in France
+- French job market (emploi, recrutement)
+- Remote-first companies hiring developers
+- ESN (consulting companies) in France
+- Startup ecosystems and tech hubs
+- Niche tech job boards not yet known
+
+Each query should be specific enough to find actual job-listing sites,
+not generic informational pages.
+
+Return a JSON array of exactly 10 query strings. Example format:
+["toulouse emploi développeur", "site recrutement IA France", ...]
+
+Return ONLY the JSON array, no other text."""
+
+
+def parse_query_response(response: str) -> list[str]:
+    """Parse the LLM response into a list of query strings.
+
+    Tries JSON parsing first, then falls back to line-by-line extraction.
+    """
+    text = response.strip()
+
+    # Strip markdown code fences if present
+    if text.startswith("```"):
+        lines = text.split("\n")
+        lines = [l for l in lines if not l.strip().startswith("```")]
+        text = "\n".join(lines).strip()
+
+    # Try JSON parse
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, list):
+            return [str(q).strip() for q in parsed if str(q).strip()]
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    # Fallback: extract lines that look like queries
+    queries: list[str] = []
+    for line in text.split("\n"):
+        line = line.strip().strip("-").strip("*").strip()
+        # Remove numbering like "1. " or "1) "
+        if line and line[0].isdigit():
+            for sep in (". ", ") ", "- "):
+                idx = line.find(sep)
+                if idx != -1 and idx < 4:
+                    line = line[idx + len(sep):].strip()
+                    break
+        # Remove surrounding quotes
+        if len(line) >= 2 and line[0] in ('"', "'") and line[-1] == line[0]:
+            line = line[1:-1].strip()
+        if line and len(line) > 5:
+            queries.append(line)
+    return queries
+
+
+def generate_discovery_queries(
+    context: RegistryContext,
+    *,
+    model: str = "qwen3:8b",
+    generate_fn=None,
+) -> list[str]:
+    """Ask the LLM to generate search queries for discovering new sources.
+
+    Args:
+        context: Current registry state summary.
+        model: Ollama model name.
+        generate_fn: Optional callable(prompt, model=...) -> str.
+            Defaults to ``ollama_client.generate``.
+
+    Returns:
+        A list of search query strings (typically 10).
+    """
+    if generate_fn is None:
+        from app.llm.ollama_client import generate
+        generate_fn = generate
+
+    prompt = _build_query_generation_prompt(context)
+    response = generate_fn(prompt, model=model)
+    return parse_query_response(response)
