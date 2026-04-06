@@ -42,15 +42,19 @@ universal job parsing, feedback-driven learning, adaptive planning.
 - Files: `src/app/sources/web_search.py`, `src/app/sources/active_discovery.py`
 - Tests: `tests/test_web_search.py`
 
-**INIT-0062b — Post-cycle search reflection** — Status: PLANNED
-- After all queries are executed, LLM receives a summary:
-  - Which queries found results, which found nothing
-  - Types of sites discovered vs gaps remaining
-  - Total yield of the search session
-- LLM generates 3-5 "rescue queries" targeting identified gaps
-- Execute rescue queries as a second pass
-- Files: `src/app/sources/active_discovery.py`, `src/app/sources/query_generator.py`
-- Tests: extend existing discovery tests
+**INIT-0062b — Post-cycle search reflection** — Status: DONE
+- New `SearchSessionSummary` dataclass in `query_generator.py`
+- New `generate_rescue_queries()` in `query_generator.py` with gap-analysis prompt
+- New `_build_rescue_prompt()` builds context from session results
+- Modified `run_active_discovery()` with step 4 (rescue) between search and classify
+- Rescue pass builds session summary, asks LLM for 5 rescue queries, executes them
+- Rescue results merged into novel_results with dedup against seen_urls
+- `ActiveDiscoveryReport` extended with `rescue_queries_generated`, `rescue_urls_found`
+- Graceful degradation: rescue failure logged but doesn't crash pipeline
+- 8 new tests: 6 in `TestRescueQueries`, 1 in `TestSearchSessionSummary`, 1 in `TestGenerateRescueQueries`
+- All 20 tests in `test_active_discovery.py` pass
+- Files: `src/app/sources/query_generator.py`, `src/app/sources/active_discovery.py`
+- Tests: `tests/test_active_discovery.py`
 
 ### Phase B: Universal LLM Parser (unblock 90% of sources)
 
@@ -75,7 +79,7 @@ universal job parsing, feedback-driven learning, adaptive planning.
 
 ### Phase C: LLM-Powered Company Intelligence (understand, don't just regex)
 
-**INIT-0062e — LLM company analyst module** — Status: PLANNED
+**INIT-0062e — LLM company analyst module** — Status: DONE
 - New module: `src/app/llm/company_analyst.py`
 - Input: company record + all openings + all evidence collected
 - LLM produces structured analysis:
@@ -86,7 +90,8 @@ universal job parsing, feedback-driven learning, adaptive planning.
   - `fit_score`: 0-1 with reasoning
   - `weak_signals`: things regex can't catch (growth indicators, red flags)
 - Prompt includes user profile context (dev/AI, Toulouse, remote-friendly)
-- Tests: `tests/test_company_analyst.py` with mocked LLM
+- Tests: `tests/test_company_analyst.py` — 33 tests covering dataclass, context building, prompt, parsing, clamping, integration
+- Implementation: CompanyAnalysis dataclass, generate_fn injection, thinking-tag stripping, markdown fence removal, regex JSON fallback, fit_score clamping, string truncation
 
 **INIT-0062f — Integrate LLM analysis into company intelligence pipeline** — Status: PLANNED
 - After heuristic scoring in `company_intelligence.py`, call LLM analyst
