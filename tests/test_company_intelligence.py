@@ -697,10 +697,10 @@ class TestIdempotence(_IntelligenceTestBase):
         )
         self._insert_opening(cid, raw_title="Python Developer", raw_location="Toulouse")
 
-        result1 = run_intelligence_pipeline(self.connection, company_id=cid)
+        result1 = run_intelligence_pipeline(self.connection, company_id=cid, skip_llm=True)
         intel1 = get_company_intelligence_by_company_id(self.connection, cid)
 
-        result2 = run_intelligence_pipeline(self.connection, company_id=cid)
+        result2 = run_intelligence_pipeline(self.connection, company_id=cid, skip_llm=True)
         intel2 = get_company_intelligence_by_company_id(self.connection, cid)
 
         self.assertEqual(result1["total_built"], 1)
@@ -944,7 +944,7 @@ class TestRichCompanySnapshot(_IntelligenceTestBase):
         )
         self._insert_opening(cid, raw_title="Python Developer", raw_location="Toulouse")
 
-        result = run_intelligence_pipeline(self.connection, company_id=cid)
+        result = run_intelligence_pipeline(self.connection, company_id=cid, skip_llm=True)
         self.assertEqual(result["total_built"], 1)
 
         intel = get_company_intelligence_by_company_id(self.connection, cid)
@@ -952,6 +952,343 @@ class TestRichCompanySnapshot(_IntelligenceTestBase):
         self.assertEqual(intel.investigation_status, "completed")
         self.assertIsNotNone(intel.summary_short)
         self.assertIn("rich-pipe-co", intel.summary_short)
+
+
+# ---------------------------------------------------------------------------
+# 0062f: LLM integration tests
+# ---------------------------------------------------------------------------
+
+
+class TestLlmColumnsExistAfterBootstrap(_IntelligenceTestBase):
+    """Schema migration: LLM columns must exist in company_intelligence."""
+
+    def test_llm_columns_present(self):
+        info = self.connection.execute(
+            "PRAGMA table_info(company_intelligence);"
+        ).fetchall()
+        col_names = {row[1] for row in info}
+        for expected in (
+            "llm_summary_activity",
+            "llm_positioning_angle",
+            "llm_fit_score",
+            "llm_weak_signals",
+            "llm_analysis_at",
+        ):
+            self.assertIn(expected, col_names, f"missing column {expected}")
+
+
+class TestCompanyIntelligenceRecordFromRowBackwardCompat(unittest.TestCase):
+    """from_row must handle both old (14-col) and new (19-col) rows."""
+
+    def test_from_row_old_format(self):
+        from app.db.persistence.company_intelligence import (
+            CompanyIntelligenceRecord,
+        )
+        # 14-element tuple (pre-LLM schema)
+        row = (1, 10, "short", "long", "prod", "tech", "ai",
+               "data", "sw", "hire", "local", "why", "completed", 0.8)
+        rec = CompanyIntelligenceRecord.from_row(row)
+        self.assertEqual(rec.id, 1)
+        self.assertEqual(rec.company_id, 10)
+        self.assertEqual(rec.investigation_status, "completed")
+        self.assertIsNone(rec.llm_summary_activity)
+        self.assertIsNone(rec.llm_positioning_angle)
+        self.assertIsNone(rec.llm_fit_score)
+        self.assertIsNone(rec.llm_weak_signals)
+        self.assertIsNone(rec.llm_analysis_at)
+
+    def test_from_row_new_format(self):
+        from app.db.persistence.company_intelligence import (
+            CompanyIntelligenceRecord,
+        )
+        # 19-element tuple (with LLM columns)
+        row = (1, 10, "short", "long", "prod", "tech", "ai",
+               "data", "sw", "hire", "local", "why", "completed", 0.8,
+               "summary act", "angle", 0.75, '["signal1"]', "2025-01-01T00:00:00")
+        rec = CompanyIntelligenceRecord.from_row(row)
+        self.assertEqual(rec.llm_summary_activity, "summary act")
+        self.assertEqual(rec.llm_positioning_angle, "angle")
+        self.assertEqual(rec.llm_fit_score, 0.75)
+        self.assertEqual(rec.llm_weak_signals, '["signal1"]')
+        self.assertEqual(rec.llm_analysis_at, "2025-01-01T00:00:00")
+
+
+class TestPersistSnapshotLlmFields(_IntelligenceTestBase):
+    """persist_snapshot should store LLM fields in the DB."""
+
+    def test_llm_fields_persisted(self):
+        cid = self._insert_company(canonical_name="llm-co", domain="llm.co")
+        snap = self._build_snapshot(cid)
+
+        persist_snapshot(
+            self.connection, snap,
+            llm_summary_activity="AI consulting firm",
+            llm_positioning_angle="Apply as ML engineer",
+            llm_fit_score=0.8,
+            llm_weak_signals='["small team"]',
+            llm_analysis_at="2025-07-01T12:00:00+00:00",
+        )
+        self.connection.commit()
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertEqual(intel.llm_summary_activity, "AI consulting firm")
+        self.assertEqual(intel.llm_positioning_angle, "Apply as ML engineer")
+        self.assertAlmostEqual(intel.llm_fit_score, 0.8)
+        self.assertEqual(intel.llm_weak_signals, '["small team"]')
+        self.assertEqual(intel.llm_analysis_at, "2025-07-01T12:00:00+00:00")
+
+    def test_llm_fields_default_none(self):
+        cid = self._insert_company(canonical_name="no-llm-co")
+        snap = self._build_snapshot(cid)
+
+        persist_snapshot(self.connection, snap)
+        self.connection.commit()
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertIsNone(intel.llm_summary_activity)
+        self.assertIsNone(intel.llm_fit_score)
+        self.assertIsNone(intel.llm_analysis_at)
+
+
+class TestRunLlmAnalysis(_IntelligenceTestBase):
+    """Tests for _run_llm_analysis helper."""
+
+    def test_skips_below_threshold(self):
+        from app.enrichment.company_intelligence import _run_llm_analysis
+
+        # Company with no signals at all → all scores 0 → threshold < 0.3
+        cid = self._insert_company(canonical_name="boring-co")
+        company = get_company_by_id(self.connection, cid)
+        snap = self._build_snapshot(cid)
+
+        called = []
+        def fake_gen(prompt, model="qwen3:8b"):
+            called.append(True)
+            return '{"summary_activity": "x"}'
+
+        result = _run_llm_analysis(
+            self.connection, company, snap, generate_fn=fake_gen,
+        )
+        self.assertEqual(result, {})
+        self.assertEqual(len(called), 0, "generate_fn should not be called")
+
+    def test_calls_llm_above_threshold(self):
+        from app.enrichment.company_intelligence import _run_llm_analysis
+
+        cid = self._insert_company(
+            canonical_name="ai-co",
+            has_toulouse_presence=True,
+            toulouse_relevance_score=0.8,
+            sector="AI",
+        )
+        self._insert_opening(
+            cid, raw_title="ML Engineer", raw_location="Toulouse",
+        )
+        company = get_company_by_id(self.connection, cid)
+        snap = self._build_snapshot(cid)
+        # Verify threshold is met
+        max_h = max(
+            snap.ai_data_relevance_score,
+            snap.remote_friendly_score,
+            snap.toulouse_relevance_score,
+            snap.france_relevance_score,
+        )
+        self.assertGreaterEqual(max_h, 0.3, "setup should exceed threshold")
+
+        def fake_gen(prompt, model="qwen3:8b"):
+            return json.dumps({
+                "summary_activity": "AI startup doing NLP",
+                "summary_tech_stack": "Python, PyTorch",
+                "summary_culture": "Startup",
+                "best_positioning_angle": "Apply as NLP specialist",
+                "fit_score": 0.85,
+                "fit_reasoning": "Strong match",
+                "weak_signals": ["small team", "early stage"],
+            })
+
+        result = _run_llm_analysis(
+            self.connection, company, snap, generate_fn=fake_gen,
+        )
+        self.assertIn("llm_summary_activity", result)
+        self.assertEqual(result["llm_summary_activity"], "AI startup doing NLP")
+        self.assertEqual(result["llm_positioning_angle"], "Apply as NLP specialist")
+        self.assertAlmostEqual(result["llm_fit_score"], 0.85)
+        self.assertIn("llm_weak_signals", result)
+        self.assertIn("llm_analysis_at", result)
+
+    def test_returns_empty_on_exception(self):
+        import logging as _logging
+        from app.enrichment.company_intelligence import _run_llm_analysis
+
+        cid = self._insert_company(
+            canonical_name="err-co",
+            has_toulouse_presence=True,
+            toulouse_relevance_score=0.8,
+        )
+        self._insert_opening(cid, raw_title="Dev", raw_location="Toulouse")
+        company = get_company_by_id(self.connection, cid)
+        snap = self._build_snapshot(cid)
+
+        def failing_gen(prompt, model="qwen3:8b"):
+            raise ConnectionError("Ollama not running")
+
+        _logging.disable(_logging.CRITICAL)
+        try:
+            result = _run_llm_analysis(
+                self.connection, company, snap, generate_fn=failing_gen,
+            )
+        finally:
+            _logging.disable(_logging.NOTSET)
+        self.assertEqual(result, {})
+
+
+class TestPipelineSkipLlm(_IntelligenceTestBase):
+    """run_intelligence_pipeline with skip_llm flag."""
+
+    def test_skip_llm_true_no_llm_fields(self):
+        cid = self._insert_company(
+            canonical_name="skip-co",
+            has_toulouse_presence=True,
+        )
+        self._insert_opening(cid, raw_title="Dev", raw_location="Toulouse")
+
+        result = run_intelligence_pipeline(
+            self.connection, company_id=cid, skip_llm=True,
+        )
+        self.assertEqual(result["total_built"], 1)
+        self.assertIn("skip_llm=true", result["filters_applied"])
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertIsNone(intel.llm_summary_activity)
+        self.assertIsNone(intel.llm_fit_score)
+        self.assertIsNone(intel.llm_analysis_at)
+
+    def test_skip_llm_false_with_generate_fn(self):
+        cid = self._insert_company(
+            canonical_name="llm-pipe-co",
+            has_toulouse_presence=True,
+            toulouse_relevance_score=0.9,
+        )
+        self._insert_opening(
+            cid, raw_title="ML Engineer", raw_location="Toulouse",
+        )
+
+        calls = []
+        def fake_gen(prompt, model="qwen3:8b"):
+            calls.append(model)
+            return json.dumps({
+                "summary_activity": "ML consultancy",
+                "summary_tech_stack": "Python",
+                "summary_culture": "Fast",
+                "best_positioning_angle": "ML expert role",
+                "fit_score": 0.9,
+                "fit_reasoning": "Great fit",
+                "weak_signals": ["competitive"],
+            })
+
+        result = run_intelligence_pipeline(
+            self.connection,
+            company_id=cid,
+            skip_llm=False,
+            generate_fn=fake_gen,
+        )
+        self.assertEqual(result["total_built"], 1)
+        self.assertNotIn("skip_llm=true", result.get("filters_applied", []))
+        # Verify LLM was called
+        self.assertGreater(len(calls), 0)
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertEqual(intel.llm_summary_activity, "ML consultancy")
+        self.assertEqual(intel.llm_positioning_angle, "ML expert role")
+        self.assertAlmostEqual(intel.llm_fit_score, 0.9)
+        self.assertIsNotNone(intel.llm_analysis_at)
+
+    def test_pipeline_default_skip_llm_false_low_score_no_llm(self):
+        """Default skip_llm=False but company scores below threshold → no LLM."""
+        cid = self._insert_company(canonical_name="low-score-co")
+
+        calls = []
+        def fake_gen(prompt, model="qwen3:8b"):
+            calls.append(True)
+            return '{"summary_activity": "x"}'
+
+        result = run_intelligence_pipeline(
+            self.connection,
+            company_id=cid,
+            skip_llm=False,
+            generate_fn=fake_gen,
+        )
+        self.assertEqual(result["total_built"], 1)
+        # LLM should NOT have been called (threshold gating)
+        self.assertEqual(len(calls), 0)
+
+        intel = get_company_intelligence_by_company_id(self.connection, cid)
+        self.assertIsNotNone(intel)
+        self.assertIsNone(intel.llm_summary_activity)
+
+
+class TestCrudLlmFields(_IntelligenceTestBase):
+    """Direct CRUD tests for LLM columns in company_intelligence."""
+
+    def test_create_with_llm_fields(self):
+        from app.db.persistence.company_intelligence import (
+            create_company_intelligence,
+        )
+        cid = self._insert_company(canonical_name="crud-co")
+
+        rec = create_company_intelligence(
+            self.connection,
+            company_id=cid,
+            summary_short="test",
+            investigation_status="completed",
+            investigation_confidence=0.7,
+            llm_summary_activity="Does AI things",
+            llm_positioning_angle="Apply as AI lead",
+            llm_fit_score=0.65,
+            llm_weak_signals='["risk1"]',
+            llm_analysis_at="2025-07-01T00:00:00",
+        )
+        self.connection.commit()
+        self.assertEqual(rec.llm_summary_activity, "Does AI things")
+        self.assertEqual(rec.llm_positioning_angle, "Apply as AI lead")
+        self.assertAlmostEqual(rec.llm_fit_score, 0.65)
+        self.assertEqual(rec.llm_weak_signals, '["risk1"]')
+        self.assertEqual(rec.llm_analysis_at, "2025-07-01T00:00:00")
+
+    def test_upsert_updates_llm_fields(self):
+        from app.db.persistence.company_intelligence import (
+            upsert_company_intelligence,
+        )
+        cid = self._insert_company(canonical_name="upsert-co")
+
+        # First upsert: no LLM fields
+        rec1 = upsert_company_intelligence(
+            self.connection,
+            company_id=cid,
+            summary_short="v1",
+            investigation_status="completed",
+        )
+        self.connection.commit()
+        self.assertIsNone(rec1.llm_fit_score)
+
+        # Second upsert: add LLM fields
+        rec2 = upsert_company_intelligence(
+            self.connection,
+            company_id=cid,
+            summary_short="v2",
+            investigation_status="completed",
+            llm_summary_activity="Updated summary",
+            llm_fit_score=0.77,
+            llm_analysis_at="2025-07-02T00:00:00",
+        )
+        self.connection.commit()
+        self.assertEqual(rec2.llm_summary_activity, "Updated summary")
+        self.assertAlmostEqual(rec2.llm_fit_score, 0.77)
+        self.assertEqual(rec2.llm_analysis_at, "2025-07-02T00:00:00")
 
 
 if __name__ == "__main__":

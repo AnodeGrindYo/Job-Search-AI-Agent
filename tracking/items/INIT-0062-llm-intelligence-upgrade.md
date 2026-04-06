@@ -93,7 +93,7 @@ universal job parsing, feedback-driven learning, adaptive planning.
 - Tests: `tests/test_company_analyst.py` — 33 tests covering dataclass, context building, prompt, parsing, clamping, integration
 - Implementation: CompanyAnalysis dataclass, generate_fn injection, thinking-tag stripping, markdown fence removal, regex JSON fallback, fit_score clamping, string truncation
 
-**INIT-0062f — Integrate LLM analysis into company intelligence pipeline** — Status: PLANNED
+**INIT-0062f — Integrate LLM analysis into company intelligence pipeline** — Status: DONE
 - After heuristic scoring in `company_intelligence.py`, call LLM analyst
 - Store LLM fields in company intelligence snapshot
 - Schema: add `llm_summary_activity`, `llm_positioning_angle`,

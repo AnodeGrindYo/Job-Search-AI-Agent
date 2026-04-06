@@ -3,17 +3,23 @@
 Computes structured intelligence from local evidence already present
 in the database: companies, job_openings, applications, sources.
 
-No network calls, no LLM calls, no paid APIs.
-Every non-null value is explainable from local stored evidence.
+No network calls, no paid APIs.
+Every non-null heuristic value is explainable from local stored evidence.
+LLM enrichment is optional and controlled by the ``skip_llm`` flag.
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass, asdict, field
+from datetime import datetime, timezone
 from typing import Sequence
 from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -656,11 +662,18 @@ def build_company_intelligence_snapshot(
 def persist_snapshot(
     connection: sqlite3.Connection,
     snapshot: CompanyIntelligenceSnapshot,
+    *,
+    llm_summary_activity: str | None = None,
+    llm_positioning_angle: str | None = None,
+    llm_fit_score: float | None = None,
+    llm_weak_signals: str | None = None,
+    llm_analysis_at: str | None = None,
 ) -> None:
     """Upsert a snapshot into the company_intelligence table.
 
     Maps the rich snapshot fields into the existing schema columns.
     Signal data is stored as structured text in the appropriate columns.
+    Optional LLM analysis fields are passed through when available.
     """
     from app.db.persistence.company_intelligence import upsert_company_intelligence
 
@@ -687,6 +700,11 @@ def persist_snapshot(
         why_relevant_for_user=why_relevant,
         investigation_status="completed",
         investigation_confidence=_compute_confidence(snapshot),
+        llm_summary_activity=llm_summary_activity,
+        llm_positioning_angle=llm_positioning_angle,
+        llm_fit_score=llm_fit_score,
+        llm_weak_signals=llm_weak_signals,
+        llm_analysis_at=llm_analysis_at,
     )
 
 
@@ -773,6 +791,96 @@ def _compute_confidence(snapshot: CompanyIntelligenceSnapshot) -> float:
 # Batch pipeline
 # ---------------------------------------------------------------------------
 
+def _run_llm_analysis(
+    connection: sqlite3.Connection,
+    company,
+    snapshot: CompanyIntelligenceSnapshot,
+    *,
+    generate_fn=None,
+    model: str = "qwen3:8b",
+) -> dict:
+    """Run LLM analysis on a company and return LLM fields for persistence.
+
+    Returns a dict with llm_* keys on success, empty dict on failure or skip.
+    """
+    # Skip LLM for low-relevance companies
+    max_heuristic = max(
+        snapshot.ai_data_relevance_score,
+        snapshot.remote_friendly_score,
+        snapshot.toulouse_relevance_score,
+        snapshot.france_relevance_score,
+    )
+    if max_heuristic < 0.3:
+        return {}
+
+    from app.llm.company_analyst import analyze_company
+
+    # Build company dict from the CompanyRecord
+    company_dict = {
+        "canonical_name": company.canonical_name,
+        "name": getattr(company, "name", None),
+        "domain": company.domain,
+        "company_type": getattr(company, "company_type", None),
+        "sector": company.sector,
+        "size_band": getattr(company, "size_band", None),
+        "headquarters_city": company.headquarters_city,
+        "has_toulouse_presence": company.has_toulouse_presence,
+        "careers_url": company.careers_url,
+        "notes": company.notes,
+    }
+
+    # Fetch openings as dicts
+    openings = _fetch_openings_for_company(connection, company.id)
+    openings_dicts = [
+        {
+            "raw_title": o.raw_title,
+            "raw_location": o.raw_location,
+            "remote_type": o.remote_type,
+        }
+        for o in openings
+    ]
+
+    # Fetch existing intelligence as evidence
+    from app.db.persistence.company_intelligence import (
+        get_company_intelligence_by_company_id,
+    )
+    existing = get_company_intelligence_by_company_id(connection, company.id)
+    evidence = None
+    if existing is not None:
+        evidence = {
+            "technical_signals": existing.technical_signals,
+            "ai_signals": existing.ai_signals,
+            "hiring_signals": existing.hiring_signals,
+            "local_presence_details": existing.local_presence_details,
+        }
+
+    try:
+        analysis = analyze_company(
+            company_dict,
+            openings_dicts,
+            evidence=evidence,
+            generate_fn=generate_fn,
+            model=model,
+        )
+    except Exception:
+        logger.exception(
+            "LLM analysis failed for company %s (id=%d)",
+            company.canonical_name, company.id,
+        )
+        return {}
+
+    weak_signals_json = json.dumps(analysis.weak_signals or [])
+    now = datetime.now(timezone.utc).isoformat()
+
+    return {
+        "llm_summary_activity": analysis.summary_activity or None,
+        "llm_positioning_angle": analysis.best_positioning_angle or None,
+        "llm_fit_score": analysis.fit_score if analysis.fit_score > 0 else None,
+        "llm_weak_signals": weak_signals_json if analysis.weak_signals else None,
+        "llm_analysis_at": now,
+    }
+
+
 def run_intelligence_pipeline(
     connection: sqlite3.Connection,
     *,
@@ -780,8 +888,16 @@ def run_intelligence_pipeline(
     canonical_name: str | None = None,
     only_missing: bool = False,
     limit: int | None = None,
+    skip_llm: bool = False,
+    generate_fn=None,
+    model: str = "qwen3:8b",
 ) -> dict:
     """Run the intelligence pipeline for selected companies.
+
+    Args:
+        skip_llm: When True, skip LLM analysis (heuristic-only mode).
+        generate_fn: Optional LLM generate function for testing.
+        model: Ollama model name for LLM analysis.
 
     Returns a summary dict suitable for JSON output.
     """
@@ -840,7 +956,15 @@ def run_intelligence_pipeline(
             notes=company.notes,
             inclusion_reason=company.inclusion_reason,
         )
-        persist_snapshot(connection, snapshot)
+
+        llm_fields: dict = {}
+        if not skip_llm:
+            llm_fields = _run_llm_analysis(
+                connection, company, snapshot,
+                generate_fn=generate_fn, model=model,
+            )
+
+        persist_snapshot(connection, snapshot, **llm_fields)
         built_ids.append(company.id)
 
     connection.commit()
@@ -854,6 +978,8 @@ def run_intelligence_pipeline(
         filters_applied.append("only_missing=true")
     if limit is not None:
         filters_applied.append(f"limit={limit}")
+    if skip_llm:
+        filters_applied.append("skip_llm=true")
 
     result: dict = {
         "status": "ok",

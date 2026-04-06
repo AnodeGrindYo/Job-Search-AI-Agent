@@ -144,6 +144,11 @@ CREATE TABLE IF NOT EXISTS company_intelligence (
     why_relevant_for_user TEXT,
     investigation_status TEXT NOT NULL DEFAULT 'pending',
     investigation_confidence REAL,
+    llm_summary_activity TEXT,
+    llm_positioning_angle TEXT,
+    llm_fit_score REAL,
+    llm_weak_signals TEXT,
+    llm_analysis_at TEXT,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE
 );
 
