@@ -19,6 +19,14 @@ class RegistryContext:
     total_sources: int
 
 
+@dataclass(frozen=True, slots=True)
+class YieldFeedback:
+    """Performance feedback from previously crawled sources."""
+    top_sources: tuple[tuple[str, float], ...]  # (domain, yield_score)
+    low_sources: tuple[tuple[str, float], ...]  # (domain, yield_score)
+    gaps: tuple[str, ...]  # identified coverage gaps
+
+
 def build_registry_context(
     sources: list | tuple,
 ) -> RegistryContext:
@@ -40,12 +48,40 @@ def build_registry_context(
     )
 
 
-def _build_query_generation_prompt(context: RegistryContext) -> str:
+def _build_feedback_section(feedback: YieldFeedback | None) -> str:
+    """Build the optional feedback section of the prompt."""
+    if feedback is None:
+        return ""
+
+    parts: list[str] = []
+
+    if feedback.top_sources:
+        lines = [f"  - {domain} (yield: {score:.0%})" for domain, score in feedback.top_sources]
+        parts.append("Top-performing sources (find MORE sites like these):\n" + "\n".join(lines))
+
+    if feedback.low_sources:
+        lines = [f"  - {domain} (yield: {score:.0%})" for domain, score in feedback.low_sources]
+        parts.append("Low-performing sources (AVOID similar sites):\n" + "\n".join(lines))
+
+    if feedback.gaps:
+        parts.append("Coverage gaps to fill:\n" + "\n".join(f"  - {g}" for g in feedback.gaps))
+
+    if not parts:
+        return ""
+    return "\n\n" + "\n\n".join(parts) + "\n"
+
+
+def _build_query_generation_prompt(
+    context: RegistryContext,
+    feedback: YieldFeedback | None = None,
+) -> str:
     """Build the prompt sent to the LLM for query generation."""
     known_list = ", ".join(context.known_domains[:50]) if context.known_domains else "(none)"
     type_summary = ", ".join(
         f"{k}: {v}" for k, v in sorted(context.source_types.items())
     ) if context.source_types else "(none)"
+
+    feedback_section = _build_feedback_section(feedback)
 
     return f"""You are helping expand a job search source registry.
 
@@ -53,7 +89,7 @@ Currently known sites ({context.total_sources} total):
 {known_list}
 
 Source type distribution: {type_summary}
-
+{feedback_section}
 Generate exactly 10 search queries to find NEW job boards, career sites,
 or company hiring pages that we don't already know about.
 
@@ -120,6 +156,7 @@ def generate_discovery_queries(
     *,
     model: str = "qwen3:8b",
     generate_fn=None,
+    feedback: YieldFeedback | None = None,
 ) -> list[str]:
     """Ask the LLM to generate search queries for discovering new sources.
 
@@ -128,6 +165,7 @@ def generate_discovery_queries(
         model: Ollama model name.
         generate_fn: Optional callable(prompt, model=...) -> str.
             Defaults to ``ollama_client.generate``.
+        feedback: Optional yield feedback from previously crawled sources.
 
     Returns:
         A list of search query strings (typically 10).
@@ -136,6 +174,46 @@ def generate_discovery_queries(
         from app.llm.ollama_client import generate
         generate_fn = generate
 
-    prompt = _build_query_generation_prompt(context)
+    prompt = _build_query_generation_prompt(context, feedback=feedback)
     response = generate_fn(prompt, model=model)
     return parse_query_response(response)
+
+
+def build_yield_feedback(
+    sources,
+    *,
+    top_n: int = 5,
+    low_n: int = 5,
+    gaps: tuple[str, ...] = (),
+) -> YieldFeedback:
+    """Build a ``YieldFeedback`` from a list of source records.
+
+    *sources* can be any iterable of objects with ``root_url`` (str) and
+    ``yield_score`` (float | None) attributes (e.g. ``SourceRecord``).
+
+    Args:
+        sources: Iterable of source records with yield data.
+        top_n: Number of top-performing sources to include.
+        low_n: Number of low-performing sources to include.
+        gaps: Manually specified coverage gaps.
+
+    Returns:
+        A ``YieldFeedback`` instance ready to pass to
+        ``generate_discovery_queries``.
+    """
+    from urllib.parse import urlparse
+
+    scored = []
+    for src in sources:
+        ys = getattr(src, "yield_score", None)
+        url = getattr(src, "root_url", None) or ""
+        if ys is not None and url:
+            domain = urlparse(url).netloc or url
+            scored.append((domain, float(ys)))
+
+    scored.sort(key=lambda t: t[1], reverse=True)
+
+    top = tuple(scored[:top_n]) if scored else ()
+    low = tuple(scored[-low_n:]) if scored else ()
+
+    return YieldFeedback(top_sources=top, low_sources=low, gaps=gaps)
