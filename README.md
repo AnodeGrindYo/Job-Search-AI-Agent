@@ -1,10 +1,10 @@
 <p align="center">
   <h1 align="center">FastJobCrawler</h1>
   <p align="center">
-    <strong>An autonomous AI agent that turns weeks of job searching into hours.</strong>
+    <strong>A fully autonomous, self-improving AI agent that turns weeks of job searching into hours.</strong>
   </p>
   <p align="center">
-    Local-first &bull; Agentic AI &bull; Zero API cost &bull; Full autonomy
+    Local-first &bull; Agentic AI &bull; Zero API cost &bull; Full autonomy &bull; Self-improving
   </p>
 </p>
 
@@ -18,17 +18,20 @@
   <a href="https://github.com/AnodeGrindYo/Job-Search-AI-Agent">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platform">
   </a>
-  <a href="https://img.shields.io/badge/tests-1331-brightgreen">
-    <img src="https://img.shields.io/badge/tests-1331%20passed-brightgreen.svg" alt="Tests">
+  <a href="https://img.shields.io/badge/tests-1695-brightgreen">
+    <img src="https://img.shields.io/badge/tests-1695%20passed-brightgreen.svg" alt="Tests">
   </a>
-  <a href="https://img.shields.io/badge/coverage-69%20test%20files-blue">
-    <img src="https://img.shields.io/badge/test%20files-69-blue.svg" alt="Test files">
+  <a href="https://img.shields.io/badge/coverage-82%20test%20files-blue">
+    <img src="https://img.shields.io/badge/test%20files-82-blue.svg" alt="Test files">
   </a>
   <a href="https://img.shields.io/badge/license-private-lightgrey">
     <img src="https://img.shields.io/badge/license-private-lightgrey.svg" alt="License">
   </a>
-  <a href="https://img.shields.io/badge/LLM-Qwen3.5%20%7C%20Nemotron-orange">
-    <img src="https://img.shields.io/badge/LLM-Qwen3.5%20%7C%20Nemotron-orange.svg" alt="LLM">
+  <a href="https://img.shields.io/badge/LLM-Qwen3%20%7C%20Nemotron-orange">
+    <img src="https://img.shields.io/badge/LLM-Qwen3%20%7C%20Nemotron-orange.svg" alt="LLM">
+  </a>
+  <a href="https://img.shields.io/badge/LLM%20modules-7-blueviolet">
+    <img src="https://img.shields.io/badge/LLM%20modules-7-blueviolet.svg" alt="LLM modules">
   </a>
   <a href="https://img.shields.io/badge/crawler-Crawl4AI-green">
     <img src="https://img.shields.io/badge/crawler-Crawl4AI-green.svg" alt="Crawler">
@@ -42,62 +45,69 @@
 
 ## What is this?
 
-**FastJobCrawler** is a fully autonomous, local-first AI agent system that performs large-scale job market prospecting — discovering companies, crawling job boards, harvesting evidence, building intelligence profiles, scoring relevance, and synchronizing everything to a live Google Sheets dashboard.
+**FastJobCrawler** is not a web scraper with a few API calls bolted on. It is a **fully autonomous, local-first AI agent system** that performs large-scale job market intelligence — autonomously discovering sources, crawling job boards, harvesting evidence, building LLM-powered intelligence profiles, generating tailored application materials, and projecting everything to a live operational dashboard.
 
-It is not a simple scraper. It is an **agentic pipeline** — a multi-step, self-directing system that reasons about its environment, plans actions, and accumulates knowledge over successive cycles.
+The architecture implements the same **perception → reasoning → planning → action → memory** loop found in production agentic systems, but runs **entirely on local hardware** with zero external API costs. Every decision the agent makes — from which sources to crawl next, to how to prioritize companies, to what cover letter angle to take — is written to a persistent knowledge base that feeds the next cycle.
 
-In a single night of operation, it can do what would take a human job seeker several weeks: scan 40+ job boards, discover hundreds of companies, evaluate each one against your profile, build detailed intelligence dossiers, and produce a prioritized action list — all without any paid API.
+In a single night of autonomous operation, it can do what would take a human job seeker several weeks: scan 59+ job boards across 5 countries, discover hundreds of companies, classify each one with a local LLM, build rich intelligence dossiers with fit scoring, generate bilingual motivation letters as PDFs, and produce a prioritized action dashboard — all without any paid API key.
 
 ### Why "agentic"?
 
-The system implements the core principles of **agentic AI**:
+The system implements the core architectural principles described in the agentic AI literature (ReAct, plan-and-execute, tool-use agents), adapted for a **long-running, stateful, domain-specific use case**:
 
 | Principle | Implementation |
 |-----------|---------------|
-| **Autonomy** | 9-step self-driving cycle that runs unattended for hours or days |
-| **Perception** | Web crawling with site-specific parsers that adapt to different HTML structures |
-| **Reasoning** | Deterministic scoring + local LLM enrichment to qualify companies and openings |
-| **Planning** | Budget-controlled cycle planner that decides what to crawl, harvest, and enrich next |
-| **Action** | Writes to local database, promotes source candidates, triggers follow-up tasks |
-| **Memory** | SQLite as persistent episodic memory — every crawl, every score, every decision is recorded |
-| **Feedback loops** | Each cycle builds on the previous one's discoveries (new companies → new sources → new openings) |
-| **Graceful degradation** | Tolerant of flaky sources, partial data, and network errors — continues accumulating |
+| **Autonomy** | 9-step self-driving cycle that runs unattended for hours or days, with file-based coordination and graceful shutdown |
+| **Perception** | Web crawling via Crawl4AI with 14 site-specific parsers; active web search (DuckDuckGo) for autonomous source discovery |
+| **Reasoning** | Three-tier intelligence: deterministic scoring → LLM company analysis (fit, tech stack, culture, positioning) → structured world state assessment |
+| **Planning** | LLM-powered cycle planner that inspects the full system state and decides step priority order; budget-controlled execution bounds |
+| **Action** | Writes to local SQLite knowledge base, promotes source candidates, generates motivation letters + PDFs, syncs to Google Sheets |
+| **Memory** | SQLite as persistent episodic memory — every crawl, every score, every LLM analysis, every decision is recorded and queryable |
+| **Learning** | Source quality tracking feeds back into discovery queries; yield scores influence crawl priority; LLM receives performance history |
+| **Tool use** | 7 LLM-powered modules (classifier, analyst, planner, query generator, careers discoverer, motivation writer, job extractor), each with structured I/O |
+| **Graceful degradation** | Every LLM module has a deterministic fallback path; the system never stops if a model call fails |
 
-This is not "call an LLM API and return the result." It is a **persistent, stateful, self-improving pipeline** where each cycle enriches the knowledge base for the next one.
+This is not "call an LLM API and return the result." It is a **persistent, stateful, self-improving agent** where each cycle enriches the knowledge base for the next one — and the LLM layer learns from previous cycle outcomes to improve future decisions.
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    AUTOPILOT CONTROLLER                         │
-│         (file-based lock · graceful stop · budget control)      │
-└────────┬──────────────────────────────────────────────┬─────────┘
-│         │              9-Step Cycle                     │
-         ▼                                              ▼
-┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-│ 1. Seed      │→ │ 2. Expand    │→ │ 3. Promote   │→ │ 4. Crawl     │
-│  Discovery   │  │  Sources     │  │  Candidates  │  │  Openings    │
-└──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘
-         │                                              │
-         ▼                                              ▼
-┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-│ 5. Evidence  │→ │ 6. Company   │→ │ 7. Motivation│
-│  Harvest     │  │ Intelligence │  │  Letters     │
-└──────────────┘  └──────────────┘  └──────────────┘
-         │                                              │
-         ▼                                              ▼
-┌──────────────┐  ┌──────────────┐
-│ 8. Master    │→ │ 9. Sheets    │
-│  Tracker     │  │  Sync        │
-└──────────────┘  └──────────────┘
-         │                                              │
-         ▼                                              ▼
-┌─────────────────────────────────┐  ┌─────────────────────────────┐
-│        SQLite Database          │  │     Google Sheets (view)    │
-│     (single source of truth)    │  │   (operational projection)  │
-└─────────────────────────────────┘  └─────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                        AUTOPILOT CONTROLLER                               │
+│           file-based lock · graceful stop · budget control                │
+│                                                                           │
+│    ┌─────────────────────────────────────────────────────────────────┐    │
+│    │              LLM CYCLE PLANNER (Qwen3 via Ollama)              │    │
+│    │   Inspects world state snapshot → decides step priority order   │    │
+│    └────────────────────────────┬────────────────────────────────────┘    │
+│                                 │                                         │
+│         ┌───────────────────────┼───────────────────────────┐            │
+│         ▼                       ▼                           ▼            │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │
+│  │ 1. Seed      │→ │ 2. Expand    │→ │ 3. Promote   │→ │ 4. Crawl     │ │
+│  │  Discovery   │  │  Sources     │  │  Candidates  │  │  Openings    │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘ │
+│         │                                                     │          │
+│         ▼                                                     ▼          │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                   │
+│  │ 5. Evidence  │→ │ 6. Company   │→ │ 7. Motivation│                   │
+│  │  Harvest     │  │ Intelligence │  │  Letters     │                   │
+│  └──────────────┘  └──────────────┘  └──────────────┘                   │
+│         │                                                     │          │
+│         ▼                                                     ▼          │
+│  ┌──────────────┐  ┌──────────────┐                                     │
+│  │ 8. Master    │→ │ 9. Sheets    │                                     │
+│  │  Tracker     │  │  Sync        │                                     │
+│  └──────────────┘  └──────────────┘                                     │
+└───────────┬──────────────────────────────────────┬────────────────────────┘
+            ▼                                      ▼
+┌─────────────────────────────────┐  ┌─────────────────────────────────┐
+│        SQLite Database          │  │     Google Sheets (view)        │
+│     (single source of truth)    │  │   (operational projection)      │
+│   11 tables · schema v8        │  │   live dashboard · disposable   │
+└─────────────────────────────────┘  └─────────────────────────────────┘
 ```
 
 ### The 9-Step Autonomous Cycle
@@ -106,17 +116,17 @@ Each complete cycle performs:
 
 | Step | Name | What It Does |
 |------|------|-------------|
-| 1 | **Seed Discovery** | Extracts new source candidates from curated seed definitions (40+ job boards, tech ecosystems, remote platforms) |
-| 2 | **Source Expansion** | Analyzes discovered candidates and expands the active source registry |
-| 3 | **Candidate Promotion** | Promotes high-confidence source candidates into the crawl-ready registry |
-| 4 | **Crawl Openings** | Runs Crawl4AI against selected sources with site-specific parsers, extracts job openings |
-| 5 | **Evidence Harvest** | Fetches career pages, about pages, and company metadata for discovered companies |
-| 6 | **Company Intelligence** | Builds deterministic intelligence snapshots — scoring AI/data relevance, remote-friendliness, Toulouse proximity, application readiness |
-| 7 | **Motivation Letters** | Generates tailored cover letters and application emails via local LLM (Ollama + qwen3:8b) for each relevant target — bilingual (French for France-based companies, English for international), with automatic PDF rendering |
+| 1 | **Seed Discovery** | Extracts new source candidates from 59 curated seed definitions spanning job boards, tech ecosystems, remote platforms, and AI-specialized sites |
+| 2 | **Source Expansion** | Crawls discovered sources to extract outbound links, feeding new candidates into the pipeline |
+| 3 | **Candidate Promotion** | Promotes high-confidence source candidates into the crawl-ready registry (heuristic + optional LLM scoring) |
+| 4 | **Crawl Openings** | Runs Crawl4AI against selected sources with site-specific parsers; extracts, normalizes, and scores job openings |
+| 5 | **Evidence Harvest** | Fetches career pages, about pages, and company metadata; discovers careers URLs via regex + LLM fallback |
+| 6 | **Company Intelligence** | Builds rich intelligence snapshots — deterministic scoring (AI relevance, remote-friendliness, Toulouse proximity) + LLM-powered company analysis (tech stack, culture, positioning angle, fit score) |
+| 7 | **Motivation Letters** | Generates tailored cover letters and application emails via local LLM (Ollama + Qwen3) — bilingual (French / English), with automatic PDF rendering |
 | 8 | **Master Tracker** | Computes a unified view combining companies, openings, applications, and intelligence into a single prioritized projection |
 | 9 | **Sheets Sync** | Pushes the master tracker to Google Sheets for real-time operational visibility |
 
-The cycle is **additive**: each run enriches the database. Source candidates discovered in cycle N are promoted in cycle N+1. Companies found through openings in cycle N get intelligence built in cycle N+1. The system converges toward a comprehensive, high-fidelity map of the job market.
+The cycle is **additive and self-improving**: each run enriches the database. Source candidates discovered in cycle N are promoted in cycle N+1. Companies found through openings in cycle N get intelligence built in cycle N+1. The LLM planner observes what happened in previous cycles and adjusts step priority accordingly.
 
 ---
 
@@ -125,16 +135,17 @@ The cycle is **additive**: each run enriches the database. Source candidates dis
 | Layer | Technology | Role |
 |-------|-----------|------|
 | **Crawler** | [Crawl4AI](https://github.com/unclecode/crawl4ai) | Primary web crawling engine — headless browser, LLM-friendly HTML extraction |
-| **Parsing** | [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/) | Site-specific parsers for structured data extraction from heterogeneous HTML |
-| **Database** | SQLite | Local-first persistent storage — 11 tables, foreign keys, cascading deletes |
-| **LLM (primary)** | Qwen3.5 | Local inference for enrichment, classification, summarization, and scoring |
+| **Parsing** | [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/) | 14 site-specific parsers for structured data extraction from heterogeneous HTML |
+| **Database** | SQLite | Local-first persistent storage — 11 tables, schema v8, foreign keys, additive migrations |
+| **LLM runtime** | [Ollama](https://ollama.com/) | Local inference server for all LLM modules — zero API cost |
+| **LLM (primary)** | Qwen3 (8B) | Company analysis, motivation letters, source classification, cycle planning, careers discovery, query generation |
 | **LLM (secondary)** | Nemotron-Cascade-2-30B-A3B | Complex reasoning, arbitration, and deeper analysis |
 | **Sync** | [gspread](https://gspread.readthedocs.io/) | Google Sheets API for live dashboard projection |
-| **CLI** | argparse | 70+ subcommands organized in 7 domain groups |
-| **CI** | GitHub Actions | Automated install → bootstrap → test → validate on every push |
-| **LLM (letters)** | [Ollama](https://ollama.com/) + qwen3:8b | Local inference for motivation letter & application email generation |
 | **PDF** | [fpdf2](https://py-pdf.github.io/fpdf2/) | Pure-Python PDF rendering for professionally formatted letter output |
-| **Testing** | unittest (Python stdlib) | 1,300+ tests across 69 test files — no external test framework |
+| **Search** | [duckduckgo_search](https://pypi.org/project/duckduckgo-search/) | Web search integration for autonomous source discovery |
+| **CLI** | argparse | 77 subcommands organized in 9 domain groups |
+| **CI** | GitHub Actions | Automated install → bootstrap → test → validate on every push |
+| **Testing** | unittest (Python stdlib) | 1,695 tests across 82 test files — no external test framework |
 
 ---
 
@@ -198,23 +209,26 @@ CompanyIntelligenceSnapshot
 └── inclusion_reason                           # Why this company is relevant
 ```
 
-### Tier 3: LLM-Powered Enrichment
+### Tier 3: LLM-Powered Analysis & Enrichment
 
-The local model layer uses **Ollama** with **qwen3:8b** for:
+The local LLM layer (Ollama + Qwen3) powers **7 specialized modules**, each with structured I/O and deterministic fallback:
 
-- **Motivation letters**: Tailored cover letters for each relevant target (opening or spontaneous application), bilingual — French for France-based companies, English for international targets
-- **Application emails**: Professional emails aligned with the generated cover letter
-- **PDF rendering**: Each letter is also output as a professionally formatted A4 PDF (Calibri font, clean section layout)
-- **Company & opening context**: Company intelligence + opening details are injected into the LLM prompt alongside the user's profile
+| Module | Capability | Input → Output |
+|--------|-----------|----------------|
+| **Company Analyst** | Deep company profiling | Company + openings + evidence → `CompanyAnalysis` (activity summary, tech stack, culture signals, positioning angle, fit score, weak signals) |
+| **Cycle Planner** | Adaptive step prioritization | World state snapshot → ordered step list + reasoning |
+| **Source Classifier** | Autonomous source evaluation | URL + page content → `LLMSourceClassification` (site type, relevance, geography, job domain, volume estimate) |
+| **Query Generator** | Discovery query synthesis | Registry state + yield feedback → targeted search queries for discovering new job boards |
+| **Careers Discoverer** | Careers URL detection | Homepage HTML → careers page URL (regex first, LLM fallback) |
+| **Motivation Writer** | Bilingual letter generation | Company + opening + user profile → cover letter + application email (FR/EN) |
+| **Letter PDF Renderer** | Professional document output | Markdown letter → A4 PDF (Calibri, clean section layout) |
 
-The enrichment pipeline (Qwen3.5 / Nemotron) is architected as a **fallible enricher**, not a decision-maker:
+**Key architectural principle:** every LLM module has a **deterministic fallback path**. If Ollama is unreachable, the model hallucinates, or the response is unparseable, the system falls back to rule-based logic and continues operating. LLM outputs are treated as **enrichment**, never as ground truth.
 
-- Model outputs are treated as **interpretation**, never ground truth
-- Core business rules remain in deterministic code
-- Models are used for: summarization, signal extraction, classification, recommendation
-- The system explicitly separates **collected evidence** from **model-generated inference**
-
-This is a deliberate design choice: deterministic code handles what it can (pattern matching, scoring, geo-detection), and LLMs handle what requires understanding (summarizing a company's activity, inferring positioning angles, identifying non-obvious signals).
+This three-tier architecture is a deliberate design choice:
+- **Tier 1** (code) handles what rules can handle: pattern matching, geo-detection, score arithmetic
+- **Tier 2** (deterministic enrichment) handles structured aggregation across multiple evidence sources
+- **Tier 3** (LLM) handles what requires understanding: summarizing a company's activity, inferring positioning angles, evaluating cultural fit, generating persuasive prose
 
 ---
 
@@ -224,6 +238,7 @@ This is a deliberate design choice: deterministic code handles what it can (patt
 
 - **Python 3.11+**
 - **Git**
+- **[Ollama](https://ollama.com/)** with `qwen3:8b` model pulled — for all LLM-powered features (company analysis, letter generation, source classification, cycle planning)
 - *(Optional)* Google Cloud project with Sheets API + Drive API enabled for dashboard sync
 
 ### Installation
@@ -249,6 +264,9 @@ python dev.py install
 
 # Bootstrap the local database
 python dev.py bootstrap
+
+# Pull the LLM model
+ollama pull qwen3:8b
 ```
 
 > **Windows note:** If PowerShell blocks `Activate.ps1`, either run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, or use `.\.venv\Scripts\python.exe dev.py install` directly.
@@ -256,7 +274,7 @@ python dev.py bootstrap
 ### Verify Installation
 
 ```bash
-# Run the test suite (1,300+ tests)
+# Run the test suite (1,695 tests)
 python dev.py test
 
 # Run full validation
@@ -373,7 +391,7 @@ fastjobcrawler workflow convert-letters-pdf
 
 ## CLI Reference
 
-FastJobCrawler exposes **70+ CLI subcommands** organized in 7 domain groups:
+FastJobCrawler exposes **77 CLI subcommands** organized in 9 domain groups:
 
 ### `fastjobcrawler applications` — Application Tracking
 
@@ -418,12 +436,13 @@ FastJobCrawler exposes **70+ CLI subcommands** organized in 7 domain groups:
 
 | Command | Description |
 |---------|-------------|
-| `seed` | Initialize the source registry with 40+ curated sources |
+| `seed` | Initialize the source registry with 59 curated sources |
 | `list` | List all registered sources |
 | `inspect` | View source metadata with crawl planning details |
 | `select` | Select sources eligible for next crawl run |
 | `prepare-run` | Build a crawl run plan from selected sources |
 | `discover-candidates` | Discover new source candidates from seeds |
+| `discover-active` | LLM-powered autonomous source discovery (query generation + web search + classification) |
 | `list-candidates` | View pending source candidates |
 | `inspect-candidate` | Full candidate details |
 | `promote-candidate` | Promote a single candidate to active source |
@@ -482,7 +501,7 @@ FastJobCrawler exposes **70+ CLI subcommands** organized in 7 domain groups:
 
 ## Source Coverage
 
-FastJobCrawler ships with **40+ curated seed sources** across 5 categories:
+FastJobCrawler ships with **59 curated seed sources** across 5 categories, and the LLM-powered discovery pipeline continuously finds new ones:
 
 ### 🇫🇷 French Job Boards
 France Travail, APEC, Welcome to the Jungle, HelloWork, Cadremploi, LesJeudis, Jobijoba, Free-Work, Talent.io, ChooseYourBoss
@@ -499,69 +518,82 @@ Indeed France, Glassdoor France, LinkedIn Jobs, Monster France, Talent.com, Simp
 ### 🚀 Startup & Tech Ecosystem
 AngelList/Wellfound, Y Combinator Jobs, Hacker News Who Is Hiring
 
-The source registry is **self-expanding**: the autopilot's seed discovery step continuously extracts new source candidates, which are promoted into the active registry when they meet confidence thresholds.
+The source registry is **self-expanding through two mechanisms**:
+
+1. **Seed-based discovery**: The autopilot’s seed discovery step crawls known sources and extracts outbound links as new candidates
+2. **LLM-powered active discovery**: The query generator asks the LLM to synthesize targeted search queries based on registry gaps, executes web searches via DuckDuckGo, classifies results with the LLM source classifier, and promotes high-scoring candidates — **fully autonomous new source discovery with no human input**
+
+```bash
+# Run active discovery standalone
+fastjobcrawler sources discover-active --verbose
+```
 
 ---
 
-## How It Works — Deep Dive
+## Deep Dive: The Agentic Loop
 
-### The Agentic Loop
-
-FastJobCrawler implements a **perception-reasoning-action loop** — the foundational pattern of agentic AI systems:
+The system implements a **perception → reasoning → planning → action → learning** loop — the foundational pattern of agentic AI systems:
 
 ```
-PERCEIVE ─────────────────────────────────────────────────────┐
-│  Web crawling: Crawl4AI fetches pages from 40+ sources       │
-│  Parsing: Site-specific parsers extract structured data       │
-│  Evidence harvest: Career pages, about pages, team pages      │
-└──────────────────────────────────┬────────────────────────────┘
+PERCEIVE ─────────────────────────────────────────────────────────────┐
+│  Web crawling: Crawl4AI fetches pages from 59+ sources           │
+│  Parsing: 14 site-specific parsers extract structured data       │
+│  Evidence harvest: Career pages, about pages, team pages         │
+│  Active search: DuckDuckGo queries for autonomous discovery      │
+└──────────────────────────────────┬───────────────────────────────┘
                                    │
-REASON ────────────────────────────┤
-│  Scoring: Deterministic rules score every opening [0.0–1.0]  │
-│  Intelligence: Company profiles computed from all evidence    │
-│  Targeting: Bucket assignment (high_priority / apply / watch) │
-│  LLM enrichment: Qwen3.5 for summarization & classification  │
-└──────────────────────────────────┬────────────────────────────┘
+REASON ────────────────────────────────────┤
+│  Scoring: Deterministic rules score every opening [0.0–1.0]      │
+│  LLM classifier: Source type, relevance, geography, job domain   │
+│  Company analyst: Tech stack, culture, fit score, positioning    │
+│  Intelligence: Rich profiles computed from all evidence           │
+└──────────────────────────────────┬───────────────────────────────┘
                                    │
-ACT ───────────────────────────────┤
-│  Persist: All data → SQLite (source of truth)                 │
-│  Promote: High-confidence candidates → active source registry │
-│  Project: Master tracker → Google Sheets                      │
-│  Plan next: Budget controller decides next cycle's scope       │
-└──────────────────────────────────┴────────────────────────────┘
+PLAN ──────────────────────────────────────┤
+│  World state: Full system snapshot (sources, candidates,          │
+│    companies, openings, intelligence, applications, runs)         │
+│  LLM planner: Inspects state → prioritizes next cycle's steps    │
+│  Budget controller: Enforces per-cycle resource limits            │
+│  Fallback: Deterministic default order if LLM unavailable        │
+└──────────────────────────────────┬───────────────────────────────┘
+                                   │
+ACT ───────────────────────────────────────┤
+│  Persist: All data → SQLite (source of truth)                     │
+│  Promote: High-confidence candidates → active source registry     │
+│  Generate: Tailored cover letters + PDFs via local LLM            │
+│  Project: Master tracker → Google Sheets                          │
+└──────────────────────────────────┬───────────────────────────────┘
+                                   │
+LEARN ─────────────────────────────────────┤
+│  Source yield scores: track openings extracted per source          │
+│  Query feedback: search session outcomes → better rescue queries  │
+│  Cycle history: LLM planner sees past run timestamps & outcomes   │
+│  Intelligence refresh: re-analyze companies as new evidence flows │
+└──────────────────────────────────┘
 ```
-
-### Worker Coordination
-
-The system uses **file-based coordination** for simplicity and reliability:
-
-- **`worker.lock`** — Prevents concurrent workers from corrupting the database
-- **`worker.stop`** — Drop this file to signal graceful termination between steps
-- **Budget controls** — Each cycle has configurable limits on how many sources to crawl, companies to harvest, candidates to promote
-- **Error tolerance** — `--continue-on-error` mode allows the pipeline to skip failing steps and continue accumulating value
 
 ### Data Flow
 
 ```
-Curated Seeds (40+ URLs)
+Curated Seeds (59 URLs)                 LLM Query Generator
+    │                                        │
+    ▼                                        ▼
+Source Registry (SQLite)  ◄──── DuckDuckGo Web Search
+    │                              │
+    ├──→ Source Candidates ◄───── LLM Source Classifier
     │
     ▼
-Source Registry (SQLite: sources_registry)
-    │
-    ├──→ Source Candidates (discovered, pending promotion)
-    │
-    ▼
-Crawl4AI + Site Parsers
+Crawl4AI + 14 Site Parsers
     │
     ├──→ Job Openings (scored, normalized)
     │
     ├──→ Companies (auto-discovered from openings)
     │
     ▼
-Evidence Harvest (career pages, about pages)
+Evidence Harvest + Careers Discovery (regex + LLM)
     │
     ▼
-Company Intelligence (computed snapshots)
+Company Intelligence (deterministic + LLM company analyst)
     │
     ▼
 Motivation Letters (LLM-generated cover letters & emails, bilingual, PDF)
@@ -579,7 +611,7 @@ Google Sheets (live dashboard)
 
 2. **Deterministic before probabilistic**: Scoring, geo-matching, and business rules are deterministic code. LLMs only handle what truly requires language understanding.
 
-3. **Broad inclusion, then filtering**: The system deliberately casts a wide net — every ESN, every company with a single developer, every company in the Toulouse technical periphery. Narrowing happens through scoring, not at discovery time.
+3. **Broad inclusion, smart scoring**: The system deliberately casts a wide net — every ESN, every company with a single developer, every company in the Toulouse technical periphery. Narrowing happens through scoring, not at discovery time.
 
 4. **Additive accumulation**: Each cycle builds on the last. Nothing is thrown away. The knowledge base only grows.
 
@@ -587,34 +619,31 @@ Google Sheets (live dashboard)
 
 6. **Budget-controlled autonomy**: The agent operates within explicit bounds — max sources per cycle, max pages per source, max companies to enrich. This prevents runaway behavior while preserving autonomy.
 
----
-
-## Project Structure
+### Project Structure
 
 ```
-fastjobcrawler/
-├── src/app/
-│   ├── cli/                    # 70+ CLI subcommands (thin handlers)
-│   │   ├── main.py             # Argument parser & routing
+src/app/
+│   ├── cli/                    # 77 CLI subcommands (thin handlers)
+│   │   ├── main.py             # Argument parser & routing (9 domain groups)
 │   │   ├── applications/       # Application tracking handlers
 │   │   ├── workflow_autopilot.py
 │   │   └── _google_sheets_auth.py
 │   ├── config/                 # Configuration & path resolution
 │   ├── crawlers/               # Crawl4AI adapter, task dispatch, run execution
 │   ├── db/                     # Schema, bootstrap, migrations, persistence
-│   ├── enrichment/             # Company intelligence computation
-│   ├── llm/                    # LLM-powered motivation letter & email generation (Ollama) + PDF rendering
-│   ├── parsers/                # Site-specific parsers (AIJobs, WWR, etc.)
+│   ├── enrichment/             # Company intelligence computation, careers URL discovery (LLM-augmented)
+│   ├── llm/                    # 7 LLM modules: company analyst, cycle planner, motivation writer, letter PDF, source classifier, query generator, Ollama client
+│   ├── parsers/                # 14 site-specific parsers (AIJobs, WWR, RemoteRocketship, etc.)
 │   ├── scoring/                # Normalizer + deterministic scorer
-│   ├── sources/                # Source registry, seeds, discovery, promotion
+│   ├── sources/                # Source registry, seeds, discovery, promotion, LLM classifier, active discovery, web search, quality tracking
 │   ├── sync/                   # Google Sheets projection layer
-│   └── workers/                # Continuous worker, autopilot controller
-├── tests/                      # 69 test files, 1,300+ tests (unittest)
+│   └── workers/                # Continuous worker, autopilot controller, LLM cycle planner integration
+├── tests/                      # 82 test files, 1,695 tests (unittest only)
 ├── user_data/                  # User profile export (JSON, for letter generation)
 ├── scripts/
 │   ├── setup_google_sheets.py  # One-time spreadsheet creation
 │   └── run_autopilot.ps1       # PowerShell launcher for continuous mode
-├── var/                        # Runtime data (SQLite DB, worker locks, generated letters)
+├── var/                        # Runtime data (SQLite DB, working directories, letter output)
 ├── tracking/                   # Implementation tracking items
 ├── docs/                       # Architecture, development, git workflow
 ├── dev.py                      # Repository-native dev commands
@@ -630,16 +659,16 @@ fastjobcrawler/
 ```bash
 python dev.py install     # Editable install with dependency resolution
 python dev.py bootstrap   # Create local database and runtime directories
-python dev.py test        # Run the full test suite (unittest, ~1,300 tests)
+python dev.py test        # Run the full test suite (unittest, 1,695 tests)
 python dev.py validate    # Full validation: tests + bootstrap smoke check
 ```
 
 ### Testing Philosophy
 
 - **Framework**: Python `unittest` only — no pytest, no external runners
-- **Coverage**: 69 test files covering every CLI command, every parser, every scorer, every database operation
+- **Coverage**: 82 test files covering every CLI command, every parser, every scorer, every database operation, every LLM module (mocked)
 - **Isolation**: Each test creates an ephemeral SQLite database — no test pollution
-- **Mocking**: Google Sheets operations are mocked at the gspread boundary — no real API calls in CI
+- **Mocking**: Google Sheets and Ollama operations are mocked at the boundary — no real API calls in CI
 - **CI**: GitHub Actions runs install → bootstrap → test → validate on every push and PR
 
 ### Git Workflow
@@ -650,7 +679,6 @@ python dev.py validate    # Full validation: tests + bootstrap smoke check
 - Every commit maps to a tracking item
 - CI must be green before merge
 
----
 
 ## Configuration
 
@@ -681,7 +709,9 @@ Two methods are supported:
 
 ## Roadmap
 
-- [ ] Full LLM integration with Qwen3.5 for company summarization and positioning angle generation
+- [x] ~~Full LLM integration with Qwen3 for company summarization and positioning angle generation~~ (shipped: 7 LLM modules)
+- [x] ~~LLM-powered source classification and autonomous discovery~~ (shipped: `sources discover-active`)
+- [x] ~~LLM cycle planning with world-state reasoning~~ (shipped: `workflow run-cycle`)
 - [ ] Nemotron-Cascade for complex company arbitration and ambiguity resolution
 - [ ] Crawlee integration as complementary crawl orchestrator for industrial-scale operations
 - [ ] France Travail API integration for structured offer feeds
@@ -697,14 +727,16 @@ Two methods are supported:
 
 Built with:
 - [Crawl4AI](https://github.com/unclecode/crawl4ai) — The LLM-friendly web crawler
+- [Ollama](https://ollama.com/) — Local LLM inference runtime
+- [Qwen3](https://huggingface.co/Qwen) — Primary local LLM for enrichment, classification, and planning
+- [Nemotron-Cascade](https://build.nvidia.com/) — Secondary local LLM for deep reasoning
+- [duckduckgo_search](https://pypi.org/project/duckduckgo-search/) — Web search for autonomous source discovery
 - [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/) — HTML parsing
 - [gspread](https://gspread.readthedocs.io/) — Google Sheets for Python
 - [fpdf2](https://py-pdf.github.io/fpdf2/) — Pure-Python PDF generation
-- [Qwen3.5](https://huggingface.co/Qwen) — Local LLM for enrichment
-- [Nemotron-Cascade](https://build.nvidia.com/) — Local LLM for deep reasoning
 
 ---
 
 <p align="center">
-  <sub>Built by a senior AI engineer who got tired of manual job searching and decided to automate the entire process with agentic AI.</sub>
+  <sub>Designed, built, and shipped by a senior AI engineer — from architecture to autonomous deployment — as a demonstration of practical agentic AI engineering.</sub>
 </p>
