@@ -1,7 +1,7 @@
 # EVO-0002 - Event Bus interne
 
 ## Metadata
-- Status: IN REVIEW
+- Status: DONE
 - Phase: 0
 - Branch: feature/evo-0002-event-bus
 - Related docs: docs/evolution/02_target_architecture.md
@@ -19,7 +19,7 @@
 - [x] EventType enum couvre workflow, discovery, intelligence, applications
 - [x] Tests asyncio passent
 - [x] `python dev.py validate` vert
-- [ ] Commit et pousse
+- [x] Commit et pousse
 
 ## Prompt slices
 - A: creer `app.server.websocket.events` avec l'enum complet et un routage explicite vers les canaux temps reel
@@ -38,4 +38,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v` : OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v` : OK
 - `.\.venv\Scripts\python.exe dev.py validate` : OK
-- En attente du commit, push et du run GitHub Actions sur le `HEAD` de `feature/evo-0002-event-bus`
+- Commit principal : `d96ebea`
+- GitHub Actions CI run `#101` (`24106102199`) : OK

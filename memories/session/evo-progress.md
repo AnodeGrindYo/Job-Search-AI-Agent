@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0002-event-bus
-- Current implementation item: EVO-0002 IN REVIEW
-- Current evolution item: WAITING FOR COMMIT/PUSH/CI -> EVO-0002
+- Current implementation item: EVO-0002 DONE
+- Current evolution item: READY TO START -> EVO-0003-A
 - Current phase: 0
 
 ## What is done
@@ -21,16 +21,17 @@
 - Targeted event bus tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Commit, push, and confirm GitHub Actions CI for `EVO-0002`
+- Start `EVO-0003-A`
 
 ## Blockers
 - None at the moment
 
 ## Next prompt
-- Push `feature/evo-0002-event-bus`, wait for CI on the current `HEAD`, then close `EVO-0002` and advance to `EVO-0003-A`
+- Run `EVO-0003-A` from `docs/evolution/08_prompt_catalog.md`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `gh run watch 24106102199 --interval 10`: OK
 - Current repo state includes the internal event bus and remains validation-green locally
