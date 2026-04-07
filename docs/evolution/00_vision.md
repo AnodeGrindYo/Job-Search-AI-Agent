@@ -199,6 +199,23 @@ L'agent Python reste le cerveau. Il conserve sa DB SQLite en local,
 son crawler, son LLM local. L'architecture peut évoluer vers un backend
 cloud pour supporter le multi-utilisateur tout en gardant ces fondamentaux.
 
+### P1b — Inférence adaptative selon l'appareil
+Tous les utilisateurs n'ont pas un appareil capable de faire tourner un LLM
+en local. Le système doit s'adapter automatiquement :
+- **Appareil puissant** (PC, smartphone haut de gamme) : inférence locale
+  via Ollama (Gemma 4, Qwen3:8b, Nemotron) — aucun coût serveur
+- **Appareil moyen** : modèle plus petit en local (Gemma 4 nano/micro),
+  performances légèrement réduites mais fonctionnement autonome
+- **Appareil faible** (vieux smartphone, PC modeste) : inférence déportée
+  vers le backend cloud partagé — le coût est mutualisé sur le modèle
+  freemium (les utilisateurs premium financent l'inférence cloud)
+- **Détection automatique** : au premier lancement, le système benchmark
+  l'appareil et sélectionne la stratégie optimale sans intervention
+
+Cette approche garantit que **personne n'est exclu** par la puissance de
+son matériel, tout en minimisant les coûts serveur grâce à l'inférence
+locale quand c'est possible.
+
 ### P2 — L'UI est une couche de projection + contrôle
 L'UI ne devient pas la source de vérité. Elle **lit** la DB et **émet des commandes**
 vers l'agent via une API. Le flux de vérité reste : Agent → DB → API → UI.
@@ -242,7 +259,7 @@ nouvelles plateformes, nouvelles techniques de candidature).
 | Cloud backend | **À déterminer** | Multi-utilisateur, sync, disponibilité |
 | DB | **SQLite** → **PostgreSQL** | Local-first puis migration cloud |
 | Agent | **Python** (inchangé) | Le cerveau reste Python |
-| LLM | **Ollama** (inchangé) | Qwen3:8b / Nemotron |
+| LLM | **Ollama** (inchangé) | Gemma 4 / Qwen3:8b / Nemotron |
 
 ## Non-objectifs explicites
 
@@ -288,25 +305,80 @@ Alors :
 C'est le véritable objectif de FastJobCrawler : un outil qui, à l'échelle,
 **change les règles du marché de l'emploi**.
 
+## Stratégie de croissance (budget 0€)
+
+Le projet démarre sans aucun budget marketing. La croissance doit être
+organique, virale, et auto-financée.
+
+### Viralité par le produit
+
+- **Le résultat est la publicité** : un utilisateur qui décroche un job
+  grâce au système en parle autour de lui — c'est le meilleur marketing
+- **Partage intégré** : "J'ai postulé à 200 offres cette semaine avec
+  FastJobCrawler" — bouton de partage direct dans l'app avec stats
+- **CV avec signature** : chaque CV généré peut mentionner discrètement
+  "Généré par FastJobCrawler" (désactivable en premium)
+- **Programme de parrainage** : un utilisateur qui invite un ami obtient
+  des candidatures gratuites supplémentaires
+- **Communauté d'entraide** : forum intégré où les utilisateurs partagent
+  leurs résultats, techniques, et encouragent les nouveaux
+
+### Canaux gratuits
+
+- **Open-source** : le code sur GitHub attire les développeurs, qui deviennent
+  utilisateurs et ambassadeurs
+- **Réseaux sociaux** : témoignages d'utilisateurs, captures d'écran de
+  résultats, statistiques impressionnantes ("500 candidatures en 1 semaine")
+- **Reddit, forums emploi** : présence dans les communautés de chercheurs d'emploi
+- **Bouche-à-oreille** : le produit résout un vrai problème universel —
+  tout le monde connaît quelqu'un qui cherche un emploi
+- **Press/blog** : le concept ("l'IA qui rééquilibre le marché de l'emploi")
+  est assez fort pour attirer l'attention médiatique naturellement
+
+### Scalabilité à coût zéro
+
+- **Inférence locale d'abord** : tant que l'utilisateur peut faire tourner
+  le modèle sur son appareil, le coût serveur est nul
+- **Backend mutualisé** : les coûts cloud ne se déclenchent que pour les
+  utilisateurs sur appareils faibles — financés par le premium
+- **Pas de pub, jamais** : la confiance est le capital #1, et la pub est
+  le meilleur moyen de la détruire
+
 ## Monétisation
 
 Le système doit être viable économiquement pour financer son développement
-et son infrastructure :
+et son infrastructure, en partant de 0€.
 
 ### Modèle freemium
 
-- **Gratuit** : profil, recherche d'offres, quelques candidatures/mois,
-  CV basique
-- **Premium** (~10-20€/mois) : candidatures illimitées, CV sur mesure par offre,
-  coaching entretien, relances automatiques, statistiques avancées
+- **Gratuit** : profil, recherche d'offres, 20 candidatures/mois, CV basique,
+  coaching entretien limité, inférence locale uniquement
+- **Premium** (~5-10€/mois) : candidatures illimitées, CV sur mesure par offre,
+  coaching entretien complet, relances automatiques, statistiques avancées,
+  inférence cloud si appareil faible
+- **Supporter** (~1€/mois) : pour ceux qui veulent juste soutenir le projet
+  — même avantages que gratuit mais contribuent au financement de
+  l'infrastructure pour les autres
 - **Enterprise** : API pour cabinets de recrutement, intégration ATS,
   volume illimité, support dédié
+
+### Bootstrap financier
+
+- **Phase 1 (0 utilisateurs)** : tout en local, aucun coût d'infrastructure
+- **Phase 2 (premiers utilisateurs)** : hébergement minimal (VPS ~5€/mois),
+  financé par les premiers supporters
+- **Phase 3 (croissance)** : les abonnements premium couvrent l'infrastructure
+  cloud pour les utilisateurs sur appareils faibles
+- **Phase 4 (échelle)** : l'économie d'échelle rend le coût par utilisateur
+  négligeable — le modèle devient auto-suffisant
 
 ### Principes de monétisation
 
 - Le service gratuit doit être **réellement utile** (pas un piège vers le payant)
 - La valeur premium doit être **évidente et mesurable** (plus de candidatures,
   meilleurs CV, meilleur taux de réponse)
+- Le tier "Supporter" à 1€/mois permet à **tout le monde** de contribuer
+  sans se ruiner — 1 million de supporters = infrastructure pérenne
 - Pas de dark patterns, pas de manipulation
 - Le code reste open-source — la valeur est dans le service, l'infrastructure,
   et l'intelligence accumulée

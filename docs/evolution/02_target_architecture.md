@@ -34,8 +34,14 @@
      │                                                                 │
      │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐        │
      │  │ Workers  │  │ Crawlers │  │   LLM    │  │ Sync   │        │
-     │  │(autopilot│  │(crawl4ai)│  │(ollama)  │  │(sheets)│        │
+     │  │(autopilot│  │(crawl4ai)│  │(adaptive)│  │(sheets)│        │
      │  └──────────┘  └──────────┘  └──────────┘  └────────┘        │
+     │                                                                 │
+     │  ┌──────────────────────────────────────────────────────────┐  │
+     │  │           INFÉRENCE ADAPTATIVE (LLM Router)              │  │
+     │  │  DeviceBenchmark → local Gemma4/Qwen3/Nemotron           │  │
+     │  │                  → cloud fallback (mutualisé)            │  │
+     │  └──────────────────────────────────────────────────────────┘  │
      │                                                                 │
      │  ┌──────────────────────────────────────────────────────────┐  │
      │  │           MACHINE D'EMPLOI COMPLÈTE (Phase 6+)           │  │
@@ -288,6 +294,54 @@ class LiveReporter:
 - Mode cloud : HTTPS obligatoire, rate limiting, validation d'entrées
 - SQLite en mode WAL pour lectures concurrentes API + agent
 - Données utilisateur chiffrées (profils, CV, identifiants plateformes)
+
+## Inférence adaptative (`src/app/llm/inference_router.py`)
+
+Tous les utilisateurs n'ont pas un appareil capable de faire tourner un LLM.
+Le système détecte automatiquement les capacités de l'appareil et route
+l'inférence vers la meilleure option disponible :
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    InferenceRouter                       │
+│                                                         │
+│  DeviceBenchmark ──→ capacité détectée                  │
+│       │                                                 │
+│       ├─ HIGH   → Ollama local (Gemma 4 12B / Qwen3:8b)│
+│       ├─ MEDIUM → Ollama local (Gemma 4 4B / nano)      │
+│       └─ LOW    → Cloud API (backend mutualisé)         │
+│                                                         │
+│  Fallback automatique : si local timeout → cloud        │
+│  Cache de résultats : prompts identiques → réponse cachée│
+└─────────────────────────────────────────────────────────┘
+```
+
+### Modèles supportés
+
+| Modèle | Taille | Cible | Usage |
+|--------|--------|-------|-------|
+| Gemma 4 27B | ~16 GB RAM | PC puissant | Qualité maximale |
+| Gemma 4 12B | ~8 GB RAM | PC standard | Qualité élevée |
+| Gemma 4 4B | ~3 GB RAM | Smartphone haut de gamme | Bon compromis |
+| Qwen3:8b | ~5 GB RAM | PC / serveur | Alternative Gemma |
+| Nemotron | ~2 GB RAM | Appareil contraint | Tâches simples |
+| Cloud mutualisé | 0 local | Appareil faible | Fallback universel |
+
+### Structure fichiers
+
+```
+src/app/llm/
+├── inference_router.py   # Routeur adaptatif (local vs cloud)
+├── device_benchmark.py   # Détection capacités appareil
+├── ollama_client.py      # Client Ollama local (existant)
+├── cloud_client.py       # Client vers backend cloud mutualisé
+├── model_selector.py     # Sélection automatique du meilleur modèle
+└── cache.py              # Cache de réponses LLM
+```
+
+Le coût cloud est mutualisé : les utilisateurs premium financent l'inférence
+cloud pour les utilisateurs gratuits sur appareils faibles. En phase de
+démarrage (0 utilisateurs premium), le cloud n'est pas activé — tout est local.
 
 ## Composants Phase 6 : Machine de candidature
 
