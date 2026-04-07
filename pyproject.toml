@@ -16,6 +16,7 @@ dependencies = [
 	"fpdf2",
 	"selenium",
 	"duckduckgo-search",
+	"rich",
 ]
 
 [project.scripts]

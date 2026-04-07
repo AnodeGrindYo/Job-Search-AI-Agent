@@ -292,12 +292,24 @@ def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool)
     user_data_dir = config.paths.root_dir / "user_data"
     output_dir = config.paths.data_dir / "letters"
 
+    on_progress = None
+    reporter = _current_reporter
+    if reporter and reporter._enabled:
+        def on_progress(current, total, name, status):
+            if status == "start":
+                reporter.detail(f"Processing {total} pending targets...")
+            elif status == "ok":
+                reporter.detail(f"[green]OK[/] {name}")
+            elif status == "error":
+                reporter.detail(f"[red]FAIL[/] {name}")
+
     return run_motivation_pipeline(
         connection,
         user_data_dir=user_data_dir,
         output_dir=output_dir,
         limit=budget.max_motivation_letters,
         dry_run=dry_run,
+        on_progress=on_progress,
     )
 
 
@@ -461,6 +473,11 @@ def _get_step_fn(step_name: str):
     return getattr(_mod, f"_run_step_{step_name}")
 
 
+# Module-level reporter set during cycle execution so step functions
+# (e.g. motivation_letters) can emit per-item progress.
+_current_reporter = None
+
+
 def _verbose_log(config: WorkerConfig, msg: str) -> None:
     """Print a timestamped progress line to stderr when verbose is enabled."""
     if config.verbose:
@@ -473,6 +490,8 @@ def run_single_cycle(
     config: WorkerConfig,
     cycle_index: int,
     data_dir: Path,
+    *,
+    reporter=None,
 ) -> dict:
     """Execute one bounded pipeline cycle.
 
@@ -486,6 +505,13 @@ def run_single_cycle(
         finish_workflow_run,
         finish_workflow_run_step,
     )
+    from app.workers.live_console import LiveReporter
+
+    if reporter is None:
+        reporter = LiveReporter(enabled=config.verbose)
+
+    import app.workers.continuous as _self_mod
+    _self_mod._current_reporter = reporter
 
     t_start = time.monotonic()
     started_at = _now_iso()
@@ -505,18 +531,17 @@ def run_single_cycle(
     stopped_early = False
 
     total_steps = len(_CYCLE_STEP_NAMES) + 1  # +1 for sheets_sync
-    _verbose_log(config, f"cycle {cycle_index}: starting ({total_steps} steps)")
+    reporter.cycle_header(cycle_index, total_steps)
 
     # Steps 1-N: take (connection, budget, dry_run)
     for step_idx, step_name in enumerate(_CYCLE_STEP_NAMES, 1):
         # Check for stop request between steps
         if is_stop_requested(data_dir):
-            _verbose_log(config, f"  stop requested, aborting before {step_name}")
+            reporter.stop_requested(step_name)
             stopped_early = True
             break
 
         step_fn = _get_step_fn(step_name)
-        _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} ...")
 
         step_started = _now_iso()
         step_t0 = time.monotonic()
@@ -530,10 +555,12 @@ def run_single_cycle(
         connection.commit()
 
         try:
-            result = step_fn(connection, config.budget, config.dry_run)
+            spinner_ctx = reporter.step_starting(step_idx, total_steps, step_name)
+            with spinner_ctx:
+                result = step_fn(connection, config.budget, config.dry_run)
             step_results[step_name] = result
             step_elapsed = time.monotonic() - step_t0
-            _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} OK ({step_elapsed:.1f}s)")
+            reporter.step_ok(step_idx, total_steps, step_name, step_elapsed, result)
             finish_workflow_run_step(
                 connection,
                 step_record.id,
@@ -547,7 +574,7 @@ def run_single_cycle(
             step_failed = step_name
             step_error_msg = str(exc)
             step_elapsed = time.monotonic() - step_t0
-            _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} FAILED ({step_elapsed:.1f}s): {step_error_msg}")
+            reporter.step_error(step_idx, total_steps, step_name, step_elapsed, step_error_msg)
             step_results[step_name] = {"error": step_error_msg}
             finish_workflow_run_step(
                 connection,
@@ -563,10 +590,9 @@ def run_single_cycle(
     # Final step: sheets_sync (different signature, tolerant)
     if not step_failed and not stopped_early:
         if is_stop_requested(data_dir):
-            _verbose_log(config, "  stop requested, aborting before sheets_sync")
+            reporter.stop_requested("sheets_sync")
             stopped_early = True
         else:
-            _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync ...")
             step_started = _now_iso()
             step_t0 = time.monotonic()
 
@@ -579,10 +605,12 @@ def run_single_cycle(
             connection.commit()
 
             try:
-                result = _run_step_sheets_sync(connection, config)
+                spinner_ctx = reporter.step_starting(total_steps, total_steps, "sheets_sync")
+                with spinner_ctx:
+                    result = _run_step_sheets_sync(connection, config)
                 step_results["sheets_sync"] = result
                 step_elapsed = time.monotonic() - step_t0
-                _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync OK ({step_elapsed:.1f}s)")
+                reporter.step_ok(total_steps, total_steps, "sheets_sync", step_elapsed, result)
                 # Sheets sync returning status=error/skipped is not a step failure
                 finish_workflow_run_step(
                     connection,
@@ -597,7 +625,7 @@ def run_single_cycle(
                 step_error_msg_sheets = str(exc)
                 step_results["sheets_sync"] = {"status": "error", "reason": step_error_msg_sheets}
                 step_elapsed = time.monotonic() - step_t0
-                _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync FAILED ({step_elapsed:.1f}s): {step_error_msg_sheets}")
+                reporter.step_error(total_steps, total_steps, "sheets_sync", step_elapsed, step_error_msg_sheets)
                 finish_workflow_run_step(
                     connection,
                     step_record.id,
@@ -623,7 +651,7 @@ def run_single_cycle(
     else:
         run_status = "ok"
 
-    _verbose_log(config, f"cycle {cycle_index}: {run_status} ({t_total:.1f}s total)")
+    reporter.cycle_footer(cycle_index, run_status, t_total)
 
     run_summary = {
         "cycle": cycle_index,
