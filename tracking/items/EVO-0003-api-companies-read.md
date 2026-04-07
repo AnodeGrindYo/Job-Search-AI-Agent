@@ -1,7 +1,7 @@
 # EVO-0003 - API Companies (read)
 
 ## Metadata
-- Status: IN REVIEW
+- Status: DONE
 - Phase: 1
 - Branch: feature/evo-0003-api-companies-read
 - Related docs: docs/evolution/04_api_layer.md
@@ -23,7 +23,7 @@
 - [x] Filtres search et min_score fonctionnels
 - [x] Tests passent
 - [x] `python dev.py validate` vert
-- [ ] Commit et pousse
+- [x] Commit et pousse
 
 ## Prompt slices
 - A: ajouter la dependance DB serveur et le routeur `companies` en lecture seule
@@ -44,4 +44,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v` : OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v` : OK
 - `.\.venv\Scripts\python.exe dev.py validate` : OK
-- En attente du commit, push et du run GitHub Actions sur le `HEAD` de `feature/evo-0003-api-companies-read`
+- Commit principal : `3f4aa31`
+- GitHub Actions CI run `#103` (`24108207940`) : OK

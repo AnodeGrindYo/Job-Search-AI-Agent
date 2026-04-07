@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0003-api-companies-read
-- Current implementation item: EVO-0003 IN REVIEW
-- Current evolution item: WAITING FOR COMMIT/PUSH/CI -> EVO-0003
+- Current implementation item: EVO-0003 DONE
+- Current evolution item: READY TO START -> EVO-0004-A
 - Current phase: 1
 
 ## What is done
@@ -23,16 +23,17 @@
 - Targeted companies API tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Commit, push, and confirm GitHub Actions CI for `EVO-0003`
+- Start `EVO-0004-A`
 
 ## Blockers
 - None at the moment
 
 ## Next prompt
-- Push `feature/evo-0003-api-companies-read`, wait for CI on the current `HEAD`, then close `EVO-0003` and advance to `EVO-0004-A`
+- Run `EVO-0004-A` from `docs/evolution/08_prompt_catalog.md`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `gh run watch 24108207940 --interval 10`: OK
 - Current repo state includes the read-only companies API and remains validation-green locally
