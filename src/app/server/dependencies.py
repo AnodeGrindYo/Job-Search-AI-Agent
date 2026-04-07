@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
 
 from app.config import load_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
 from app.server.config import ServerConfig
 from app.server.services import EventBus
 
@@ -30,6 +32,14 @@ def get_server_config(request: Request) -> ServerConfig:
 
 def get_sqlite_path(request: Request) -> Path:
     return request.app.state.sqlite_path
+
+
+def get_db(request: Request) -> Generator[sqlite3.Connection, None, None]:
+    connection = connect_database(request.app.state.sqlite_path)
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
 def get_event_bus(request: Request) -> EventBus:

@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 0
+- Phase active : 1
 - Dernier item complete : EVO-0002
-- Item en cours : -
-- Prochain prompt executable : EVO-0003-A
-- Branche : feature/evo-0002-event-bus
-- Tests : OK on current repository state and on GitHub Actions CI
-- Validation : OK on current repository state and on GitHub Actions CI
+- Item en cours : EVO-0003
+- Prochain prompt executable : WAIT-CI -> EVO-0003
+- Branche : feature/evo-0003-api-companies-read
+- Tests : OK local on current repository state
+- Validation : OK local on current repository state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -45,7 +45,7 @@
 |----|-------|-------|--------|---------|---------|
 | EVO-0001 | FastAPI skeleton + commande serve | 0 | DONE | feature/evo-0001-fastapi-skeleton | 6a4edaf |
 | EVO-0002 | Event Bus interne | 0 | DONE | feature/evo-0002-event-bus | d96ebea |
-| EVO-0003 | API Companies (read) | 1 | PLANNED | - | - |
+| EVO-0003 | API Companies (read) | 1 | IN REVIEW | feature/evo-0003-api-companies-read | - |
 | EVO-0004 | API Openings (read) | 1 | PLANNED | - | - |
 | EVO-0005 | API Applications (read) | 1 | PLANNED | - | - |
 | EVO-0006 | API Sources + Candidates (read) | 1 | PLANNED | - | - |

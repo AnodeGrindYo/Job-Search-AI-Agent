@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0002-event-bus
-- Current implementation item: EVO-0002 DONE
-- Current evolution item: READY TO START -> EVO-0003-A
-- Current phase: 0
+- Current branch: feature/evo-0003-api-companies-read
+- Current implementation item: EVO-0003 IN REVIEW
+- Current evolution item: WAITING FOR COMMIT/PUSH/CI -> EVO-0003
+- Current phase: 1
 
 ## What is done
 - Persistent execution system added to the repository
@@ -19,19 +19,20 @@
 - Targeted server tests and full `dev.py validate` rerun successfully
 - Internal event bus added with explicit event taxonomy, channel mapping, and FastAPI app-state wiring
 - Targeted event bus tests and full `dev.py validate` rerun successfully
+- Read-only companies API added with pagination, filters, nested intelligence/openings/applications endpoints, and DB request dependency
+- Targeted companies API tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Start `EVO-0003-A`
+- Commit, push, and confirm GitHub Actions CI for `EVO-0003`
 
 ## Blockers
 - None at the moment
 
 ## Next prompt
-- Run `EVO-0003-A` from `docs/evolution/08_prompt_catalog.md`
+- Push `feature/evo-0003-api-companies-read`, wait for CI on the current `HEAD`, then close `EVO-0003` and advance to `EVO-0004-A`
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
-- `gh run watch 24106102199 --interval 10`: OK
-- Current repo state includes the internal event bus and remains validation-green locally
+- Current repo state includes the read-only companies API and remains validation-green locally
