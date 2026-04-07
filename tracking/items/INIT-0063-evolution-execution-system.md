@@ -18,7 +18,7 @@
 - [x] A session memory file exists on disk
 - [x] Existing evolution index and tracking docs point to the new system
 - [ ] `python dev.py validate` is green on current repository state
-- [ ] Work is committed and pushed
+- [x] Work is committed and pushed
 
 ## Prompt slices
 - A: inspect existing tracking and rebound the design onto persistent repo files
@@ -42,6 +42,8 @@
 - Error: `tests/test_letter_pdf.py` cannot import `fpdf` because module `fpdf` is missing
 - Failures: 5 Google Sheets CLI tests expect exit code `2` for missing credentials but current code returns `1`
 - No code outside docs/tracking/memory was changed in this item
+- Commit: `653869a`
+- Push: `origin/feature/init-0063-evolution-execution-system`
 
 ## Follow-up notes
 - After this item is closed, the next executable evolution prompt is `EVO-0001-A`
