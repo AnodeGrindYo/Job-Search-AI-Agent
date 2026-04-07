@@ -1,6 +1,7 @@
-﻿# Tracking
+# Tracking
 
-Every meaningful implementation step must create or update a tracked item under `tracking/items/`.
+Every meaningful implementation step must create or update a tracked item under
+`tracking/items/`.
 
 Each item must record at least:
 
@@ -23,3 +24,11 @@ Recommended sections inside each tracked item:
 * `Status`
 * `Verification Notes`
 * `Follow-up Notes`
+
+Cross-chat continuity files for the evolution workflow:
+
+* `tracking/items/EVO-MASTER.md`
+* `tracking/items/EVO-XXXX-*.md`
+* `memories/session/evo-progress.md`
+* `docs/evolution/07_execution_system.md`
+* `docs/evolution/08_prompt_catalog.md`

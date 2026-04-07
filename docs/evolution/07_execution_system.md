@@ -1,0 +1,270 @@
+# 07 - Systeme d'execution concret
+
+## Objectif
+
+Ce document transforme le plan d'evolution en systeme de travail persistant.
+Si un nouveau chat s'ouvre, l'agent doit pouvoir reprendre depuis les fichiers
+du depot sans reconstituer la strategie depuis zero.
+
+Ce systeme repose sur 4 artefacts persistants :
+
+1. `tracking/items/EVO-MASTER.md`
+2. `tracking/items/EVO-XXXX-*.md`
+3. `memories/session/evo-progress.md`
+4. `docs/evolution/08_prompt_catalog.md`
+
+## Source de verite
+
+Ordre de priorite en cas de conflit :
+
+1. `AGENTS.md`
+2. `docs/evolution/00_vision.md`
+3. `docs/evolution/02_target_architecture.md`
+4. `docs/evolution/04_api_layer.md`
+5. `docs/evolution/05_implementation_roadmap.md`
+6. `tracking/items/EVO-MASTER.md`
+7. `tracking/items/EVO-XXXX-*.md`
+8. `memories/session/evo-progress.md`
+
+Si un item ou un prompt diverge de la vision ou de l'architecture, il faut
+mettre a jour le tracking ou la doc avant d'implementer.
+
+## Fichiers persistants obligatoires
+
+### Master tracker
+
+`tracking/items/EVO-MASTER.md` doit toujours contenir :
+
+- phase active
+- dernier item complete
+- prochain prompt executable
+- branche courante
+- dernier etat de validation
+- table des items
+- notes d'ordre d'execution si la roadmap technique differe de la roadmap produit
+
+### Item tracker
+
+Chaque item `EVO-XXXX` doit avoir un fichier individuel avant son execution
+effective, ou etre cree au moment ou il devient l'item courant.
+
+Le fichier individuel doit contenir au minimum :
+
+- metadata
+- scope
+- acceptance criteria
+- prompt slices
+- work log
+- verification notes
+- follow-up notes
+
+### Memoire de session
+
+`memories/session/evo-progress.md` est le resume ultra-court de reprise. Il doit
+pouvoir etre lu en moins d'une minute.
+
+Il contient :
+
+- item courant
+- tranche courante
+- ce qui est fait
+- ce qui reste
+- blocages
+- prochaines commandes ou validations
+
+### Catalogue de prompts
+
+`docs/evolution/08_prompt_catalog.md` contient des prompts copiables. Chaque
+prompt doit rester borne et ne viser qu'un seul item ou une seule tranche.
+
+## Regles anti-drift
+
+### R1 - Un seul item actif
+
+Un seul `EVO-XXXX` peut etre `IN PROGRESS`.
+
+### R2 - Une seule tranche active
+
+Chaque item est decoupe en tranches :
+
+- `A` : inspection, contrats, scaffolding
+- `B` : implementation bornee
+- `C` : tests, validation, tracking, commit, push
+
+Tranches additionnelles autorisees :
+
+- `D` : schema DB ou migration
+- `E` : frontend ou integration si l'item touche plusieurs couches
+
+### R3 - Pas de tranche trop large
+
+Une tranche doit etre redecomposee si elle touche :
+
+- plus de 5 fichiers
+- plus d'une table DB
+- plus d'un endpoint REST
+- plus d'un canal WebSocket
+- plus d'une page UI
+
+### R4 - Validation avant progression
+
+On ne passe pas a la tranche suivante si la tranche courante n'a pas :
+
+- ses tests de scope
+- `python dev.py test`
+- `python dev.py validate`
+- son tracking mis a jour
+
+### R5 - Le CLI reste stable
+
+Tout item d'evolution est additif tant que possible. Une regression CLI bloque
+la progression.
+
+### R6 - Pas de changement fantome
+
+Toute modification code, doc, schema ou prompt doit apparaitre dans :
+
+- un fichier suivi
+- un item de tracking
+- un commit
+
+## Ordre d'execution corrige
+
+L'ordre suivant est impose pour eviter les contradictions entre les docs :
+
+1. Phase 0
+2. Phase 1
+3. Phase 2
+4. Phase 3
+5. Phase 4
+6. Phase 5
+7. `EVO-0024`
+8. `EVO-0030`
+9. `EVO-0031`
+10. `EVO-0032`
+11. `EVO-0025`
+12. `EVO-0026`
+13. `EVO-0027`
+14. `EVO-0028`
+15. `EVO-0033`
+16. `EVO-0029`
+17. `EVO-0034`
+18. `EVO-0035`
+19. `EVO-0036`
+20. `EVO-0037`
+21. `EVO-0038`
+22. `EVO-0039`
+23. `EVO-0040`
+24. `EVO-0041`
+25. `EVO-0042`
+26. `EVO-0043`
+27. `EVO-0044`
+28. `EVO-0045`
+
+Motif de correction :
+
+- le CV cible doit exister avant une candidature autonome complete
+- le profil utilisateur doit exister avant la qualification et les candidatures
+- l'auto-apprentissage n'a de sens qu'apres production de resultats
+
+## Protocoles de debut et de fin
+
+### Debut de prompt
+
+Lire dans cet ordre :
+
+1. `AGENTS.md`
+2. `tracking/items/EVO-MASTER.md`
+3. l'item `EVO-XXXX` courant
+4. `memories/session/evo-progress.md` si present
+5. `docs/evolution/README.md`
+6. `docs/evolution/07_execution_system.md`
+7. `docs/evolution/08_prompt_catalog.md`
+8. les docs de conception strictement necessaires a l'item
+9. `git status --short --branch`
+10. `git branch --show-current`
+
+### Fin de prompt
+
+Mettre a jour dans cet ordre :
+
+1. `tracking/items/EVO-XXXX-*.md`
+2. `tracking/items/EVO-MASTER.md`
+3. `memories/session/evo-progress.md`
+4. commit
+5. push
+6. rapport utilisateur
+
+## Prompts de controle
+
+### Prompt de reprise de session
+
+```markdown
+Lis `AGENTS.md`, `tracking/items/EVO-MASTER.md`, l'item EVO courant, `memories/session/evo-progress.md`, `docs/evolution/07_execution_system.md` et `docs/evolution/08_prompt_catalog.md`. Verifie `git status --short --branch` et `git branch --show-current`. Resume uniquement : item courant, tranche courante, blocages, prochaines validations, prochain prompt a executer. Ne code rien tant que l'etat n'est pas coherent.
+```
+
+### Prompt de verrouillage avant implementation
+
+```markdown
+Travaille uniquement sur la tranche indiquee dans `tracking/items/EVO-MASTER.md`. Refuse toute extension de scope. Si la tranche touche plus d'une couche, redecompose-la avant d'implementer. Mets a jour le tracking avant toute declaration de fin.
+```
+
+### Prompt de cloture de tranche
+
+```markdown
+Termine uniquement la tranche courante. Execute les validations requises, mets a jour l'item individuel, le master tracker et `memories/session/evo-progress.md`, puis commit et push. Ne passe pas a la tranche suivante dans ce meme prompt.
+```
+
+## Definition du prochain prompt
+
+Le prochain prompt executable est le premier prompt dont toutes les conditions
+suivantes sont vraies :
+
+- item precedent termine ou explicitement bloque
+- tranche precedente closee
+- tracking a jour
+- aucune validation requise manquante
+- aucune contradiction de doc non resolue
+
+Le master tracker doit toujours donner ce prochain prompt.
+
+## Structure recommandee d'un item
+
+Chaque item doit suivre cette structure :
+
+```markdown
+# EVO-XXXX - Titre
+
+## Metadata
+- Status:
+- Phase:
+- Branch:
+- Related docs:
+
+## Scope
+- ...
+
+## Acceptance criteria
+- [ ]
+
+## Prompt slices
+- A:
+- B:
+- C:
+
+## Work log
+### Session YYYY-MM-DD HH:MM
+- ...
+
+## Verification notes
+- ...
+
+## Follow-up notes
+- ...
+```
+
+## Notes de gouvernance
+
+- `EVO-0022` ne doit pas reintroduire une cible PWA comme produit principal.
+- Les noms `user_profile` et `user_profiles` doivent etre normalises avant la phase 6.
+- Les noms `evidence_harvest` et `company_evidence_harvest` doivent etre normalises avant implementation d'API ou de pipeline autour de ces etapes.
