@@ -19,7 +19,6 @@
 - Targeted server tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Commit and push `EVO-0001`
 - Start `EVO-0002-A`
 
 ## Blockers
@@ -32,4 +31,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli.CliTests.test_cli_config_show_outputs_resolved_config -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `gh run watch 24103330626 --interval 10`: OK
 - Current repo state includes FastAPI skeleton and remains validation-green

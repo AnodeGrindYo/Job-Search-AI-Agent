@@ -21,7 +21,7 @@
 - [x] `GET /api/v1/health` retourne `{"status": "ok"}` avec 200
 - [x] Tests unitaires passent
 - [x] `python dev.py validate` vert
-- [ ] Commit et pousse
+- [x] Commit et pousse
 
 ## Prompt slices
 - A: ajouter les dependances serveur, creer le package `app.server`, creer la route health et la commande `serve`
@@ -43,3 +43,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli.CliTests.test_cli_config_show_outputs_resolved_config -v` : OK
 - `.\.venv\Scripts\python.exe dev.py validate` : OK
 - `fastjobcrawler serve` est cable dans la CLI avec `--host` et `--port`
+- Commit principal : `6a4edaf`
+- GitHub Actions CI run `#99` : OK
