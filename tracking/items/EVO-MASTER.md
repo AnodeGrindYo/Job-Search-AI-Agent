@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 0
-- Dernier item complete : INIT-0065
-- Item en cours : —
-- Prochain prompt executable : EVO-0001-A
-- Branche : fix/init-0065-ci-letter-pdf
-- Tests : OK on current repository state and on GitHub Actions CI
-- Validation : OK on current repository state and on GitHub Actions CI
+- Dernier item complete : EVO-0001
+- Item en cours : -
+- Prochain prompt executable : EVO-0002-A
+- Branche : feature/evo-0001-fastapi-skeleton
+- Tests : OK on current repository state
+- Validation : OK on current repository state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -43,7 +43,7 @@
 
 | ID | Titre | Phase | Status | Branche | Commits |
 |----|-------|-------|--------|---------|---------|
-| EVO-0001 | FastAPI skeleton + commande serve | 0 | PLANNED | - | - |
+| EVO-0001 | FastAPI skeleton + commande serve | 0 | DONE | feature/evo-0001-fastapi-skeleton | pending |
 | EVO-0002 | Event Bus interne | 0 | PLANNED | - | - |
 | EVO-0003 | API Companies (read) | 1 | PLANNED | - | - |
 | EVO-0004 | API Openings (read) | 1 | PLANNED | - | - |

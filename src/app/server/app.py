@@ -1,0 +1,22 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI
+
+from app.server.config import ServerConfig, build_server_config
+from app.server.dependencies import bootstrap_app_state
+from app.server.routes import api_router
+
+
+def create_app(
+    server_config: ServerConfig | None = None,
+    *,
+    root_dir: Path | None = None,
+) -> FastAPI:
+    config = server_config or build_server_config(root_dir=root_dir)
+
+    app = FastAPI(title=config.title)
+    bootstrap_app_state(app, config)
+    app.include_router(api_router, prefix=config.api_prefix)
+    return app

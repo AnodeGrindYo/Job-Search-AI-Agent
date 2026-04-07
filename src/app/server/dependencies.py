@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Request
+
+from app.config import load_config
+from app.db import bootstrap_from_config
+from app.server.config import ServerConfig
+
+
+def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
+    runtime_config = load_config(server_config.root_dir)
+    sqlite_path = bootstrap_from_config(runtime_config)
+    app.state.server_config = server_config
+    app.state.runtime_config = runtime_config
+    app.state.sqlite_path = sqlite_path
+
+
+def get_runtime_config(request: Request) -> Any:
+    return request.app.state.runtime_config
+
+
+def get_server_config(request: Request) -> ServerConfig:
+    return request.app.state.server_config
+
+
+def get_sqlite_path(request: Request) -> Path:
+    return request.app.state.sqlite_path

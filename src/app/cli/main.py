@@ -43,6 +43,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command")
 
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Run the FastAPI server for the local web API.",
+    )
+    serve_parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Host interface to bind the server to.",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=8420,
+        help="Port to bind the server to.",
+    )
+    from app.cli.serve import handle_serve
+    serve_parser.set_defaults(handler=handle_serve)
+
     # Applications CLI
     applications_parser = subparsers.add_parser(
         "applications",

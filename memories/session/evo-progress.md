@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: fix/init-0065-ci-letter-pdf
-- Current implementation item: INIT-0065 DONE
-- Current evolution item: READY TO START -> EVO-0001-A
+- Current branch: feature/evo-0001-fastapi-skeleton
+- Current implementation item: EVO-0001 DONE
+- Current evolution item: READY TO START -> EVO-0002-A
 - Current phase: 0
 
 ## What is done
@@ -14,19 +14,22 @@
 - Validation baseline confirmed green in the required repository `.venv`
 - Local fix implemented for the Linux CI PDF unicode fallback issue
 - Targeted `tests.test_letter_pdf` and full `dev.py validate` rerun successfully
+- FastAPI skeleton added with app factory, health route, and `serve` CLI
+- FastAPI/uvicorn dependencies installed in the repository `.venv`
+- Targeted server tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Resume `EVO-0001-A`
+- Commit and push `EVO-0001`
+- Start `EVO-0002-A`
 
 ## Blockers
 - None at the moment
 
 ## Next prompt
-- Run `EVO-0001-A` from `docs/evolution/08_prompt_catalog.md`
+- Run `EVO-0002-A` from `docs/evolution/08_prompt_catalog.md`
 
 ## Validation snapshot
-- `gh run view 24099313300 --log`: FAIL in `tests/test_letter_pdf.py`
-- `.\.venv\Scripts\python.exe -m unittest tests.test_letter_pdf -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli.CliTests.test_cli_config_show_outputs_resolved_config -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
-- `gh run watch 24100285338 --interval 10`: OK
-- Root cause fixed: Linux CI fallback path is now unicode-safe
+- Current repo state includes FastAPI skeleton and remains validation-green
