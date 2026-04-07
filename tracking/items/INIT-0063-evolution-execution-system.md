@@ -1,7 +1,7 @@
 # INIT-0063 - Evolution execution system
 
 ## Metadata
-- Status: BLOCKED
+- Status: DONE
 - Phase: support
 - Branch: feature/init-0063-evolution-execution-system
 - Related docs: docs/evolution/06_tracking_protocol.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -17,7 +17,7 @@
 - [x] A prompt catalog exists on disk
 - [x] A session memory file exists on disk
 - [x] Existing evolution index and tracking docs point to the new system
-- [ ] `python dev.py validate` is green on current repository state
+- [x] `python dev.py validate` is green on current repository state
 - [x] Work is committed and pushed
 
 ## Prompt slices
@@ -34,17 +34,17 @@
 - Added `memories/session/evo-progress.md`
 - Updated `docs/evolution/README.md` and `tracking/README.md`
 - Prepared this tracking item
-- Ran `python dev.py validate` on current repository state
-- Validation failed on pre-existing repository issues unrelated to the new docs
+- Initially ran `python dev.py validate` outside the repository `.venv` and observed false negatives caused by missing local packages
+- Revalidated with `.\.venv\Scripts\python.exe dev.py validate`
+- Confirmed the repository baseline is green in the required local environment
 
 ## Verification notes
-- `python dev.py validate` : FAILED
-- Error: `tests/test_letter_pdf.py` cannot import `fpdf` because module `fpdf` is missing
-- Failures: 5 Google Sheets CLI tests expect exit code `2` for missing credentials but current code returns `1`
+- `.\.venv\Scripts\python.exe dev.py validate` : OK
+- Earlier failures came from validating outside `.venv`, which violated the repository local-environment convention
 - No code outside docs/tracking/memory was changed in this item
-- Commit: `653869a`
+- Commits: `653869a`, `7d75126`
 - Push: `origin/feature/init-0063-evolution-execution-system`
 
 ## Follow-up notes
-- After this item is closed, the next executable evolution prompt is `EVO-0001-A`
-- Before declaring this support item ready, repository validation issues must be fixed or proven and addressed in tracked follow-up work
+- Next executable evolution prompt: `EVO-0001-A`
+- Validation baseline confirmed; execution system is ready for use

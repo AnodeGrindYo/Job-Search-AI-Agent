@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 0
-- Dernier item complete : —
+- Dernier item complete : INIT-0064
 - Item en cours : —
-- Prochain prompt executable : INIT-0064-A
-- Branche : feature/init-0063-evolution-execution-system
-- Tests : failed on current repository state
-- Validation : failed on current repository state
+- Prochain prompt executable : EVO-0001-A
+- Branche : feature/init-0064-validation-baseline-repair
+- Tests : OK in repository .venv
+- Validation : OK in repository .venv
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -26,16 +26,16 @@
 - Memoire de session : `memories/session/evo-progress.md`
 - Reprise : lire `docs/evolution/07_execution_system.md`
 - Prompts copiables : lire `docs/evolution/08_prompt_catalog.md`
-- Gate evolution : `EVO-0001-A` reste bloque tant que la baseline de validation n'est pas reparee
+- Gate evolution : utiliser toujours le Python de la repository `.venv` pour toute validation
 
 ## Notes d'ordre d'execution
 - Executer `EVO-0024` avant la chaine candidature autonome.
 - Executer `EVO-0030`, `EVO-0031`, `EVO-0032` avant `EVO-0025` et `EVO-0026`.
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
 
-## Blocages de validation observes
-- `tests/test_letter_pdf.py` : `ModuleNotFoundError: No module named 'fpdf'`
-- 5 tests Google Sheets CLI attendent `returncode == 2` mais recoivent `1` quand les credentials manquent
+## Notes de validation
+- Les faux echecs observes hors `.venv` ne representent pas l'etat reel du depot
+- Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
 
 ## Items
 
