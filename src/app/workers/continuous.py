@@ -57,6 +57,7 @@ class WorkerConfig:
     sleep_seconds: int = 300
     continue_on_error: bool = False
     dry_run: bool = False
+    verbose: bool = False
     spreadsheet_id: str | None = None
     worksheet_name: str = "master_tracker"
     budget: CycleBudget = field(default_factory=CycleBudget)
@@ -460,6 +461,13 @@ def _get_step_fn(step_name: str):
     return getattr(_mod, f"_run_step_{step_name}")
 
 
+def _verbose_log(config: WorkerConfig, msg: str) -> None:
+    """Print a timestamped progress line to stderr when verbose is enabled."""
+    if config.verbose:
+        ts = datetime.datetime.now().strftime("%H:%M:%S")
+        print(f"[{ts}] {msg}", file=sys.stderr, flush=True)
+
+
 def run_single_cycle(
     connection,
     config: WorkerConfig,
@@ -496,14 +504,19 @@ def run_single_cycle(
     step_error_msg: str | None = None
     stopped_early = False
 
-    # Steps 1-5: take (connection, budget, dry_run)
-    for step_name in _CYCLE_STEP_NAMES:
+    total_steps = len(_CYCLE_STEP_NAMES) + 1  # +1 for sheets_sync
+    _verbose_log(config, f"cycle {cycle_index}: starting ({total_steps} steps)")
+
+    # Steps 1-N: take (connection, budget, dry_run)
+    for step_idx, step_name in enumerate(_CYCLE_STEP_NAMES, 1):
         # Check for stop request between steps
         if is_stop_requested(data_dir):
+            _verbose_log(config, f"  stop requested, aborting before {step_name}")
             stopped_early = True
             break
 
         step_fn = _get_step_fn(step_name)
+        _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} ...")
 
         step_started = _now_iso()
         step_t0 = time.monotonic()
@@ -520,6 +533,7 @@ def run_single_cycle(
             result = step_fn(connection, config.budget, config.dry_run)
             step_results[step_name] = result
             step_elapsed = time.monotonic() - step_t0
+            _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} OK ({step_elapsed:.1f}s)")
             finish_workflow_run_step(
                 connection,
                 step_record.id,
@@ -533,6 +547,7 @@ def run_single_cycle(
             step_failed = step_name
             step_error_msg = str(exc)
             step_elapsed = time.monotonic() - step_t0
+            _verbose_log(config, f"  [{step_idx}/{total_steps}] {step_name} FAILED ({step_elapsed:.1f}s): {step_error_msg}")
             step_results[step_name] = {"error": step_error_msg}
             finish_workflow_run_step(
                 connection,
@@ -545,11 +560,13 @@ def run_single_cycle(
             connection.commit()
             break
 
-    # Step 6: sheets_sync (different signature, tolerant)
+    # Final step: sheets_sync (different signature, tolerant)
     if not step_failed and not stopped_early:
         if is_stop_requested(data_dir):
+            _verbose_log(config, "  stop requested, aborting before sheets_sync")
             stopped_early = True
         else:
+            _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync ...")
             step_started = _now_iso()
             step_t0 = time.monotonic()
 
@@ -565,6 +582,7 @@ def run_single_cycle(
                 result = _run_step_sheets_sync(connection, config)
                 step_results["sheets_sync"] = result
                 step_elapsed = time.monotonic() - step_t0
+                _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync OK ({step_elapsed:.1f}s)")
                 # Sheets sync returning status=error/skipped is not a step failure
                 finish_workflow_run_step(
                     connection,
@@ -579,6 +597,7 @@ def run_single_cycle(
                 step_error_msg_sheets = str(exc)
                 step_results["sheets_sync"] = {"status": "error", "reason": step_error_msg_sheets}
                 step_elapsed = time.monotonic() - step_t0
+                _verbose_log(config, f"  [{total_steps}/{total_steps}] sheets_sync FAILED ({step_elapsed:.1f}s): {step_error_msg_sheets}")
                 finish_workflow_run_step(
                     connection,
                     step_record.id,
@@ -603,6 +622,8 @@ def run_single_cycle(
         run_status = "error"
     else:
         run_status = "ok"
+
+    _verbose_log(config, f"cycle {cycle_index}: {run_status} ({t_total:.1f}s total)")
 
     run_summary = {
         "cycle": cycle_index,

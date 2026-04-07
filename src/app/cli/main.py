@@ -1122,6 +1122,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_autopilot.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
     workflow_autopilot.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
     workflow_autopilot.add_argument("--max-motivation-letters", type=int, default=None, help="Max motivation letters to generate per cycle.")
+    workflow_autopilot.add_argument("--verbose", "-v", action="store_true", default=False, help="Print step-by-step progress to stderr.")
     from app.cli.workflow_autopilot import handle_workflow_autopilot
     workflow_autopilot.set_defaults(handler=handle_workflow_autopilot)
 

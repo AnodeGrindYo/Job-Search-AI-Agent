@@ -40,12 +40,15 @@ def handle_workflow_autopilot(args: argparse.Namespace) -> int:
         min_confidence=getattr(args, "min_confidence", 0.0) or 0.0,
     )
 
+    verbose = getattr(args, "verbose", False)
+
     worker_config = WorkerConfig(
         mode=mode,
         max_cycles=max_cycles,
         sleep_seconds=sleep_seconds,
         continue_on_error=continue_on_error,
         dry_run=dry_run,
+        verbose=verbose,
         spreadsheet_id=spreadsheet_id,
         worksheet_name=worksheet_name,
         budget=budget,
