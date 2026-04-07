@@ -36,13 +36,17 @@
 | EVO-0013 | WebSocket endpoint | 2 | PLANNED | — | — |
 | EVO-0014 | React project setup | 3 | PLANNED | — | — |
 | EVO-0015 | Dashboard page | 3 | PLANNED | — | — |
-| EVO-0016 | Pipeline page | 3 | PLANNED | — | — |
+| EVO-0016 | Machine page (pipeline 12 étapes) | 3 | PLANNED | — | — |
 | EVO-0017 | Companies page | 4 | PLANNED | — | — |
 | EVO-0018 | Openings page | 4 | PLANNED | — | — |
-| EVO-0019 | Applications page (kanban) | 4 | PLANNED | — | — |
+| EVO-0019 | Applications page (vue opérationnelle) | 4 | PLANNED | — | — |
 | EVO-0020 | Sources page | 4 | PLANNED | — | — |
 | EVO-0021 | Analytics page | 5 | PLANNED | — | — |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | — | — |
 | EVO-0023 | Settings page | 5 | PLANNED | — | — |
-| EVO-0024 | Moteur de recommandations IA | 6 | PLANNED | — | — |
-| EVO-0025 | Intervention intelligente | 6 | PLANNED | — | — |
+| EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | — | — |
+| EVO-0025 | Génération de candidatures sur mesure | 6 | PLANNED | — | — |
+| EVO-0026 | Envoi automatisé de candidatures | 6 | PLANNED | — | — |
+| EVO-0027 | Relance automatique + détection réponse | 6 | PLANNED | — | — |
+| EVO-0028 | Page UI Profil de prospection | 6 | PLANNED | — | — |
+| EVO-0029 | Couverture sources mondiale | 6 | PLANNED | — | — |

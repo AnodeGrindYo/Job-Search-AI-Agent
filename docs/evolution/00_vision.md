@@ -3,18 +3,22 @@
 ## Constat de départ
 
 FastJobCrawler est aujourd'hui un moteur de prospection emploi local-first
-fonctionnel mais exclusivement piloté en CLI. Le suivi se fait via Google Sheets,
-ce qui pose trois problèmes fondamentaux :
+fonctionnel mais exclusivement piloté en CLI. Il **découvre** et **analyse** mais
+ne **candidature pas**. Le suivi se fait via Google Sheets. Trois problèmes
+fondamentaux :
 
-1. **Opaque** — On ne voit pas ce que l'agent fait en temps réel
-2. **Passif** — On ne peut pas intervenir pendant l'exécution
-3. **Limité** — Le Sheets ne reflète pas la richesse des données internes
+1. **Passif** — Le système trouve des offres mais ne postule pas. L'utilisateur doit tout faire à la main.
+2. **Opaque** — On ne voit pas ce que l'agent fait en temps réel
+3. **Non scalable** — Impossible de couvrir toutes les offres pertinentes dans le monde
 4. **Non mobile** — Impossible de suivre depuis un smartphone
 
 ## Vision cible
 
-Transformer FastJobCrawler en **le système de prospection emploi automatisée
-le plus puissant et le plus ergonomique possible**, avec :
+Transformer FastJobCrawler en **une machine d'application emploi autonome** —
+un système qui ne se contente pas de surveiller le marché mais qui **postule
+activement, massivement et intelligemment** partout où l'utilisateur peut
+travailler, avec la meilleure candidature possible pour chaque poste, en
+visant systématiquement la meilleure rémunération atteignable.
 
 ### 1. Visibilité totale en temps réel
 
@@ -38,14 +42,56 @@ L'utilisateur peut **intervenir en temps réel** :
 - Ajouter manuellement une entreprise ou une offre
 - Lancer un cycle spécifique (seulement crawl, seulement lettres, etc.)
 
-### 3. Intelligence de pilotage
+### 3. Machine d'application massive
 
-Le système fournit des **recommandations actionnables** :
-- Top 10 des candidatures prioritaires aujourd'hui
-- Entreprises les plus prometteuses non encore contactées
-- Offres qui vont expirer bientôt
-- Sources qui n'ont pas été crawlées depuis longtemps
-- Statistiques de progression (taux de réponse, couverture géographique, etc.)
+Le système ne « recommande » pas — il **agit**. L'ambition n'est pas un "Top 10"
+consultatif mais une automatisation agressive qui :
+
+- **Postule partout** où les contraintes utilisateur sont respectées, dans le monde entier
+- **Adapte chaque candidature** au poste (lettre sur mesure, mise en valeur des compétences pertinentes)
+- **Optimise la rémunération** : cible les offres les mieux payées en priorité
+- **Minimise les contacts interpersonnels** : automatise tout ce qui peut l'être (découverte, candidature, relance), ne sollicite l'humain que pour les entretiens inévitables
+- **Utilise le projet lui-même** comme preuve de compétence — ce système est le portfolio vivant du candidat
+
+#### Modèle de contraintes utilisateur
+
+L'utilisateur définit un profil de prospection :
+- **Géographie présentiel** : Toulouse + accessibilité transports en commun
+- **Politique remote** : full-remote accepté partout dans le monde, hybride si compatible TC Toulouse
+- **Préférences personnelles** : minimiser les interactions humaines, favoriser les processus asynchrones
+- **Cibles salariales** : fourchette souhaitée, ajustée par localisation et type de poste
+- **Compétences** : stack technique, expérience, points forts à mettre en avant
+- **Blacklists** : entreprises / secteurs / types de contrat à exclure
+
+#### Pipeline d'application automatisé
+
+```
+Offre détectée
+    ↓
+Matching contraintes (géo, remote, tech, salaire) → rejet ou qualification
+    ↓
+Score de pertinence (LLM) → priorité
+    ↓
+Génération candidature sur mesure (lettre + mise en valeur adaptée)
+    ↓
+Envoi automatisé (formulaire web, email, API plateforme)
+    ↓
+Suivi automatique (confirmation, relance planifiée, détection réponse)
+```
+
+L'utilisateur intervient uniquement quand un entretien est décroché ou quand
+une décision humaine est requise. Tout le reste est automatisé.
+
+#### Le projet comme preuve
+
+Ce système lui-même — son architecture, son code, son intelligence — est la
+meilleure lettre de motivation possible. Il démontre :
+- Maîtrise Python avancée (async, LLM, crawling, DB, API)
+- Capacité de conception système complète (architecture multi-couche, tests, CI)
+- Intelligence d'automatisation (LLM local, scoring, pipeline)
+- Efficacité d'exécution (1700+ tests, 62 items livrés, évolution vers web)
+
+Chaque candidature peut pointer vers ce projet comme démonstration tangible.
 
 ### 4. Multi-device
 
@@ -103,3 +149,27 @@ testable et visible.
 - Pas d'app native Android (la PWA suffit)
 - Pas de remplacement de la CLI (la CLI reste fonctionnelle)
 - Pas de migration de la DB vers PostgreSQL ou autre
+
+## Principes directeurs de candidature
+
+### D1 — Volume maximal, pas sélection manuelle
+Le système ne présente pas un "Top 10". Il postule partout où les contraintes
+sont satisfaites. L'utilisateur ne choisit pas où postuler — il définit ses
+contraintes et le système couvre tout le périmètre automatiquement.
+
+### D2 — Chaque candidature est sur mesure
+Pas de lettre générique. Le LLM génère une candidature adaptée à chaque offre,
+mettant en avant les compétences pertinentes et le projet lui-même comme preuve.
+
+### D3 — Optimisation salariale explicite
+Le scoring intègre la rémunération comme critère de priorité. À pertinence égale,
+les postes mieux rémunérés passent en premier.
+
+### D4 — Minimum d'intervention humaine
+L'humain n'intervient que quand c'est strictement nécessaire : validation
+d'un entretien, réponse à une question non automatisable. Tout le reste —
+découverte, candidature, relance — est automatisé.
+
+### D5 — Le code est le CV
+Ce projet est la pièce maîtresse de chaque candidature. Son existence, sa qualité,
+son ambition sont la meilleure preuve de compétence du candidat.

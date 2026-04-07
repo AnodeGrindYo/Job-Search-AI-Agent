@@ -221,37 +221,98 @@
 
 ---
 
-## Phase 6 — Recommandations IA
+## Phase 6 — Machine de candidature autonome
 
-### EVO-0024 : Moteur de recommandations
-
-**Scope** :
-- Analyse LLM des offres pertinentes non encore candidatées
-- Score de matching offre ↔ profil
-- Suggestions priorisées dans le dashboard
-- Insights : "Capgemini a 3 nouvelles offres ML cette semaine"
-
-### EVO-0025 : Intervention intelligente
+### EVO-0024 : Profil de prospection + qualification automatique
 
 **Scope** :
-- Pop-up de recommandation quand une offre très pertinente apparaît
-- Suggestion de relance quand un candidature stagne
-- Auto-complétion de notes basée sur le contexte
+- Table DB `user_profile` : géographie, remote policy, salaire, compétences, blacklists, canaux préférés
+- API CRUD profil : `GET/PUT /api/v1/profile`
+- Moteur de qualification : pour chaque offre crawlée, matching automatique contre le profil
+  - Filtre géographique (Toulouse TC ou full-remote)
+  - Filtre salaire (fourchette min/cible)
+  - Filtre contrat (CDI, freelance, exclusion CDD/stage)
+  - Filtre blacklist (entreprises, secteurs, mots-clés)
+- Nouvelle colonne `qualification_status` sur `job_openings`
+- Nouvelle étape pipeline : `qualification` après `crawl_openings`
+- Tests unitaires pour chaque filtre + combinaison
+
+**Vérification** : Les offres crawlées sont automatiquement qualifiées ou rejetées selon le profil
+
+### EVO-0025 : Génération de candidature sur mesure
+
+**Scope** :
+- Le LLM génère une lettre **spécifique à chaque offre**, pas un template générique
+- Intégration du profil utilisateur dans le prompt (compétences, projet portfolio)
+- Le projet FastJobCrawler lui-même est inclus comme preuve de compétence
+- Analyse LLM du matching offre ↔ profil : points forts à mettre en avant
+- Scoring salarial : les offres mieux payées sont traitées en priorité
+- Nouvelle étape pipeline : `candidate_generation` (remplace `motivation_letters`)
+
+**Vérification** : Chaque lettre est unique et mentionne des éléments spécifiques de l'offre + le projet
+
+### EVO-0026 : Envoi automatisé de candidatures
+
+**Scope** :
+- Adaptateurs d'envoi par canal :
+  - Email direct (SMTP, template HTML)
+  - Formulaire web (Crawl4AI form filling)
+  - API plateforme (Indeed, LinkedIn apply si API disponible)
+- Détection automatique du canal optimal par offre
+- File d'attente d'envoi avec rate limiting (pas de spam)
+- Log de chaque envoi (timestamp, canal, statut, réponse)
+- Retry automatique sur erreur transitoire
+- Nouvelle étape pipeline : `auto_apply` après `candidate_generation`
+
+**Vérification** : Candidatures envoyées automatiquement, logs complets, pas de doublon
+
+### EVO-0027 : Suivi et relances automatiques
+
+**Scope** :
+- Détection automatique de réponse (email parsing, page check)
+- Planification de relances (configurable : délai, max relances)
+- Génération LLM de message de relance contextuel
+- Envoi automatique de la relance au bon moment
+- Escalade vers l'utilisateur uniquement si entretien proposé
+- Nouvelle étape pipeline : `follow_up`
+- Notifications push (WebSocket) quand une réponse arrive
+
+**Vérification** : Relances envoyées automatiquement après délai configuré
+
+### EVO-0028 : Page UI Profil de prospection
+
+**Scope** :
+- Page complète de configuration du profil (voir spec UI page 8)
+- Géographie, compétences, salaire, préférences de processus
+- Portfolio / preuves à inclure dans les candidatures
+- Blacklists éditables
+- Effet immédiat sur le prochain cycle de la machine
+
+### EVO-0029 : Couverture mondiale de sources
+
+**Scope** :
+- Expansion massive des sources : job boards internationaux (remote-first)
+- Agrégateurs mondiaux : LinkedIn Jobs, Indeed mondial, Glassdoor, RemoteOK, WeWorkRemotely, etc.
+- Adaptateurs de parsing pour chaque plateforme majeure
+- Discovery LLM de nouvelles sources spécialisées par domaine
+- Monitoring de couverture : % des offres pertinentes mondiales couvertes
+
+**Vérification** : Le système crawle des sources sur 3+ continents
 
 ---
 
 ## Résumé des phases
 
-| Phase | Items | Estimé | Livrable |
-|-------|-------|--------|----------|
-| 0 — Fondations | EVO-0001 à 0002 | 2 items | Serveur qui répond |
-| 1 — API read | EVO-0003 à 0008 | 6 items | API lecture complète |
-| 2 — API write + WS | EVO-0009 à 0013 | 5 items | API complète + temps réel |
-| 3 — Frontend scaffold | EVO-0014 à 0016 | 3 items | Dashboard + pipeline live |
-| 4 — Pages entités | EVO-0017 à 0020 | 4 items | Toutes les pages fonctionnelles |
-| 5 — Polish | EVO-0021 à 0023 | 3 items | Analytics + mobile + dark mode |
-| 6 — IA avancée | EVO-0024 à 0025 | 2 items | Recommandations intelligentes |
-| **TOTAL** | **25 items** | | **App complète** |
+| Phase | Items | Livrable |
+|-------|-------|----------|
+| 0 — Fondations | EVO-0001 à 0002 | Serveur qui répond |
+| 1 — API read | EVO-0003 à 0008 | API lecture complète |
+| 2 — API write + WS | EVO-0009 à 0013 | API complète + temps réel |
+| 3 — Frontend scaffold | EVO-0014 à 0016 | Dashboard + pipeline live |
+| 4 — Pages entités | EVO-0017 à 0020 | Toutes les pages fonctionnelles |
+| 5 — Polish | EVO-0021 à 0023 | Analytics + mobile + dark mode |
+| 6 — Machine candidature | EVO-0024 à 0029 | Candidature autonome mondiale |
+| **TOTAL** | **29 items** | **Machine de candidature complète** |
 
 ---
 
@@ -275,8 +336,13 @@ Phase 1 (EVO-0003..0008) ← API read-only, testable immédiatement
          Phase 5 (EVO-0021..0023) ← Polish + mobile
                 │
                 ▼
-         Phase 6 (EVO-0024..0025) ← IA avancée
+         Phase 6 (EVO-0024..0029) ← Machine de candidature autonome
 ```
 
 Les phases 2 et 3 peuvent partiellement se chevaucher : le frontend scaffold peut
 commencer dès que l'API read est en place, tandis que l'API write s'ajoute en parallèle.
+
+La phase 6 est le cœur stratégique du projet. Les phases 0-5 construisent
+l'infrastructure (API, UI, temps réel) qui rend la phase 6 possible. Sans la
+phase 6, le projet reste un dashboard de monitoring. Avec, il devient une machine
+de candidature autonome qui justifie sa propre existence.

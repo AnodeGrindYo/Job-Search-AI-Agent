@@ -25,17 +25,27 @@
 {
   "data": {
     "counts": {
-      "companies": 296,
       "openings": 847,
-      "applications": 34,
+      "qualified": 312,
+      "applied": 278,
+      "responses": 14,
+      "companies": 296,
       "sources": 58,
-      "candidates": 124,
-      "letters": 12
+      "candidates": 124
+    },
+    "machine_status": {
+      "state": "running",
+      "auto_send_rate": 0.89,
+      "response_rate": 0.05,
+      "coverage_remote": 12,
+      "coverage_onsite": 18,
+      "coverage_countries": 7
     },
     "deltas_since_last_cycle": {
-      "companies": 3,
       "openings": 22,
-      "applications": 5
+      "qualified": 15,
+      "applied": 12,
+      "responses": 2
     },
     "last_cycle": {
       "workflow_run_id": 47,
@@ -44,7 +54,8 @@
       "duration_seconds": 512,
       "steps": [
         {"step_name": "seed_discovery", "status": "completed", "duration_seconds": 0.8},
-        {"step_name": "source_expansion", "status": "completed", "duration_seconds": 2.1}
+        {"step_name": "qualification", "status": "completed", "duration_seconds": 3.2},
+        {"step_name": "auto_apply", "status": "completed", "duration_seconds": 45.1}
       ]
     },
     "worker_status": "running"
@@ -181,6 +192,105 @@
 | `GET` | `/analytics/pipeline` | Temps moyen par étape | SQL agrégats workflow_run_steps |
 | `GET` | `/analytics/sources` | Rendement par source | `compute_source_yield()` all |
 | `GET` | `/analytics/funnel` | Funnel candidatures | SQL GROUP BY status |
+| `GET` | `/analytics/machine` | Métriques machine candidature | taux envoi, réponse, couverture |
+
+---
+
+### Profil utilisateur
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/profile` | Profil complet de l'utilisateur | `get_user_profile()` |
+| `PUT` | `/profile` | Mise à jour du profil | `upsert_user_profile()` |
+| `GET` | `/profile/geography` | Zones géographiques configurées | Section géo du profil |
+| `PUT` | `/profile/geography` | Mise à jour des zones | Merge partiel profil |
+| `GET` | `/profile/skills` | Compétences et domaines | Section compétences |
+| `PUT` | `/profile/skills` | Mise à jour compétences | Merge partiel profil |
+| `GET` | `/profile/salary` | Contraintes salariales | Section salaire |
+| `PUT` | `/profile/salary` | Mise à jour salaire | Merge partiel profil |
+| `GET` | `/profile/blacklist` | Entreprises/secteurs exclus | Section blacklist |
+| `PUT` | `/profile/blacklist` | Mise à jour blacklist | Merge partiel profil |
+| `GET` | `/profile/portfolio` | Projets portfolio (dont ce système) | Section portfolio |
+| `PUT` | `/profile/portfolio` | Mise à jour portfolio | Merge partiel profil |
+
+**Réponse `GET /profile`** :
+```json
+{
+  "data": {
+    "geography": {
+      "onsite_zones": [
+        {"center": "Toulouse", "mode": "public_transport", "max_minutes": 45}
+      ],
+      "remote_policy": "full_remote_worldwide"
+    },
+    "skills": ["Python", "AI/ML", "Data Engineering", "System Architecture"],
+    "salary": {
+      "minimum_annual_gross": 55000,
+      "target_annual_gross": 70000,
+      "currency": "EUR",
+      "negotiate_up": true
+    },
+    "process_preferences": {
+      "minimize_human_contact": true,
+      "prefer_async_communication": true,
+      "auto_apply_enabled": true,
+      "auto_followup_enabled": true
+    },
+    "portfolio": [
+      {
+        "name": "FastJobCrawler",
+        "description": "Système autonome de prospection emploi par IA",
+        "url": "https://github.com/user/fastjobcrawler",
+        "is_proof_of_competence": true
+      }
+    ],
+    "blacklist": {
+      "companies": ["CompanyX"],
+      "sectors": [],
+      "keywords": []
+    }
+  }
+}
+```
+
+---
+
+### Qualification
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/qualification/queue` | Offres en attente de qualification | SQL where qualified_at IS NULL |
+| `GET` | `/qualification/matched` | Offres qualifiées (match profil) | SQL where qualified = true |
+| `GET` | `/qualification/rejected` | Offres rejetées par qualification | SQL where qualified = false |
+| `POST` | `/qualification/run` | Lancer une passe de qualification | `qualify_openings()` |
+| `GET` | `/qualification/stats` | Taux de qualification, répartition | SQL agrégats |
+
+---
+
+### Machine de candidature
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/machine/status` | État de la machine (en marche, file, stats) | `get_machine_status()` |
+| `POST` | `/machine/start` | Démarrer la machine auto-apply | Lancer thread machine |
+| `POST` | `/machine/stop` | Arrêter la machine | `request_machine_stop()` |
+| `GET` | `/machine/queue` | File d'envoi en attente | SQL where send_status = pending |
+| `GET` | `/machine/sent` | Candidatures envoyées | SQL where send_status = sent |
+| `GET` | `/machine/failed` | Envois échoués | SQL where send_status = failed |
+| `POST` | `/machine/retry/:id` | Retenter un envoi échoué | Re-queue candidature |
+| `GET` | `/machine/metrics` | Métriques détaillées envoi | Taux, canal, temps moyen |
+
+---
+
+### Relances (Follow-up)
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/followup/pending` | Relances planifiées | SQL where followup_at <= now |
+| `GET` | `/followup/sent` | Relances envoyées | SQL where followup_sent = true |
+| `POST` | `/followup/run` | Lancer une passe de relance | `run_followups()` |
+| `GET` | `/followup/:application_id` | Historique relances d'une candidature | SQL by application_id |
+| `POST` | `/followup/:application_id/skip` | Ne pas relancer cette candidature | update skip_followup |
 
 ---
 
@@ -222,6 +332,9 @@ Client → Serveur :
 | `workflow` | `cycle.started`, `cycle.completed`, `step.started`, `step.completed`, `step.failed` |
 | `discovery` | `source.discovered`, `source.crawled`, `opening.found`, `company.discovered` |
 | `intelligence` | `llm.call.started`, `llm.call.completed`, `intelligence.built`, `letter.generated` |
+| `qualification` | `opening.qualified`, `opening.rejected` |
+| `machine` | `application.generated`, `application.sent`, `application.failed`, `application.response` |
+| `followup` | `followup.sent`, `followup.response`, `interview.proposed` |
 | `applications` | `application.updated`, `priority.changed` |
 
 ### Reconnexion

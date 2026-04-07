@@ -38,9 +38,15 @@
      │  └──────────┘  └──────────┘  └──────────┘  └────────┘│
      │                                                         │
      │  ┌──────────────────────────────────────────────────┐  │
+     │  │        MACHINE DE CANDIDATURE (Phase 6)          │  │
+     │  │  Qualifier │ Applier │ FollowUp │ UserProfile    │  │
+     │  └──────────────────────────────────────────────────┘  │
+     │                                                         │
+     │  ┌──────────────────────────────────────────────────┐  │
      │  │              SQLite Database                      │  │
      │  │  companies | openings | applications | sources    │  │
-     │  │  intelligence | candidates | workflow_runs | ...  │  │
+     │  │  intelligence | candidates | user_profile         │  │
+     │  │  application_sends | followups | workflow_runs    │  │
      │  └──────────────────────────────────────────────────┘  │
      └─────────────────────────────────────────────────────────┘
 ```
@@ -78,7 +84,11 @@ src/app/server/
 │   ├── sources.py      # CRUD /api/v1/sources
 │   ├── workflow.py     # Contrôle autopilot
 │   ├── intelligence.py # Snapshots intelligence
-│   └── analytics.py    # Stats et recommandations
+│   ├── analytics.py    # Stats et recommandations
+│   ├── profile.py      # CRUD profil utilisateur
+│   ├── qualification.py # Qualification offres vs profil
+│   ├── machine.py      # Contrôle machine candidature
+│   └── followup.py     # Relances automatiques
 ├── websocket/
 │   ├── __init__.py
 │   ├── manager.py      # Gestionnaire de connections WS
@@ -119,6 +129,13 @@ class EventType(str, Enum):
     INTELLIGENCE_BUILT = "intelligence.built"
     LETTER_GENERATED = "letter.generated"
 
+    # Machine de candidature
+    OPENING_QUALIFIED = "opening.qualified"
+    APPLICATION_GENERATED = "application.generated"
+    APPLICATION_SENT = "application.sent"
+    APPLICATION_RESPONSE = "application.response"
+    FOLLOWUP_SENT = "followup.sent"
+
     # Actions utilisateur
     APPLICATION_UPDATED = "application.updated"
     PRIORITY_CHANGED = "priority.changed"
@@ -153,7 +170,8 @@ ui/
 │   │   ├── Openings.tsx
 │   │   ├── Applications.tsx
 │   │   ├── Sources.tsx
-│   │   ├── Pipeline.tsx
+│   │   ├── Machine.tsx       # Pipeline + machine candidature
+│   │   ├── Profile.tsx       # Profil utilisateur + contraintes
 │   │   └── Analytics.tsx
 │   ├── components/
 │   │   ├── layout/
@@ -223,3 +241,70 @@ class LiveReporter:
 - Flag `--host 0.0.0.0` pour accès réseau local (mobile)
 - Pas d'exposition Internet directe
 - SQLite en mode WAL pour lectures concurrentes API + agent
+
+## Composants Phase 6 : Machine de candidature
+
+### 5. Moteur de qualification (`src/app/qualification/`)
+
+Filtre automatique des offres crawlées contre le profil utilisateur :
+
+```
+src/app/qualification/
+├── __init__.py
+├── profile.py          # Modèle de profil utilisateur (DB + logique)
+├── geo_filter.py       # Matching géographique (TC Toulouse, remote mondial)
+├── salary_filter.py    # Filtre fourchette salariale
+├── skill_matcher.py    # Matching compétences offre ↔ profil
+├── blacklist.py        # Exclusion entreprise/secteur/mots-clés
+└── qualifier.py        # Orchestrateur : tous les filtres → qualification
+```
+
+Le qualifier s'intègre comme nouvelle étape pipeline entre `crawl_openings` et
+`evidence_harvest`.
+
+### 6. Moteur de candidature (`src/app/applier/`)
+
+Génération et envoi automatisé de candidatures :
+
+```
+src/app/applier/
+├── __init__.py
+├── letter_engine.py    # Génération LLM de lettre sur mesure (profil + offre)
+├── portfolio.py        # Intégration du projet comme preuve de compétence
+├── adapters/
+│   ├── __init__.py
+│   ├── email.py        # Envoi par email (SMTP)
+│   ├── webform.py      # Remplissage de formulaire web (Crawl4AI)
+│   └── api.py          # API plateformes (quand disponible)
+├── dispatcher.py       # Sélection du canal optimal par offre
+├── queue.py            # File d'envoi avec rate limiting
+└── tracker.py          # Suivi envoi + détection réponse
+```
+
+### 7. Suivi automatique (`src/app/followup/`)
+
+```
+src/app/followup/
+├── __init__.py
+├── response_detector.py  # Détection de réponse (email, plateforme)
+├── scheduler.py          # Planification des relances
+├── generator.py          # Génération LLM de messages de relance
+└── escalator.py          # Notification utilisateur si entretien proposé
+```
+
+### Pipeline étendu (12 étapes)
+
+```
+1. seed_discovery          ← existant
+2. source_expansion        ← existant
+3. candidate_promotion     ← existant
+4. crawl_openings          ← existant
+5. qualification           ← NOUVEAU : filtre offres vs profil
+6. evidence_harvest        ← existant
+7. company_intelligence    ← existant
+8. candidate_generation    ← NOUVEAU : remplace motivation_letters
+9. auto_apply              ← NOUVEAU : envoi automatisé
+10. follow_up              ← NOUVEAU : relances + détection réponse
+11. master_tracker         ← existant
+12. sheets_sync            ← existant
+```

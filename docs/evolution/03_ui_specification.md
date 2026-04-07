@@ -18,7 +18,7 @@ Sidebar fixe à gauche (collapsible sur mobile → bottom navbar).
 ┌──────────┬───────────────────────────────────────────┐
 │          │                                           │
 │ ◉ Dash   │                                           │
-│ ◎ Pipeline│                                          │
+│ ◎ Machine│                                           │
 │ ◎ Sources │           Page Content                   │
 │ ◎ Entrep. │                                          │
 │ ◎ Offres  │                                          │
@@ -26,6 +26,7 @@ Sidebar fixe à gauche (collapsible sur mobile → bottom navbar).
 │ ◎ Analytiq│                                          │
 │           │                                           │
 │ ── ── ── │                                           │
+│ ◎ Profil  │                                          │
 │ ⚙ Params │                                           │
 │          │                                           │
 └──────────┴───────────────────────────────────────────┘
@@ -56,49 +57,59 @@ Vue d'ensemble en temps réel.
 │  DASHBOARD                                                   │
 │                                                               │
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐       │
-│  │ 296      │ │ 847      │ │ 34       │ │ 12       │       │
-│  │Entreprises│ │ Offres   │ │ Candid.  │ │ Lettres  │       │
-│  │ +3 ↑     │ │ +22 ↑    │ │ +5 ↑     │ │ +2 ↑     │       │
+│  │ 847      │ │ 312      │ │ 278      │ │ 14       │       │
+│  │ Offres   │ │ Qualifiées│ │ Postulées│ │ Réponses │       │
+│  │ +22 ↑    │ │ +18 ↑    │ │ +15 auto │ │ +2 ↑     │       │
 │  └──────────┘ └──────────┘ └──────────┘ └──────────┘       │
 │                                                               │
 │  ┌──────────────────────────┐ ┌──────────────────────────┐  │
-│  │  PIPELINE EN COURS       │ │  DERNIER CYCLE            │  │
+│  │  MACHINE DE CANDIDATURE  │ │  DERNIER CYCLE            │  │
 │  │                           │ │                            │  │
-│  │  Cycle #47                │ │  Durée: 8m 32s            │  │
-│  │  ● Crawl offres [██▓░░]  │ │  Sources: 12 crawlées     │  │
-│  │    23/45 sources          │ │  Offres: +22 nouvelles     │  │
-│  │  ○ Intelligence           │ │  Intelligence: 4 fiches    │  │
-│  │  ○ Lettres motivation     │ │  Lettres: 2 générées       │  │
-│  │  ○ Tracker                │ │  Erreurs: 0                │  │
-│  │  ○ Sync Sheets            │ │                            │  │
+│  │  Cycle #47                │ │  Durée: 23m 12s           │  │
+│  │  ● Crawl mondial [██▓░]  │ │  Sources: 89 crawlées     │  │
+│  │    67/89 sources          │ │  Offres: +22 nouvelles     │  │
+│  │  ○ Qualification          │ │  Qualifiées: 18 matchs     │  │
+│  │  ○ Candidatures auto      │ │  Candidatures: 15 envoyées│  │
+│  │  ○ Relances               │ │  Relances: 4 planifiées   │  │
+│  │  ○ Sync                   │ │  Erreurs: 1 formulaire    │  │
 │  └──────────────────────────┘ └──────────────────────────┘  │
 │                                                               │
 │  ┌──────────────────────────────────────────────────────┐    │
 │  │  ACTIVITÉ RÉCENTE (live feed)                         │    │
 │  │                                                        │    │
-│  │  14:32:05  ✓ Crawlé remoterocketship.com (8 offres)   │    │
-│  │  14:31:42  ✓ Intelligence bâtie: Capgemini             │    │
-│  │  14:31:18  ✓ Source promue: technicatome.com           │    │
-│  │  14:30:55  ● Crawl en cours: aijobs.com               │    │
-│  │  14:30:22  ✓ 3 candidats découverts                    │    │
+│  │  14:32:05  ✓ Candidature envoyée: ML Eng @ Mistral AI │    │
+│  │  14:31:42  ✓ 3 offres qualifiées: Airbus (remote OK)  │    │
+│  │  14:31:18  ✓ Relance auto #2: DevOps @ Thales         │    │
+│  │  14:30:55  ● Crawl en cours: linkedin.com/jobs        │    │
+│  │  14:30:22  ✓ Lettre générée: Python Senior @ OVH     │    │
+│  │  14:29:48  ⚠ Formulaire non supporté: sap.com/careers │    │
 │  │  ...                                                    │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                                                               │
+│  ┌──────────────────────────────────────────────────────┐    │
+│  │  COUVERTURE GÉOGRAPHIQUE                               │    │
+│  │                                                        │    │
+│  │  Toulouse & TC : 96 offres actives, 82 postulées       │    │
+│  │  Full-remote monde : 216 offres actives, 196 postulées │    │
+│  │  Taux de couverture global : 89%                       │    │
 │  └──────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 **Composants** :
-- `StatCards` : 4 cartes chiffres-clés avec delta depuis dernier cycle
-- `PipelineStatus` : Étape courante, barre de progression non-linéaire
-- `CycleSummary` : Résultats du dernier cycle complété
-- `ActivityFeed` : Flux en temps réel via WebSocket (auto-scroll, pause on hover)
+- `StatCards` : 4 cartes — Offres totales, Qualifiées, Postulées (auto), Réponses reçues
+- `ApplicationMachine` : État du pipeline de candidature massive, barre de progression
+- `CycleSummary` : Résultats du dernier cycle (incluant candidatures auto-envoyées)
+- `ActivityFeed` : Flux en temps réel via WebSocket (candidatures envoyées en live)
+- `GeoCoverage` : Taux de couverture par zone (Toulouse TC, remote mondial)
 
-### 2. Pipeline
+### 2. Machine
 
-Contrôle détaillé de l'agent autopilot.
+Contrôle détaillé de la machine de candidature autonome.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  PIPELINE CONTROL                    [▶ Démarrer] [⏸ Pause] │
+│  MACHINE DE CANDIDATURE              [▶ Démarrer] [⏸ Pause] │
 │                                                               │
 │  Mode: ◉ Autopilot  ○ Étape par étape  ○ Arrêté             │
 │                                                               │
@@ -106,10 +117,13 @@ Contrôle détaillé de l'agent autopilot.
 │  │  seed_discovery        ✅ 0.8s   3 sources seed         │ │
 │  │  source_expansion      ✅ 2.1s   12 expansions           │ │
 │  │  candidate_promotion   ✅ 1.5s   5 promus                │ │
-│  │  crawl_openings        🔄 45s    23/45 sources...        │ │
+│  │  crawl_openings        🔄 45s    67/89 sources...        │ │
+│  │  qualification         ⏳ —      matching contraintes     │ │
 │  │  evidence_harvest      ⏳ —      —                        │ │
 │  │  company_intelligence  ⏳ —      —                        │ │
-│  │  motivation_letters    ⏳ —      —                        │ │
+│  │  candidate_generation  ⏳ —      lettres sur mesure       │ │
+│  │  auto_apply            ⏳ —      envoi automatisé         │ │
+│  │  follow_up             ⏳ —      relances planifiées      │ │
 │  │  master_tracker        ⏳ —      —                        │ │
 │  │  sheets_sync           ⏳ —      —                        │ │
 │  └─────────────────────────────────────────────────────────┘ │
@@ -217,37 +231,41 @@ Vue des entreprises avec détail riche.
 
 ### 6. Candidatures
 
-Vue kanban-style des candidatures par statut.
+Vue opérationnelle de la machine de candidature.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  CANDIDATURES (34)                         [+ Nouvelle]      │
+│  CANDIDATURES (278 envoyées / 312 qualifiées)     [Filtres]  │
 │                                                               │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
-│  │ PROSPECT │  │ APPLIED  │  │ RELANCÉ  │  │ ENTRETIEN│   │
-│  │    12    │  │    8     │  │    6     │  │    3     │   │
+│  │EN ATTENTE│  │ ENVOYÉE  │  │ RÉPONSE  │  │ ENTRETIEN│   │
+│  │  AUTO     │  │  AUTO     │  │          │  │          │   │
+│  │    34    │  │   244    │  │    14    │  │    3     │   │
 │  ├──────────┤  ├──────────┤  ├──────────┤  ├──────────┤   │
-│  │          │  │          │  │          │  │          │   │
-│  │ Airbus   │  │ Capgem.  │  │ Thales   │  │ Sopra    │   │
-│  │ Sr Python│  │ ML Eng   │  │ DevOps   │  │ Fullstack│   │
-│  │ Score 92 │  │ 3j ago   │  │ Relance 2│  │ 15 mars  │   │
-│  │          │  │          │  │          │  │          │   │
-│  │ Conti.   │  │ Ubisoft  │  │          │  │          │   │
-│  │ Backend  │  │ GameDev  │  │          │  │          │   │
-│  │ Score 78 │  │ 1sem ago │  │          │  │          │   │
-│  │          │  │          │  │          │  │          │   │
+│  │          │  │ ▼ triées │  │          │  │          │   │
+│  │ OVH      │  │ par date │  │ Airbus   │  │ Sopra    │   │
+│  │ Sr Python│  │ d'envoi  │  │ Entretien│  │ 15 avril │   │
+│  │ ~65k€    │  │          │  │ proposé  │  │          │   │
+│  │ Toulouse │  │ Mistral  │  │          │  │ Capgem.  │   │
+│  │ lettre OK│  │ ML Eng   │  │ Indeed   │  │ 18 avril │   │
+│  │ ⏳ envoi │  │ ~90k€    │  │ Refus    │  │          │   │
+│  │ prévu 3m │  │ remote   │  │ poli     │  │          │   │
+│  │          │  │ il y a 2j│  │          │  │          │   │
 │  └──────────┘  └──────────┘  └──────────┘  └──────────┘   │
 │                                                               │
-│          ┌──────────┐  ┌──────────┐                          │
-│          │ ACCEPTÉ  │  │ REFUSÉ   │                          │
-│          │    2     │  │    3     │                          │
-│          └──────────┘  └──────────┘                          │
+│  ┌──────────────────────────────────────────────────────┐    │
+│  │  MÉTRIQUES CANDIDATURE                                │    │
+│  │  Taux de réponse : 5.0%  │  Délai moyen : 6.2j       │    │
+│  │  Entretiens décrochés : 3  │  Candid. auto/cycle : 15 │    │
+│  │  Offres non couvertes : 34  │  Relances en attente : 8 │    │
+│  └──────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 **Actions par carte** :
-- Drag & drop pour changer le statut
-- Ouvrir le détail (lettre, notes, timeline)
+- Voir la lettre générée et le contexte de matching
+- Bloquer l'envoi automatique pour une candidature spécifique
+- Forcer une relance immédiate
 - Éditer la lettre de motivation générée
 - Planifier une relance
 - Ajouter des notes
@@ -261,7 +279,68 @@ Graphiques et tendances.
 - **Candidatures** : Funnel (prospect → applied → entretien → accepté)
 - **Sources** : Rendement par source (offres/crawl), fiabilité
 - **LLM** : Temps de réponse moyen, taux de fallback
+- **Candidature auto** : Volume envoyé/jour, taux de réponse, taux d'entretien
+- **Couverture** : % des offres qualifiées couvertes par une candidature
+- **Salaire** : Distribution des fourchettes salariales visées vs. obtenues
 - Tous les graphiques via Recharts (responsive, tooltips, légendes)
+
+### 8. Profil de prospection
+
+Configuration du profil utilisateur qui pilote toute la machine.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  PROFIL DE PROSPECTION                        [Sauvegarder]  │
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  GÉOGRAPHIE                                              ││
+│  │  Ville de référence : [Toulouse                       ]  ││
+│  │  Rayon transports en commun : [45 min              ]     ││
+│  │  Full-remote mondial : [✅ activé]                       ││
+│  │  Hybride acceptable : [si compatible TC Toulouse  ]      ││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  COMPÉTENCES & CIBLES                                    ││
+│  │  Stack : [Python, ML, FastAPI, React, LLM, crawling   ] ││
+│  │  Séniorité : [Senior / Lead                           ]  ││
+│  │  Salaire min : [55 000 €                              ]  ││
+│  │  Salaire cible : [75 000 €                            ]  ││
+│  │  Types contrat : [✅ CDI] [✅ Freelance] [☐ CDD]       ││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  PRÉFÉRENCES DE PROCESSUS                                ││
+│  │  Minimiser contact humain : [✅ activé]                  ││
+│  │  Canaux préférés : [✅ Email] [✅ Formulaire] [☐ Tel]   ││
+│  │  Relances automatiques : [✅ activé, max 2 par candid.] ││
+│  │  Délai entre relances : [7 jours                      ]  ││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  PORTFOLIO / PREUVES                                     ││
+│  │  Repo GitHub : [github.com/user/fastjobcrawler       ]  ││
+│  │  Description projet : [Système IA de prospection auto.] ││
+│  │  Inclure dans les lettres : [✅ activé]                  ││
+│  │  Points forts à mettre en avant :                        ││
+│  │    [✅ Architecture système]  [✅ LLM / IA]              ││
+│  │    [✅ Automatisation]        [✅ Test discipline]        ││
+│  └─────────────────────────────────────────────────────────┘│
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  BLACKLISTS                                              ││
+│  │  Entreprises : [ESN-spam-corp, ...              ] [+]    ││
+│  │  Secteurs : [Défense, Gambling               ]    [+]    ││
+│  │  Mots-clés excl. : [stage, alternance, junior ]   [+]    ││
+│  └─────────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────────┘
+```
+
+Ce profil alimente directement :
+- Le filtre de qualification des offres (géo, remote, salaire, contrat)
+- Le générateur de lettres (compétences, portfolio, ton)
+- Le moteur d'envoi (canaux préférés, évitement contact)
+- Le scoring de priorité (salaire cible, matching tech)
 
 ---
 
@@ -271,13 +350,16 @@ Graphiques et tendances.
 
 | Événement | Update UI |
 |-----------|-----------|
-| `cycle.started` | Badge "en cours" sur Dashboard + Pipeline |
-| `step.started` | Spinner sur l'étape dans Pipeline, ligne dans feed |
+| `cycle.started` | Badge "en cours" sur Dashboard + Machine |
+| `step.started` | Spinner sur l'étape dans Machine, ligne dans feed |
 | `step.completed` | Check vert + résultat, stat cards update |
 | `opening.found` | +1 compteur offres, nouvelle ligne dans table |
+| `opening.qualified` | +1 compteur qualifiées, offre marquée éligible |
 | `llm.call.started` | Indicateur "LLM actif" avec modèle et prompt type |
-| `letter.generated` | Notification toast, update candidature |
-| `application.updated` | Carte kanban se déplace |
+| `letter.generated` | Notification toast, candidature prête à envoyer |
+| `application.sent` | +1 compteur postulées, notification live feed |
+| `application.response` | Badge sur candidature, notification push |
+| `followup.sent` | Relance auto envoyée, log dans feed |
 
 ### Actions utilisateur → API → Core
 
