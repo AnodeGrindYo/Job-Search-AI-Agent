@@ -25,6 +25,7 @@ This module parses that structure and renders a clean A4 PDF with:
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -35,13 +36,76 @@ from fpdf import FPDF
 # Font helpers
 # ---------------------------------------------------------------------------
 
-_WINDOWS_FONTS = Path("C:/Windows/Fonts")
-
-_FONT_FAMILIES = [
-    # (family_name, regular, bold, italic, bold-italic)
-    ("Calibri", "calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf"),
-    ("Arial", "arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"),
+_FONT_CANDIDATES = [
+    (
+        "Calibri",
+        Path("C:/Windows/Fonts"),
+        "calibri.ttf",
+        "calibrib.ttf",
+        "calibrii.ttf",
+        "calibriz.ttf",
+    ),
+    (
+        "Arial",
+        Path("C:/Windows/Fonts"),
+        "arial.ttf",
+        "arialbd.ttf",
+        "ariali.ttf",
+        "arialbi.ttf",
+    ),
+    (
+        "DejaVuSans",
+        Path("/usr/share/fonts/truetype/dejavu"),
+        "DejaVuSans.ttf",
+        "DejaVuSans-Bold.ttf",
+        "DejaVuSans-Oblique.ttf",
+        "DejaVuSans-BoldOblique.ttf",
+    ),
+    (
+        "LiberationSans",
+        Path("/usr/share/fonts/truetype/liberation2"),
+        "LiberationSans-Regular.ttf",
+        "LiberationSans-Bold.ttf",
+        "LiberationSans-Italic.ttf",
+        "LiberationSans-BoldItalic.ttf",
+    ),
+    (
+        "Arial",
+        Path("/Library/Fonts"),
+        "Arial.ttf",
+        "Arial Bold.ttf",
+        "Arial Italic.ttf",
+        "Arial Bold Italic.ttf",
+    ),
+    (
+        "Arial",
+        Path("/System/Library/Fonts/Supplemental"),
+        "Arial.ttf",
+        "Arial Bold.ttf",
+        "Arial Italic.ttf",
+        "Arial Bold Italic.ttf",
+    ),
 ]
+
+_CORE_FONT_FAMILIES = {"Courier", "Helvetica", "Times"}
+_CORE_FONT_TEXT_REPLACEMENTS = {
+    "\u00a0": " ",
+    "\u2009": " ",
+    "\u200a": " ",
+    "\u202f": " ",
+    "\u2010": "-",
+    "\u2011": "-",
+    "\u2012": "-",
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u2015": "-",
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u2022": "-",
+    "\u2026": "...",
+}
 
 
 def _register_fonts(pdf: FPDF) -> str:
@@ -49,15 +113,42 @@ def _register_fonts(pdf: FPDF) -> str:
 
     Falls back to built-in ``Helvetica`` when no TTF is found.
     """
-    for family, regular, bold, italic, bold_italic in _FONT_FAMILIES:
-        base = _WINDOWS_FONTS
-        if (base / regular).exists():
-            pdf.add_font(family, "", str(base / regular))
-            pdf.add_font(family, "B", str(base / bold))
-            pdf.add_font(family, "I", str(base / italic))
-            pdf.add_font(family, "BI", str(base / bold_italic))
+    for family, base, regular, bold, italic, bold_italic in _FONT_CANDIDATES:
+        regular_path = base / regular
+        bold_path = base / bold
+        italic_path = base / italic
+        bold_italic_path = base / bold_italic
+        if all(
+            path.exists()
+            for path in (regular_path, bold_path, italic_path, bold_italic_path)
+        ):
+            pdf.add_font(family, "", str(regular_path))
+            pdf.add_font(family, "B", str(bold_path))
+            pdf.add_font(family, "I", str(italic_path))
+            pdf.add_font(family, "BI", str(bold_italic_path))
             return family
     return "Helvetica"
+
+
+def _supports_unicode_text(font_family: str) -> bool:
+    """Return whether *font_family* is expected to support Unicode text."""
+    return font_family not in _CORE_FONT_FAMILIES
+
+
+def _normalize_pdf_text(text: str, font_family: str) -> str:
+    """Make text safe for the active font family.
+
+    TrueType fonts registered through ``add_font`` support Unicode. Built-in
+    core fonts do not, so punctuation must be downgraded before writing.
+    """
+    if _supports_unicode_text(font_family):
+        return text
+
+    normalized = text
+    for source, target in _CORE_FONT_TEXT_REPLACEMENTS.items():
+        normalized = normalized.replace(source, target)
+    normalized = unicodedata.normalize("NFKD", normalized)
+    return normalized.encode("latin-1", "replace").decode("latin-1")
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +257,7 @@ def _write_rich_paragraph(pdf: _LetterPDF, font: str, text: str) -> None:
     for part in parts:
         if part.startswith("**") and part.endswith("**"):
             pdf.set_font(font, "B", _BODY_FONT_SIZE)
-            pdf.write(_LINE_HEIGHT, part[2:-2])
+            pdf.write(_LINE_HEIGHT, _normalize_pdf_text(part[2:-2], font))
             pdf.set_font(font, "", _BODY_FONT_SIZE)
         else:
             # Handle italic *text*
@@ -174,10 +265,10 @@ def _write_rich_paragraph(pdf: _LetterPDF, font: str, text: str) -> None:
             for sp in sub_parts:
                 if sp.startswith("*") and sp.endswith("*") and not sp.startswith("**"):
                     pdf.set_font(font, "I", _BODY_FONT_SIZE)
-                    pdf.write(_LINE_HEIGHT, sp[1:-1])
+                    pdf.write(_LINE_HEIGHT, _normalize_pdf_text(sp[1:-1], font))
                     pdf.set_font(font, "", _BODY_FONT_SIZE)
                 else:
-                    pdf.write(_LINE_HEIGHT, sp)
+                    pdf.write(_LINE_HEIGHT, _normalize_pdf_text(sp, font))
     pdf.ln(_LINE_HEIGHT)
 
 
@@ -214,7 +305,7 @@ def render_letter_pdf(md_text: str, output_path: Path) -> Path:
         if idx == 0 and title:
             pdf.set_font(font, "B", _TITLE_FONT_SIZE)
             pdf.set_text_color(50, 50, 50)
-            pdf.multi_cell(0, 8, title, align="C")
+            pdf.multi_cell(0, 8, _normalize_pdf_text(title, font), align="C")
             pdf.ln(4)
             # Thin separator line
             y = pdf.get_y()
@@ -225,7 +316,13 @@ def render_letter_pdf(md_text: str, output_path: Path) -> Path:
         # Section heading
         pdf.set_font(font, "B", _HEADING_FONT_SIZE)
         pdf.set_text_color(40, 40, 40)
-        pdf.cell(0, 10, section["heading"], new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(
+            0,
+            10,
+            _normalize_pdf_text(section["heading"], font),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
         pdf.ln(4)
 
         # Section body

@@ -4,11 +4,11 @@
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 0
 - Dernier item complete : INIT-0064
-- Item en cours : —
-- Prochain prompt executable : EVO-0001-A
-- Branche : feature/init-0064-validation-baseline-repair
-- Tests : OK in repository .venv
-- Validation : OK in repository .venv
+- Item en cours : INIT-0065
+- Prochain prompt executable : INIT-0065-C
+- Branche : fix/init-0065-ci-letter-pdf
+- Tests : OK on current repository state
+- Validation : OK on current repository state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -34,55 +34,57 @@
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
 
 ## Notes de validation
-- Les faux echecs observes hors `.venv` ne representent pas l'etat reel du depot
+- Les faux echecs observes hors `.venv` n'expliquaient pas la CI
+- Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`
+- Correctif local applique et valide; attente du rerun GitHub Actions apres push
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
 
 ## Items
 
 | ID | Titre | Phase | Status | Branche | Commits |
 |----|-------|-------|--------|---------|---------|
-| EVO-0001 | FastAPI skeleton + commande serve | 0 | PLANNED | — | — |
-| EVO-0002 | Event Bus interne | 0 | PLANNED | — | — |
-| EVO-0003 | API Companies (read) | 1 | PLANNED | — | — |
-| EVO-0004 | API Openings (read) | 1 | PLANNED | — | — |
-| EVO-0005 | API Applications (read) | 1 | PLANNED | — | — |
-| EVO-0006 | API Sources + Candidates (read) | 1 | PLANNED | — | — |
-| EVO-0007 | API Dashboard + Analytics (read) | 1 | PLANNED | — | — |
-| EVO-0008 | API Workflow (read) | 1 | PLANNED | — | — |
-| EVO-0009 | API mutations Companies | 2 | PLANNED | — | — |
-| EVO-0010 | API mutations Applications | 2 | PLANNED | — | — |
-| EVO-0011 | API mutations Sources + Candidates | 2 | PLANNED | — | — |
-| EVO-0012 | API Workflow control | 2 | PLANNED | — | — |
-| EVO-0013 | WebSocket endpoint | 2 | PLANNED | — | — |
-| EVO-0014 | React project setup | 3 | PLANNED | — | — |
-| EVO-0015 | Dashboard page | 3 | PLANNED | — | — |
-| EVO-0016 | Machine page (pipeline 12 etapes) | 3 | PLANNED | — | — |
-| EVO-0017 | Companies page | 4 | PLANNED | — | — |
-| EVO-0018 | Openings page | 4 | PLANNED | — | — |
-| EVO-0019 | Applications page (vue operationnelle) | 4 | PLANNED | — | — |
-| EVO-0020 | Sources page | 4 | PLANNED | — | — |
-| EVO-0021 | Analytics page | 5 | PLANNED | — | — |
-| EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | — | — |
-| EVO-0023 | Settings page | 5 | PLANNED | — | — |
-| EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | — | — |
-| EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | — | — |
-| EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | — | — |
-| EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | — | — |
-| EVO-0028 | Page UI Profil de prospection | 6 | PLANNED | — | — |
-| EVO-0029 | Couverture sources mondiale | 6 | PLANNED | — | — |
-| EVO-0030 | Profil CV et construction guidee | 7 | PLANNED | — | — |
-| EVO-0031 | Generation CV par offre | 7 | PLANNED | — | — |
-| EVO-0032 | Rendu PDF professionnel | 7 | PLANNED | — | — |
-| EVO-0033 | Page UI CV Builder | 7 | PLANNED | — | — |
-| EVO-0034 | Moteur de simulation d'entretien | 8 | PLANNED | — | — |
-| EVO-0035 | Recherche entreprise et techniques | 8 | PLANNED | — | — |
-| EVO-0036 | Page UI Coaching entretien | 8 | PLANNED | — | — |
-| EVO-0037 | Apprentissage par retour d'experience | 9 | PLANNED | — | — |
-| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | PLANNED | — | — |
-| EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | PLANNED | — | — |
-| EVO-0040 | Application Android native | 10 | PLANNED | — | — |
-| EVO-0041 | Application iPhone native | 10 | PLANNED | — | — |
-| EVO-0042 | Onboarding universel | 10 | PLANNED | — | — |
-| EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | — | — |
-| EVO-0044 | Modele freemium | 11 | PLANNED | — | — |
-| EVO-0045 | Quotas et metriques usage | 11 | PLANNED | — | — |
+| EVO-0001 | FastAPI skeleton + commande serve | 0 | PLANNED | - | - |
+| EVO-0002 | Event Bus interne | 0 | PLANNED | - | - |
+| EVO-0003 | API Companies (read) | 1 | PLANNED | - | - |
+| EVO-0004 | API Openings (read) | 1 | PLANNED | - | - |
+| EVO-0005 | API Applications (read) | 1 | PLANNED | - | - |
+| EVO-0006 | API Sources + Candidates (read) | 1 | PLANNED | - | - |
+| EVO-0007 | API Dashboard + Analytics (read) | 1 | PLANNED | - | - |
+| EVO-0008 | API Workflow (read) | 1 | PLANNED | - | - |
+| EVO-0009 | API mutations Companies | 2 | PLANNED | - | - |
+| EVO-0010 | API mutations Applications | 2 | PLANNED | - | - |
+| EVO-0011 | API mutations Sources + Candidates | 2 | PLANNED | - | - |
+| EVO-0012 | API Workflow control | 2 | PLANNED | - | - |
+| EVO-0013 | WebSocket endpoint | 2 | PLANNED | - | - |
+| EVO-0014 | React project setup | 3 | PLANNED | - | - |
+| EVO-0015 | Dashboard page | 3 | PLANNED | - | - |
+| EVO-0016 | Machine page (pipeline 12 etapes) | 3 | PLANNED | - | - |
+| EVO-0017 | Companies page | 4 | PLANNED | - | - |
+| EVO-0018 | Openings page | 4 | PLANNED | - | - |
+| EVO-0019 | Applications page (vue operationnelle) | 4 | PLANNED | - | - |
+| EVO-0020 | Sources page | 4 | PLANNED | - | - |
+| EVO-0021 | Analytics page | 5 | PLANNED | - | - |
+| EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | - | - |
+| EVO-0023 | Settings page | 5 | PLANNED | - | - |
+| EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |
+| EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
+| EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
+| EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
+| EVO-0028 | Page UI Profil de prospection | 6 | PLANNED | - | - |
+| EVO-0029 | Couverture sources mondiale | 6 | PLANNED | - | - |
+| EVO-0030 | Profil CV et construction guidee | 7 | PLANNED | - | - |
+| EVO-0031 | Generation CV par offre | 7 | PLANNED | - | - |
+| EVO-0032 | Rendu PDF professionnel | 7 | PLANNED | - | - |
+| EVO-0033 | Page UI CV Builder | 7 | PLANNED | - | - |
+| EVO-0034 | Moteur de simulation d'entretien | 8 | PLANNED | - | - |
+| EVO-0035 | Recherche entreprise et techniques | 8 | PLANNED | - | - |
+| EVO-0036 | Page UI Coaching entretien | 8 | PLANNED | - | - |
+| EVO-0037 | Apprentissage par retour d'experience | 9 | PLANNED | - | - |
+| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | PLANNED | - | - |
+| EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | PLANNED | - | - |
+| EVO-0040 | Application Android native | 10 | PLANNED | - | - |
+| EVO-0041 | Application iPhone native | 10 | PLANNED | - | - |
+| EVO-0042 | Onboarding universel | 10 | PLANNED | - | - |
+| EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
+| EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
+| EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |

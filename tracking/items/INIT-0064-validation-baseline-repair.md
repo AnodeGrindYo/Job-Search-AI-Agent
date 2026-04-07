@@ -39,3 +39,4 @@
 
 ## Follow-up notes
 - `EVO-0001-A` is now unblocked
+- Follow-up correction on 2026-04-07: GitHub Actions later exposed a real Linux-only issue in `tests/test_letter_pdf.py`; see `INIT-0065`

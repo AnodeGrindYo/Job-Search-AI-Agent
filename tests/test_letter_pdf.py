@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from app.llm.letter_pdf import (
     _parse_letter_md,
@@ -120,6 +121,15 @@ class TestRenderLetterPdf(unittest.TestCase):
             result = render_letter_pdf(_SAMPLE_FR, out)
             self.assertIsInstance(result, Path)
             self.assertEqual(result, out)
+
+    def test_renders_with_core_font_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "letter_core_font.pdf"
+            with patch("app.llm.letter_pdf._register_fonts", return_value="Helvetica"):
+                result = render_letter_pdf(_SAMPLE_FR, out)
+            self.assertEqual(result, out)
+            self.assertTrue(out.exists())
+            self.assertGreater(out.stat().st_size, 500)
 
 
 class TestConvertLettersDir(unittest.TestCase):
