@@ -23,6 +23,8 @@ Sidebar fixe à gauche (collapsible sur mobile → bottom navbar).
 │ ◎ Entrep. │                                          │
 │ ◎ Offres  │                                          │
 │ ◎ Candid. │                                          │
+│ ◎ CV      │                                          │
+│ ◎ Entret. │                                          │
 │ ◎ Analytiq│                                          │
 │           │                                           │
 │ ── ── ── │                                           │
@@ -270,7 +272,165 @@ Vue opérationnelle de la machine de candidature.
 - Planifier une relance
 - Ajouter des notes
 
-### 7. Analytics
+### 7. CV Builder
+
+Construction et gestion des CV générés automatiquement.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MES CV                              [+ Nouveau CV manuel]   │
+│                                                               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  PROFIL DE BASE                          [Éditer]      │  │
+│  │  Expériences : 4 définies   Compétences : 12 tags      │  │
+│  │  Formation : 2 entrées      Langues : FR, EN            │  │
+│  │  Dernière mise à jour : il y a 3 jours                  │  │
+│  └────────────────────────────────────────────────────────┘  │
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │  CV GÉNÉRÉS (15 ce mois)                                 │ │
+│  │                                                           │ │
+│  │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐           │ │
+│  │  │ML Eng  │ │Sr Pyth │ │DevOps  │ │React   │           │ │
+│  │  │Airbus  │ │OVH     │ │Thales  │ │Capgem  │           │ │
+│  │  │ATS: 94 │ │ATS: 91 │ │ATS: 88 │ │ATS: 85 │           │ │
+│  │  │[Voir]  │ │[Voir]  │ │[Voir]  │ │[Voir]  │           │ │
+│  │  └────────┘ └────────┘ └────────┘ └────────┘           │ │
+│  │                                                           │ │
+│  │  Taux de réponse moyen : 6.2%                            │ │
+│  │  Meilleur template : "Modern" (8.1% réponse)             │ │
+│  └─────────────────────────────────────────────────────────┘ │
+│                                                               │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │  PREVIEW CV                                              │ │
+│  │  ┌─────────────────────────────────────────────┐        │ │
+│  │  │                                              │        │ │
+│  │  │  [Preview PDF du CV sélectionné]             │        │ │
+│  │  │                                              │        │ │
+│  │  │  Template: Modern ▾  Langue: FR ▾            │        │ │
+│  │  │                                              │        │ │
+│  │  │  [📥 Télécharger PDF] [✏️ Éditer] [🔄 Régén]│        │ │
+│  │  └─────────────────────────────────────────────┘        │ │
+│  └─────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Composants** :
+- `BaseProfile` : profil socle modifiable (expériences, compétences, formation)
+- `CVGallery` : grille de CV générés avec score ATS et stats
+- `CVPreview` : preview PDF inline avec sélection template/langue
+- `CVEditor` : édition manuelle du CV avant envoi si souhaité
+
+### 8. Préparation entretien
+
+Coaching IA pour les entretiens décrochés.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  COACHING ENTRETIEN                                          │
+│                                                               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  ENTRETIENS À VENIR (3)                                │  │
+│  │                                                         │  │
+│  │  📅 15 avril — Sopra Steria — Python Lead              │  │
+│  │     [🎯 Préparer] [📋 Fiche entreprise] [🎤 Simuler]  │  │
+│  │                                                         │  │
+│  │  📅 18 avril — Capgemini — DevOps Senior               │  │
+│  │     [🎯 Préparer] [📋 Fiche entreprise] [🎤 Simuler]  │  │
+│  │                                                         │  │
+│  │  📅 22 avril — Mistral AI — ML Engineer (remote)       │  │
+│  │     [🎯 Préparer] [📋 Fiche entreprise] [🎤 Simuler]  │  │
+│  └────────────────────────────────────────────────────────┘  │
+│                                                               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  SIMULATION EN COURS : Sopra Steria — Python Lead      │  │
+│  │                                                         │  │
+│  │  🤖 Recruteur IA :                                     │  │
+│  │  "Pouvez-vous me décrire une situation où vous avez     │  │
+│  │   dû résoudre un problème technique complexe sous       │  │
+│  │   pression ?"                                           │  │
+│  │                                                         │  │
+│  │  ┌──────────────────────────────────────────────┐      │  │
+│  │  │  Votre réponse...                             │      │  │
+│  │  │                                               │      │  │
+│  │  │                                               │      │  │
+│  │  └──────────────────────────────────────────────┘      │  │
+│  │  [Envoyer réponse]  [💡 Aide STAR]  [⏭ Passer]        │  │
+│  │                                                         │  │
+│  │  📊 Score simulation : 7.2/10                          │  │
+│  │  Points forts : structure narrative, exemples concrets  │  │
+│  │  À améliorer : quantifier l'impact, mentionner le rôle │  │
+│  └────────────────────────────────────────────────────────┘  │
+│                                                               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  BIBLIOTHÈQUE TECHNIQUES                               │  │
+│  │                                                         │  │
+│  │  📖 Méthode STAR    📖 Négociation salariale            │  │
+│  │  📖 Questions pièges 📖 Storytelling                    │  │
+│  │  📖 Body language    📖 Gestion du stress               │  │
+│  └────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Composants** :
+- `InterviewList` : entretiens à venir avec actions rapides
+- `InterviewSimulator` : chat de simulation avec le recruteur IA
+- `STARHelper` : aide contextuelle pour structurer les réponses STAR
+- `CompanyBrief` : fiche entreprise complète (culture, valeurs, pièges)
+- `FeedbackPanel` : feedback post-simulation avec score et suggestions
+- `TechniquesLibrary` : bibliothèque de techniques consultable
+
+### 9. Onboarding
+
+Wizard pour les nouveaux utilisateurs qui ne connaissent rien
+au processus de recherche d'emploi.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  BIENVENUE SUR FASTJOBCRAWLER                                │
+│                                                               │
+│  Étape 2 / 5 : Vos expériences                              │
+│  ━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━                          │
+│                                                               │
+│  Pas besoin de savoir rédiger un CV.                         │
+│  Répondez simplement aux questions, le système fait le reste.│
+│                                                               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  Quel était votre dernier poste ?                       │  │
+│  │  [Vendeur en boulangerie                           ]    │  │
+│  │                                                         │  │
+│  │  Pendant combien de temps ?                             │  │
+│  │  [3 ans                                             ]   │  │
+│  │                                                         │  │
+│  │  Décrivez ce que vous faisiez en 2-3 phrases :          │  │
+│  │  [J'accueillais les clients, je tenais la caisse,   ]   │  │
+│  │  [je gérais les stocks le matin                     ]   │  │
+│  │                                                         │  │
+│  │  Qu'est-ce que vous avez appris dans ce poste ?         │  │
+│  │  [Le contact client, la gestion du stress, compter  ]   │  │
+│  │  [vite                                              ]   │  │
+│  └────────────────────────────────────────────────────────┘  │
+│                                                               │
+│  [← Précédent]                               [Suivant →]    │
+│                                                               │
+│  Le système transformera ces réponses en CV professionnel.   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Étapes du wizard** :
+1. **Informations de base** : nom, localisation, langues parlées
+2. **Expériences** : postes précédents (via questions guidées, pas de formulaire CV)
+3. **Compétences** : ce que vous savez faire (sélection guidée + texte libre)
+4. **Préférences** : type de poste recherché, salaire souhaité, géographie
+5. **Lancement** : résumé du profil construit, preview CV généré, démarrage de la machine
+
+Le wizard est conçu pour quelqu'un qui n'a jamais fait de CV :
+- Questions en langage naturel, pas de jargon
+- Exemples concrets pour chaque champ
+- Validation douce (pas de champs "obligatoires" bloquants)
+- L'IA reformule et professionnalise les réponses brutes
+
+### 10. Analytics
 
 Graphiques et tendances.
 
@@ -356,10 +516,15 @@ Ce profil alimente directement :
 | `opening.found` | +1 compteur offres, nouvelle ligne dans table |
 | `opening.qualified` | +1 compteur qualifiées, offre marquée éligible |
 | `llm.call.started` | Indicateur "LLM actif" avec modèle et prompt type |
+| `cv.generated` | Notification, nouveau CV dans la galerie CV Builder |
 | `letter.generated` | Notification toast, candidature prête à envoyer |
 | `application.sent` | +1 compteur postulées, notification live feed |
 | `application.response` | Badge sur candidature, notification push |
 | `followup.sent` | Relance auto envoyée, log dans feed |
+| `form.filled` | Formulaire rempli avec succès, log dans feed |
+| `form.fill.failed` | Alerte formulaire non supporté, feedback auto-apprentissage |
+| `interview.scheduled` | Notification + ajout dans la page Coaching |
+| `interview.feedback.ready` | Score et suggestions disponibles |
 
 ### Actions utilisateur → API → Core
 

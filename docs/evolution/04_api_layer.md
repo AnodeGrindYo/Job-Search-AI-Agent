@@ -294,6 +294,103 @@
 
 ---
 
+### CV — Génération et gestion
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/cv/profile` | Profil de base pour CV (expériences, compétences) | `get_cv_profile()` |
+| `PUT` | `/cv/profile` | Mise à jour profil CV | `upsert_cv_profile()` |
+| `GET` | `/cv/documents` | Liste des CV générés | SQL cv_documents |
+| `GET` | `/cv/documents/:id` | Détail d'un CV | `get_cv_document_by_id()` |
+| `POST` | `/cv/generate` | Générer un CV pour une offre | `generate_cv(opening_id, template, lang)` |
+| `GET` | `/cv/documents/:id/pdf` | Télécharger le PDF du CV | Serve PDF file |
+| `PUT` | `/cv/documents/:id` | Éditer un CV manuellement | DB update |
+| `POST` | `/cv/documents/:id/regenerate` | Regénérer un CV | `regenerate_cv()` |
+| `GET` | `/cv/templates` | Templates CV disponibles | Liste templates |
+| `GET` | `/cv/stats` | Stats CV (taux réponse par template, etc.) | SQL agrégats |
+
+**Réponse `POST /cv/generate`** :
+```json
+{
+  "data": {
+    "cv_id": 42,
+    "opening_id": 156,
+    "template": "modern",
+    "language": "fr",
+    "ats_score": 92,
+    "pdf_url": "/api/v1/cv/documents/42/pdf",
+    "highlights": ["Python +8 ans", "Architecture système", "LLM/IA"],
+    "generated_at": "2025-01-15T14:35:00"
+  }
+}
+```
+
+---
+
+### Coaching entretien
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/interview/upcoming` | Entretiens à venir | SQL where interview_date >= now |
+| `POST` | `/interview/schedule` | Programmer un entretien | `create_interview_session()` |
+| `GET` | `/interview/:id` | Détail session entretien | `get_interview_session()` |
+| `GET` | `/interview/:id/company-brief` | Fiche entreprise pour l'entretien | `generate_company_brief()` |
+| `POST` | `/interview/:id/simulate` | Lancer une simulation d'entretien | `start_interview_simulation()` |
+| `POST` | `/interview/:id/simulate/respond` | Répondre à une question simulation | `submit_simulation_response()` |
+| `GET` | `/interview/:id/simulate/feedback` | Feedback post-simulation | `get_simulation_feedback()` |
+| `GET` | `/interview/techniques` | Bibliothèque de techniques | `list_techniques()` |
+| `GET` | `/interview/techniques/:id` | Détail d'une technique | `get_technique()` |
+| `POST` | `/interview/:id/salary-prep` | Préparation négociation salariale | `prepare_salary_negotiation()` |
+
+**Réponse `POST /interview/:id/simulate`** :
+```json
+{
+  "data": {
+    "simulation_id": 7,
+    "interviewer_persona": "RH puis technique",
+    "first_question": "Pouvez-vous vous présenter en 2 minutes ?",
+    "company_context": "Sopra Steria, DSI, équipe Python ML",
+    "tips": ["Mentionner l'expérience LLM", "Parler du projet FastJobCrawler"]
+  }
+}
+```
+
+---
+
+### Remplissage de formulaires
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/forms/known` | Formulaires appris (plateformes connues) | SQL form_templates |
+| `GET` | `/forms/unknown` | Formulaires non supportés rencontrés | SQL where learned = false |
+| `POST` | `/forms/analyze` | Analyser un formulaire inconnu | `analyze_form_structure()` |
+| `GET` | `/forms/:id` | Détail d'un template de formulaire | `get_form_template()` |
+| `GET` | `/forms/stats` | Stats remplissage (succès, échecs) | SQL agrégats |
+
+---
+
+### Onboarding (nouveaux utilisateurs)
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/onboarding/status` | Étape courante du wizard | `get_onboarding_status()` |
+| `POST` | `/onboarding/step/:n` | Soumettre une étape du wizard | `submit_onboarding_step()` |
+| `GET` | `/onboarding/preview` | Preview du profil construit | `preview_onboarding_profile()` |
+| `POST` | `/onboarding/complete` | Finaliser l'onboarding | `complete_onboarding()` |
+
+---
+
+### Abonnement et monétisation (futur)
+
+| Méthode | Endpoint | Description | Backend |
+|---------|----------|-------------|---------|
+| `GET` | `/subscription` | État de l'abonnement | `get_subscription()` |
+| `POST` | `/subscription/upgrade` | Passer en premium | `upgrade_subscription()` |
+| `GET` | `/subscription/usage` | Usage courant (candidatures restantes) | SQL compteurs |
+| `GET` | `/subscription/plans` | Plans disponibles | Config statique |
+
+---
+
 ## WebSocket
 
 ### Connexion
@@ -335,6 +432,9 @@ Client → Serveur :
 | `qualification` | `opening.qualified`, `opening.rejected` |
 | `machine` | `application.generated`, `application.sent`, `application.failed`, `application.response` |
 | `followup` | `followup.sent`, `followup.response`, `interview.proposed` |
+| `cv` | `cv.generated`, `cv.feedback.received` |
+| `interview` | `interview.scheduled`, `interview.simulation.started`, `interview.feedback.ready` |
+| `learning` | `learning.feedback.recorded`, `learning.form.learned` |
 | `applications` | `application.updated`, `priority.changed` |
 
 ### Reconnexion

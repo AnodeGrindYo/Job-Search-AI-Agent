@@ -301,6 +301,181 @@
 
 ---
 
+## Phase 7 — Moteur de CV intelligent
+
+### EVO-0030 : Profil CV et construction guidée
+
+**Scope** :
+- Table DB `user_profiles` étendue : expériences détaillées, formations, langues, certifications
+- Onboarding guidé par questions/réponses pour construire le profil même sans savoir écrire un CV
+- L'IA reformule et professionnalise les réponses brutes de l'utilisateur
+- API : `GET/PUT /api/v1/cv/profile`
+- Tests unitaires profil + reformulation
+
+**Vérification** : Un utilisateur non-technique peut construire un profil complet via Q&A
+
+### EVO-0031 : Génération CV par offre
+
+**Scope** :
+- Pour chaque offre qualifiée, génération d'un CV sur mesure par le LLM
+- Réordonnancement des compétences selon l'offre
+- Intégration des mots-clés de l'annonce (optimisation ATS)
+- Templates multiples (modern, classic, minimal)
+- Score ATS calculé pour chaque CV
+- Nouvelle étape pipeline : `cv_generation` avant `candidate_generation`
+- API : `POST /api/v1/cv/generate`, `GET /api/v1/cv/documents`
+
+**Vérification** : Deux offres différentes produisent deux CV différents, score ATS > 80
+
+### EVO-0032 : Rendu PDF professionnel
+
+**Scope** :
+- Templates PDF avec typographie soignée (WeasyPrint ou fpdf2)
+- Mise en page optimisée lecture humaine ET parsers ATS
+- Multi-langue : FR, EN, ES (au minimum)
+- API : `GET /api/v1/cv/documents/:id/pdf`
+- Preview inline dans l'UI
+
+**Vérification** : PDFs produits passent les tests de parsers ATS populaires
+
+### EVO-0033 : Page UI CV Builder
+
+**Scope** :
+- Page CV Builder (voir spec UI page 7)
+- Galerie CV générés avec score ATS et stats
+- Preview PDF inline avec sélection template/langue
+- Édition manuelle avant envoi
+- Statistiques : quel template obtient le meilleur taux de réponse
+
+---
+
+## Phase 8 — Coaching entretien IA
+
+### EVO-0034 : Moteur de simulation d'entretien
+
+**Scope** :
+- Le LLM joue le rôle du recruteur, pose des questions basées sur l'offre et l'entreprise
+- Questions techniques + comportementales + pièges
+- Analyse des réponses de l'utilisateur avec feedback structuré
+- Score de performance par simulation
+- Tables DB : `interview_sessions`, `simulation_responses`
+- API : `POST /api/v1/interview/:id/simulate`
+
+**Vérification** : Simulation complète (5+ questions), feedback pertinent
+
+### EVO-0035 : Recherche entreprise et techniques
+
+**Scope** :
+- Génération automatique de fiches entreprise (culture, valeurs, questions probables)
+- Bibliothèque de techniques : STAR, storytelling, mirroring, gestion du stress
+- Préparation négociation salariale : benchmarks, scripts, tactiques
+- API : `GET /api/v1/interview/:id/company-brief`, `GET /api/v1/interview/techniques`
+
+### EVO-0036 : Page UI Coaching entretien
+
+**Scope** :
+- Page Interview Prep (voir spec UI page 8)
+- Liste des entretiens à venir
+- Chat de simulation avec le recruteur IA
+- Fiches entreprise consultables
+- Bibliothèque de techniques
+
+---
+
+## Phase 9 — Auto-apprentissage et formulaires intelligents
+
+### EVO-0037 : Apprentissage par retour d'expérience
+
+**Scope** :
+- Collecte automatique des résultats : réponse, silence, refus, entretien, offre
+- Corrélation résultats ↔ CV utilisé, lettre utilisée, template, canal d'envoi
+- Ajustement automatique : favoriser les templates/styles qui fonctionnent
+- Table DB : `learning_feedback`
+- Rapports auto-apprentissage consultables dans Analytics
+
+**Vérification** : Après 50+ candidatures, le système favorise les patterns gagnants
+
+### EVO-0038 : Remplisseur de formulaires adaptatif
+
+**Scope** :
+- Analyse automatique de la structure d'un formulaire web inconnu
+- Mapping champs formulaire ↔ profil utilisateur (LLM)
+- Remplissage automatique via Playwright/Crawl4AI
+- Si un formulaire échoue, le système apprend sa structure pour la prochaine fois
+- Table DB : `form_templates`
+- API : `GET /api/v1/forms/known`, `POST /api/v1/forms/analyze`
+
+**Vérification** : Le système remplit correctement des formulaires de 3+ plateformes différentes
+
+### EVO-0039 : Adaptation automatique à de nouvelles plateformes
+
+**Scope** :
+- Quand un nouveau job board est découvert, le système analyse sa structure
+- Apprentissage automatique du parsing de ce site
+- Enrichissement continu de la base de connaissances du crawleur
+- Monitoring de la qualité du parsing par site
+
+---
+
+## Phase 10 — Applications natives et multi-utilisateur
+
+### EVO-0040 : Application Android native
+
+**Scope** :
+- Projet React Native avec navigation, écrans principaux
+- Dashboard, candidatures, CV, coaching entretien
+- Notifications push natives (entretien décroché, réponse reçue)
+- Communication avec le backend FastAPI
+- Publication Google Play Store
+
+### EVO-0041 : Application iPhone native
+
+**Scope** :
+- Même base React Native que Android
+- Adaptation iOS (navigation, design, guidelines Apple)
+- Notifications push APNs
+- Publication App Store
+
+### EVO-0042 : Onboarding universel
+
+**Scope** :
+- Wizard d'inscription pour tout type d'utilisateur (voir spec UI page 9)
+- Questions en langage naturel, pas de jargon
+- L'IA construit un profil complet à partir de réponses brutes
+- Multilingue (FR, EN, ES minimum)
+- API : `POST /api/v1/onboarding/step/:n`
+
+### EVO-0043 : Architecture multi-utilisateur
+
+**Scope** :
+- Migration SQLite → PostgreSQL
+- Authentification JWT / OAuth2
+- Isolation des données par utilisateur
+- Rate limiting par utilisateur
+- Backend déployable en cloud (Docker)
+
+---
+
+## Phase 11 — Monétisation
+
+### EVO-0044 : Modèle freemium
+
+**Scope** :
+- Tier gratuit : profil, recherche, quelques candidatures/mois, CV basique
+- Tier premium : candidatures illimitées, CV sur mesure, coaching entretien, relances
+- Tier enterprise : API pour cabinets, volume illimité, support
+- Intégration paiement (Stripe)
+- API : `GET /api/v1/subscription`, `POST /api/v1/subscription/upgrade`
+
+### EVO-0045 : Quotas et métriques usage
+
+**Scope** :
+- Compteurs d'usage par utilisateur (candidatures/mois, CV générés, simulations)
+- Gestion des limites par tier
+- Dashboard admin : métriques globales, revenus, utilisateurs actifs
+
+---
+
 ## Résumé des phases
 
 | Phase | Items | Livrable |
@@ -312,7 +487,12 @@
 | 4 — Pages entités | EVO-0017 à 0020 | Toutes les pages fonctionnelles |
 | 5 — Polish | EVO-0021 à 0023 | Analytics + mobile + dark mode |
 | 6 — Machine candidature | EVO-0024 à 0029 | Candidature autonome mondiale |
-| **TOTAL** | **29 items** | **Machine de candidature complète** |
+| 7 — Moteur de CV | EVO-0030 à 0033 | CV sur mesure par offre |
+| 8 — Coaching entretien | EVO-0034 à 0036 | Simulation + préparation IA |
+| 9 — Auto-apprentissage | EVO-0037 à 0039 | Système qui apprend de lui-même |
+| 10 — Natif + multi-user | EVO-0040 à 0043 | Apps Android/iPhone + cloud |
+| 11 — Monétisation | EVO-0044 à 0045 | Freemium + Stripe |
+| **TOTAL** | **45 items** | **Plateforme d'emploi complète** |
 
 ---
 
@@ -333,16 +513,38 @@ Phase 1 (EVO-0003..0008) ← API read-only, testable immédiatement
          Phase 4 (EVO-0017..0020) ← Pages entités
                 │
                 ▼
-         Phase 5 (EVO-0021..0023) ← Polish + mobile
+         Phase 5 (EVO-0021..0023) ← Polish + responsive
                 │
                 ▼
          Phase 6 (EVO-0024..0029) ← Machine de candidature autonome
+                │
+                ▼
+         Phase 7 (EVO-0030..0033) ← Moteur de CV intelligent
+                │
+                ▼
+         Phase 8 (EVO-0034..0036) ← Coaching entretien IA
+                │
+                ├─── Phase 9 (EVO-0037..0039) ← Auto-apprentissage
+                │
+                ▼
+         Phase 10 (EVO-0040..0043) ← Apps natives + multi-utilisateur
+                │
+                ▼
+         Phase 11 (EVO-0044..0045) ← Monétisation
 ```
 
 Les phases 2 et 3 peuvent partiellement se chevaucher : le frontend scaffold peut
 commencer dès que l'API read est en place, tandis que l'API write s'ajoute en parallèle.
 
+Les phases 7 et 8 peuvent se chevaucher : le moteur de CV est indépendant du
+coaching entretien. La phase 9 (auto-apprentissage) commence dès que la phase 6
+(machine de candidature) produit des données de résultats.
+
 La phase 6 est le cœur stratégique du projet. Les phases 0-5 construisent
-l'infrastructure (API, UI, temps réel) qui rend la phase 6 possible. Sans la
-phase 6, le projet reste un dashboard de monitoring. Avec, il devient une machine
-de candidature autonome qui justifie sa propre existence.
+l'infrastructure nécessaire. La phase 7 (CV) est le deuxième pilier critique :
+sans CV sur mesure, la candidature est incomplète. Les phases 8-9 amplifient
+l'efficacité. Les phases 10-11 préparent le passage à l'échelle et la viabilité
+économique.
+
+L'ambition finale : une plateforme qui rend le pouvoir aux travailleurs,
+accessible à tous, sur tous les appareils, dans tous les pays.
