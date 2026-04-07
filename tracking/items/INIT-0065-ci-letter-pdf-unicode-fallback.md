@@ -1,7 +1,7 @@
 # INIT-0065 - CI letter PDF unicode fallback
 
 ## Metadata
-- Status: IN_PROGRESS
+- Status: DONE
 - Phase: support
 - Branch: fix/init-0065-ci-letter-pdf
 - Related docs: AGENTS.md, docs/testing_conventions.md, docs/development.md
@@ -15,7 +15,7 @@
 - [x] `tests.test_letter_pdf` passes locally on the current repository state
 - [x] The renderer no longer fails on unicode punctuation when system TTF fonts differ by platform
 - [x] `.\.venv\Scripts\python.exe dev.py validate` is green on current repository state
-- [ ] Work is committed and pushed
+- [x] Work is committed and pushed
 
 ## Prompt slices
 - A: inspect GitHub Actions failure and reproduce the failing PDF path locally
@@ -38,7 +38,9 @@
 - Failing path in CI: `src/app/llm/letter_pdf.py` line using `pdf.multi_cell(...)` with a core font fallback
 - `.\.venv\Scripts\python.exe -m unittest tests.test_letter_pdf -v` : OK
 - `.\.venv\Scripts\python.exe dev.py validate` : OK
+- `gh run watch 24100285338 --interval 10` : OK
+- GitHub Actions CI run `#97` is green on branch `fix/init-0065-ci-letter-pdf`
 
 ## Follow-up notes
 - Update `INIT-0064` notes because that earlier diagnosis was incomplete
-- Push this branch and confirm the next GitHub Actions CI run turns green
+- Next executable evolution prompt: `EVO-0001-A`

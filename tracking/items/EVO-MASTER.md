@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 0
-- Dernier item complete : INIT-0064
-- Item en cours : INIT-0065
-- Prochain prompt executable : INIT-0065-C
+- Dernier item complete : INIT-0065
+- Item en cours : —
+- Prochain prompt executable : EVO-0001-A
 - Branche : fix/init-0065-ci-letter-pdf
-- Tests : OK on current repository state
-- Validation : OK on current repository state
+- Tests : OK on current repository state and on GitHub Actions CI
+- Validation : OK on current repository state and on GitHub Actions CI
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -36,7 +36,7 @@
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`
-- Correctif local applique et valide; attente du rerun GitHub Actions apres push
+- Correctif applique, valide localement et confirme par GitHub Actions run `#97`
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
 
 ## Items
