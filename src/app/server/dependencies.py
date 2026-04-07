@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from app.config import load_config
 from app.db import bootstrap_from_config
 from app.server.config import ServerConfig
+from app.server.services import EventBus
 
 
 def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
@@ -16,6 +17,7 @@ def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     app.state.server_config = server_config
     app.state.runtime_config = runtime_config
     app.state.sqlite_path = sqlite_path
+    app.state.event_bus = EventBus()
 
 
 def get_runtime_config(request: Request) -> Any:
@@ -28,3 +30,7 @@ def get_server_config(request: Request) -> ServerConfig:
 
 def get_sqlite_path(request: Request) -> Path:
     return request.app.state.sqlite_path
+
+
+def get_event_bus(request: Request) -> EventBus:
+    return request.app.state.event_bus
