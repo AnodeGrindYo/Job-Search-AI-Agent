@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 1
-- Dernier item complete : EVO-0008
-- Item en cours : EVO-0009
-- Prochain prompt executable : WAIT_CI -> EVO-0009
+- Dernier item complete : EVO-0009
+- Item en cours : -
+- Prochain prompt executable : EVO-0010-A
 - Branche : feature/evo-0009-api-companies-mutations
-- Tests : OK on current repository state; GitHub Actions CI pending for EVO-0009
-- Validation : OK on current repository state; GitHub Actions CI pending for EVO-0009
+- Tests : OK on current repository state; GitHub Actions CI green for EVO-0009
+- Validation : OK on current repository state; GitHub Actions CI green for EVO-0009
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -51,7 +51,7 @@
 | EVO-0006 | API Sources + Candidates (read) | 1 | DONE | feature/evo-0006-api-sources-candidates-read | c89d952 |
 | EVO-0007 | API Dashboard + Analytics (read) | 1 | DONE | feature/evo-0007-api-dashboard-analytics-read | 25eaf92 |
 | EVO-0008 | API Workflow (read) | 1 | DONE | feature/evo-0008-api-workflow-read | 4e1238b |
-| EVO-0009 | API mutations Companies | 2 | IN_REVIEW | feature/evo-0009-api-companies-mutations | - |
+| EVO-0009 | API mutations Companies | 2 | DONE | feature/evo-0009-api-companies-mutations | 9281879 |
 | EVO-0010 | API mutations Applications | 2 | PLANNED | - | - |
 | EVO-0011 | API mutations Sources + Candidates | 2 | PLANNED | - | - |
 | EVO-0012 | API Workflow control | 2 | PLANNED | - | - |

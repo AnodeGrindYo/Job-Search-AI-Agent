@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0009-api-companies-mutations
-- Current implementation item: EVO-0009 IN_REVIEW
-- Current evolution item: WAITING FOR CI -> EVO-0009
+- Current implementation item: EVO-0009 DONE
+- Current evolution item: READY TO START -> EVO-0010-A
 - Current phase: 1
 
 ## What is done
@@ -19,16 +19,17 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Push `EVO-0009`, wait for GitHub Actions CI, then record the final green status
+- Start `EVO-0010-A` for applications mutations
 
 ## Blockers
 - None right now
 
 ## Next prompt
-- If CI is green, close `EVO-0009` and move to `EVO-0010-A`
+- Start `EVO-0010-A`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies tests.test_db_persistence -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
 - GitHub Actions CI run `24137423027`: success
+- GitHub Actions CI run `24140931785`: success

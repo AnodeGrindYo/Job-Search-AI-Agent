@@ -1,7 +1,7 @@
 # EVO-0009 - API Companies (mutations)
 
 ## Metadata
-- Status: IN_REVIEW
+- Status: DONE
 - Phase: 2
 - Branch: feature/evo-0009-api-companies-mutations
 - Related docs: docs/evolution/04_api_layer.md
@@ -20,8 +20,8 @@
 - [x] `POST /companies/{id}/recrawl` returns a structured summary payload
 - [x] `tests.test_server_companies` passes
 - [x] `python dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Work log
 - Started EVO-0009 on dedicated feature branch
@@ -34,3 +34,7 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies tests.test_db_persistence -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
+
+## Delivery
+- Implementation commit: `9281879` (`EVO-0009: add companies mutation API`)
+- GitHub Actions CI: run `24140931785` -> `success`
