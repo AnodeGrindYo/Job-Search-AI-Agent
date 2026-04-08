@@ -1,7 +1,7 @@
 # EVO-0005 - API Applications (read)
 
 ## Metadata
-- Status: IN_REVIEW
+- Status: DONE
 - Phase: 1
 - Branch: feature/evo-0005-api-applications-read
 - Related docs: docs/evolution/04_api_layer.md
@@ -18,7 +18,7 @@
 - [x] Filtre par `status` fonctionnel
 - [x] Tests passent
 - [x] `python dev.py validate` vert
-- [ ] Committe et pousse
+- [x] Committe et pousse
 
 ## Work log
 - 2026-04-08: Started branch `feature/evo-0005-api-applications-read`.
@@ -31,3 +31,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Commit implementation: `db80068` (`EVO-0005: add read-only applications API`)
+- GitHub Actions CI run `24117000930`: OK
