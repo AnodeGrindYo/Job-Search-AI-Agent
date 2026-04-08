@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0012-workflow-control
-- Current implementation item: EVO-0012 TRACKING CLOSE
-- Current evolution item: EVO-0013-A
+- Current branch: feature/evo-0013-websocket-endpoint
+- Current implementation item: EVO-0013 IN PROGRESS
+- Current evolution item: EVO-0013-C
 - Current phase: 2
 
 ## What is done
@@ -17,19 +17,21 @@
 - Read-only dashboard API and analytics endpoints are done and tracked
 - Read-only workflow API added with status, runs list, run detail, and latest-run endpoints
 - Targeted workflow API tests rerun successfully
+- WebSocket manager and `/ws` endpoint implemented
+- EventBus-to-WebSocket bridge added in the FastAPI app state bootstrap
+- Targeted WebSocket tests and full repository validation passed locally on the EVO-0013 implementation state
 
 ## What remains
-- Execute `EVO-0013` for the WebSocket endpoint
+- Commit, push, and confirm GitHub Actions CI for `EVO-0013`
 
 ## Blockers
 - No blocker on current repository state
 
 ## Next prompt
-- Commit tracking close for EVO-0012, rerun validation, push, then confirm final HEAD GitHub Actions
+- Close `EVO-0013` with commit, push, and CI confirmation on the final branch HEAD
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe dev.py validate`: last known green state before EVO-0012 changes
-- GitHub Actions CI run `24149940118`: success on EVO-0011 final HEAD
-- `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow -v`: OK
-- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0012 implementation state
-- GitHub Actions CI run `24155180928`: success on implementation commit `3491937`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0013 implementation state
+- GitHub Actions CI for EVO-0013 final HEAD: pending

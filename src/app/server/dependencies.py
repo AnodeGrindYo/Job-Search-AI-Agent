@@ -10,7 +10,8 @@ from fastapi import FastAPI, Request
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.server.config import ServerConfig
-from app.server.services import EventBus, WorkflowController
+from app.server.services import EventBus, WebSocketManager, WorkflowController
+from app.server.websocket.events import EventChannel
 
 
 def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
@@ -20,10 +21,13 @@ def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     app.state.runtime_config = runtime_config
     app.state.sqlite_path = sqlite_path
     app.state.event_bus = EventBus()
+    app.state.websocket_manager = WebSocketManager()
     app.state.workflow_controller = WorkflowController(
         data_dir=runtime_config.paths.data_dir,
         sqlite_path=sqlite_path,
     )
+    for channel in EventChannel:
+        app.state.event_bus.subscribe(channel, app.state.websocket_manager.handle_event)
 
 
 def get_runtime_config(request: Request) -> Any:
@@ -48,6 +52,10 @@ def get_db(request: Request) -> Generator[sqlite3.Connection, None, None]:
 
 def get_event_bus(request: Request) -> EventBus:
     return request.app.state.event_bus
+
+
+def get_websocket_manager(request: Request) -> WebSocketManager:
+    return request.app.state.websocket_manager
 
 
 def get_workflow_controller(request: Request) -> WorkflowController:

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from app.server.config import ServerConfig, build_server_config
 from app.server.dependencies import bootstrap_app_state
 from app.server.routes import api_router
+from app.server.websocket.router import router as websocket_router
 
 
 def create_app(
@@ -19,4 +20,5 @@ def create_app(
     app = FastAPI(title=config.title)
     bootstrap_app_state(app, config)
     app.include_router(api_router, prefix=config.api_prefix)
+    app.include_router(websocket_router)
     return app
