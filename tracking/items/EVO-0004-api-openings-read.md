@@ -1,25 +1,33 @@
-# EVO-0004 — API Openings (read)
+# EVO-0004 - API Openings (read)
 
 ## Metadata
-- Status: PLANNED
+- Status: IN_REVIEW
 - Phase: 1
-- Branch: —
+- Branch: feature/evo-0004-api-openings-read
 - Related docs: docs/evolution/04_api_layer.md
 - Depends on: EVO-0001
 
 ## Scope
-- `GET /api/v1/openings` — liste paginée (company_id, remote_type, contract_type, min_relevance, status, search, sort, order)
-- `GET /api/v1/openings/:id` — détail offre
-- Route file : `src/app/server/routes/openings.py`
-- Tests : `tests/test_server_openings.py`
+- `GET /api/v1/openings` - liste paginee (`company_id`, `remote_type`, `contract_type`, `min_relevance`, `status`, `search`, `sort`, `order`)
+- `GET /api/v1/openings/:id` - detail offre
+- Route file: `src/app/server/routes/openings.py`
+- Tests: `tests/test_server_openings.py`
 
 ## Acceptance criteria
-- [ ] 2 endpoints fonctionnels
-- [ ] Filtres company_id et remote_type fonctionnels
-- [ ] Tests passent
-- [ ] `python dev.py validate` vert
-- [ ] Commité et poussé
+- [x] 2 endpoints fonctionnels
+- [x] Filtres `company_id` et `remote_type` fonctionnels
+- [x] Tests passent
+- [x] `python dev.py validate` vert
+- [ ] Committe et pousse
 
 ## Work log
+- 2026-04-08: Started branch `feature/evo-0004-api-openings-read`.
+- 2026-04-08: Added `GET /api/v1/openings` with pagination, read-only filters, search, and sort/order validation.
+- 2026-04-08: Added `GET /api/v1/openings/:id` with company/source metadata and `applications_count`.
+- 2026-04-08: Added integration tests in `tests/test_server_openings.py`.
 
 ## Verification notes
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK

@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0003-api-companies-read
-- Current implementation item: EVO-0003 DONE
-- Current evolution item: READY TO START -> EVO-0004-A
+- Current branch: feature/evo-0004-api-openings-read
+- Current implementation item: EVO-0004 IN_REVIEW
+- Current evolution item: WAITING FOR CI -> EVO-0004
 - Current phase: 1
 
 ## What is done
@@ -21,19 +21,22 @@
 - Targeted event bus tests and full `dev.py validate` rerun successfully
 - Read-only companies API added with pagination, filters, nested intelligence/openings/applications endpoints, and DB request dependency
 - Targeted companies API tests and full `dev.py validate` rerun successfully
+- Read-only openings API added with pagination, filters, search, detail endpoint, and source/company metadata
+- Targeted openings API tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Start `EVO-0004-A`
+- Wait for GitHub Actions on the current `EVO-0004` head
+- If green, mark `EVO-0004` done and move to `EVO-0005-A`
 
 ## Blockers
 - None at the moment
 
 ## Next prompt
-- Run `EVO-0004-A` from `docs/evolution/08_prompt_catalog.md`
+- Record the CI result for `EVO-0004`, then continue to `EVO-0005-A`
 
 ## Validation snapshot
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
-- `gh run watch 24108207940 --interval 10`: OK
-- Current repo state includes the read-only companies API and remains validation-green locally
+- GitHub Actions pending for the current `EVO-0004` branch head
