@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.db import connect_database
+from app.db.persistence import (
+    create_company,
+    create_job_opening,
+    create_source,
+    create_source_candidate,
+    upsert_source_crawl_planning_override,
+)
+from app.db.persistence.source_candidates import mark_candidate_promoted
+from app.server import create_app
+
+
+class ServerSourcesCandidatesTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def test_list_sources_returns_paginated_filtered_records(self) -> None:
+        active_source = create_source(
+            self.connection,
+            source_name="AIJobs.tech",
+            source_type="job_board",
+            root_url="https://aijobs.tech/jobs",
+            access_mode="html",
+            status="active",
+            success_rate=0.92,
+        )
+        pending_source = create_source(
+            self.connection,
+            source_name="Pending Board",
+            source_type="job_board",
+            root_url="https://pending.example/jobs",
+            access_mode="html",
+            status="pending",
+            success_rate=0.2,
+        )
+        create_job_opening(
+            self.connection,
+            company_id=self._seed_company_id(),
+            source_id=active_source.id,
+            raw_title="Applied ML Engineer",
+            canonical_url="https://aijobs.tech/jobs/1",
+        )
+        upsert_source_crawl_planning_override(
+            self.connection,
+            source_id=active_source.id,
+            crawl_priority="high",
+            parser_strategy="html_listing",
+            notes=("monitor this source",),
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/sources",
+            params={
+                "source_type": "job_board",
+                "status": "active",
+                "access_mode": "html",
+                "sort": "yield_score",
+                "order": "desc",
+                "limit": 10,
+                "offset": 0,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["limit"], 10)
+        self.assertEqual(payload["offset"], 0)
+        self.assertEqual(len(payload["data"]), 1)
+        record = payload["data"][0]
+        self.assertEqual(record["id"], active_source.id)
+        self.assertEqual(record["source_name"], "AIJobs.tech")
+        self.assertEqual(record["status"], "active")
+        self.assertEqual(record["openings_count"], 1)
+        self.assertTrue(record["has_planning_override"])
+        self.assertEqual(record["promoted_candidates_count"], 0)
+        self.assertNotEqual(record["id"], pending_source.id)
+
+    def test_get_source_returns_detail_with_override(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Remote Board",
+            source_type="remote_job_board",
+            root_url="https://remote.example/jobs",
+            access_mode="api",
+            status="active",
+        )
+        upsert_source_crawl_planning_override(
+            self.connection,
+            source_id=source.id,
+            crawl_priority="high",
+            source_classification="remote",
+            target_page_type="listing",
+            parser_strategy="api",
+            notes=("keep active",),
+            todos=("revisit weekly",),
+        )
+        promoted_candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://remote.example/new",
+            is_promotable=True,
+        )
+        promoted_candidate = mark_candidate_promoted(
+            self.connection,
+            promoted_candidate.id,
+            source.id,
+        )
+        create_job_opening(
+            self.connection,
+            company_id=self._seed_company_id(),
+            source_id=source.id,
+            raw_title="Senior Backend Engineer",
+            canonical_url="https://remote.example/jobs/42",
+        )
+        self.connection.commit()
+
+        response = self.client.get(f"/api/v1/sources/{source.id}")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], source.id)
+        self.assertEqual(payload["openings_count"], 1)
+        self.assertEqual(payload["promoted_candidates_count"], 1)
+        self.assertTrue(payload["has_planning_override"])
+        self.assertEqual(payload["planning_override"]["source_id"], source.id)
+        self.assertEqual(payload["planning_override"]["crawl_priority"], "high")
+        self.assertEqual(promoted_candidate.promoted_source_id, source.id)
+
+    def test_list_candidates_returns_paginated_filtered_records(self) -> None:
+        promoted_source = create_source(
+            self.connection,
+            source_name="Promoted Source",
+            source_type="job_board",
+            root_url="https://promoted.example/jobs",
+            status="active",
+        )
+        promoted_candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://remote.example/jobs",
+            source_name="Remote Example",
+            source_type_candidate="remote_job_board",
+            domain="remote.example",
+            confidence_score=0.9,
+            llm_score=0.8,
+            is_promotable=True,
+        )
+        mark_candidate_promoted(
+            self.connection,
+            promoted_candidate.id,
+            promoted_source.id,
+        )
+        create_source_candidate(
+            self.connection,
+            discovered_url="https://rejected.example/jobs",
+            source_name="Rejected Example",
+            source_type_candidate="job_board",
+            domain="rejected.example",
+            confidence_score=0.2,
+            llm_score=0.1,
+            is_promotable=False,
+            rejection_reason="low signal",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/candidates",
+            params={
+                "source_type": "remote_job_board",
+                "is_promotable": "true",
+                "promoted": "true",
+                "rejected": "false",
+                "domain": "remote.example",
+                "min_confidence": 0.5,
+                "min_llm_score": 0.5,
+                "sort": "confidence_score",
+                "order": "desc",
+                "limit": 10,
+                "offset": 0,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(len(payload["data"]), 1)
+        record = payload["data"][0]
+        self.assertEqual(record["domain"], "remote.example")
+        self.assertTrue(record["is_promotable"])
+        self.assertEqual(record["promoted_source_id"], promoted_source.id)
+        self.assertEqual(record["promoted_source_name"], "Promoted Source")
+
+    def test_get_candidate_returns_detail(self) -> None:
+        promoted_source = create_source(
+            self.connection,
+            source_name="Promoted Candidate Source",
+            source_type="careers_site",
+            root_url="https://career.example",
+            status="active",
+        )
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://career.example/jobs",
+            source_name="Career Example",
+            source_type_candidate="careers_site",
+            domain="career.example",
+            confidence_score=0.7,
+            llm_score=0.6,
+            llm_reasoning="strong fit",
+        )
+        candidate = mark_candidate_promoted(
+            self.connection,
+            candidate.id,
+            promoted_source.id,
+        )
+        self.connection.commit()
+
+        response = self.client.get(f"/api/v1/candidates/{candidate.id}")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], candidate.id)
+        self.assertEqual(payload["source_name"], "Career Example")
+        self.assertEqual(payload["promoted_source_name"], "Promoted Candidate Source")
+        self.assertEqual(payload["llm_reasoning"], "strong fit")
+
+    def test_not_found_routes_return_api_error_shape(self) -> None:
+        source_response = self.client.get("/api/v1/sources/999")
+        self.assertEqual(source_response.status_code, 404)
+        self.assertEqual(
+            source_response.json(),
+            {"error": "Source not found: 999", "code": "SOURCE_NOT_FOUND"},
+        )
+
+        candidate_response = self.client.get("/api/v1/candidates/999")
+        self.assertEqual(candidate_response.status_code, 404)
+        self.assertEqual(
+            candidate_response.json(),
+            {"error": "Candidate not found: 999", "code": "CANDIDATE_NOT_FOUND"},
+        )
+
+    def test_invalid_sort_returns_400(self) -> None:
+        source_response = self.client.get("/api/v1/sources", params={"sort": "bad-field"})
+        self.assertEqual(source_response.status_code, 400)
+        self.assertEqual(
+            source_response.json(),
+            {"error": "Unsupported sort field: bad-field", "code": "INVALID_SORT"},
+        )
+
+        candidate_response = self.client.get(
+            "/api/v1/candidates",
+            params={"sort": "bad-field"},
+        )
+        self.assertEqual(candidate_response.status_code, 400)
+        self.assertEqual(
+            candidate_response.json(),
+            {"error": "Unsupported sort field: bad-field", "code": "INVALID_SORT"},
+        )
+
+    def _seed_company_id(self) -> int:
+        company = create_company(
+            self.connection,
+            name="Seed Company",
+            canonical_name=f"seed-company-{self.connection.total_changes}",
+        )
+        self.connection.commit()
+        return company.id
+
+
+if __name__ == "__main__":
+    unittest.main()

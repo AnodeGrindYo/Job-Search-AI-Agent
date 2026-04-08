@@ -1,0 +1,431 @@
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import asdict
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
+
+from app.db.persistence import (
+    SourceCandidateRecord,
+    SourceRecord,
+    get_source_by_id,
+    get_source_candidate_by_id,
+    get_source_crawl_planning_override,
+)
+from app.db.persistence.source_candidates import SOURCE_CANDIDATE_COLUMNS
+from app.db.persistence.sources_registry import SOURCE_COLUMNS
+from app.server.dependencies import get_db
+
+
+sources_router = APIRouter(tags=["sources"])
+candidates_router = APIRouter(tags=["candidates"])
+
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 500
+
+SOURCE_SORT_SQL = {
+    "source_name": "s.source_name",
+    "source_type": "s.source_type",
+    "status": "s.status",
+    "yield_score": "s.yield_score",
+    "success_rate": "s.success_rate",
+    "openings_extracted_count": "s.openings_extracted_count",
+    "openings_relevant_count": "s.openings_relevant_count",
+}
+
+CANDIDATE_SORT_SQL = {
+    "domain": "sc.domain",
+    "discovered_url": "sc.discovered_url",
+    "confidence_score": "sc.confidence_score",
+    "llm_score": "sc.llm_score",
+    "created_at": "sc.created_at",
+    "updated_at": "sc.updated_at",
+}
+
+QUALIFIED_SOURCE_SELECT = ", ".join(f"s.{column}" for column in SOURCE_COLUMNS)
+QUALIFIED_CANDIDATE_SELECT = ", ".join(f"sc.{column}" for column in SOURCE_CANDIDATE_COLUMNS)
+
+
+def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": error, "code": code},
+    )
+
+
+def _source_not_found(source_id: int) -> JSONResponse:
+    return _error_response(
+        404,
+        error=f"Source not found: {source_id}",
+        code="SOURCE_NOT_FOUND",
+    )
+
+
+def _candidate_not_found(candidate_id: int) -> JSONResponse:
+    return _error_response(
+        404,
+        error=f"Candidate not found: {candidate_id}",
+        code="CANDIDATE_NOT_FOUND",
+    )
+
+
+def _serialize_source_row(
+    connection: sqlite3.Connection,
+    row: tuple[object, ...],
+) -> dict[str, object]:
+    source = SourceRecord.from_row(row[: len(SourceRecord.__dataclass_fields__)])
+    record = asdict(source)
+    record["openings_count"] = int(row[16])
+    record["promoted_candidates_count"] = int(row[17])
+    record["has_planning_override"] = bool(row[18])
+    return record
+
+
+def _serialize_candidate_row(row: tuple[object, ...]) -> dict[str, object]:
+    candidate = SourceCandidateRecord.from_row(
+        row[: len(SourceCandidateRecord.__dataclass_fields__)]
+    )
+    record = asdict(candidate)
+    record["promoted_source_name"] = row[31]
+    record["promoted_source_type"] = row[32]
+    return record
+
+
+def _build_source_filters(
+    *,
+    source_type: str | None,
+    status: str | None,
+    access_mode: str | None,
+) -> tuple[list[str], list[object]]:
+    filters: list[str] = []
+    params: list[object] = []
+
+    if source_type:
+        filters.append("s.source_type = ?")
+        params.append(source_type)
+
+    if status:
+        filters.append("s.status = ?")
+        params.append(status)
+
+    if access_mode:
+        filters.append("s.access_mode = ?")
+        params.append(access_mode)
+
+    return filters, params
+
+
+def _build_candidate_filters(
+    *,
+    source_type: str | None,
+    is_promotable: bool | None,
+    rejected: bool | None,
+    promoted: bool | None,
+    domain: str | None,
+    min_confidence: float | None,
+    min_llm_score: float | None,
+) -> tuple[list[str], list[object]]:
+    filters: list[str] = []
+    params: list[object] = []
+
+    if source_type:
+        filters.append("sc.source_type_candidate = ?")
+        params.append(source_type)
+
+    if is_promotable is True:
+        filters.append("sc.is_promotable = 1")
+    elif is_promotable is False:
+        filters.append("sc.is_promotable = 0")
+
+    if rejected is True:
+        filters.append("sc.rejection_reason IS NOT NULL")
+    elif rejected is False:
+        filters.append("sc.rejection_reason IS NULL")
+
+    if promoted is True:
+        filters.append("sc.promoted_source_id IS NOT NULL")
+    elif promoted is False:
+        filters.append("sc.promoted_source_id IS NULL")
+
+    if domain:
+        filters.append("sc.domain = ?")
+        params.append(domain)
+
+    if min_confidence is not None:
+        filters.append("COALESCE(sc.confidence_score, 0) >= ?")
+        params.append(min_confidence)
+
+    if min_llm_score is not None:
+        filters.append("COALESCE(sc.llm_score, 0) >= ?")
+        params.append(min_llm_score)
+
+    return filters, params
+
+
+def _list_sources(
+    connection: sqlite3.Connection,
+    *,
+    source_type: str | None,
+    status: str | None,
+    access_mode: str | None,
+    sort: str,
+    order: str,
+    limit: int,
+    offset: int,
+) -> tuple[list[dict[str, object]], int]:
+    filters, params = _build_source_filters(
+        source_type=source_type,
+        status=status,
+        access_mode=access_mode,
+    )
+    where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
+    sort_sql = SOURCE_SORT_SQL[sort]
+
+    count_row = connection.execute(
+        f"SELECT COUNT(*) FROM sources_registry s{where_clause};",
+        params,
+    ).fetchone()
+    total = int(count_row[0]) if count_row is not None else 0
+
+    rows = connection.execute(
+        f"""
+        SELECT
+            {QUALIFIED_SOURCE_SELECT},
+            (
+                SELECT COUNT(*)
+                FROM job_openings jo
+                WHERE jo.source_id = s.id
+            ) AS openings_count,
+            (
+                SELECT COUNT(*)
+                FROM source_candidates sc_promoted
+                WHERE sc_promoted.promoted_source_id = s.id
+            ) AS promoted_candidates_count,
+            EXISTS(
+                SELECT 1
+                FROM source_crawl_planning_overrides po
+                WHERE po.source_id = s.id
+            ) AS has_planning_override
+        FROM sources_registry s
+        {where_clause}
+        ORDER BY {sort_sql} {order.upper()}, s.id ASC
+        LIMIT ? OFFSET ?;
+        """,
+        [*params, limit, offset],
+    ).fetchall()
+
+    return [_serialize_source_row(connection, row) for row in rows], total
+
+
+def _get_source_detail(
+    connection: sqlite3.Connection,
+    source: SourceRecord,
+) -> dict[str, object]:
+    row = connection.execute(
+        f"""
+        SELECT
+            {QUALIFIED_SOURCE_SELECT},
+            (
+                SELECT COUNT(*)
+                FROM job_openings jo
+                WHERE jo.source_id = s.id
+            ) AS openings_count,
+            (
+                SELECT COUNT(*)
+                FROM source_candidates sc_promoted
+                WHERE sc_promoted.promoted_source_id = s.id
+            ) AS promoted_candidates_count,
+            EXISTS(
+                SELECT 1
+                FROM source_crawl_planning_overrides po
+                WHERE po.source_id = s.id
+            ) AS has_planning_override
+        FROM sources_registry s
+        WHERE s.id = ?;
+        """,
+        (source.id,),
+    ).fetchone()
+    if row is None:  # pragma: no cover - defensive guard
+        raise RuntimeError(f"failed to load source detail for id={source.id}")
+
+    record = _serialize_source_row(connection, row)
+    planning_override = get_source_crawl_planning_override(connection, source_id=source.id)
+    record["planning_override"] = asdict(planning_override) if planning_override else None
+    return record
+
+
+def _list_candidates(
+    connection: sqlite3.Connection,
+    *,
+    source_type: str | None,
+    is_promotable: bool | None,
+    rejected: bool | None,
+    promoted: bool | None,
+    domain: str | None,
+    min_confidence: float | None,
+    min_llm_score: float | None,
+    sort: str,
+    order: str,
+    limit: int,
+    offset: int,
+) -> tuple[list[dict[str, object]], int]:
+    filters, params = _build_candidate_filters(
+        source_type=source_type,
+        is_promotable=is_promotable,
+        rejected=rejected,
+        promoted=promoted,
+        domain=domain,
+        min_confidence=min_confidence,
+        min_llm_score=min_llm_score,
+    )
+    where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
+    sort_sql = CANDIDATE_SORT_SQL[sort]
+
+    count_row = connection.execute(
+        f"SELECT COUNT(*) FROM source_candidates sc{where_clause};",
+        params,
+    ).fetchone()
+    total = int(count_row[0]) if count_row is not None else 0
+
+    rows = connection.execute(
+        f"""
+        SELECT
+            {QUALIFIED_CANDIDATE_SELECT},
+            promoted.source_name AS promoted_source_name,
+            promoted.source_type AS promoted_source_type
+        FROM source_candidates sc
+        LEFT JOIN sources_registry promoted ON promoted.id = sc.promoted_source_id
+        {where_clause}
+        ORDER BY {sort_sql} {order.upper()}, sc.id ASC
+        LIMIT ? OFFSET ?;
+        """,
+        [*params, limit, offset],
+    ).fetchall()
+
+    return [_serialize_candidate_row(row) for row in rows], total
+
+
+def _get_candidate_detail(
+    connection: sqlite3.Connection,
+    candidate: SourceCandidateRecord,
+) -> dict[str, object]:
+    row = connection.execute(
+        f"""
+        SELECT
+            {QUALIFIED_CANDIDATE_SELECT},
+            promoted.source_name AS promoted_source_name,
+            promoted.source_type AS promoted_source_type
+        FROM source_candidates sc
+        LEFT JOIN sources_registry promoted ON promoted.id = sc.promoted_source_id
+        WHERE sc.id = ?;
+        """,
+        (candidate.id,),
+    ).fetchone()
+    if row is None:  # pragma: no cover - defensive guard
+        raise RuntimeError(f"failed to load candidate detail for id={candidate.id}")
+    return _serialize_candidate_row(row)
+
+
+@sources_router.get("/sources")
+def list_sources(
+    source_type: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+    access_mode: str | None = Query(default=None),
+    sort: str = Query(default="source_name"),
+    order: str = Query(default="asc"),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if sort not in SOURCE_SORT_SQL:
+        return _error_response(
+            400,
+            error=f"Unsupported sort field: {sort}",
+            code="INVALID_SORT",
+        )
+    if order not in {"asc", "desc"}:
+        return _error_response(
+            400,
+            error=f"Unsupported order value: {order}",
+            code="INVALID_ORDER",
+        )
+
+    data, total = _list_sources(
+        connection,
+        source_type=source_type,
+        status=status,
+        access_mode=access_mode,
+        sort=sort,
+        order=order,
+        limit=limit,
+        offset=offset,
+    )
+    return {"data": data, "total": total, "limit": limit, "offset": offset}
+
+
+@sources_router.get("/sources/{source_id}")
+def get_source(
+    source_id: int,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    source = get_source_by_id(connection, source_id)
+    if source is None:
+        return _source_not_found(source_id)
+    return {"data": _get_source_detail(connection, source)}
+
+
+@candidates_router.get("/candidates")
+def list_candidates(
+    source_type: str | None = Query(default=None),
+    is_promotable: bool | None = Query(default=None),
+    rejected: bool | None = Query(default=None),
+    promoted: bool | None = Query(default=None),
+    domain: str | None = Query(default=None),
+    min_confidence: float | None = Query(default=None),
+    min_llm_score: float | None = Query(default=None),
+    sort: str = Query(default="domain"),
+    order: str = Query(default="asc"),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if sort not in CANDIDATE_SORT_SQL:
+        return _error_response(
+            400,
+            error=f"Unsupported sort field: {sort}",
+            code="INVALID_SORT",
+        )
+    if order not in {"asc", "desc"}:
+        return _error_response(
+            400,
+            error=f"Unsupported order value: {order}",
+            code="INVALID_ORDER",
+        )
+
+    data, total = _list_candidates(
+        connection,
+        source_type=source_type,
+        is_promotable=is_promotable,
+        rejected=rejected,
+        promoted=promoted,
+        domain=domain,
+        min_confidence=min_confidence,
+        min_llm_score=min_llm_score,
+        sort=sort,
+        order=order,
+        limit=limit,
+        offset=offset,
+    )
+    return {"data": data, "total": total, "limit": limit, "offset": offset}
+
+
+@candidates_router.get("/candidates/{candidate_id}")
+def get_candidate(
+    candidate_id: int,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    candidate = get_source_candidate_by_id(connection, candidate_id)
+    if candidate is None:
+        return _candidate_not_found(candidate_id)
+    return {"data": _get_candidate_detail(connection, candidate)}
