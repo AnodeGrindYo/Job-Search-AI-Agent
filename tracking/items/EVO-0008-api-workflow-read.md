@@ -1,7 +1,7 @@
 # EVO-0008 - API Workflow (read)
 
 ## Metadata
-- Status: IN_REVIEW
+- Status: DONE
 - Phase: 1
 - Branch: feature/evo-0008-api-workflow-read
 - Related docs: docs/evolution/04_api_layer.md
@@ -21,8 +21,8 @@
 - [x] Run detail includes ordered steps
 - [x] `tests.test_server_workflow` passes
 - [x] `python dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Work log
 - Added `src/app/server/routes/workflow.py`
@@ -33,3 +33,7 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
+
+## Delivery
+- Implementation commit: `4e1238b` (`EVO-0008: add read-only workflow API`)
+- GitHub Actions CI: run `24137423027` -> `success`

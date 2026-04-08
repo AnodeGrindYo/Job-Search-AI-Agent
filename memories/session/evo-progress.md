@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0008-api-workflow-read
-- Current implementation item: EVO-0008 IN_REVIEW
-- Current evolution item: WAITING FOR CI -> EVO-0008
+- Current implementation item: EVO-0008 DONE
+- Current evolution item: READY TO START -> EVO-0009-A
 - Current phase: 1
 
 ## What is done
@@ -19,14 +19,15 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Push `EVO-0008`, wait for GitHub Actions CI, then record the final green status
+- Start `EVO-0009-A` for the companies mutation API
 
 ## Blockers
-- None right now; waiting for commit, push, and CI on `EVO-0008`
+- None right now
 
 ## Next prompt
-- If CI is green, close `EVO-0008` and move to `EVO-0009-A`
+- Start `EVO-0009-A`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- GitHub Actions CI run `24137423027`: success
