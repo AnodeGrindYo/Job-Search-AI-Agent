@@ -325,3 +325,47 @@ def upsert_company(
     if company is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load company after upsert")
     return company
+
+
+def update_company_partial(
+    connection: sqlite3.Connection,
+    *,
+    company_id: int,
+    updates: dict[str, object],
+) -> CompanyRecord | None:
+    company = get_company_by_id(connection, company_id)
+    if company is None:
+        return None
+    if not updates:
+        return company
+
+    assignments: list[str] = []
+    parameters: list[object] = []
+
+    for field_name, value in updates.items():
+        assignments.append(f"{field_name} = ?")
+        if field_name in {
+            "has_toulouse_presence",
+            "spontaneous_application_possible",
+        }:
+            parameters.append(as_sqlite_bool(bool(value)))
+        else:
+            parameters.append(value)
+
+    assignments.append("updated_at = CURRENT_TIMESTAMP")
+    parameters.append(company_id)
+
+    connection.execute(
+        f"""
+        UPDATE companies
+        SET {", ".join(assignments)}
+        WHERE id = ?;
+        """,
+        parameters,
+    )
+    connection.commit()
+
+    refreshed = get_company_by_id(connection, company_id)
+    if refreshed is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("failed to load company after partial update")
+    return refreshed

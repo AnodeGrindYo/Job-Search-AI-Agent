@@ -25,6 +25,7 @@ from .companies import (
     create_company,
     get_company_by_canonical_name,
     get_company_by_id,
+    update_company_partial,
     upsert_company,
     COMPANY_COLUMNS,
 )
@@ -116,6 +117,7 @@ __all__ = [
     "list_applications_for_target",
     "mark_candidate_promoted",
     "normalize_url_for_dedupe",
+    "update_company_partial",
     "update_application",
     "upsert_application_target",
     "update_job_opening_scores",

@@ -27,6 +27,7 @@ from app.db.persistence import (
     list_applications_for_company,
     list_applications_for_target,
     update_application,
+    update_company_partial,
     upsert_application_target,
     upsert_company,
     upsert_company_intelligence,
@@ -120,6 +121,48 @@ class DatabasePersistenceTests(unittest.TestCase):
                         name="Example Duplicate",
                         canonical_name="example-company",
                     )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_company_partial_update_by_id(self) -> None:
+        root_dir = make_root("db-persistence-company-partial-update")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                company = create_company(
+                    connection,
+                    name="Mutable",
+                    canonical_name="mutable",
+                    domain="mutable.example",
+                    headquarters_city="Toulouse",
+                    has_toulouse_presence=True,
+                    notes="Before",
+                )
+
+                updated = update_company_partial(
+                    connection,
+                    company_id=company.id,
+                    updates={
+                        "name": "Mutable Labs",
+                        "notes": "After",
+                        "has_toulouse_presence": False,
+                    },
+                )
+
+                self.assertIsNotNone(updated)
+                assert updated is not None
+                self.assertEqual(updated.id, company.id)
+                self.assertEqual(updated.name, "Mutable Labs")
+                self.assertEqual(updated.notes, "After")
+                self.assertFalse(updated.has_toulouse_presence)
+                self.assertEqual(updated.domain, "mutable.example")
+                self.assertEqual(updated.headquarters_city, "Toulouse")
+                self.assertEqual(count_rows(connection, "companies"), 1)
             finally:
                 connection.close()
         finally:

@@ -5,6 +5,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.persistence import (
     COMPANY_COLUMNS,
@@ -13,6 +14,7 @@ from app.db.persistence import (
     get_company_by_id,
     get_company_intelligence_by_company_id,
     list_applications_for_company,
+    update_company_partial,
 )
 from app.db.persistence.job_openings import JOB_OPENING_SELECT
 from app.server.dependencies import get_db
@@ -34,6 +36,69 @@ SORT_SQL = {
 }
 
 QUALIFIED_COMPANY_SELECT = ", ".join(f"c.{column}" for column in COMPANY_COLUMNS)
+UPDATABLE_COMPANY_FIELDS = {
+    "name",
+    "canonical_name",
+    "domain",
+    "siret_or_identifier",
+    "company_type",
+    "sector",
+    "size_band",
+    "headquarters_city",
+    "has_toulouse_presence",
+    "toulouse_relevance_score",
+    "careers_url",
+    "ats_type",
+    "spontaneous_application_possible",
+    "spontaneous_application_url",
+    "spontaneous_application_email",
+    "best_positioning_angle",
+    "secondary_positioning_angle",
+    "fit_score",
+    "priority_score",
+    "last_investigated_at",
+    "next_refresh_at",
+    "notes",
+    "inclusion_reason",
+}
+
+
+class CompanyUpdatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+    canonical_name: str | None = None
+    domain: str | None = None
+    siret_or_identifier: str | None = None
+    company_type: str | None = None
+    sector: str | None = None
+    size_band: str | None = None
+    headquarters_city: str | None = None
+    has_toulouse_presence: bool | None = None
+    toulouse_relevance_score: float | None = None
+    careers_url: str | None = None
+    ats_type: str | None = None
+    spontaneous_application_possible: bool | None = None
+    spontaneous_application_url: str | None = None
+    spontaneous_application_email: str | None = None
+    best_positioning_angle: str | None = None
+    secondary_positioning_angle: str | None = None
+    fit_score: float | None = None
+    priority_score: float | None = None
+    last_investigated_at: str | None = None
+    next_refresh_at: str | None = None
+    notes: str | None = None
+    inclusion_reason: str | None = None
+
+
+class CompanyRecrawlPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_pages_per_company: int = Field(default=10, ge=1, le=100)
+    include_opening_urls: bool = True
+    include_source_urls: bool = False
+    skip_llm: bool = True
+    dry_run: bool = False
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
@@ -48,6 +113,14 @@ def _company_not_found(company_id: int) -> JSONResponse:
         404,
         error=f"Company not found: {company_id}",
         code="COMPANY_NOT_FOUND",
+    )
+
+
+def _company_conflict(canonical_name: str) -> JSONResponse:
+    return _error_response(
+        409,
+        error=f"Canonical name already exists: {canonical_name}",
+        code="COMPANY_CANONICAL_NAME_CONFLICT",
     )
 
 
@@ -188,6 +261,64 @@ def _build_company_detail(
     return record
 
 
+def _normalize_company_updates(payload: CompanyUpdatePayload) -> dict[str, object]:
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise ValueError("Empty update payload")
+
+    for field_name in ("name", "canonical_name"):
+        if field_name in updates:
+            value = updates[field_name]
+            if value is None or not str(value).strip():
+                raise ValueError(f"{field_name} cannot be empty")
+            updates[field_name] = str(value).strip()
+
+    return {
+        key: value
+        for key, value in updates.items()
+        if key in UPDATABLE_COMPANY_FIELDS
+    }
+
+
+def _run_company_recrawl(
+    connection: sqlite3.Connection,
+    *,
+    company_id: int,
+    payload: CompanyRecrawlPayload,
+) -> dict[str, object]:
+    from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
+    from app.enrichment.company_intelligence import run_intelligence_pipeline
+
+    harvest = run_evidence_harvest_pipeline(
+        connection,
+        company_id=company_id,
+        only_missing=False,
+        limit=1,
+        max_pages_per_company=payload.max_pages_per_company,
+        include_opening_urls=payload.include_opening_urls,
+        include_source_urls=payload.include_source_urls,
+        dry_run=payload.dry_run,
+    )
+    intelligence = run_intelligence_pipeline(
+        connection,
+        company_id=company_id,
+        only_missing=False,
+        limit=1,
+        skip_llm=payload.skip_llm,
+    )
+    company = get_company_by_id(connection, company_id)
+    if company is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("company disappeared during recrawl")
+    return {
+        "company_id": company_id,
+        "company": _build_company_detail(connection, company),
+        "harvest": harvest,
+        "intelligence": intelligence,
+        "skip_llm": payload.skip_llm,
+        "dry_run": payload.dry_run,
+    }
+
+
 @router.get("/companies")
 def list_companies(
     search: str | None = Query(default=None),
@@ -236,6 +367,37 @@ def get_company(
     return {"data": _build_company_detail(connection, company)}
 
 
+@router.put("/companies/{company_id}")
+def update_company(
+    company_id: int,
+    payload: CompanyUpdatePayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if get_company_by_id(connection, company_id) is None:
+        return _company_not_found(company_id)
+
+    try:
+        updates = _normalize_company_updates(payload)
+        company = update_company_partial(
+            connection,
+            company_id=company_id,
+            updates=updates,
+        )
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_COMPANY_UPDATE",
+        )
+    except sqlite3.IntegrityError:
+        conflict_name = payload.canonical_name or "unknown"
+        return _company_conflict(conflict_name)
+
+    if company is None:
+        return _company_not_found(company_id)
+    return {"data": _build_company_detail(connection, company)}
+
+
 @router.get("/companies/{company_id}/intelligence")
 def get_company_intelligence(
     company_id: int,
@@ -253,6 +415,18 @@ def get_company_intelligence(
             code="COMPANY_INTELLIGENCE_NOT_FOUND",
         )
     return {"data": asdict(intelligence)}
+
+
+@router.post("/companies/{company_id}/recrawl")
+def recrawl_company(
+    company_id: int,
+    payload: CompanyRecrawlPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    company = get_company_by_id(connection, company_id)
+    if company is None:
+        return _company_not_found(company_id)
+    return {"data": _run_company_recrawl(connection, company_id=company_id, payload=payload)}
 
 
 @router.get("/companies/{company_id}/openings")

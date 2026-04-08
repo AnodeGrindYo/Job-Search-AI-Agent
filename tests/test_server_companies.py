@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -205,6 +206,171 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(payload["openings_count"], 1)
         self.assertEqual(payload["applications_count"], 1)
         self.assertTrue(payload["has_intelligence"])
+
+    def test_put_company_updates_partial_fields_and_preserves_rest(self) -> None:
+        company_id = self._seed_company(
+            name="MutableCo",
+            canonical_name="mutableco",
+            fit_score=0.6,
+            priority_score=0.7,
+            sector="AI",
+            domain="mutable.example",
+        )
+        self.connection.execute(
+            """
+            UPDATE companies
+            SET headquarters_city = ?, has_toulouse_presence = ?, careers_url = ?, notes = ?
+            WHERE id = ?;
+            """,
+            ("Toulouse", 1, "https://mutable.example/jobs", "Original note", company_id),
+        )
+        self.connection.commit()
+
+        response = self.client.put(
+            f"/api/v1/companies/{company_id}",
+            json={
+                "name": "MutableCo Labs",
+                "priority_score": 0.95,
+                "notes": "Updated note",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], company_id)
+        self.assertEqual(payload["name"], "MutableCo Labs")
+        self.assertEqual(payload["priority_score"], 0.95)
+        self.assertEqual(payload["notes"], "Updated note")
+        self.assertEqual(payload["canonical_name"], "mutableco")
+        self.assertEqual(payload["domain"], "mutable.example")
+        self.assertEqual(payload["headquarters_city"], "Toulouse")
+        self.assertTrue(payload["has_toulouse_presence"])
+        self.assertEqual(payload["careers_url"], "https://mutable.example/jobs")
+
+    def test_put_company_rejects_empty_or_invalid_payload(self) -> None:
+        company_id = self._seed_company(name="ValidateCo", canonical_name="validateco")
+
+        empty_response = self.client.put(f"/api/v1/companies/{company_id}", json={})
+        self.assertEqual(empty_response.status_code, 400)
+        self.assertEqual(
+            empty_response.json(),
+            {"error": "Empty update payload", "code": "INVALID_COMPANY_UPDATE"},
+        )
+
+        blank_name_response = self.client.put(
+            f"/api/v1/companies/{company_id}",
+            json={"name": "   "},
+        )
+        self.assertEqual(blank_name_response.status_code, 400)
+        self.assertEqual(
+            blank_name_response.json(),
+            {"error": "name cannot be empty", "code": "INVALID_COMPANY_UPDATE"},
+        )
+
+    def test_put_company_rejects_canonical_name_conflict(self) -> None:
+        first_id = self._seed_company(name="FirstCo", canonical_name="firstco")
+        self._seed_company(name="SecondCo", canonical_name="secondco")
+
+        response = self.client.put(
+            f"/api/v1/companies/{first_id}",
+            json={"canonical_name": "secondco"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Canonical name already exists: secondco",
+                "code": "COMPANY_CANONICAL_NAME_CONFLICT",
+            },
+        )
+
+    @patch("app.server.routes.companies._run_company_recrawl")
+    def test_post_company_recrawl_returns_structured_summary(self, mock_recrawl) -> None:
+        company_id = self._seed_company(name="RecrawlCo", canonical_name="recrawlco")
+        mock_recrawl.return_value = {
+            "company_id": company_id,
+            "company": {"id": company_id, "name": "RecrawlCo"},
+            "harvest": {"status": "ok", "total_harvested": 1},
+            "intelligence": {"status": "ok", "total_built": 1},
+            "skip_llm": True,
+            "dry_run": False,
+        }
+
+        response = self.client.post(
+            f"/api/v1/companies/{company_id}/recrawl",
+            json={
+                "max_pages_per_company": 5,
+                "include_opening_urls": True,
+                "include_source_urls": True,
+                "skip_llm": True,
+                "dry_run": False,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["company_id"], company_id)
+        self.assertEqual(payload["harvest"]["total_harvested"], 1)
+        self.assertEqual(payload["intelligence"]["total_built"], 1)
+        called_payload = mock_recrawl.call_args.kwargs["payload"]
+        self.assertEqual(mock_recrawl.call_args.kwargs["company_id"], company_id)
+        self.assertEqual(called_payload.max_pages_per_company, 5)
+        self.assertTrue(called_payload.include_source_urls)
+
+    @patch("app.enrichment.company_intelligence.run_intelligence_pipeline")
+    @patch("app.enrichment.company_evidence_harvest.run_evidence_harvest_pipeline")
+    def test_post_company_recrawl_orchestrates_existing_pipelines(
+        self,
+        mock_harvest,
+        mock_intelligence,
+    ) -> None:
+        company_id = self._seed_company(name="OrchestrateCo", canonical_name="orchestrateco")
+        mock_harvest.return_value = {"status": "ok", "total_harvested": 1}
+        mock_intelligence.return_value = {"status": "ok", "total_built": 1}
+
+        response = self.client.post(
+            f"/api/v1/companies/{company_id}/recrawl",
+            json={
+                "max_pages_per_company": 7,
+                "include_opening_urls": False,
+                "include_source_urls": True,
+                "skip_llm": True,
+                "dry_run": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["company_id"], company_id)
+        self.assertEqual(payload["company"]["id"], company_id)
+        self.assertEqual(payload["harvest"]["total_harvested"], 1)
+        self.assertEqual(payload["intelligence"]["total_built"], 1)
+        self.assertTrue(payload["skip_llm"])
+        self.assertTrue(payload["dry_run"])
+
+        self.assertEqual(mock_harvest.call_args.kwargs["company_id"], company_id)
+        self.assertEqual(mock_harvest.call_args.kwargs["max_pages_per_company"], 7)
+        self.assertFalse(mock_harvest.call_args.kwargs["include_opening_urls"])
+        self.assertTrue(mock_harvest.call_args.kwargs["include_source_urls"])
+        self.assertTrue(mock_harvest.call_args.kwargs["dry_run"])
+        self.assertEqual(mock_intelligence.call_args.kwargs["company_id"], company_id)
+        self.assertTrue(mock_intelligence.call_args.kwargs["skip_llm"])
+
+    def test_mutation_routes_return_not_found_shape(self) -> None:
+        put_response = self.client.put("/api/v1/companies/999", json={"notes": "x"})
+        self.assertEqual(put_response.status_code, 404)
+        self.assertEqual(
+            put_response.json(),
+            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+        )
+
+        recrawl_response = self.client.post("/api/v1/companies/999/recrawl", json={})
+        self.assertEqual(recrawl_response.status_code, 404)
+        self.assertEqual(
+            recrawl_response.json(),
+            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+        )
 
     def test_get_company_intelligence_returns_snapshot(self) -> None:
         company_id = self._seed_company(name="IntelCo", canonical_name="intelco")
