@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0012-workflow-control
-- Current implementation item: EVO-0012 IN PROGRESS
-- Current evolution item: EVO-0012-A
+- Current implementation item: EVO-0012 TRACKING CLOSE
+- Current evolution item: EVO-0013-A
 - Current phase: 2
 
 ## What is done
@@ -19,16 +19,17 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Close `EVO-0012` with commit, push, and CI confirmation
+- Execute `EVO-0013` for the WebSocket endpoint
 
 ## Blockers
 - No blocker on current repository state
 
 ## Next prompt
-- Commit and push EVO-0012, then confirm GitHub Actions before starting `EVO-0013-A`
+- Commit tracking close for EVO-0012, rerun validation, push, then confirm final HEAD GitHub Actions
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe dev.py validate`: last known green state before EVO-0012 changes
 - GitHub Actions CI run `24149940118`: success on EVO-0011 final HEAD
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0012 implementation state
+- GitHub Actions CI run `24155180928`: success on implementation commit `3491937`
