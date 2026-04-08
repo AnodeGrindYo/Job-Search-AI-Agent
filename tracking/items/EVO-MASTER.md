@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 2
-- Dernier item complete : EVO-0012
-- Item en cours : EVO-0013
-- Prochain prompt executable : EVO-0013-C
+- Phase active : 3
+- Dernier item complete : EVO-0013
+- Item en cours : -
+- Prochain prompt executable : EVO-0014-A
 - Branche : feature/evo-0013-websocket-endpoint
-- Tests : `tests.test_server_websocket` and `tests.test_event_bus` OK on EVO-0013 implementation state; GitHub Actions CI pending for EVO-0013 branch HEAD
-- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0013 implementation state; GitHub Actions CI pending for EVO-0013 branch HEAD
+- Tests : `tests.test_server_websocket` and `tests.test_event_bus` OK on EVO-0013 final state; GitHub Actions CI green on run `24157736255`
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0013 final local state; final tracking-close push and GitHub Actions confirmation pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -55,7 +55,7 @@
 | EVO-0010 | API mutations Applications | 2 | DONE | feature/evo-0010-api-applications-mutations | e7319ac |
 | EVO-0011 | API mutations Sources + Candidates | 2 | DONE | feature/evo-0011-api-sources-candidates-mutations | 0a2c798 |
 | EVO-0012 | API Workflow control | 2 | DONE | feature/evo-0012-workflow-control | 3491937 |
-| EVO-0013 | WebSocket endpoint | 2 | IN PROGRESS | feature/evo-0013-websocket-endpoint | - |
+| EVO-0013 | WebSocket endpoint | 2 | DONE | feature/evo-0013-websocket-endpoint | e69b04a |
 | EVO-0014 | React project setup | 3 | PLANNED | - | - |
 | EVO-0015 | Dashboard page | 3 | PLANNED | - | - |
 | EVO-0016 | Machine page (pipeline 12 etapes) | 3 | PLANNED | - | - |

@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0013-websocket-endpoint
-- Current implementation item: EVO-0013 IN PROGRESS
-- Current evolution item: EVO-0013-C
-- Current phase: 2
+- Current implementation item: EVO-0013 TRACKING CLOSE
+- Current evolution item: EVO-0014-A
+- Current phase: 3
 
 ## What is done
 - Persistent execution system added to the repository
@@ -22,16 +22,18 @@
 - Targeted WebSocket tests and full repository validation passed locally on the EVO-0013 implementation state
 
 ## What remains
-- Commit, push, and confirm GitHub Actions CI for `EVO-0013`
+- Push the final EVO-0013 tracking-close commit, then confirm GitHub Actions on the final HEAD
 
 ## Blockers
 - No blocker on current repository state
 
 ## Next prompt
-- Close `EVO-0013` with commit, push, and CI confirmation on the final branch HEAD
+- Start `EVO-0014-A` for the React project setup after the final EVO-0013 tracking-close push and CI
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0013 implementation state
-- GitHub Actions CI for EVO-0013 final HEAD: pending
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0013 tracking-close local state
+- GitHub Actions CI run `24157736255`: success on implementation commit `e69b04a`
+- Final tracking-close push and GitHub Actions: pending

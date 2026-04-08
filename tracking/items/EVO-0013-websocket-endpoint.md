@@ -1,11 +1,13 @@
 # EVO-0013 - WebSocket endpoint
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 2
 - Branch: feature/evo-0013-websocket-endpoint
 - Related docs: docs/evolution/04_api_layer.md
 - Depends on: EVO-0002, EVO-0012
+- Implementation commit: e69b04a
+- Final CI run: 24157736255
 
 ## Scope
 - `ws://localhost:8420/ws` - connexion WebSocket
@@ -24,8 +26,8 @@
 - [x] Les erreurs de protocole WebSocket restent bornees et inspectables
 - [x] `tests.test_server_websocket` passe
 - [x] `python dev.py validate` passe sur l'etat courant du depot
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect event bus et surface WebSocket cible, verrouiller le contrat
@@ -45,6 +47,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v` -> OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_event_bus -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
+- `.\.venv\Scripts\python.exe dev.py validate` rerun after tracking close prep -> OK
+- GitHub Actions CI run `24157736255` -> success on implementation commit `e69b04a`
 
 ## Follow-up notes
 - Le live reporting detaille depuis le worker reste borne au pont `EventBus -> WebSocket` pour cet item
