@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0006-api-sources-candidates-read
-- Current implementation item: EVO-0006 DONE
-- Current evolution item: READY TO START -> EVO-0007-A
+- Current branch: feature/evo-0007-api-dashboard-analytics-read
+- Current implementation item: EVO-0007 IN_REVIEW
+- Current evolution item: WAITING FOR CI -> EVO-0007
 - Current phase: 1
 
 ## What is done
@@ -30,19 +30,19 @@
 - Read-only sources API added with pagination, filters, detail endpoint, counts, and planning override data
 - Read-only candidates API added with pagination, filters, detail endpoint, and promoted-source metadata
 - Targeted sources/candidates API tests and full `dev.py validate` rerun successfully
+- Read-only dashboard API added with aggregate counts, machine metrics, last cycle detail, and worker status
+- Read-only analytics endpoints added for discovery, pipeline, sources, funnel, and machine metrics
+- Targeted dashboard/analytics API tests rerun successfully
 
 ## What remains
-- Start `EVO-0007-A`
+- Run full repository validation on this exact state
+- Push `EVO-0007`, wait for GitHub Actions CI, then record the final green status
 
 ## Blockers
-- None at the moment
+- None right now; waiting for validation, commit, push, and CI on `EVO-0007`
 
 ## Next prompt
-- Run `EVO-0007-A` from `docs/evolution/08_prompt_catalog.md`
+- If CI is green, close `EVO-0007` and move to `EVO-0008-A`
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates -v`: OK
-- `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications -v`: OK
-- `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v`: OK
-- `.\.venv\Scripts\python.exe dev.py validate`: OK
-- `gh run watch 24119064783 --interval 15`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics -v`: OK

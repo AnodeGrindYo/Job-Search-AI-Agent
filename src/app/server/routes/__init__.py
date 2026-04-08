@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.server.routes.applications import router as applications_router
 from app.server.routes.companies import router as companies_router
+from app.server.routes.dashboard import router as dashboard_router
 from app.server.routes.health import router as health_router
 from app.server.routes.openings import router as openings_router
 from app.server.routes.sources import (
@@ -13,6 +14,7 @@ api_router = APIRouter()
 api_router.include_router(health_router)
 api_router.include_router(applications_router)
 api_router.include_router(companies_router)
+api_router.include_router(dashboard_router)
 api_router.include_router(openings_router)
 api_router.include_router(sources_router)
 api_router.include_router(candidates_router)
