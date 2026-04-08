@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0007-api-dashboard-analytics-read
-- Current implementation item: EVO-0007 IN_REVIEW
-- Current evolution item: WAITING FOR CI -> EVO-0007
+- Current implementation item: EVO-0007 DONE
+- Current evolution item: READY TO START -> EVO-0008-A
 - Current phase: 1
 
 ## What is done
@@ -32,17 +32,19 @@
 - Targeted sources/candidates API tests and full `dev.py validate` rerun successfully
 - Read-only dashboard API added with aggregate counts, machine metrics, last cycle detail, and worker status
 - Read-only analytics endpoints added for discovery, pipeline, sources, funnel, and machine metrics
-- Targeted dashboard/analytics API tests rerun successfully
+- Targeted dashboard/analytics API tests and full `dev.py validate` rerun successfully
+- GitHub Actions confirmed green for `EVO-0007` implementation commit `25eaf92`
 
 ## What remains
-- Run full repository validation on this exact state
-- Push `EVO-0007`, wait for GitHub Actions CI, then record the final green status
+- Start `EVO-0008-A`
 
 ## Blockers
-- None right now; waiting for validation, commit, push, and CI on `EVO-0007`
+- None at the moment
 
 ## Next prompt
-- If CI is green, close `EVO-0007` and move to `EVO-0008-A`
+- Run `EVO-0008-A` from `docs/evolution/08_prompt_catalog.md`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `gh run watch 24134024741 --interval 15`: OK
