@@ -1,7 +1,7 @@
 # EVO-0010 - API Applications (mutations)
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 2
 - Branch: feature/evo-0010-api-applications-mutations
 - Related docs: docs/evolution/04_api_layer.md
@@ -44,6 +44,11 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
+- GitHub Actions CI run `24145635636` -> `success`
 
 ## Follow-up notes
 - If later product scope needs editable full letter content, that will require explicit schema evolution instead of overloading this API silently
+
+## Delivery
+- Implementation commit: `e7319ac` (`EVO-0010: add applications mutation API`)
+- GitHub Actions CI: run `24145635636` -> `success`

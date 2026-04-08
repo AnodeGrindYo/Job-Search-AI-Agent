@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0010-api-applications-mutations
-- Current implementation item: EVO-0010 IN PROGRESS
-- Current evolution item: EVO-0010-B
+- Current implementation item: EVO-0010 DONE
+- Current evolution item: READY TO START -> EVO-0011-A
 - Current phase: 1
 
 ## What is done
@@ -19,14 +19,15 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Finish `EVO-0010` for applications mutations
+- Start `EVO-0011-A` for sources/candidates mutations
 
 ## Blockers
-- No blocker found yet; the bounded letter-edit contract is `message_version` metadata, not full letter text
+- None right now
 
 ## Next prompt
-- Implement `EVO-0010-B`
+- Start `EVO-0011-A`
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe dev.py validate`: last known green state before EVO-0010 changes
-- GitHub Actions CI run `24142060280`: success on EVO-0009 final HEAD
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on implementation state
+- GitHub Actions CI run `24145635636`: success
