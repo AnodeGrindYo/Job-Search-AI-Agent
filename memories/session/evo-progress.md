@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0011-api-sources-candidates-mutations
-- Current implementation item: EVO-0011 IN PROGRESS
-- Current evolution item: EVO-0011-C
+- Current implementation item: EVO-0011 TRACKING CLOSE
+- Current evolution item: EVO-0012-A
 - Current phase: 2
 
 ## What is done
@@ -19,14 +19,15 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Close `EVO-0011` with commit, push, and CI confirmation
+- Execute `EVO-0012` for workflow control mutations
 
 ## Blockers
 - No blocker on current repository state
 
 ## Next prompt
-- Commit and push EVO-0011, then confirm GitHub Actions before starting `EVO-0012-A`
+- Commit tracking close for EVO-0011, rerun validation, push, then confirm final HEAD GitHub Actions
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0011 implementation state
+- GitHub Actions CI run `24148975870`: success on implementation commit `0a2c798`

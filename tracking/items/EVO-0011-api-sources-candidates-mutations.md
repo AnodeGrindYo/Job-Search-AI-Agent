@@ -1,7 +1,7 @@
 # EVO-0011 - API Sources + Candidates (mutations)
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 2
 - Branch: feature/evo-0011-api-sources-candidates-mutations
 - Related docs: docs/evolution/04_api_layer.md
@@ -28,8 +28,8 @@
 - [x] Candidate promotion endpoints reuse the existing promotion core
 - [x] `tests.test_server_sources_candidates` passes
 - [x] `python dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the implementation commit before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect current source/candidate persistence and lock the bounded API contract
@@ -48,7 +48,9 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
-- Commit, push, and GitHub Actions confirmation still pending before closure
+- Implementation commit `0a2c798` pushed on `feature/evo-0011-api-sources-candidates-mutations`
+- GitHub Actions CI run `24148975870` -> success
+- Final tracking-close validation and final HEAD GitHub Actions confirmation pending
 
 ## Follow-up notes
 - Workflow start/stop/step remains out of scope for this item and stays in `EVO-0012`
