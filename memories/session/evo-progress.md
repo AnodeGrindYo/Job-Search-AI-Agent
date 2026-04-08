@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0010-api-applications-mutations
-- Current implementation item: EVO-0010 DONE
-- Current evolution item: READY TO START -> EVO-0011-A
-- Current phase: 1
+- Current branch: feature/evo-0011-api-sources-candidates-mutations
+- Current implementation item: EVO-0011 IN PROGRESS
+- Current evolution item: EVO-0011-C
+- Current phase: 2
 
 ## What is done
 - Persistent execution system added to the repository
@@ -19,15 +19,14 @@
 - Targeted workflow API tests rerun successfully
 
 ## What remains
-- Start `EVO-0011-A` for sources/candidates mutations
+- Close `EVO-0011` with commit, push, and CI confirmation
 
 ## Blockers
-- None right now
+- No blocker on current repository state
 
 ## Next prompt
-- Start `EVO-0011-A`
+- Commit and push EVO-0011, then confirm GitHub Actions before starting `EVO-0012-A`
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications -v`: OK
-- `.\.venv\Scripts\python.exe dev.py validate`: OK on implementation state
-- GitHub Actions CI run `24145635636`: success
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0011 implementation state

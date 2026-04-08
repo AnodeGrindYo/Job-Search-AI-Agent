@@ -450,6 +450,122 @@ def upsert_source(
     return refreshed
 
 
+def update_source_partial(
+    connection: sqlite3.Connection,
+    *,
+    source_id: int,
+    updates: dict[str, object],
+) -> SourceRecord | None:
+    source = get_source_by_id(connection, source_id)
+    if source is None:
+        return None
+
+    if not updates:
+        raise ValueError("Empty update payload")
+
+    allowed_fields = {
+        "source_name",
+        "root_url",
+        "source_type",
+        "access_mode",
+        "query_template",
+        "parser_name",
+        "status",
+        "success_rate",
+        "last_checked_at",
+        "next_check_at",
+        "notes",
+    }
+    unknown_fields = sorted(set(updates) - allowed_fields)
+    if unknown_fields:
+        raise ValueError(
+            "Unsupported source update fields: " + ", ".join(unknown_fields)
+        )
+
+    normalized = {
+        "source_name": source.source_name,
+        "root_url": source.root_url,
+        "source_type": source.source_type,
+        "access_mode": source.access_mode,
+        "query_template": source.query_template,
+        "parser_name": source.parser_name,
+        "status": source.status,
+        "success_rate": source.success_rate,
+        "last_checked_at": source.last_checked_at,
+        "next_check_at": source.next_check_at,
+        "notes": source.notes,
+    }
+    normalized.update(updates)
+
+    for field_name in ("source_name", "source_type", "status"):
+        value = normalized[field_name]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field_name} must be a non-empty string")
+        normalized[field_name] = value.strip()
+
+    for field_name in (
+        "root_url",
+        "access_mode",
+        "query_template",
+        "parser_name",
+        "last_checked_at",
+        "next_check_at",
+        "notes",
+    ):
+        value = normalized[field_name]
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"{field_name} must be a string when provided")
+        trimmed = value.strip()
+        normalized[field_name] = trimmed or None
+
+    if normalized["success_rate"] is not None:
+        try:
+            normalized["success_rate"] = float(normalized["success_rate"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("success_rate must be between 0.0 and 1.0") from exc
+        if not 0.0 <= normalized["success_rate"] <= 1.0:
+            raise ValueError("success_rate must be between 0.0 and 1.0")
+
+    connection.execute(
+        """
+        UPDATE sources_registry
+        SET
+            source_name = ?,
+            root_url = ?,
+            source_type = ?,
+            access_mode = ?,
+            query_template = ?,
+            parser_name = ?,
+            status = ?,
+            success_rate = ?,
+            last_checked_at = ?,
+            next_check_at = ?,
+            notes = ?
+        WHERE id = ?;
+        """,
+        (
+            normalized["source_name"],
+            normalized["root_url"],
+            normalized["source_type"],
+            normalized["access_mode"],
+            normalized["query_template"],
+            normalized["parser_name"],
+            normalized["status"],
+            normalized["success_rate"],
+            normalized["last_checked_at"],
+            normalized["next_check_at"],
+            normalized["notes"],
+            source_id,
+        ),
+    )
+    refreshed = get_source_by_id(connection, source_id)
+    if refreshed is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("failed to load source after partial update")
+    return refreshed
+
+
 def update_source_yield(
     connection: sqlite3.Connection,
     source_id: int,

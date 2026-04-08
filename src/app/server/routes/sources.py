@@ -5,17 +5,24 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from app.db.persistence import (
     SourceCandidateRecord,
     SourceRecord,
+    create_source,
     get_source_by_id,
     get_source_candidate_by_id,
     get_source_crawl_planning_override,
+    get_source_by_lookup_key,
+    update_source_partial,
 )
 from app.db.persistence.source_candidates import SOURCE_CANDIDATE_COLUMNS
 from app.db.persistence.sources_registry import SOURCE_COLUMNS
 from app.server.dependencies import get_db
+from app.sources.discovery import bulk_promote_candidates, promote_candidate_to_source
+from app.sources.planning import SourceCrawlPlanningOverride
+from app.sources.registry import SourceRegistryRepository
 
 
 sources_router = APIRouter(tags=["sources"])
@@ -47,6 +54,75 @@ QUALIFIED_SOURCE_SELECT = ", ".join(f"s.{column}" for column in SOURCE_COLUMNS)
 QUALIFIED_CANDIDATE_SELECT = ", ".join(f"sc.{column}" for column in SOURCE_CANDIDATE_COLUMNS)
 
 
+class SourceCreatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_name: str
+    source_type: str
+    root_url: str | None = None
+    access_mode: str | None = None
+    query_template: str | None = None
+    parser_name: str | None = None
+    status: str = "pending"
+    success_rate: float | None = None
+    last_checked_at: str | None = None
+    next_check_at: str | None = None
+    notes: str | None = None
+
+
+class SourceUpdatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_name: str | None = None
+    source_type: str | None = None
+    root_url: str | None = None
+    access_mode: str | None = None
+    query_template: str | None = None
+    parser_name: str | None = None
+    status: str | None = None
+    success_rate: float | None = None
+    last_checked_at: str | None = None
+    next_check_at: str | None = None
+    notes: str | None = None
+
+
+class SourceStatusPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str
+
+
+class SourceCrawlPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dry_run: bool = False
+    enable_llm_extraction: bool = False
+
+
+class SourcePlanningPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    crawl_priority: str | None = None
+    source_classification: str | None = None
+    target_page_type: str | None = None
+    target_scope: str | None = None
+    parser_strategy: str | None = None
+    pagination_expectation: str | None = None
+    notes: list[str] | None = None
+    todos: list[str] | None = None
+
+
+class BulkPromotePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    promotable_only: bool = True
+    min_confidence: float | None = None
+    min_llm_score: float | None = None
+    source_type_candidate: str | None = None
+    limit: int | None = None
+    dry_run: bool = False
+
+
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -67,6 +143,22 @@ def _candidate_not_found(candidate_id: int) -> JSONResponse:
         404,
         error=f"Candidate not found: {candidate_id}",
         code="CANDIDATE_NOT_FOUND",
+    )
+
+
+def _source_lookup_conflict(
+    *,
+    source_name: str,
+    source_type: str,
+    root_url: str | None,
+) -> JSONResponse:
+    return _error_response(
+        409,
+        error=(
+            "Source already exists for lookup key: "
+            f"({source_name}, {source_type}, {root_url})"
+        ),
+        code="SOURCE_LOOKUP_CONFLICT",
     )
 
 
@@ -327,6 +419,71 @@ def _get_candidate_detail(
     return _serialize_candidate_row(row)
 
 
+def _normalize_required_text(value: str | None, *, field_name: str) -> str:
+    if value is None or not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be a non-empty string")
+    return value.strip()
+
+
+def _normalize_optional_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    trimmed = value.strip()
+    return trimmed or None
+
+
+def _normalize_create_payload(payload: SourceCreatePayload) -> dict[str, object]:
+    data = payload.model_dump(exclude_unset=True)
+    data["source_name"] = _normalize_required_text(
+        data.get("source_name"),
+        field_name="source_name",
+    )
+    data["source_type"] = _normalize_required_text(
+        data.get("source_type"),
+        field_name="source_type",
+    )
+    data["status"] = _normalize_required_text(
+        str(data.get("status", "pending")),
+        field_name="status",
+    )
+    for field_name in (
+        "root_url",
+        "access_mode",
+        "query_template",
+        "parser_name",
+        "last_checked_at",
+        "next_check_at",
+        "notes",
+    ):
+        if field_name in data:
+            data[field_name] = _normalize_optional_text(data[field_name])
+    return data
+
+
+def _normalize_update_payload(payload: SourceUpdatePayload) -> dict[str, object]:
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise ValueError("Empty update payload")
+    for field_name in ("source_name", "source_type", "status"):
+        if field_name in updates:
+            updates[field_name] = _normalize_required_text(
+                updates[field_name],
+                field_name=field_name,
+            )
+    for field_name in (
+        "root_url",
+        "access_mode",
+        "query_template",
+        "parser_name",
+        "last_checked_at",
+        "next_check_at",
+        "notes",
+    ):
+        if field_name in updates:
+            updates[field_name] = _normalize_optional_text(updates[field_name])
+    return updates
+
+
 @sources_router.get("/sources")
 def list_sources(
     source_type: str | None = Query(default=None),
@@ -372,6 +529,196 @@ def get_source(
     source = get_source_by_id(connection, source_id)
     if source is None:
         return _source_not_found(source_id)
+    return {"data": _get_source_detail(connection, source)}
+
+
+@sources_router.post("/sources")
+def create_registered_source(
+    payload: SourceCreatePayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    try:
+        data = _normalize_create_payload(payload)
+    except ValueError as exc:
+        return _error_response(400, error=str(exc), code="INVALID_SOURCE_CREATE")
+
+    existing = get_source_by_lookup_key(
+        connection,
+        source_name=str(data["source_name"]),
+        source_type=str(data["source_type"]),
+        root_url=data.get("root_url"),
+    )
+    if existing is not None:
+        return _source_lookup_conflict(
+            source_name=str(data["source_name"]),
+            source_type=str(data["source_type"]),
+            root_url=data.get("root_url"),
+        )
+
+    try:
+        source = create_source(connection, **data)
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(400, error=str(exc), code="INVALID_SOURCE_CREATE")
+    return {"data": _get_source_detail(connection, source)}
+
+
+@sources_router.put("/sources/{source_id}")
+def update_source(
+    source_id: int,
+    payload: SourceUpdatePayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    source = get_source_by_id(connection, source_id)
+    if source is None:
+        return _source_not_found(source_id)
+
+    try:
+        updates = _normalize_update_payload(payload)
+    except ValueError as exc:
+        return _error_response(400, error=str(exc), code="INVALID_SOURCE_UPDATE")
+
+    lookup_source_name = str(updates.get("source_name", source.source_name))
+    lookup_source_type = str(updates.get("source_type", source.source_type))
+    lookup_root_url = updates.get("root_url", source.root_url)
+    conflict = get_source_by_lookup_key(
+        connection,
+        source_name=lookup_source_name,
+        source_type=lookup_source_type,
+        root_url=lookup_root_url,
+    )
+    if conflict is not None and conflict.id != source_id:
+        return _source_lookup_conflict(
+            source_name=lookup_source_name,
+            source_type=lookup_source_type,
+            root_url=lookup_root_url,
+        )
+
+    try:
+        updated = update_source_partial(
+            connection,
+            source_id=source_id,
+            updates=updates,
+        )
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(400, error=str(exc), code="INVALID_SOURCE_UPDATE")
+
+    if updated is None:
+        return _source_not_found(source_id)
+    return {"data": _get_source_detail(connection, updated)}
+
+
+@sources_router.patch("/sources/{source_id}/status")
+def update_source_status(
+    source_id: int,
+    payload: SourceStatusPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if get_source_by_id(connection, source_id) is None:
+        return _source_not_found(source_id)
+    try:
+        updated = update_source_partial(
+            connection,
+            source_id=source_id,
+            updates={"status": _normalize_required_text(payload.status, field_name="status")},
+        )
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(400, error=str(exc), code="INVALID_SOURCE_STATUS_UPDATE")
+
+    if updated is None:
+        return _source_not_found(source_id)
+    return {"data": _get_source_detail(connection, updated)}
+
+
+@sources_router.post("/sources/{source_id}/crawl")
+def crawl_source_now(
+    source_id: int,
+    payload: SourceCrawlPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    source = get_source_by_id(connection, source_id)
+    if source is None:
+        return _source_not_found(source_id)
+
+    from app.crawlers.crawl4ai_adapter import Crawl4AIAdapter
+    from app.crawlers.run_sources import run_crawl_sources
+
+    adapter = Crawl4AIAdapter()
+
+    def fetch_fn(url: str) -> str | None:
+        result = adapter.fetch_url(url)
+        if not result.get("success"):
+            return None
+        html = result.get("html")
+        return str(html) if html else None
+
+    summary = run_crawl_sources(
+        connection,
+        fetch_fn=fetch_fn,
+        source_ids=[source_id],
+        dry_run=payload.dry_run,
+        enable_llm_extraction=payload.enable_llm_extraction,
+    )
+    summary["requested_source_id"] = source_id
+    return {"data": summary}
+
+
+@sources_router.put("/sources/{source_id}/planning")
+def set_source_planning_override(
+    source_id: int,
+    payload: SourcePlanningPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if get_source_by_id(connection, source_id) is None:
+        return _source_not_found(source_id)
+
+    try:
+        override = SourceCrawlPlanningOverride.from_mapping(
+            payload.model_dump(exclude_unset=True)
+        )
+        repository = SourceRegistryRepository(connection)
+        updated = repository.set_crawl_planning_override(
+            source_id=source_id,
+            override=override,
+        )
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_SOURCE_PLANNING_OVERRIDE",
+        )
+
+    source = get_source_by_id(connection, updated.source_id)
+    if source is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("source disappeared after planning override update")
+    return {"data": _get_source_detail(connection, source)}
+
+
+@sources_router.delete("/sources/{source_id}/planning")
+def clear_source_planning_override(
+    source_id: int,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    if get_source_by_id(connection, source_id) is None:
+        return _source_not_found(source_id)
+
+    try:
+        repository = SourceRegistryRepository(connection)
+        updated = repository.clear_crawl_planning_override(source_id=source_id)
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_SOURCE_PLANNING_OVERRIDE",
+        )
+
+    source = get_source_by_id(connection, updated.source_id)
+    if source is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("source disappeared after planning override clear")
     return {"data": _get_source_detail(connection, source)}
 
 
@@ -429,3 +776,52 @@ def get_candidate(
     if candidate is None:
         return _candidate_not_found(candidate_id)
     return {"data": _get_candidate_detail(connection, candidate)}
+
+
+@candidates_router.post("/candidates/{candidate_id}/promote")
+def promote_candidate(
+    candidate_id: int,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    candidate = get_source_candidate_by_id(connection, candidate_id)
+    if candidate is None:
+        return _candidate_not_found(candidate_id)
+
+    try:
+        result = promote_candidate_to_source(connection, candidate_id)
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="CANDIDATE_PROMOTION_REJECTED",
+        )
+
+    refreshed = get_source_candidate_by_id(connection, candidate_id)
+    if refreshed is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("candidate disappeared after promotion")
+    return {
+        "data": {
+            "result": result,
+            "candidate": _get_candidate_detail(connection, refreshed),
+        }
+    }
+
+
+@candidates_router.post("/candidates/bulk-promote")
+def bulk_promote(
+    payload: BulkPromotePayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    result = bulk_promote_candidates(
+        connection,
+        promotable_only=payload.promotable_only,
+        min_confidence=payload.min_confidence,
+        min_llm_score=payload.min_llm_score,
+        source_type_candidate=payload.source_type_candidate,
+        limit=payload.limit,
+        dry_run=payload.dry_run,
+    )
+    if not payload.dry_run:
+        connection.commit()
+    return {"data": asdict(result)}

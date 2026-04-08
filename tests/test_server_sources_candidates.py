@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -12,6 +13,8 @@ from app.db.persistence import (
     create_job_opening,
     create_source,
     create_source_candidate,
+    get_source_candidate_by_id,
+    get_source_crawl_planning_override,
     upsert_source_crawl_planning_override,
 )
 from app.db.persistence.source_candidates import mark_candidate_promoted
@@ -273,6 +276,217 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
             candidate_response.json(),
             {"error": "Unsupported sort field: bad-field", "code": "INVALID_SORT"},
         )
+
+    def test_post_sources_creates_source(self) -> None:
+        response = self.client.post(
+            "/api/v1/sources",
+            json={
+                "source_name": "Manual Board",
+                "source_type": "job_board",
+                "root_url": "https://manual.example/jobs",
+                "access_mode": "html",
+                "status": "active",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["source_name"], "Manual Board")
+        self.assertEqual(payload["source_type"], "job_board")
+        self.assertEqual(payload["root_url"], "https://manual.example/jobs")
+        self.assertEqual(payload["status"], "active")
+
+    def test_post_sources_rejects_lookup_conflict(self) -> None:
+        create_source(
+            self.connection,
+            source_name="Conflict Board",
+            source_type="job_board",
+            root_url="https://conflict.example/jobs",
+        )
+        self.connection.commit()
+
+        response = self.client.post(
+            "/api/v1/sources",
+            json={
+                "source_name": "Conflict Board",
+                "source_type": "job_board",
+                "root_url": "https://conflict.example/jobs",
+            },
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "SOURCE_LOOKUP_CONFLICT")
+
+    def test_put_sources_updates_partial_fields(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Mutable Source",
+            source_type="job_board",
+            root_url="https://mutable.example/jobs",
+            access_mode="html",
+            status="pending",
+        )
+        self.connection.commit()
+
+        response = self.client.put(
+            f"/api/v1/sources/{source.id}",
+            json={
+                "source_name": "Mutable Source Updated",
+                "access_mode": "api",
+                "notes": "Updated via API",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["source_name"], "Mutable Source Updated")
+        self.assertEqual(payload["access_mode"], "api")
+        self.assertEqual(payload["notes"], "Updated via API")
+        self.assertEqual(payload["status"], "pending")
+
+    def test_patch_source_status_updates_only_status(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Status Source",
+            source_type="job_board",
+            root_url="https://status.example/jobs",
+            status="pending",
+            notes="keep notes",
+        )
+        self.connection.commit()
+
+        response = self.client.patch(
+            f"/api/v1/sources/{source.id}/status",
+            json={"status": "active"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "active")
+        self.assertEqual(payload["notes"], "keep notes")
+
+    @patch("app.crawlers.run_sources.run_crawl_sources")
+    def test_post_source_crawl_returns_summary(self, mock_run_crawl_sources) -> None:
+        source = create_source(
+            self.connection,
+            source_name="AIJobs.tech",
+            source_type="job_board",
+            root_url="https://www.aijobs.tech/fr/",
+            status="active",
+        )
+        self.connection.commit()
+        mock_run_crawl_sources.return_value = {
+            "total_selected": 1,
+            "total_crawled": 1,
+            "total_failed": 0,
+            "total_parsed": 2,
+            "total_persisted": 2,
+            "dry_run": False,
+            "sources": [{"source_id": source.id, "status": "ok"}],
+        }
+
+        response = self.client.post(f"/api/v1/sources/{source.id}/crawl", json={})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["requested_source_id"], source.id)
+        self.assertEqual(payload["total_selected"], 1)
+        self.assertEqual(payload["sources"][0]["source_id"], source.id)
+        mock_run_crawl_sources.assert_called_once()
+
+    def test_put_source_planning_override_sets_override(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Planning Source",
+            source_type="job_board",
+            root_url="https://planning.example/jobs",
+        )
+        self.connection.commit()
+
+        response = self.client.put(
+            f"/api/v1/sources/{source.id}/planning",
+            json={
+                "crawl_priority": "high",
+                "target_scope": "Manual review",
+                "notes": ["keep close watch"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertTrue(payload["has_planning_override"])
+        self.assertEqual(payload["planning_override"]["crawl_priority"], "high")
+        override = get_source_crawl_planning_override(self.connection, source_id=source.id)
+        self.assertIsNotNone(override)
+
+    def test_delete_source_planning_override_clears_override(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Clear Planning Source",
+            source_type="job_board",
+            root_url="https://clear-planning.example/jobs",
+        )
+        upsert_source_crawl_planning_override(
+            self.connection,
+            source_id=source.id,
+            crawl_priority="high",
+            notes=("temporary",),
+        )
+        self.connection.commit()
+
+        response = self.client.delete(f"/api/v1/sources/{source.id}/planning")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertFalse(payload["has_planning_override"])
+        self.assertIsNone(payload["planning_override"])
+
+    def test_promote_candidate_promotes_single_candidate(self) -> None:
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://promote-me.example/jobs",
+            source_name="Promote Me",
+            source_type_candidate="job_board",
+            is_promotable=True,
+        )
+        self.connection.commit()
+
+        response = self.client.post(f"/api/v1/candidates/{candidate.id}/promote")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["result"]["candidate_id"], candidate.id)
+        self.assertIn(payload["result"]["action"], {"promoted", "linked_existing", "already_promoted"})
+        refreshed = get_source_candidate_by_id(self.connection, candidate.id)
+        self.assertIsNotNone(refreshed)
+        assert refreshed is not None
+        self.assertIsNotNone(refreshed.promoted_source_id)
+
+    def test_bulk_promote_candidates_promotes_matching_candidates(self) -> None:
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://bulk-promote.example/jobs",
+            source_name="Bulk Promote",
+            source_type_candidate="remote_job_board",
+            confidence_score=0.9,
+            llm_score=0.8,
+            is_promotable=True,
+        )
+        self.connection.commit()
+
+        response = self.client.post(
+            "/api/v1/candidates/bulk-promote",
+            json={"min_confidence": 0.5, "min_llm_score": 0.5},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["candidates_seen"], 1)
+        self.assertEqual(payload["candidates_promoted"], 1)
+        refreshed = get_source_candidate_by_id(self.connection, candidate.id)
+        self.assertIsNotNone(refreshed)
+        assert refreshed is not None
+        self.assertIsNotNone(refreshed.promoted_source_id)
 
     def _seed_company_id(self) -> int:
         company = create_company(
