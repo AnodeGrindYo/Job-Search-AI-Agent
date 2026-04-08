@@ -9,6 +9,7 @@ from app.server.routes.sources import (
     candidates_router,
     sources_router,
 )
+from app.server.routes.workflow import router as workflow_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
@@ -18,5 +19,6 @@ api_router.include_router(dashboard_router)
 api_router.include_router(openings_router)
 api_router.include_router(sources_router)
 api_router.include_router(candidates_router)
+api_router.include_router(workflow_router)
 
 __all__ = ["api_router"]

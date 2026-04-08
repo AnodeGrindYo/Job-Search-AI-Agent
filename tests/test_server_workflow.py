@@ -1,0 +1,335 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.db import connect_database
+from app.db.persistence import (
+    create_workflow_run,
+    create_workflow_run_step,
+    finish_workflow_run,
+    finish_workflow_run_step,
+)
+from app.server import create_app
+
+
+class ServerWorkflowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _write_worker_lock(self, payload: dict[str, object]) -> None:
+        data_dir = self.app.state.runtime_config.paths.data_dir
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "worker.lock").write_text(
+            json.dumps(payload, sort_keys=True),
+            encoding="utf-8",
+        )
+
+    def _write_worker_stop(self, payload: dict[str, object]) -> None:
+        data_dir = self.app.state.runtime_config.paths.data_dir
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "worker.stop").write_text(
+            json.dumps(payload, sort_keys=True),
+            encoding="utf-8",
+        )
+
+    def test_workflow_status_empty_state_is_stable(self) -> None:
+        response = self.client.get("/api/v1/workflow/status")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertFalse(payload["running"])
+        self.assertIsNone(payload["pid"])
+        self.assertIsNone(payload["started_at"])
+        self.assertFalse(payload["stop_requested"])
+        self.assertIsNone(payload["current_cycle"])
+        self.assertIsNone(payload["current_step"])
+        self.assertIsNone(payload["uptime_seconds"])
+        self.assertIsNone(payload["workflow_run_status"])
+
+    def test_workflow_status_reports_running_worker_and_current_step(self) -> None:
+        workflow_run = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            triggered_by="continuous-worker",
+            started_at="2026-04-08 12:00:00",
+        )
+        create_workflow_run_step(
+            self.connection,
+            workflow_run_id=workflow_run.id,
+            step_name="crawl_openings",
+            started_at="2026-04-08 12:00:05",
+        )
+        finished_run = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            triggered_by="continuous-worker",
+            started_at="2026-04-07 12:00:00",
+        )
+        finish_workflow_run(
+            self.connection,
+            finished_run.id,
+            status="ok",
+            finished_at="2026-04-07 12:05:00",
+            duration_seconds=300.0,
+        )
+        self.connection.commit()
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.get("/api/v1/workflow/status")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertTrue(payload["running"])
+        self.assertEqual(payload["pid"], 4321)
+        self.assertEqual(payload["started_at"], "2026-04-08 12:00:00")
+        self.assertFalse(payload["stop_requested"])
+        self.assertEqual(payload["current_cycle"], workflow_run.id)
+        self.assertEqual(payload["current_step"], "crawl_openings")
+        self.assertIsInstance(payload["uptime_seconds"], int)
+        self.assertGreaterEqual(payload["uptime_seconds"], 0)
+        self.assertEqual(payload["workflow_run_status"], "running")
+
+    def test_workflow_status_reports_stop_request_without_lock(self) -> None:
+        self._write_worker_stop({"pid": 9999, "requested_at": "2026-04-08 12:10:00"})
+
+        response = self.client.get("/api/v1/workflow/status")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertFalse(payload["running"])
+        self.assertTrue(payload["stop_requested"])
+        self.assertIsNone(payload["current_cycle"])
+        self.assertIsNone(payload["current_step"])
+
+    def test_list_workflow_runs_returns_paginated_filtered_runs(self) -> None:
+        run_a = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            triggered_by="continuous-worker",
+            started_at="2026-04-08 12:00:00",
+        )
+        finish_workflow_run(
+            self.connection,
+            run_a.id,
+            status="ok",
+            finished_at="2026-04-08 12:01:00",
+            duration_seconds=60.0,
+            summary_json=json.dumps({"status": "ok", "cycle": 1}, sort_keys=True),
+        )
+
+        run_b = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            triggered_by="continuous-worker",
+            started_at="2026-04-08 13:00:00",
+        )
+        finish_workflow_run(
+            self.connection,
+            run_b.id,
+            status="error",
+            finished_at="2026-04-08 13:01:00",
+            duration_seconds=60.0,
+            error_message="boom",
+        )
+
+        run_c = create_workflow_run(
+            self.connection,
+            workflow_name="other-workflow",
+            triggered_by="cli",
+            started_at="2026-04-08 14:00:00",
+        )
+        finish_workflow_run(
+            self.connection,
+            run_c.id,
+            status="ok",
+            finished_at="2026-04-08 14:02:00",
+            duration_seconds=120.0,
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/workflow/runs",
+            params={
+                "workflow_name": "continuous-worker",
+                "status": "ok",
+                "limit": 1,
+                "offset": 0,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["limit"], 1)
+        self.assertEqual(payload["offset"], 0)
+        self.assertEqual(len(payload["data"]), 1)
+        record = payload["data"][0]
+        self.assertEqual(record["id"], run_a.id)
+        self.assertEqual(record["workflow_name"], "continuous-worker")
+        self.assertEqual(record["status"], "ok")
+        self.assertEqual(record["summary"], {"status": "ok", "cycle": 1})
+        self.assertTrue(record["dry_run"] is False)
+
+    def test_list_workflow_runs_offset_paginates(self) -> None:
+        first = create_workflow_run(self.connection, workflow_name="continuous-worker")
+        second = create_workflow_run(self.connection, workflow_name="continuous-worker")
+        third = create_workflow_run(self.connection, workflow_name="continuous-worker")
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/workflow/runs",
+            params={"limit": 1, "offset": 1},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 3)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertEqual(payload["data"][0]["id"], second.id)
+        self.assertNotEqual(payload["data"][0]["id"], first.id)
+        self.assertNotEqual(payload["data"][0]["id"], third.id)
+
+    def test_get_workflow_run_returns_detail_with_steps(self) -> None:
+        workflow_run = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            triggered_by="continuous-worker",
+            started_at="2026-04-08 12:00:00",
+        )
+        step_one = create_workflow_run_step(
+            self.connection,
+            workflow_run_id=workflow_run.id,
+            step_name="seed_discovery",
+            started_at="2026-04-08 12:00:05",
+        )
+        step_two = create_workflow_run_step(
+            self.connection,
+            workflow_run_id=workflow_run.id,
+            step_name="crawl_openings",
+            started_at="2026-04-08 12:00:10",
+        )
+        finish_workflow_run_step(
+            self.connection,
+            step_one.id,
+            status="ok",
+            finished_at="2026-04-08 12:00:08",
+            duration_seconds=3.0,
+            summary_json=json.dumps({"candidates_created": 2}, sort_keys=True),
+        )
+        finish_workflow_run_step(
+            self.connection,
+            step_two.id,
+            status="error",
+            finished_at="2026-04-08 12:00:20",
+            duration_seconds=10.0,
+            error_message="network failure",
+        )
+        finish_workflow_run(
+            self.connection,
+            workflow_run.id,
+            status="error",
+            finished_at="2026-04-08 12:00:25",
+            duration_seconds=25.0,
+            summary_json=json.dumps({"step_failed": "crawl_openings"}, sort_keys=True),
+            error_message="network failure",
+        )
+        self.connection.commit()
+
+        response = self.client.get(f"/api/v1/workflow/runs/{workflow_run.id}")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], workflow_run.id)
+        self.assertEqual(payload["workflow_name"], "continuous-worker")
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["summary"], {"step_failed": "crawl_openings"})
+        self.assertEqual(len(payload["steps"]), 2)
+        self.assertEqual(payload["steps"][0]["step_name"], "seed_discovery")
+        self.assertEqual(payload["steps"][0]["summary"], {"candidates_created": 2})
+        self.assertEqual(payload["steps"][1]["step_name"], "crawl_openings")
+        self.assertIsNone(payload["steps"][1]["summary"])
+        self.assertEqual(payload["steps"][1]["error_message"], "network failure")
+
+    def test_get_latest_workflow_run_returns_latest_detail(self) -> None:
+        older = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            started_at="2026-04-08 09:00:00",
+        )
+        finish_workflow_run(
+            self.connection,
+            older.id,
+            status="ok",
+            finished_at="2026-04-08 09:01:00",
+            duration_seconds=60.0,
+        )
+        newer = create_workflow_run(
+            self.connection,
+            workflow_name="continuous-worker",
+            started_at="2026-04-08 10:00:00",
+        )
+        create_workflow_run_step(
+            self.connection,
+            workflow_run_id=newer.id,
+            step_name="master_tracker_refresh",
+            started_at="2026-04-08 10:00:05",
+        )
+        finish_workflow_run(
+            self.connection,
+            newer.id,
+            status="ok",
+            finished_at="2026-04-08 10:02:00",
+            duration_seconds=120.0,
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/workflow/runs/latest",
+            params={"workflow_name": "continuous-worker"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], newer.id)
+        self.assertEqual(payload["workflow_name"], "continuous-worker")
+        self.assertEqual(len(payload["steps"]), 1)
+        self.assertEqual(payload["steps"][0]["step_name"], "master_tracker_refresh")
+
+    def test_not_found_routes_return_api_error_shape(self) -> None:
+        detail_response = self.client.get("/api/v1/workflow/runs/999")
+        self.assertEqual(detail_response.status_code, 404)
+        self.assertEqual(
+            detail_response.json(),
+            {
+                "error": "Workflow run not found: 999",
+                "code": "WORKFLOW_RUN_NOT_FOUND",
+            },
+        )
+
+        latest_response = self.client.get("/api/v1/workflow/runs/latest")
+        self.assertEqual(latest_response.status_code, 404)
+        self.assertEqual(
+            latest_response.json(),
+            {
+                "error": "No workflow runs found",
+                "code": "WORKFLOW_RUN_NOT_FOUND",
+            },
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
