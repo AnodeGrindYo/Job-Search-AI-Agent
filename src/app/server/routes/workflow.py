@@ -7,6 +7,7 @@ from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
 from app.db.persistence import (
@@ -15,14 +16,38 @@ from app.db.persistence import (
     get_workflow_run_by_id,
     list_workflow_run_steps,
 )
-from app.server.dependencies import get_db, get_runtime_config
-from app.workers.continuous import _WORKFLOW_NAME, is_stop_requested, read_lock
+from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
+from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
+from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
 router = APIRouter(tags=["workflow"])
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+
+
+class WorkflowControlPayload(BaseModel):
+    once: bool = False
+    max_cycles: int | None = Field(default=None, ge=1)
+    sleep_seconds: int = Field(default=300, ge=0)
+    continue_on_error: bool = False
+    dry_run: bool = False
+    spreadsheet_id: str | None = None
+    worksheet_name: str | None = None
+    max_sources_expand: int | None = Field(default=None, ge=1)
+    max_candidate_promotions: int | None = Field(default=None, ge=1)
+    max_sources_crawl: int | None = Field(default=None, ge=1)
+    max_companies_harvest: int | None = Field(default=None, ge=1)
+    max_companies_intelligence: int | None = Field(default=None, ge=1)
+    max_motivation_letters: int | None = Field(default=None, ge=1)
+    page_limit: int | None = Field(default=None, ge=1)
+    links_per_page_limit: int | None = Field(default=None, ge=1)
+    min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class WorkflowStepPayload(WorkflowControlPayload):
+    step_name: str
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
@@ -37,6 +62,47 @@ def _workflow_run_not_found(workflow_run_id: int) -> JSONResponse:
         404,
         error=f"Workflow run not found: {workflow_run_id}",
         code="WORKFLOW_RUN_NOT_FOUND",
+    )
+
+
+def _workflow_already_running(lock_info: dict[str, Any] | None) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "Workflow worker is already running",
+            "code": "WORKFLOW_ALREADY_RUNNING",
+            "details": {"lock_info": lock_info},
+        },
+    )
+
+
+def _workflow_not_running() -> JSONResponse:
+    return _error_response(
+        409,
+        error="Workflow worker is not running",
+        code="WORKFLOW_NOT_RUNNING",
+    )
+
+
+def _invalid_workflow_step(step_name: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": f"Unsupported workflow step: {step_name}",
+            "code": "WORKFLOW_STEP_INVALID",
+            "details": {"supported_steps": list(SUPPORTED_WORKFLOW_STEPS)},
+        },
+    )
+
+
+def _workflow_step_failed(step_name: str, error: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": f"Workflow step failed: {step_name}",
+            "code": "WORKFLOW_STEP_FAILED",
+            "details": {"step_name": step_name, "reason": error},
+        },
     )
 
 
@@ -267,12 +333,82 @@ def _build_workflow_status(
     }
 
 
+def _build_cycle_budget(payload: WorkflowControlPayload) -> CycleBudget:
+    return CycleBudget(
+        max_sources_to_expand=payload.max_sources_expand,
+        max_candidate_promotions=payload.max_candidate_promotions,
+        max_sources_to_crawl=payload.max_sources_crawl,
+        max_companies_to_harvest=payload.max_companies_harvest,
+        max_companies_to_build_intelligence=payload.max_companies_intelligence,
+        max_motivation_letters=payload.max_motivation_letters,
+        page_limit=payload.page_limit,
+        links_per_page_limit=payload.links_per_page_limit,
+        min_confidence=payload.min_confidence,
+    )
+
+
+def _build_worker_config(payload: WorkflowControlPayload) -> WorkerConfig:
+    mode = "once" if payload.once else "loop"
+    worksheet_name = payload.worksheet_name or "master_tracker"
+    return WorkerConfig(
+        mode=mode,
+        max_cycles=payload.max_cycles,
+        sleep_seconds=payload.sleep_seconds,
+        continue_on_error=payload.continue_on_error,
+        dry_run=payload.dry_run,
+        spreadsheet_id=payload.spreadsheet_id,
+        worksheet_name=worksheet_name,
+        budget=_build_cycle_budget(payload),
+    )
+
+
 @router.get("/workflow/status")
 def get_workflow_status(
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
 ) -> dict[str, Any]:
     return {"data": _build_workflow_status(connection, runtime_config)}
+
+
+@router.post("/workflow/start", response_model=None)
+def start_workflow(
+    payload: WorkflowControlPayload,
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    result = workflow_controller.start(_build_worker_config(payload))
+    if result["status"] == "rejected":
+        return _workflow_already_running(result.get("lock_info"))
+    return {"data": result}
+
+
+@router.post("/workflow/stop", response_model=None)
+def stop_workflow(
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    result = workflow_controller.stop()
+    if result["status"] == "no_worker":
+        return _workflow_not_running()
+    return {"data": result}
+
+
+@router.post("/workflow/step", response_model=None)
+def run_workflow_step(
+    payload: WorkflowStepPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    result = workflow_controller.run_step(
+        connection,
+        step_name=payload.step_name,
+        config=_build_worker_config(payload),
+    )
+    if result["status"] == "rejected":
+        return _workflow_already_running(result.get("lock_info"))
+    if result["status"] == "invalid_step":
+        return _invalid_workflow_step(payload.step_name)
+    if result["status"] == "error":
+        return _workflow_step_failed(payload.step_name, result["error"])
+    return {"data": result}
 
 
 @router.get("/workflow/runs")

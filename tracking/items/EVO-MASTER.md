@@ -5,10 +5,10 @@
 - Phase active : 2
 - Dernier item complete : EVO-0011
 - Item en cours : EVO-0012
-- Prochain prompt executable : EVO-0012-A
-- Branche : feature/evo-0011-api-sources-candidates-mutations
-- Tests : OK on current repository state after EVO-0011 implementation; GitHub Actions CI green on implementation commit `0a2c798`
-- Validation : OK on current repository state after EVO-0011 implementation; final HEAD confirmation pending after tracking-close commit
+- Prochain prompt executable : EVO-0012-C
+- Branche : feature/evo-0012-workflow-control
+- Tests : OK on current repository state after EVO-0012 implementation; GitHub Actions CI confirmation pending
+- Validation : OK on current repository state after EVO-0012 implementation; GitHub Actions CI confirmation pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -54,7 +54,7 @@
 | EVO-0009 | API mutations Companies | 2 | DONE | feature/evo-0009-api-companies-mutations | 9281879 |
 | EVO-0010 | API mutations Applications | 2 | DONE | feature/evo-0010-api-applications-mutations | e7319ac |
 | EVO-0011 | API mutations Sources + Candidates | 2 | DONE | feature/evo-0011-api-sources-candidates-mutations | 0a2c798 |
-| EVO-0012 | API Workflow control | 2 | PLANNED | - | - |
+| EVO-0012 | API Workflow control | 2 | IN PROGRESS | feature/evo-0012-workflow-control | - |
 | EVO-0013 | WebSocket endpoint | 2 | PLANNED | - | - |
 | EVO-0014 | React project setup | 3 | PLANNED | - | - |
 | EVO-0015 | Dashboard page | 3 | PLANNED | - | - |

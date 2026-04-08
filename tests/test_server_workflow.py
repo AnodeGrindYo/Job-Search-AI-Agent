@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -114,6 +116,169 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertTrue(payload["stop_requested"])
         self.assertIsNone(payload["current_cycle"])
         self.assertIsNone(payload["current_step"])
+
+    def test_post_workflow_start_launches_background_worker(self) -> None:
+        controller = self.app.state.workflow_controller
+        started = threading.Event()
+        captured: dict[str, object] = {}
+
+        def fake_runner(data_dir: Path, sqlite_path: Path, config) -> dict[str, object]:
+            captured["data_dir"] = data_dir
+            captured["sqlite_path"] = sqlite_path
+            captured["config"] = config
+            started.set()
+            return {"status": "ok", "cycles_completed": 1}
+
+        controller._worker_runner = fake_runner
+
+        response = self.client.post(
+            "/api/v1/workflow/start",
+            json={
+                "once": True,
+                "dry_run": True,
+                "max_cycles": 1,
+                "max_sources_crawl": 2,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "starting")
+        self.assertEqual(payload["mode"], "once")
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["thread_name"], "fastjobcrawler-workflow")
+        self.assertTrue(started.wait(2.0))
+
+        config = captured["config"]
+        self.assertEqual(captured["data_dir"], self.app.state.runtime_config.paths.data_dir)
+        self.assertEqual(captured["sqlite_path"], self.app.state.sqlite_path)
+        self.assertEqual(config.mode, "once")
+        self.assertEqual(config.max_cycles, 1)
+        self.assertTrue(config.dry_run)
+        self.assertEqual(config.budget.max_sources_to_crawl, 2)
+
+    def test_post_workflow_start_rejects_existing_worker(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.post("/api/v1/workflow/start", json={})
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Workflow worker is already running",
+                "code": "WORKFLOW_ALREADY_RUNNING",
+                "details": {
+                    "lock_info": {"pid": 4321, "started_at": "2026-04-08 12:00:00"}
+                },
+            },
+        )
+
+    def test_post_workflow_stop_requests_graceful_stop(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.post("/api/v1/workflow/stop")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "stop_requested")
+        self.assertEqual(payload["lock_info"]["pid"], 4321)
+        self.assertTrue(
+            (self.app.state.runtime_config.paths.data_dir / "worker.stop").exists()
+        )
+
+    def test_post_workflow_stop_reports_already_requested(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+        self._write_worker_stop({"pid": 9999, "requested_at": "2026-04-08 12:10:00"})
+
+        response = self.client.post("/api/v1/workflow/stop")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["status"], "already_requested")
+
+    def test_post_workflow_stop_rejects_when_worker_missing(self) -> None:
+        response = self.client.post("/api/v1/workflow/stop")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Workflow worker is not running",
+                "code": "WORKFLOW_NOT_RUNNING",
+            },
+        )
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_post_workflow_step_executes_supported_step(self, mock_get_step_fn) -> None:
+        def fake_step(connection, budget, dry_run):
+            self.assertTrue(dry_run)
+            self.assertEqual(budget.max_sources_to_expand, 3)
+            return {"status": "ok", "expanded": 3}
+
+        mock_get_step_fn.return_value = fake_step
+
+        response = self.client.post(
+            "/api/v1/workflow/step",
+            json={
+                "step_name": "source_expansion",
+                "dry_run": True,
+                "max_sources_expand": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["step_name"], "source_expansion")
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["result"], {"status": "ok", "expanded": 3})
+
+    def test_post_workflow_step_rejects_invalid_step(self) -> None:
+        response = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "not-a-step"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertEqual(payload["code"], "WORKFLOW_STEP_INVALID")
+        self.assertIn("supported_steps", payload["details"])
+
+    def test_post_workflow_step_rejects_when_worker_running(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "WORKFLOW_ALREADY_RUNNING")
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_post_workflow_step_reports_execution_error(self, mock_get_step_fn) -> None:
+        def fake_step(connection, budget, dry_run):
+            raise RuntimeError("boom")
+
+        mock_get_step_fn.return_value = fake_step
+
+        response = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion"},
+        )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Workflow step failed: source_expansion",
+                "code": "WORKFLOW_STEP_FAILED",
+                "details": {
+                    "step_name": "source_expansion",
+                    "reason": "boom",
+                },
+            },
+        )
 
     def test_list_workflow_runs_returns_paginated_filtered_runs(self) -> None:
         run_a = create_workflow_run(
