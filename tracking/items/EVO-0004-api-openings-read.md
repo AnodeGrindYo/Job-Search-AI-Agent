@@ -1,7 +1,7 @@
 # EVO-0004 - API Openings (read)
 
 ## Metadata
-- Status: IN_REVIEW
+- Status: DONE
 - Phase: 1
 - Branch: feature/evo-0004-api-openings-read
 - Related docs: docs/evolution/04_api_layer.md
@@ -18,7 +18,7 @@
 - [x] Filtres `company_id` et `remote_type` fonctionnels
 - [x] Tests passent
 - [x] `python dev.py validate` vert
-- [ ] Committe et pousse
+- [x] Committe et pousse
 
 ## Work log
 - 2026-04-08: Started branch `feature/evo-0004-api-openings-read`.
@@ -31,3 +31,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_companies -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_health -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Commit implementation: `40738e3` (`EVO-0004: add read-only openings API`)
+- GitHub Actions CI run `24111056948`: OK

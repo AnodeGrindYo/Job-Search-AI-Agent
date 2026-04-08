@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 1
-- Dernier item complete : EVO-0003
-- Item en cours : EVO-0004
-- Prochain prompt executable : WAIT_CI -> EVO-0004
+- Dernier item complete : EVO-0004
+- Item en cours : -
+- Prochain prompt executable : EVO-0005-A
 - Branche : feature/evo-0004-api-openings-read
-- Tests : OK on current repository state; CI pending for EVO-0004
-- Validation : OK on current repository state; CI pending for EVO-0004
+- Tests : OK on current repository state and on GitHub Actions CI
+- Validation : OK on current repository state and on GitHub Actions CI
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -46,7 +46,7 @@
 | EVO-0001 | FastAPI skeleton + commande serve | 0 | DONE | feature/evo-0001-fastapi-skeleton | 6a4edaf |
 | EVO-0002 | Event Bus interne | 0 | DONE | feature/evo-0002-event-bus | d96ebea |
 | EVO-0003 | API Companies (read) | 1 | DONE | feature/evo-0003-api-companies-read | 3f4aa31 |
-| EVO-0004 | API Openings (read) | 1 | IN_REVIEW | feature/evo-0004-api-openings-read | - |
+| EVO-0004 | API Openings (read) | 1 | DONE | feature/evo-0004-api-openings-read | 40738e3 |
 | EVO-0005 | API Applications (read) | 1 | PLANNED | - | - |
 | EVO-0006 | API Sources + Candidates (read) | 1 | PLANNED | - | - |
 | EVO-0007 | API Dashboard + Analytics (read) | 1 | PLANNED | - | - |
