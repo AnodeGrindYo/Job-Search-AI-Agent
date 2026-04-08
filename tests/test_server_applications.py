@@ -7,7 +7,12 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.db import connect_database
-from app.db.persistence import create_application, create_company, create_job_opening
+from app.db.persistence import (
+    create_application,
+    create_application_target,
+    create_company,
+    create_job_opening,
+)
 from app.server import create_app
 
 
@@ -206,6 +211,221 @@ class ServerApplicationsTests(unittest.TestCase):
             {
                 "error": "Unsupported order value: sideways",
                 "code": "INVALID_ORDER",
+            },
+        )
+
+    def test_post_applications_creates_opening_application_and_is_idempotent(self) -> None:
+        company_id = self._seed_company(name="CreateCo", canonical_name="createco")
+        opening = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="AI Engineer",
+            posting_url="https://createco/jobs/1",
+            canonical_url="https://createco/jobs/1",
+        )
+        target = create_application_target(
+            self.connection,
+            company_id=company_id,
+            job_opening_id=opening.id,
+            apply_type="ats",
+            apply_url="https://createco/jobs/1/apply",
+        )
+        self.connection.commit()
+
+        first = self.client.post(
+            "/api/v1/applications",
+            json={
+                "opening_id": opening.id,
+                "application_target_id": target.id,
+                "status": "sent",
+                "channel": "email",
+                "notes": "First send",
+                "message_version": "message-v1",
+            },
+        )
+        second = self.client.post(
+            "/api/v1/applications",
+            json={
+                "opening_id": opening.id,
+                "application_target_id": target.id,
+                "status": "interview",
+                "channel": "linkedin",
+                "notes": "Updated existing record",
+                "message_version": "message-v2",
+            },
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        first_payload = first.json()["data"]
+        second_payload = second.json()["data"]
+        self.assertEqual(first_payload["id"], second_payload["id"])
+        self.assertEqual(second_payload["company_id"], company_id)
+        self.assertEqual(second_payload["job_opening_id"], opening.id)
+        self.assertEqual(second_payload["status"], "interview")
+        self.assertEqual(second_payload["contact_used"], "linkedin")
+        self.assertEqual(second_payload["notes"], "Updated existing record")
+        self.assertEqual(second_payload["message_version"], "message-v2")
+
+    def test_post_applications_creates_spontaneous_application(self) -> None:
+        company_id = self._seed_company(name="SpontaneousCo", canonical_name="spontaneousco")
+
+        response = self.client.post(
+            "/api/v1/applications",
+            json={
+                "company_id": company_id,
+                "status": "draft",
+                "channel": "portal",
+                "notes": "Spontaneous application",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["company_id"], company_id)
+        self.assertIsNone(payload["job_opening_id"])
+        self.assertEqual(payload["application_type"], "spontaneous_application")
+        self.assertEqual(payload["contact_used"], "portal")
+        self.assertEqual(payload["notes"], "Spontaneous application")
+
+    def test_post_applications_rejects_invalid_parent_selection(self) -> None:
+        company_id = self._seed_company(name="ParentCo", canonical_name="parentco")
+        opening = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Platform Engineer",
+            canonical_url="https://parentco/jobs/1",
+        )
+        self.connection.commit()
+
+        response = self.client.post(
+            "/api/v1/applications",
+            json={"company_id": company_id, "opening_id": opening.id, "status": "draft"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Exactly one of opening_id or company_id is required",
+                "code": "INVALID_APPLICATION_CREATE",
+            },
+        )
+
+    def test_post_applications_rejects_invalid_status(self) -> None:
+        company_id = self._seed_company(name="StatusCo", canonical_name="statusco")
+
+        response = self.client.post(
+            "/api/v1/applications",
+            json={"company_id": company_id, "status": "sideways"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Unsupported application status: sideways",
+                "code": "INVALID_APPLICATION_CREATE",
+            },
+        )
+
+    def test_patch_application_updates_partial_fields(self) -> None:
+        company_id = self._seed_company(name="PatchCo", canonical_name="patchco")
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous_application",
+            applied_at="2026-04-08T12:00:00",
+            status="draft",
+            contact_used="email",
+            notes="Before patch",
+        )
+        self.connection.commit()
+
+        response = self.client.patch(
+            f"/api/v1/applications/{application.id}",
+            json={
+                "status": "sent",
+                "channel": "linkedin",
+                "notes": "After patch",
+                "application_date": "2026-04-09T09:30:00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["id"], application.id)
+        self.assertEqual(payload["status"], "sent")
+        self.assertEqual(payload["contact_used"], "linkedin")
+        self.assertEqual(payload["notes"], "After patch")
+        self.assertEqual(payload["applied_at"], "2026-04-09T09:30:00")
+        self.assertEqual(payload["application_type"], "spontaneous_application")
+
+    def test_patch_application_rejects_empty_payload(self) -> None:
+        company_id = self._seed_company(name="EmptyPatchCo", canonical_name="emptypatchco")
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous_application",
+            status="draft",
+        )
+        self.connection.commit()
+
+        response = self.client.patch(f"/api/v1/applications/{application.id}", json={})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Empty update payload",
+                "code": "INVALID_APPLICATION_UPDATE",
+            },
+        )
+
+    def test_put_application_letter_updates_message_version_metadata(self) -> None:
+        company_id = self._seed_company(name="LetterCo", canonical_name="letterco")
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous_application",
+            status="draft",
+            message_version="message-v1",
+            notes="Initial note",
+        )
+        self.connection.commit()
+
+        response = self.client.put(
+            f"/api/v1/applications/{application.id}/letter",
+            json={"message_version": "message-v2", "notes": "Letter manually edited"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["message_version"], "message-v2")
+        self.assertEqual(payload["notes"], "Letter manually edited")
+        self.assertEqual(
+            payload["letter_storage"],
+            {"kind": "message_version_metadata", "field": "message_version"},
+        )
+
+    def test_put_application_letter_rejects_empty_payload(self) -> None:
+        company_id = self._seed_company(name="LetterEmptyCo", canonical_name="letteremptyco")
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous_application",
+            status="draft",
+        )
+        self.connection.commit()
+
+        response = self.client.put(f"/api/v1/applications/{application.id}/letter", json={})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Empty letter payload",
+                "code": "INVALID_APPLICATION_LETTER_UPDATE",
             },
         )
 
