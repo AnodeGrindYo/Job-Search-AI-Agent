@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0006-api-sources-candidates-read
-- Current implementation item: EVO-0006 IN_REVIEW
-- Current evolution item: WAITING FOR CI -> EVO-0006
+- Current implementation item: EVO-0006 DONE
+- Current evolution item: READY TO START -> EVO-0007-A
 - Current phase: 1
 
 ## What is done
@@ -32,16 +32,17 @@
 - Targeted sources/candidates API tests and full `dev.py validate` rerun successfully
 
 ## What remains
-- Push `EVO-0006`, wait for GitHub Actions CI, then record the final green status
+- Start `EVO-0007-A`
 
 ## Blockers
-- None right now; waiting for commit, push, and CI on `EVO-0006`
+- None at the moment
 
 ## Next prompt
-- If CI is green, close `EVO-0006` and move to `EVO-0007-A`
+- Run `EVO-0007-A` from `docs/evolution/08_prompt_catalog.md`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications -v`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `gh run watch 24119064783 --interval 15`: OK

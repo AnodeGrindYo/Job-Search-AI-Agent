@@ -3,7 +3,7 @@
 ## Meta
 - ID: EVO-0006
 - Phase: 1
-- Status: IN_REVIEW
+- Status: DONE
 - Branch: feature/evo-0006-api-sources-candidates-read
 - Prompt source: `docs/evolution/08_prompt_catalog.md`
 
@@ -41,6 +41,12 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_openings -v` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` rerun after tracking update -> OK
+- `gh run watch 24119064783 --interval 15` -> OK
+
+## Delivery
+- Implementation commit: `c89d952`
+- GitHub Actions CI run: `24119064783`
+- Final status: DONE
 
 ## Follow-up
 - Next item after completion: `EVO-0007-A`
