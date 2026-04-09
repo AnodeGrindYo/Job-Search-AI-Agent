@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0017-companies-page
-- Current implementation item: EVO-0017 IN PROGRESS
-- Current evolution item: EVO-0017-C
+- Current implementation item: EVO-0017 TRACKING CLOSE
+- Current evolution item: EVO-0018-A
 - Current phase: 4
 
 ## What is done
@@ -42,16 +42,20 @@
 - GitHub Actions CI run `24178329484` confirmed green on the EVO-0016 implementation commit
 - EVO-0016 tracking-close commit `feae754` pushed
 - GitHub Actions CI run `24179266338` confirmed green on the final EVO-0016 HEAD
+- Companies page implemented on top of the existing companies APIs and shared shell WebSocket feed
+- Full repository validation passed locally on the EVO-0017 implementation state
+- EVO-0017 implementation commit `2c84fa4` pushed
+- GitHub Actions CI run `24183577191` confirmed green on the EVO-0017 implementation commit
 
 ## What remains
-- Push the EVO-0017 implementation commit, confirm GitHub Actions CI, then close tracking on the final HEAD
+- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0017 tracking-close state, push the final commit, and confirm GitHub Actions CI on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Finish `EVO-0017` with companies page implementation, validation, push, and final CI confirmation
+- Finish `EVO-0018` with openings page implementation, validation, push, and final CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -79,3 +83,4 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0017 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0017 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0017 implementation state
+- GitHub Actions CI run `24183577191`: success on EVO-0017 implementation commit `2c84fa4`

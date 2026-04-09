@@ -1,7 +1,7 @@
 # EVO-0017 - Companies page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 4
 - Branch: feature/evo-0017-companies-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md
@@ -16,15 +16,15 @@
 - Tests: repo-native frontend build via `python dev.py validate`
 
 ## Acceptance criteria
-- [ ] The `/companies` route no longer renders the generic placeholder page
-- [ ] The page lists companies from the existing `/api/v1/companies` API with bounded filters and sorting
-- [ ] The page exposes a detail panel for one company with openings, applications, and intelligence data
-- [ ] The page allows bounded note editing through the existing company update API
-- [ ] The page allows bounded company recrawl through the existing recrawl API
-- [ ] The page remains responsive inside the existing shell
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] The `/companies` route no longer renders the generic placeholder page
+- [x] The page lists companies from the existing `/api/v1/companies` API with bounded filters and sorting
+- [x] The page exposes a detail panel for one company with openings, applications, and intelligence data
+- [x] The page allows bounded note editing through the existing company update API
+- [x] The page allows bounded company recrawl through the existing recrawl API
+- [x] The page remains responsive inside the existing shell
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect company contracts and lock the Companies page composition
@@ -42,6 +42,8 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Implementation commit `2c84fa4` pushed on `feature/evo-0017-companies-page`
+- GitHub Actions CI run `24183577191`: success on implementation commit `2c84fa4`
 
 ## Follow-up notes
 - Company note editing is limited to the existing company `notes` field; no broader intelligence editing is introduced here
