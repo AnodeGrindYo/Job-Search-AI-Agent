@@ -155,7 +155,7 @@ export function AppShell() {
   }, []);
 
   const subscribedChannels = useMemo<EventChannel[]>(
-    () => ["workflow", "applications", "discovery", "machine", "intelligence"],
+    () => ["workflow", "applications", "discovery", "machine", "intelligence", "qualification"],
     [],
   );
   const activeItem = useMemo(() => {
@@ -269,7 +269,10 @@ export function AppShell() {
             ) : (
               <>
                 <strong>Waiting for events</strong>
-                <span>Subscribed to workflow, applications, discovery, machine, intelligence</span>
+                <span>
+                  Subscribed to workflow, applications, discovery, machine, intelligence,
+                  qualification
+                </span>
               </>
             )}
           </div>

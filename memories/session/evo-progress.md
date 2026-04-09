@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0017-companies-page
-- Current implementation item: EVO-0017 TRACKING CLOSE
+- Current branch: feature/evo-0018-openings-page
+- Current implementation item: EVO-0018 IMPLEMENTATION
 - Current evolution item: EVO-0018-A
 - Current phase: 4
 
@@ -46,9 +46,13 @@
 - Full repository validation passed locally on the EVO-0017 implementation state
 - EVO-0017 implementation commit `2c84fa4` pushed
 - GitHub Actions CI run `24183577191` confirmed green on the EVO-0017 implementation commit
+- Openings page implemented on top of the existing openings read API and applications create API
+- Shared API client fixed so paginated envelopes with metadata remain usable by entity pages
+- Full repository validation passed locally on the EVO-0018 implementation state
 
 ## What remains
-- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0017 tracking-close state, push the final commit, and confirm GitHub Actions CI on the final HEAD
+- Push the EVO-0018 implementation commit and confirm GitHub Actions CI
+- Close EVO-0018 tracking on the final branch HEAD after rerunning `.\.venv\Scripts\python.exe dev.py validate`
 
 ## Blockers
 - No functional blocker on current repository state

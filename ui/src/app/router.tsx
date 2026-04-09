@@ -4,6 +4,7 @@ import { AppShell, buildPlaceholderPage, navigationItems } from "./App";
 import { CompaniesPage } from "./companies";
 import { DashboardPage } from "./dashboard";
 import { MachinePage } from "./machine";
+import { OpeningsPage } from "./openings";
 
 export const router = createBrowserRouter([
   {
@@ -17,7 +18,9 @@ export const router = createBrowserRouter([
             ? <MachinePage />
             : item.to === "/companies"
               ? <CompaniesPage />
-            : buildPlaceholderPage(item);
+              : item.to === "/openings"
+                ? <OpeningsPage />
+              : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),
         index: item.to === "/",

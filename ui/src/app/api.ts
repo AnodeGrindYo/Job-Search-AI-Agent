@@ -85,7 +85,11 @@ export class ApiClient {
 
     const payload: unknown = await response.json();
     if (typeof payload === "object" && payload !== null && "data" in payload) {
-      return (payload as ApiEnvelope<T>).data;
+      const keys = Object.keys(payload);
+      if (keys.length === 1 && keys[0] === "data") {
+        return (payload as ApiEnvelope<T>).data;
+      }
+      return payload as T;
     }
     return payload as T;
   }
