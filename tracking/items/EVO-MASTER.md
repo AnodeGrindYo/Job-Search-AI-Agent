@@ -2,8 +2,7 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 4
-- Dernier item complete : EVO-0020
+- Phase active : 5
 - Dernier item complete : EVO-0021
 - Item en cours : none
 - Prochain prompt executable : EVO-0022-A
@@ -71,7 +70,7 @@
 | EVO-0018 | Openings page | 4 | DONE | feature/evo-0018-openings-page | 5b05f9f |
 | EVO-0019 | Applications page (vue operationnelle) | 4 | DONE | feature/evo-0019-applications-page | cec9442 |
 | EVO-0020 | Sources page | 4 | DONE | feature/evo-0020-sources-page | b763022 |
-| EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020 |
+| EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020, 87c6af7 |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | - | - |
 | EVO-0023 | Settings page | 5 | PLANNED | - | - |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |

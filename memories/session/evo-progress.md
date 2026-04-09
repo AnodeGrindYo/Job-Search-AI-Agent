@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0021-analytics-page
-- Current implementation item: TRACKING CLOSE
+- Current implementation item: NONE
 - Current evolution item: EVO-0022-A
 - Current phase: 5
 
@@ -90,10 +90,12 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0021 implementation state
 - EVO-0021 implementation commit `f33f020` pushed on `feature/evo-0021-analytics-page`
 - GitHub Actions CI run `24217935695`: success on EVO-0021 implementation commit `f33f020`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0021 tracking-close state
+- EVO-0021 tracking-close commit `87c6af7` pushed on `feature/evo-0021-analytics-page`
+- GitHub Actions CI run `24218585378`: success on final EVO-0021 HEAD `87c6af7`
 
 ## What remains
-- Commit and push the EVO-0021 tracking-close state
-- Confirm GitHub Actions CI on the final EVO-0021 HEAD
+- Start `EVO-0022-A`
 
 ## Blockers
 - No functional blocker on current repository state

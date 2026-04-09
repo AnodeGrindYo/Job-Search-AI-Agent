@@ -23,7 +23,7 @@
 - [x] The page remains responsive inside the existing shell
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
 - [x] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect analytics contracts and lock the page composition
@@ -46,6 +46,8 @@
 - Implementation commit `f33f020` pushed on `feature/evo-0021-analytics-page`
 - GitHub Actions CI run `24217935695`: success on implementation commit `f33f020`
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on final tracking-close local state
+- Tracking-close commit `87c6af7` pushed on `feature/evo-0021-analytics-page`
+- GitHub Actions CI run `24218585378`: success on final EVO-0021 HEAD `87c6af7`
 
 ## Follow-up notes
 - The Analytics page must remain honest about missing backend datasets such as dedicated LLM latency analytics and salary distribution analytics
