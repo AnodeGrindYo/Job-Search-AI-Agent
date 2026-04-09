@@ -8,6 +8,13 @@ bornee, sans s'appuyer sur la memoire de la discussion.
 Chaque prompt doit etre utilise seul, puis clos par validation et mise a jour
 du tracking.
 
+## Gaps connus a respecter
+
+- `INIT-0066` : ne pas pretendre qu'une offre stockee contient deja son corps complet tant qu'un item dedie de schema + persistence ne l'a pas ajoute.
+- `INIT-0066` : ne pas pretendre qu'un vrai `pause/resume` workflow existe tant que les endpoints backend dedies n'ont pas ete implementes.
+- Avant `EVO-0024`, `EVO-0025` et `EVO-0031`, traiter le gap de persistance de description d'offre si le scope depend d'un contenu d'annonce complet.
+- Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, traiter le gap `pause/resume`.
+
 ## Prompt 0 - Reprise
 
 ```markdown

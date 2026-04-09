@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0018-openings-page
-- Current implementation item: EVO-0018 IMPLEMENTATION
-- Current evolution item: EVO-0018-A
+- Current branch: feature/init-0066-evolution-gap-tracking
+- Current implementation item: INIT-0066 TRACKING
+- Current evolution item: EVO-0019-A
 - Current phase: 4
 
 ## What is done
@@ -51,16 +51,23 @@
 - Full repository validation passed locally on the EVO-0018 implementation state
 - EVO-0018 implementation commit `5b05f9f` pushed
 - GitHub Actions CI run `24186174277` confirmed green on the EVO-0018 implementation commit
+- Two documented evolution-contract gaps are now tracked durably in `INIT-0066`
+- The first gap is missing full opening-description persistence in `job_openings`
+- The second gap is missing workflow `pause` / `resume` endpoints despite the API/UI target docs expecting them
 
 ## What remains
-- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0018 tracking-close state, push the final commit, and confirm GitHub Actions CI on the final HEAD
+- Run `.\.venv\Scripts\python.exe dev.py validate` on the `INIT-0066` tracking state
+- Commit and push the `INIT-0066` tracking formalization
+- Confirm GitHub Actions CI on the final branch HEAD
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
+- Future automation quality is still limited until opening-description persistence exists
+- True pause/resume control is still absent from the workflow API
 
 ## Next prompt
-- Finish `EVO-0018` with openings page implementation, validation, push, and final CI confirmation
+- Close `INIT-0066`, then resume with `EVO-0019-A`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

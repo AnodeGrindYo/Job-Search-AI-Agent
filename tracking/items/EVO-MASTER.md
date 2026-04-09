@@ -33,6 +33,10 @@
 - Executer `EVO-0030`, `EVO-0031`, `EVO-0032` avant `EVO-0025` et `EVO-0026`.
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
 
+## Gaps techniques a ne pas oublier
+- `INIT-0066` : `job_openings` ne persiste pas encore le corps complet des annonces. Ce point doit etre traite avant `EVO-0024`, `EVO-0025` et `EVO-0031`, sinon la qualification fine, le CV sur mesure et les candidatures personnalisees resteront degrades.
+- `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
+
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
@@ -88,3 +92,9 @@
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
 | EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
 | EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |
+
+## Support items
+
+| ID | Titre | Phase | Status | Branche | Commits |
+|----|-------|-------|--------|---------|---------|
+| INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |

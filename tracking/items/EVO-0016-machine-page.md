@@ -48,3 +48,4 @@
 
 ## Follow-up notes
 - Pause and resume are not separate backend endpoints yet; this page must stay honest about the current graceful stop behavior
+- The API/UI contract gap is now tracked durably in `tracking/items/INIT-0066-evolution-gap-tracking.md` and must be resolved before widening autopilot orchestration claims beyond `start` / `stop` / `step`

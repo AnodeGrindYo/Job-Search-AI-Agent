@@ -47,3 +47,4 @@
 
 ## Follow-up notes
 - The current openings schema does not persist a full job-description body, so the detail panel will expose the complete stored opening record and must be explicit about that limitation
+- This persistence gap is now tracked durably in `tracking/items/INIT-0066-evolution-gap-tracking.md` and must be resolved before the profile-driven qualification / CV / candidate-generation chain (`EVO-0024`, `EVO-0025`, `EVO-0031`)
