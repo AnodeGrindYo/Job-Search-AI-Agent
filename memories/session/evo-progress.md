@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0021-analytics-page
-- Current implementation item: EVO-0021 IMPLEMENTATION
-- Current evolution item: EVO-0021-B
+- Current implementation item: TRACKING CLOSE
+- Current evolution item: EVO-0022-A
 - Current phase: 5
 
 ## What is done
@@ -88,12 +88,11 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0021 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0021 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0021 implementation state
+- EVO-0021 implementation commit `f33f020` pushed on `feature/evo-0021-analytics-page`
+- GitHub Actions CI run `24217935695`: success on EVO-0021 implementation commit `f33f020`
 
 ## What remains
-- Implement the Analytics page against the existing analytics APIs
-- Add the required chart dependency and keep the page responsive
-- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the final EVO-0021 state
-- Commit and push the EVO-0021 implementation and tracking-close states
+- Commit and push the EVO-0021 tracking-close state
 - Confirm GitHub Actions CI on the final EVO-0021 HEAD
 
 ## Blockers
@@ -106,7 +105,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Implement EVO-0021 Analytics page, validate on current state, then close tracking and confirm final CI
+- Start EVO-0022-A after the EVO-0021 tracking-close state is committed, pushed, and green in CI
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
