@@ -4,6 +4,22 @@ type ApiEnvelope<T> = {
   data: T;
 };
 
+type ApiErrorEnvelope = {
+  error?: string;
+  code?: string;
+};
+
+export class ApiClientError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
 export class ApiClient {
   constructor(private readonly baseUrl = API_PREFIX) {}
 
@@ -21,6 +37,16 @@ export class ApiClient {
     });
   }
 
+  async put<TBody, TResponse>(path: string, body: TBody): Promise<TResponse> {
+    return this.request<TResponse>(path, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
   private async request<T>(path: string, init: RequestInit): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
@@ -31,7 +57,25 @@ export class ApiClient {
     });
 
     if (!response.ok) {
-      throw new Error(`API request failed: ${response.status}`);
+      const contentType = response.headers.get("content-type") ?? "";
+      let errorPayload: ApiErrorEnvelope | null = null;
+
+      if (contentType.includes("application/json")) {
+        try {
+          const payload: unknown = await response.json();
+          if (typeof payload === "object" && payload !== null) {
+            errorPayload = payload as ApiErrorEnvelope;
+          }
+        } catch {
+          errorPayload = null;
+        }
+      }
+
+      throw new ApiClientError(
+        errorPayload?.error ?? `API request failed: ${response.status}`,
+        response.status,
+        errorPayload?.code,
+      );
     }
 
     const contentType = response.headers.get("content-type") ?? "";
