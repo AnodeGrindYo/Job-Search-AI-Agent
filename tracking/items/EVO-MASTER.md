@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 4
-- Dernier item complete : EVO-0019
-- Item en cours : EVO-0020
-- Prochain prompt executable : EVO-0020-C
+- Dernier item complete : EVO-0020
+- Item en cours : none
+- Prochain prompt executable : EVO-0021-A
 - Branche : feature/evo-0020-sources-page
 - Tests : frontend build + server UI tests OK on EVO-0020 implementation state
-- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0020 implementation state
+- Validation : local validation OK on EVO-0020 implementation state; final tracking-close validation pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -68,7 +68,7 @@
 | EVO-0017 | Companies page | 4 | DONE | feature/evo-0017-companies-page | 2c84fa4 |
 | EVO-0018 | Openings page | 4 | DONE | feature/evo-0018-openings-page | 5b05f9f |
 | EVO-0019 | Applications page (vue operationnelle) | 4 | DONE | feature/evo-0019-applications-page | cec9442 |
-| EVO-0020 | Sources page | 4 | IN PROGRESS | feature/evo-0020-sources-page | - |
+| EVO-0020 | Sources page | 4 | DONE | feature/evo-0020-sources-page | b763022 |
 | EVO-0021 | Analytics page | 5 | PLANNED | - | - |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | - | - |
 | EVO-0023 | Settings page | 5 | PLANNED | - | - |

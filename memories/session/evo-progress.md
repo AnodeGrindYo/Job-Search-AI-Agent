@@ -73,11 +73,13 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0020 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0020 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
+- EVO-0020 implementation commit `b763022` pushed on `feature/evo-0020-sources-page`
+- GitHub Actions CI run `24199524867`: success on EVO-0020 implementation commit `b763022`
 
 ## What remains
-- Commit and push the EVO-0020 implementation state
-- Confirm GitHub Actions CI on the implementation commit
-- Close the EVO-0020 tracking item on the final HEAD
+- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0020 tracking-close state
+- Commit and push the EVO-0020 tracking-close state
+- Confirm GitHub Actions CI on the final EVO-0020 HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -88,7 +90,7 @@
 - Full persisted letter-body storage still does not exist for applications
 
 ## Next prompt
-- Finish EVO-0020 implementation, validate, push, and close the tracking item
+- Close EVO-0020 tracking, confirm final CI, then move to EVO-0021-A
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -128,3 +130,4 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0020 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0020 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
+- GitHub Actions CI run `24199524867`: success on EVO-0020 implementation commit `b763022`

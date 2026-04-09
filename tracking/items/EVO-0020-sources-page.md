@@ -1,7 +1,7 @@
 # EVO-0020 - Sources page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 4
 - Branch: feature/evo-0020-sources-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md
@@ -43,6 +43,7 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- GitHub Actions CI run `24199524867`: success on implementation commit `b763022`
 
 ## Follow-up notes
 - Bulk promotion remains intentionally aligned to backend-supported filters only; domain and promoted-state stay UI-side.
