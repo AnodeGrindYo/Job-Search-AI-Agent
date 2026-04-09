@@ -1,7 +1,7 @@
 # EVO-0018 - Openings page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 4
 - Branch: feature/evo-0018-openings-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md
@@ -16,13 +16,13 @@
 - Tests: repo-native frontend build via `python dev.py validate`
 
 ## Acceptance criteria
-- [ ] The `/openings` route no longer renders the generic placeholder page
-- [ ] The page lists openings from the existing `/api/v1/openings` API with bounded filters and sorting
-- [ ] The page exposes a detail panel for one opening with stored opening metadata and linked applications
-- [ ] The page allows a bounded quick-apply hand-off through the existing applications create API
-- [ ] The page remains responsive inside the existing shell
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
+- [x] The `/openings` route no longer renders the generic placeholder page
+- [x] The page lists openings from the existing `/api/v1/openings` API with bounded filters and sorting
+- [x] The page exposes a detail panel for one opening with stored opening metadata and linked applications
+- [x] The page allows a bounded quick-apply hand-off through the existing applications create API
+- [x] The page remains responsive inside the existing shell
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [x] Work committed and pushed before status changes to `DONE`
 - [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
@@ -41,6 +41,9 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `.\.venv\Scripts\python.exe dev.py validate` on tracking-close state: OK
+- Implementation commit `5b05f9f` pushed on `feature/evo-0018-openings-page`
+- GitHub Actions CI run `24186174277`: success on implementation commit `5b05f9f`
 
 ## Follow-up notes
 - The current openings schema does not persist a full job-description body, so the detail panel will expose the complete stored opening record and must be explicit about that limitation

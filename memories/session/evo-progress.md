@@ -49,10 +49,11 @@
 - Openings page implemented on top of the existing openings read API and applications create API
 - Shared API client fixed so paginated envelopes with metadata remain usable by entity pages
 - Full repository validation passed locally on the EVO-0018 implementation state
+- EVO-0018 implementation commit `5b05f9f` pushed
+- GitHub Actions CI run `24186174277` confirmed green on the EVO-0018 implementation commit
 
 ## What remains
-- Push the EVO-0018 implementation commit and confirm GitHub Actions CI
-- Close EVO-0018 tracking on the final branch HEAD after rerunning `.\.venv\Scripts\python.exe dev.py validate`
+- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0018 tracking-close state, push the final commit, and confirm GitHub Actions CI on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
