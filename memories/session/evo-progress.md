@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0019-applications-page
-- Current implementation item: EVO-0019 IMPLEMENTATION
-- Current evolution item: EVO-0019-C
+- Current implementation item: EVO-0019 TRACKING CLOSE
+- Current evolution item: EVO-0020-A
 - Current phase: 4
 
 ## What is done
@@ -57,12 +57,16 @@
 - Applications page implemented on top of the existing applications read/mutation APIs and funnel analytics
 - Shared UI API client extended with `PATCH` support for existing mutation endpoints
 - Frontend build passed locally on the EVO-0019 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v` passed on the EVO-0019 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate` passed on the EVO-0019 implementation state
+- EVO-0019 implementation commit `cec9442` pushed
+- GitHub Actions CI run `24193043337` confirmed green on the EVO-0019 implementation commit
 
 ## What remains
-- Run `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0019 implementation state
-- Commit and push the EVO-0019 implementation state
-- Confirm GitHub Actions CI on the implementation commit
 - Close EVO-0019 tracking on the final HEAD
+- Run `.\.venv\Scripts\python.exe dev.py validate` on the tracking-close state
+- Commit and push the EVO-0019 tracking close
+- Confirm GitHub Actions CI on the final EVO-0019 HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -72,7 +76,7 @@
 - No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
 
 ## Next prompt
-- Finish EVO-0019 validation, push the implementation, then close the tracking item
+- Close EVO-0019 tracking, rerun validation, then move to EVO-0020-A
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -101,3 +105,11 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0017 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0017 implementation state
 - GitHub Actions CI run `24183577191`: success on EVO-0017 implementation commit `2c84fa4`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0018 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0018 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0018 implementation state
+- GitHub Actions CI run `24186174277`: success on EVO-0018 implementation commit `5b05f9f`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0019 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0019 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0019 implementation state
+- GitHub Actions CI run `24193043337`: success on EVO-0019 implementation commit `cec9442`
