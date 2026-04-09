@@ -1,5 +1,5 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation, useOutletContext } from "react-router-dom";
 
 import { apiClient } from "./api";
 import { RealtimeClient, type EventChannel, type RealtimeMessage } from "./realtime";
@@ -78,6 +78,12 @@ type PlaceholderPageProps = {
   bullets: string[];
 };
 
+export type ShellOutletContext = {
+  socketState: "connecting" | "open" | "closed";
+  subscribedChannels: EventChannel[];
+  liveMessages: RealtimeMessage[];
+};
+
 type HealthPayload = {
   status: string;
 };
@@ -119,11 +125,12 @@ function PlaceholderPage({
 }
 
 export function AppShell() {
+  const location = useLocation();
   const [apiState, setApiState] = useState<"loading" | "ready" | "failed">("loading");
   const [socketState, setSocketState] = useState<"connecting" | "open" | "closed">(
     "connecting",
   );
-  const [liveMessage, setLiveMessage] = useState<RealtimeMessage | null>(null);
+  const [liveMessages, setLiveMessages] = useState<RealtimeMessage[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -151,12 +158,25 @@ export function AppShell() {
     () => ["workflow", "applications", "discovery"],
     [],
   );
+  const activeItem = useMemo(() => {
+    if (location.pathname === "/") {
+      return navigationItems[0];
+    }
+    return (
+      navigationItems.find((item) =>
+        item.to !== "/" ? location.pathname.startsWith(item.to) : location.pathname === "/",
+      ) ?? navigationItems[0]
+    );
+  }, [location.pathname]);
 
   useEffect(() => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const client = new RealtimeClient(
       `${protocol}//${window.location.host}/ws`,
-      (message) => setLiveMessage(message),
+      (message) =>
+        startTransition(() => {
+          setLiveMessages((current) => [message, ...current].slice(0, 8));
+        }),
       (state) => setSocketState(state),
     );
 
@@ -202,8 +222,9 @@ export function AppShell() {
       <main className="content">
         <header className="content-header">
           <div>
-            <p className="eyebrow">Phase 3 scaffold</p>
-            <h2>UI platform ready for business pages</h2>
+            <p className="eyebrow">Phase 3 · {activeItem.accent}</p>
+            <h2>{activeItem.label}</h2>
+            <p className="content-header__summary">{activeItem.summary}</p>
           </div>
           <div className="status-row">
             <Badge
@@ -231,19 +252,19 @@ export function AppShell() {
 
         <section className="hero-strip">
           <div className="hero-strip__copy">
-            <p className="eyebrow">What this item delivers</p>
-            <h3>Router, layout, API client, WebSocket client, static serving.</h3>
+            <p className="eyebrow">Route brief</p>
+            <h3>{activeItem.summary}</h3>
             <p>
-              The business pages stay intentionally skeletal here. Their contracts now
-              have a stable frontend shell to plug into.
+              The shell keeps the API heartbeat and shared live socket visible while each page
+              plugs into its own bounded backend contract.
             </p>
           </div>
           <div className="live-card">
             <p className="eyebrow">Latest live frame</p>
-            {liveMessage ? (
+            {liveMessages[0] ? (
               <>
-                <strong>{liveMessage.type}</strong>
-                <span>{new Date(liveMessage.timestamp).toLocaleTimeString()}</span>
+                <strong>{liveMessages[0].type}</strong>
+                <span>{new Date(liveMessages[0].timestamp).toLocaleTimeString()}</span>
               </>
             ) : (
               <>
@@ -254,7 +275,7 @@ export function AppShell() {
           </div>
         </section>
 
-        <Outlet />
+        <Outlet context={{ socketState, subscribedChannels, liveMessages } satisfies ShellOutletContext} />
 
         <nav className="mobile-nav" aria-label="Primary">
           {navigationItems.slice(0, 5).map((item) => (
@@ -273,6 +294,10 @@ export function AppShell() {
       </main>
     </div>
   );
+}
+
+export function useShellContext() {
+  return useOutletContext<ShellOutletContext>();
 }
 
 export function buildPlaceholderPage(item: NavigationItem) {

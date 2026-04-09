@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0014-react-setup
-- Current implementation item: EVO-0014 TRACKING CLOSE
-- Current evolution item: EVO-0015-A
+- Current branch: feature/evo-0015-dashboard-page
+- Current implementation item: EVO-0015 IN PROGRESS
+- Current evolution item: EVO-0015-C
 - Current phase: 3
 
 ## What is done
@@ -27,16 +27,21 @@
 - Full repository validation passed locally on the EVO-0014 implementation state
 - EVO-0014 implementation commit `7f22c38` pushed
 - GitHub Actions CI run `24173157845` confirmed green on the EVO-0014 implementation commit
+- EVO-0014 tracking-close commit `6e4b27c` pushed
+- GitHub Actions CI run `24173894234` confirmed green on the final EVO-0014 HEAD
+- Dashboard page implemented on top of `/api/v1/dashboard`
+- Shared live WebSocket feed exposed to the dashboard without widening backend scope
+- Full repository validation passed locally on the EVO-0015 implementation state
 
 ## What remains
-- Update tracking-close files, rerun validation, push final EVO-0014 HEAD, and confirm GitHub Actions CI
+- Commit, push, and confirm GitHub Actions CI for EVO-0015, then close tracking on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Start `EVO-0015-A` after EVO-0014 tracking-close validation, commit, push, and CI confirmation
+- Close `EVO-0015` with implementation commit, CI confirmation, tracking-close validation, final push, and final CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -48,3 +53,8 @@
 - `.\.venv\Scripts\python.exe dev.py install`: OK on EVO-0014 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0014 implementation state
 - GitHub Actions CI run `24173157845`: success on EVO-0014 implementation commit `7f22c38`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0014 tracking-close state
+- GitHub Actions CI run `24173894234`: success on final EVO-0014 HEAD `6e4b27c`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0015 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0015 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0015 implementation state

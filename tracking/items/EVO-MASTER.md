@@ -4,11 +4,11 @@
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 3
 - Dernier item complete : EVO-0014
-- Item en cours : -
-- Prochain prompt executable : EVO-0015-A
-- Branche : feature/evo-0014-react-setup
-- Tests : `tests.test_server_ui`, `tests.test_server_health`, `tests.test_server_websocket`, and `tests.test_dev_workflow` OK on EVO-0014 current state
-- Validation : `.\.venv\Scripts\python.exe dev.py install` and `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0014 implementation state; GitHub Actions CI run `24173157845` green on implementation commit `7f22c38`
+- Item en cours : EVO-0015
+- Prochain prompt executable : EVO-0015-C
+- Branche : feature/evo-0015-dashboard-page
+- Tests : `tests.test_server_ui` OK and frontend build OK on EVO-0015 implementation state
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0015 implementation state; GitHub Actions CI pending for EVO-0015 branch HEAD
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -57,7 +57,7 @@
 | EVO-0012 | API Workflow control | 2 | DONE | feature/evo-0012-workflow-control | 3491937 |
 | EVO-0013 | WebSocket endpoint | 2 | DONE | feature/evo-0013-websocket-endpoint | e69b04a |
 | EVO-0014 | React project setup | 3 | DONE | feature/evo-0014-react-setup | 7f22c38 |
-| EVO-0015 | Dashboard page | 3 | PLANNED | - | - |
+| EVO-0015 | Dashboard page | 3 | IN PROGRESS | feature/evo-0015-dashboard-page | - |
 | EVO-0016 | Machine page (pipeline 12 etapes) | 3 | PLANNED | - | - |
 | EVO-0017 | Companies page | 4 | PLANNED | - | - |
 | EVO-0018 | Openings page | 4 | PLANNED | - | - |
