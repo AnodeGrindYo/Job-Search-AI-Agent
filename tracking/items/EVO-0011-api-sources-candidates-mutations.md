@@ -54,3 +54,4 @@
 
 ## Follow-up notes
 - Workflow start/stop/step remains out of scope for this item and stays in `EVO-0012`
+- Bulk promotion still does not honor `domain` and `promoted` as backend filters; the durable contract gap is tracked in `tracking/items/INIT-0068-candidate-bulk-promote-filter-gap.md`

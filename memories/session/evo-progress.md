@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0020-sources-page
-- Current implementation item: EVO-0020 IMPLEMENTATION
-- Current evolution item: EVO-0020-C
-- Current phase: 4
+- Current branch: feature/evo-0021-analytics-page
+- Current implementation item: EVO-0021 IMPLEMENTATION
+- Current evolution item: EVO-0021-B
+- Current phase: 5
 
 ## What is done
 - Persistent execution system added to the repository
@@ -75,11 +75,26 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
 - EVO-0020 implementation commit `b763022` pushed on `feature/evo-0020-sources-page`
 - GitHub Actions CI run `24199524867`: success on EVO-0020 implementation commit `b763022`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0020 tracking-close state
+- EVO-0020 tracking-close commit `b94ece3` pushed on `feature/evo-0020-sources-page`
+- GitHub Actions CI run `24200743597`: success on final EVO-0020 HEAD `b94ece3`
+- Started `INIT-0068` to formalize the remaining bulk-promote contract gap from the Sources page
+- Confirmed the backend bulk-promote contract still does not honor `domain` and `promoted` as server-side filters
+- Started `EVO-0021` on a dedicated feature branch
+- Locked the scope to the React UI because the analytics APIs already exist
+- Added `recharts` and refreshed the UI lockfile through the repo-local Node toolchain
+- Analytics page implemented on top of the existing analytics APIs
+- `.\.venv\Scripts\python.exe dev.py install`: OK on EVO-0021 implementation state
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0021 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0021 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0021 implementation state
 
 ## What remains
-- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0020 tracking-close state
-- Commit and push the EVO-0020 tracking-close state
-- Confirm GitHub Actions CI on the final EVO-0020 HEAD
+- Implement the Analytics page against the existing analytics APIs
+- Add the required chart dependency and keep the page responsive
+- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the final EVO-0021 state
+- Commit and push the EVO-0021 implementation and tracking-close states
+- Confirm GitHub Actions CI on the final EVO-0021 HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -88,9 +103,10 @@
 - True pause/resume control is still absent from the workflow API
 - No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
 - Full persisted letter-body storage still does not exist for applications
+- Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Close EVO-0020 tracking, confirm final CI, then move to EVO-0021-A
+- Implement EVO-0021 Analytics page, validate on current state, then close tracking and confirm final CI
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

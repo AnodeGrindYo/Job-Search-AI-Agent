@@ -4,11 +4,11 @@
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 4
 - Dernier item complete : EVO-0020
-- Item en cours : none
-- Prochain prompt executable : EVO-0021-A
-- Branche : feature/evo-0020-sources-page
-- Tests : frontend build + server UI tests OK on EVO-0020 implementation state
-- Validation : local validation OK on EVO-0020 implementation state; final tracking-close validation pending
+- Item en cours : EVO-0021
+- Prochain prompt executable : EVO-0021-B
+- Branche : feature/evo-0021-analytics-page
+- Tests : frontend build + server UI tests OK on EVO-0021 implementation state
+- Validation : local validation OK on EVO-0021 implementation state; final tracking-close validation pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -38,6 +38,7 @@
 - `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
 - `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
+- `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
 
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
@@ -69,7 +70,7 @@
 | EVO-0018 | Openings page | 4 | DONE | feature/evo-0018-openings-page | 5b05f9f |
 | EVO-0019 | Applications page (vue operationnelle) | 4 | DONE | feature/evo-0019-applications-page | cec9442 |
 | EVO-0020 | Sources page | 4 | DONE | feature/evo-0020-sources-page | b763022 |
-| EVO-0021 | Analytics page | 5 | PLANNED | - | - |
+| EVO-0021 | Analytics page | 5 | IN PROGRESS | feature/evo-0021-analytics-page | - |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | PLANNED | - | - |
 | EVO-0023 | Settings page | 5 | PLANNED | - | - |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |
@@ -101,3 +102,4 @@
 |----|-------|-------|--------|---------|---------|
 | INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
+| INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |

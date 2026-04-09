@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 
 import { AppShell, buildPlaceholderPage, navigationItems } from "./App";
+import { AnalyticsPage } from "./analytics";
 import { ApplicationsPage } from "./applications";
 import { CompaniesPage } from "./companies";
 import { DashboardPage } from "./dashboard";
@@ -22,10 +23,12 @@ export const router = createBrowserRouter([
               ? <SourcesPage />
             : item.to === "/companies"
               ? <CompaniesPage />
-              : item.to === "/openings"
+            : item.to === "/openings"
                 ? <OpeningsPage />
-                : item.to === "/applications"
+            : item.to === "/applications"
                   ? <ApplicationsPage />
+            : item.to === "/analytics"
+                  ? <AnalyticsPage />
               : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),

@@ -47,3 +47,4 @@
 
 ## Follow-up notes
 - Bulk promotion remains intentionally aligned to backend-supported filters only; domain and promoted-state stay UI-side.
+- This gap is now tracked durably in `tracking/items/INIT-0068-candidate-bulk-promote-filter-gap.md` and must be resolved before any scope claims that bulk promotion honors all visible Sources-page filters server-side.
