@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0015-dashboard-page
-- Current implementation item: EVO-0015 IN PROGRESS
-- Current evolution item: EVO-0015-C
+- Current implementation item: EVO-0015 TRACKING CLOSE
+- Current evolution item: EVO-0016-A
 - Current phase: 3
 
 ## What is done
@@ -32,16 +32,18 @@
 - Dashboard page implemented on top of `/api/v1/dashboard`
 - Shared live WebSocket feed exposed to the dashboard without widening backend scope
 - Full repository validation passed locally on the EVO-0015 implementation state
+- EVO-0015 implementation commit `128ea4c` pushed
+- GitHub Actions CI run `24175458267` confirmed green on the EVO-0015 implementation commit
 
 ## What remains
-- Commit, push, and confirm GitHub Actions CI for EVO-0015, then close tracking on the final HEAD
+- Rerun validation on the tracking-close state, push final EVO-0015 HEAD, and confirm GitHub Actions CI
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Close `EVO-0015` with implementation commit, CI confirmation, tracking-close validation, final push, and final CI confirmation
+- Start `EVO-0016-A` after EVO-0015 tracking-close validation, push, and final CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -58,3 +60,4 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0015 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0015 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0015 implementation state
+- GitHub Actions CI run `24175458267`: success on EVO-0015 implementation commit `128ea4c`
