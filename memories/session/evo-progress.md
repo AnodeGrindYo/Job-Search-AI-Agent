@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0066-evolution-gap-tracking
-- Current implementation item: INIT-0066 TRACKING
-- Current evolution item: EVO-0019-A
+- Current branch: feature/evo-0019-applications-page
+- Current implementation item: EVO-0019 IMPLEMENTATION
+- Current evolution item: EVO-0019-C
 - Current phase: 4
 
 ## What is done
@@ -54,20 +54,25 @@
 - Two documented evolution-contract gaps are now tracked durably in `INIT-0066`
 - The first gap is missing full opening-description persistence in `job_openings`
 - The second gap is missing workflow `pause` / `resume` endpoints despite the API/UI target docs expecting them
+- Applications page implemented on top of the existing applications read/mutation APIs and funnel analytics
+- Shared UI API client extended with `PATCH` support for existing mutation endpoints
+- Frontend build passed locally on the EVO-0019 implementation state
 
 ## What remains
-- Run `.\.venv\Scripts\python.exe dev.py validate` on the `INIT-0066` tracking state
-- Commit and push the `INIT-0066` tracking formalization
-- Confirm GitHub Actions CI on the final branch HEAD
+- Run `.\.venv\Scripts\python.exe dev.py validate` on the EVO-0019 implementation state
+- Commit and push the EVO-0019 implementation state
+- Confirm GitHub Actions CI on the implementation commit
+- Close EVO-0019 tracking on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 - Future automation quality is still limited until opening-description persistence exists
 - True pause/resume control is still absent from the workflow API
+- No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
 
 ## Next prompt
-- Close `INIT-0066`, then resume with `EVO-0019-A`
+- Finish EVO-0019 validation, push the implementation, then close the tracking item
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

@@ -249,6 +249,12 @@ a {
   gap: 1rem;
 }
 
+.applications-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -315,6 +321,12 @@ a {
   gap: 1rem;
 }
 
+.applications-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
 .dashboard-panel {
   display: flex;
   flex-direction: column;
@@ -338,6 +350,12 @@ a {
 }
 
 .openings-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.applications-hero {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -665,6 +683,12 @@ a {
   gap: 0.85rem;
 }
 
+.applications-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
 .companies-table {
   display: flex;
   flex-direction: column;
@@ -675,6 +699,140 @@ a {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.applications-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.application-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(7, 14, 26, 0.78);
+  min-height: 20rem;
+}
+
+.application-column__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.application-column__header p {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted);
+}
+
+.application-column__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.application-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 1rem;
+  background: rgba(5, 10, 20, 0.72);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.application-card:hover,
+.application-card--selected {
+  transform: translateY(-1px);
+  border-color: rgba(59, 130, 246, 0.35);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(5, 10, 20, 0.9));
+}
+
+.application-card__header,
+.application-card__meta,
+.applications-summary,
+.applications-section__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.application-card__title,
+.application-card__body {
+  margin: 0;
+}
+
+.application-card__title,
+.application-card__body,
+.application-card__meta,
+.applications-summary__identity span,
+.applications-section__header small {
+  color: var(--text-muted);
+}
+
+.application-card__meta {
+  font-size: 0.82rem;
+}
+
+.applications-summary {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.applications-summary__identity,
+.applications-summary__chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.applications-summary__chips {
+  align-items: flex-end;
+}
+
+.applications-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.applications-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.applications-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 1rem;
+  background: rgba(7, 14, 26, 0.78);
+}
+
+.applications-section h4 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.applications-field--search {
+  min-width: 0;
 }
 
 .companies-row {
@@ -1001,15 +1159,20 @@ a {
   .machine-grid,
   .companies-grid,
   .openings-grid,
+  .applications-grid,
   .companies-section-grid,
   .openings-section-grid,
+  .applications-section-grid,
   .companies-toolbar,
   .openings-toolbar,
+  .applications-toolbar,
   .companies-metric-grid,
   .openings-metric-grid,
+  .applications-metric-grid,
   .machine-coverage,
   .cycle-summary,
-  .machine-status-grid {
+  .machine-status-grid,
+  .applications-board {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -1037,26 +1200,36 @@ a {
   .machine-grid,
   .companies-grid,
   .openings-grid,
+  .applications-grid,
   .companies-section-grid,
   .openings-section-grid,
+  .applications-section-grid,
   .companies-toolbar,
   .openings-toolbar,
+  .applications-toolbar,
   .companies-metric-grid,
   .openings-metric-grid,
+  .applications-metric-grid,
   .metric-grid,
   .machine-coverage,
   .cycle-summary,
-  .machine-status-grid {
+  .machine-status-grid,
+  .applications-board {
     grid-template-columns: 1fr;
   }
 
   .dashboard-panel__header,
   .companies-row,
   .openings-row,
+  .application-column__header,
+  .application-card__header,
+  .application-card__meta,
   .companies-row__title,
   .openings-row__title,
+  .applications-summary,
   .companies-summary,
   .openings-summary,
+  .applications-section__header,
   .companies-section__header,
   .openings-section__header,
   .companies-linked-card__header,
@@ -1075,6 +1248,7 @@ a {
 
   .companies-row__meta,
   .openings-row__meta,
+  .applications-summary__chips,
   .companies-summary__chips,
   .openings-summary__chips {
     align-items: flex-start;

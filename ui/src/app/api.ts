@@ -47,6 +47,16 @@ export class ApiClient {
     });
   }
 
+  async patch<TBody, TResponse>(path: string, body: TBody): Promise<TResponse> {
+    return this.request<TResponse>(path, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
   private async request<T>(path: string, init: RequestInit): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
