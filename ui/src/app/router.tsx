@@ -6,6 +6,7 @@ import { CompaniesPage } from "./companies";
 import { DashboardPage } from "./dashboard";
 import { MachinePage } from "./machine";
 import { OpeningsPage } from "./openings";
+import { SourcesPage } from "./sources";
 
 export const router = createBrowserRouter([
   {
@@ -17,6 +18,8 @@ export const router = createBrowserRouter([
           ? <DashboardPage />
           : item.to === "/machine"
             ? <MachinePage />
+            : item.to === "/sources"
+              ? <SourcesPage />
             : item.to === "/companies"
               ? <CompaniesPage />
               : item.to === "/openings"

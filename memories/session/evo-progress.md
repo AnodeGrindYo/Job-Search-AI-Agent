@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0067-application-gap-tracking
-- Current implementation item: INIT-0067 TRACKING CLOSE
-- Current evolution item: EVO-0020-A
+- Current branch: feature/evo-0020-sources-page
+- Current implementation item: EVO-0020 IMPLEMENTATION
+- Current evolution item: EVO-0020-C
 - Current phase: 4
 
 ## What is done
@@ -65,12 +65,19 @@
 - The first gap is missing `POST /api/v1/applications/:id/followup` despite the target API expecting it
 - The second gap is missing full persisted letter-body storage beyond `message_version`
 - `.\.venv\Scripts\python.exe dev.py validate` passed on the INIT-0067 tracking state
+- Started `EVO-0020` on dedicated feature branch
+- Locked the scope to the React UI because the sources and candidates APIs already exist
+- Sources page implemented on top of the existing sources and candidates APIs
+- Added bounded source actions for status patch, crawl trigger, and planning override save
+- Added bounded candidate promotion and bulk promotion controls with honest UI-side limits
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0020 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0020 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
 
 ## What remains
-- Run `.\.venv\Scripts\python.exe dev.py validate` on the INIT-0067 tracking state
-- Commit and push the INIT-0067 support item
-- Confirm GitHub Actions CI on the final INIT-0067 HEAD
-- Return to `EVO-0020-A`
+- Commit and push the EVO-0020 implementation state
+- Confirm GitHub Actions CI on the implementation commit
+- Close the EVO-0020 tracking item on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -81,7 +88,7 @@
 - Full persisted letter-body storage still does not exist for applications
 
 ## Next prompt
-- Push INIT-0067, wait for CI, then move to EVO-0020-A
+- Finish EVO-0020 implementation, validate, push, and close the tracking item
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -118,3 +125,6 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0019 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0019 implementation state
 - GitHub Actions CI run `24193043337`: success on EVO-0019 implementation commit `cec9442`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0020 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0020 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
