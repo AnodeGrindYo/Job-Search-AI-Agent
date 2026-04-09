@@ -155,7 +155,7 @@ export function AppShell() {
   }, []);
 
   const subscribedChannels = useMemo<EventChannel[]>(
-    () => ["workflow", "applications", "discovery"],
+    () => ["workflow", "applications", "discovery", "machine"],
     [],
   );
   const activeItem = useMemo(() => {

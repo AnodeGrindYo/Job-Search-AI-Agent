@@ -8,9 +8,25 @@ export class ApiClient {
   constructor(private readonly baseUrl = API_PREFIX) {}
 
   async get<T>(path: string): Promise<T> {
+    return this.request<T>(path, { method: "GET" });
+  }
+
+  async post<TBody, TResponse>(path: string, body: TBody): Promise<TResponse> {
+    return this.request<TResponse>(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private async request<T>(path: string, init: RequestInit): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
       headers: {
         Accept: "application/json",
+        ...(init.headers ?? {}),
       },
     });
 

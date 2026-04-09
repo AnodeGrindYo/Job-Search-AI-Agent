@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0015-dashboard-page
-- Current implementation item: EVO-0015 TRACKING CLOSE
-- Current evolution item: EVO-0016-A
+- Current branch: feature/evo-0016-machine-page
+- Current implementation item: EVO-0016 IN PROGRESS
+- Current evolution item: EVO-0016-C
 - Current phase: 3
 
 ## What is done
@@ -34,16 +34,18 @@
 - Full repository validation passed locally on the EVO-0015 implementation state
 - EVO-0015 implementation commit `128ea4c` pushed
 - GitHub Actions CI run `24175458267` confirmed green on the EVO-0015 implementation commit
+- EVO-0015 tracking-close commit `5331232` pushed
+- GitHub Actions CI run `24176247710` confirmed green on the final EVO-0015 HEAD
 
 ## What remains
-- Rerun validation on the tracking-close state, push final EVO-0015 HEAD, and confirm GitHub Actions CI
+- Push the EVO-0016 implementation commit, confirm GitHub Actions CI, then close tracking on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Start `EVO-0016-A` after EVO-0015 tracking-close validation, push, and final CI confirmation
+- Finish `EVO-0016` with machine page implementation, validation, push, and final CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -61,3 +63,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0015 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0015 implementation state
 - GitHub Actions CI run `24175458267`: success on EVO-0015 implementation commit `128ea4c`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0015 tracking-close state
+- GitHub Actions CI run `24176247710`: success on final EVO-0015 HEAD `5331232`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0016 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow tests.test_server_ui -v`: OK on EVO-0016 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0016 implementation state
