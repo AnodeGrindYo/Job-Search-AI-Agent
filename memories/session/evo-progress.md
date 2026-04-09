@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0014-react-setup
-- Current implementation item: EVO-0014 IN PROGRESS
-- Current evolution item: EVO-0014-C
+- Current implementation item: EVO-0014 TRACKING CLOSE
+- Current evolution item: EVO-0015-A
 - Current phase: 3
 
 ## What is done
@@ -25,16 +25,18 @@
 - FastAPI now serves the built SPA with client-side router fallback
 - Repo-native UI toolchain bootstrapped through `dev.py install` under `.tmp/nodeenv`
 - Full repository validation passed locally on the EVO-0014 implementation state
+- EVO-0014 implementation commit `7f22c38` pushed
+- GitHub Actions CI run `24173157845` confirmed green on the EVO-0014 implementation commit
 
 ## What remains
-- Commit, push, and confirm GitHub Actions CI for `EVO-0014`
+- Update tracking-close files, rerun validation, push final EVO-0014 HEAD, and confirm GitHub Actions CI
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Close `EVO-0014` with commit, push, and GitHub Actions confirmation on the final branch HEAD
+- Start `EVO-0015-A` after EVO-0014 tracking-close validation, commit, push, and CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -45,3 +47,4 @@
 - GitHub Actions CI run `24158751217`: success on final EVO-0013 HEAD `3f17b5d`
 - `.\.venv\Scripts\python.exe dev.py install`: OK on EVO-0014 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0014 implementation state
+- GitHub Actions CI run `24173157845`: success on EVO-0014 implementation commit `7f22c38`

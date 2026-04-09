@@ -1,7 +1,7 @@
 # EVO-0014 - React project setup
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 3
 - Branch: feature/evo-0014-react-setup
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md
@@ -25,8 +25,8 @@
 - [x] `python dev.py install` bootstrap la toolchain UI de maniere repo-native
 - [x] `tests.test_server_ui` passe
 - [x] `python dev.py validate` passe sur l'etat courant du depot
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect docs UI, verrouiller le bootstrap technique et le mode de build
@@ -42,6 +42,8 @@
 - Added FastAPI UI serving with SPA fallback that preserves `/api/v1/*` and `/ws`
 - Extended `dev.py install` and `dev.py validate` so the frontend toolchain and bundle are part of the repo-native workflow
 - Added Python server tests for static bundle serving and updated `test_dev_workflow` for the new UI-aware workflow
+- Implementation commit `7f22c38` pushed on `feature/evo-0014-react-setup`
+- GitHub Actions CI run `24173157845` confirmed green on implementation commit `7f22c38`
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v` -> OK
@@ -51,6 +53,7 @@
 - `.\.venv\Scripts\python.exe dev.py install` -> OK
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"` -> OK
 - `.\.venv\Scripts\python.exe dev.py validate` -> OK
+- GitHub Actions CI run `24173157845` -> success
 
 ## Follow-up notes
 - Les pages metier detaillees restent hors scope pour `EVO-0014`
