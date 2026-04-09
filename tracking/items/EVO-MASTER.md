@@ -6,9 +6,9 @@
 - Dernier item complete : EVO-0019
 - Item en cours : none
 - Prochain prompt executable : EVO-0020-A
-- Branche : feature/evo-0019-applications-page
+- Branche : feature/init-0067-application-gap-tracking
 - Tests : frontend build OK on EVO-0019 implementation state
-- Validation : local full validation OK on implementation state and tracking-close state; final HEAD CI pending
+- Validation : local full validation OK on INIT-0067 tracking state; final HEAD CI pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -36,6 +36,8 @@
 ## Gaps techniques a ne pas oublier
 - `INIT-0066` : `job_openings` ne persiste pas encore le corps complet des annonces. Ce point doit etre traite avant `EVO-0024`, `EVO-0025` et `EVO-0031`, sinon la qualification fine, le CV sur mesure et les candidatures personnalisees resteront degrades.
 - `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
+- `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
+- `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
@@ -98,3 +100,4 @@
 | ID | Titre | Phase | Status | Branche | Commits |
 |----|-------|-------|--------|---------|---------|
 | INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |
+| INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |

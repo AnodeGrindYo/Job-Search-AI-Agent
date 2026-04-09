@@ -12,8 +12,12 @@ du tracking.
 
 - `INIT-0066` : ne pas pretendre qu'une offre stockee contient deja son corps complet tant qu'un item dedie de schema + persistence ne l'a pas ajoute.
 - `INIT-0066` : ne pas pretendre qu'un vrai `pause/resume` workflow existe tant que les endpoints backend dedies n'ont pas ete implementes.
+- `INIT-0067` : ne pas pretendre qu'une candidature peut planifier une relance via un endpoint dedie tant que `POST /api/v1/applications/:id/followup` n'existe pas.
+- `INIT-0067` : ne pas pretendre qu'une lettre complete est persistee et reeditable tant qu'un item dedie n'a pas ajoute un stockage de corps complet au-dela de `message_version`.
 - Avant `EVO-0024`, `EVO-0025` et `EVO-0031`, traiter le gap de persistance de description d'offre si le scope depend d'un contenu d'annonce complet.
 - Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, traiter le gap `pause/resume`.
+- Avant `EVO-0025`, traiter le gap de persistance de lettre si le scope pretend stocker ou reediter une lettre complete.
+- Avant `EVO-0027`, traiter le gap d'endpoint follow-up si le scope depend d'une planification de relance par candidature.
 
 ## Prompt 0 - Reprise
 

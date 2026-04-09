@@ -48,6 +48,7 @@
 
 ## Follow-up notes
 - If later product scope needs editable full letter content, that will require explicit schema evolution instead of overloading this API silently
+- This gap is tracked durably in `INIT-0067`
 
 ## Delivery
 - Implementation commit: `e7319ac` (`EVO-0010: add applications mutation API`)

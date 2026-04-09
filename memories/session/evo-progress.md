@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0019-applications-page
-- Current implementation item: EVO-0019 TRACKING CLOSE
+- Current branch: feature/init-0067-application-gap-tracking
+- Current implementation item: INIT-0067 TRACKING CLOSE
 - Current evolution item: EVO-0020-A
 - Current phase: 4
 
@@ -61,12 +61,16 @@
 - `.\.venv\Scripts\python.exe dev.py validate` passed on the EVO-0019 implementation state
 - EVO-0019 implementation commit `cec9442` pushed
 - GitHub Actions CI run `24193043337` confirmed green on the EVO-0019 implementation commit
+- Started `INIT-0067` to formalize the two remaining applications gaps surfaced by EVO-0019
+- The first gap is missing `POST /api/v1/applications/:id/followup` despite the target API expecting it
+- The second gap is missing full persisted letter-body storage beyond `message_version`
+- `.\.venv\Scripts\python.exe dev.py validate` passed on the INIT-0067 tracking state
 
 ## What remains
-- Close EVO-0019 tracking on the final HEAD
-- Run `.\.venv\Scripts\python.exe dev.py validate` on the tracking-close state
-- Commit and push the EVO-0019 tracking close
-- Confirm GitHub Actions CI on the final EVO-0019 HEAD
+- Run `.\.venv\Scripts\python.exe dev.py validate` on the INIT-0067 tracking state
+- Commit and push the INIT-0067 support item
+- Confirm GitHub Actions CI on the final INIT-0067 HEAD
+- Return to `EVO-0020-A`
 
 ## Blockers
 - No functional blocker on current repository state
@@ -74,9 +78,10 @@
 - Future automation quality is still limited until opening-description persistence exists
 - True pause/resume control is still absent from the workflow API
 - No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
+- Full persisted letter-body storage still does not exist for applications
 
 ## Next prompt
-- Close EVO-0019 tracking, rerun validation, then move to EVO-0020-A
+- Push INIT-0067, wait for CI, then move to EVO-0020-A
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

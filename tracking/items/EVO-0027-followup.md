@@ -26,3 +26,6 @@
 ## Work log
 
 ## Verification notes
+
+## Follow-up notes
+- Before claiming application-level follow-up planning from the existing Applications detail surface, treat the `INIT-0067` gap for `POST /api/v1/applications/:id/followup`

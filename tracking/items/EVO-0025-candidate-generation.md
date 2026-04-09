@@ -23,3 +23,6 @@
 ## Work log
 
 ## Verification notes
+
+## Follow-up notes
+- Before claiming persisted editable cover-letter content, treat the `INIT-0067` gap for full letter-body persistence

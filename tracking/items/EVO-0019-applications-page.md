@@ -51,3 +51,4 @@
 ## Follow-up notes
 - No dedicated follow-up mutation endpoint exists yet, so `next_followup_at` remains read-only in this page
 - The backend still stores only `message_version` metadata, not a full editable letter body
+- Both gaps are tracked durably in `INIT-0067`
