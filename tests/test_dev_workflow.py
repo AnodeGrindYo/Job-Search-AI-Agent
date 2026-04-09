@@ -57,8 +57,9 @@ class DevWorkflowTests(unittest.TestCase):
         completed = subprocess.CompletedProcess(args=['python'], returncode=0)
 
         with patch('dev.importlib.util.find_spec', return_value=object()):
-            with patch('dev.subprocess.run', return_value=completed) as run:
-                exit_code = dev.main(['install'])
+            with patch('dev.ensure_ui_dependencies_installed', return_value=0):
+                with patch('dev.subprocess.run', return_value=completed) as run:
+                    exit_code = dev.main(['install'])
 
         self.assertEqual(exit_code, 0)
         run.assert_called_once_with(
@@ -96,8 +97,9 @@ class DevWorkflowTests(unittest.TestCase):
         completed = subprocess.CompletedProcess(args=['python'], returncode=0)
 
         with patch('dev.importlib.util.find_spec', return_value=None):
-            with patch('dev.subprocess.run', side_effect=[completed, completed]) as run:
-                exit_code = dev.main(['install'])
+            with patch('dev.ensure_ui_dependencies_installed', return_value=0):
+                with patch('dev.subprocess.run', side_effect=[completed, completed]) as run:
+                    exit_code = dev.main(['install'])
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(
@@ -127,8 +129,9 @@ class DevWorkflowTests(unittest.TestCase):
 
         try:
             with patch('dev.run_test_command', return_value=0):
-                with redirect_stdout(buffer):
-                    exit_code = dev.main(['validate'])
+                with patch('dev.run_ui_build', return_value=0):
+                    with redirect_stdout(buffer):
+                        exit_code = dev.main(['validate'])
 
             output = buffer.getvalue()
             self.assertEqual(exit_code, 0)

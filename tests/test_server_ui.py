@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.server import create_app
+
+
+class ServerUiTests(unittest.TestCase):
+    def test_root_and_spa_routes_serve_built_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root_dir = Path(tmp)
+            dist_dir = root_dir / "ui" / "dist"
+            assets_dir = dist_dir / "assets"
+            assets_dir.mkdir(parents=True, exist_ok=True)
+            index_html = "<!doctype html><html><body>ui-shell</body></html>"
+            (dist_dir / "index.html").write_text(index_html, encoding="utf-8")
+            (assets_dir / "app.js").write_text("console.log('ui');", encoding="utf-8")
+
+            app = create_app(root_dir=root_dir)
+
+            with TestClient(app) as client:
+                root_response = client.get("/")
+                route_response = client.get("/dashboard")
+                asset_response = client.get("/assets/app.js")
+                api_response = client.get("/api/v1/health")
+                missing_api_response = client.get("/api/v1/not-found")
+
+            self.assertEqual(root_response.status_code, 200)
+            self.assertIn("ui-shell", root_response.text)
+            self.assertEqual(route_response.status_code, 200)
+            self.assertIn("ui-shell", route_response.text)
+            self.assertEqual(asset_response.status_code, 200)
+            self.assertIn("console.log('ui');", asset_response.text)
+            self.assertEqual(api_response.status_code, 200)
+            self.assertEqual(api_response.json(), {"status": "ok"})
+            self.assertEqual(missing_api_response.status_code, 404)
+
+    def test_root_returns_404_when_ui_bundle_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.get("/")
+
+            self.assertEqual(response.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

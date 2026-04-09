@@ -26,6 +26,7 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 * Use repo-defined Python entrypoints instead of shell-specific helper scripts when possible.
 * On Windows, `python dev.py install`, `python dev.py bootstrap`, `python dev.py test`, and `python dev.py validate` must use the repo-local temp convention under `.tmp/`.
 * On Windows, if `.\.venv\Scripts\Activate.ps1` is blocked by execution policy, use `.\.venv\Scripts\python.exe` directly or `.\.venv\Scripts\activate.bat`.
+* When `ui/package.json` exists, `python dev.py install` must bootstrap the repo-local UI toolchain under `.tmp/nodeenv`; do not rely on an implicit global Node.js install.
 
 ### Current workflow commands
 
@@ -35,6 +36,7 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 * Run the current repository validation with `python dev.py validate`.
 * Use `python dev.py validate` before claiming a change is ready.
 * After editable install, the package CLI is available as `fastjobcrawler`.
+* When `ui/package.json` exists, `python dev.py validate` must include a successful frontend bundle build on the current repository state.
 * If these commands change, update `AGENTS.md`, `docs/development.md`, and the relevant tracking item in the same patch.
 
 ### Useful command recap

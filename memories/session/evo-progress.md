@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0013-websocket-endpoint
-- Current implementation item: EVO-0013 TRACKING CLOSE
-- Current evolution item: EVO-0014-A
+- Current branch: feature/evo-0014-react-setup
+- Current implementation item: EVO-0014 IN PROGRESS
+- Current evolution item: EVO-0014-C
 - Current phase: 3
 
 ## What is done
@@ -20,15 +20,21 @@
 - WebSocket manager and `/ws` endpoint implemented
 - EventBus-to-WebSocket bridge added in the FastAPI app state bootstrap
 - Targeted WebSocket tests and full repository validation passed locally on the EVO-0013 implementation state
+- EVO-0013 tracking close pushed and GitHub Actions confirmed green on the final branch HEAD
+- React/Vite UI scaffold implemented under `ui/`
+- FastAPI now serves the built SPA with client-side router fallback
+- Repo-native UI toolchain bootstrapped through `dev.py install` under `.tmp/nodeenv`
+- Full repository validation passed locally on the EVO-0014 implementation state
 
 ## What remains
-- Push the final EVO-0013 tracking-close commit, then confirm GitHub Actions on the final HEAD
+- Commit, push, and confirm GitHub Actions CI for `EVO-0014`
 
 ## Blockers
-- No blocker on current repository state
+- No functional blocker on current repository state
+- Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 
 ## Next prompt
-- Start `EVO-0014-A` for the React project setup after the final EVO-0013 tracking-close push and CI
+- Close `EVO-0014` with commit, push, and GitHub Actions confirmation on the final branch HEAD
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -36,4 +42,6 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0013 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0013 tracking-close local state
 - GitHub Actions CI run `24157736255`: success on implementation commit `e69b04a`
-- Final tracking-close push and GitHub Actions: pending
+- GitHub Actions CI run `24158751217`: success on final EVO-0013 HEAD `3f17b5d`
+- `.\.venv\Scripts\python.exe dev.py install`: OK on EVO-0014 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0014 implementation state

@@ -17,6 +17,12 @@ SRC_DIR = REPO_ROOT / "src"
 WORK_DIR = REPO_ROOT / ".tmp"
 REPO_TEMP_DIR = WORK_DIR / "temp"
 VALIDATION_SMOKE_ROOT = WORK_DIR / "validate-bootstrap"
+UI_DIR = REPO_ROOT / "ui"
+UI_PACKAGE_JSON = UI_DIR / "package.json"
+UI_NODE_MODULES_DIR = UI_DIR / "node_modules"
+UI_LOCKFILE = UI_DIR / "package-lock.json"
+UI_NODEENV_DIR = WORK_DIR / "nodeenv"
+UI_NODE_VERSION = "22.14.0"
 
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
@@ -120,12 +126,128 @@ def run_command(command: Sequence[str], env: Mapping[str, str]) -> int:
     ).returncode
 
 
+def run_command_in_dir(
+    command: Sequence[str],
+    env: Mapping[str, str],
+    cwd: Path,
+) -> int:
+    return subprocess.run(
+        command,
+        cwd=cwd,
+        check=False,
+        env=dict(env),
+    ).returncode
+
+
 def ensure_pip_available() -> int:
     if importlib.util.find_spec("pip") is not None:
         return 0
 
     ensurepip_command = [sys.executable, "-m", "ensurepip", "--upgrade"]
     return run_command(ensurepip_command, build_repo_temp_env())
+
+
+def ensure_python_module_available(
+    module_name: str,
+    package_name: str | None = None,
+) -> int:
+    if importlib.util.find_spec(module_name) is not None:
+        return 0
+
+    target = package_name or module_name
+    install_command = [sys.executable, "-m", "pip", "install", target]
+    return run_command(install_command, build_repo_temp_env())
+
+
+def _node_bin_dir() -> Path:
+    if os.name == "nt":
+        return UI_NODEENV_DIR / "Scripts"
+    return UI_NODEENV_DIR / "bin"
+
+
+def _node_executable() -> Path:
+    if os.name == "nt":
+        return _node_bin_dir() / "node.exe"
+    return _node_bin_dir() / "node"
+
+
+def _npm_executable() -> Path:
+    if os.name == "nt":
+        return _node_bin_dir() / "npm.cmd"
+    return _node_bin_dir() / "npm"
+
+
+def ensure_ui_runtime() -> int:
+    if not UI_PACKAGE_JSON.exists():
+        return 0
+
+    module_exit_code = ensure_python_module_available("nodeenv")
+    if module_exit_code != 0:
+        return module_exit_code
+
+    node_path = _node_executable()
+    npm_path = _npm_executable()
+    if node_path.exists() and npm_path.exists():
+        return 0
+
+    if UI_NODEENV_DIR.exists():
+        remove_tree(UI_NODEENV_DIR)
+
+    command = [
+        sys.executable,
+        "-m",
+        "nodeenv",
+        "--prebuilt",
+        f"--node={UI_NODE_VERSION}",
+        str(UI_NODEENV_DIR),
+    ]
+    return run_command(command, build_repo_temp_env())
+
+
+def build_ui_env() -> dict[str, str]:
+    env = build_repo_temp_env()
+    node_bin_dir = _node_bin_dir()
+    existing_path = env.get("PATH", "")
+    env["PATH"] = f"{node_bin_dir}{os.pathsep}{existing_path}"
+    npm_cache_dir = ensure_work_dir(WORK_DIR / "npm-cache")
+    env["NPM_CONFIG_CACHE"] = str(npm_cache_dir)
+    env["npm_config_cache"] = str(npm_cache_dir)
+    return env
+
+
+def ensure_ui_dependencies_installed() -> int:
+    if not UI_PACKAGE_JSON.exists():
+        return 0
+
+    runtime_exit_code = ensure_ui_runtime()
+    if runtime_exit_code != 0:
+        return runtime_exit_code
+
+    npm_executable = _npm_executable()
+    env = build_ui_env()
+    command: list[str]
+    if UI_LOCKFILE.exists():
+        command = [str(npm_executable), "ci"]
+    else:
+        command = [str(npm_executable), "install"]
+    return run_command_in_dir(command, env, UI_DIR)
+
+
+def run_ui_build() -> int:
+    if not UI_PACKAGE_JSON.exists():
+        return 0
+
+    runtime_exit_code = ensure_ui_runtime()
+    if runtime_exit_code != 0:
+        return runtime_exit_code
+
+    if not UI_NODE_MODULES_DIR.exists():
+        install_exit_code = ensure_ui_dependencies_installed()
+        if install_exit_code != 0:
+            return install_exit_code
+
+    command = [str(_npm_executable()), "run", "build"]
+    return run_command_in_dir(command, build_ui_env(), UI_DIR)
 
 
 def handle_install(args: argparse.Namespace) -> int:
@@ -135,7 +257,11 @@ def handle_install(args: argparse.Namespace) -> int:
         return pip_exit_code
 
     command = [sys.executable, "-m", "pip", "install", "-e", "."]
-    return run_command(command, build_repo_temp_env())
+    install_exit_code = run_command(command, build_repo_temp_env())
+    if install_exit_code != 0:
+        return install_exit_code
+
+    return ensure_ui_dependencies_installed()
 
 
 def run_test_command() -> int:
@@ -183,6 +309,10 @@ def handle_validate(args: argparse.Namespace) -> int:
     test_exit_code = run_test_command()
     if test_exit_code != 0:
         return test_exit_code
+
+    ui_build_exit_code = run_ui_build()
+    if ui_build_exit_code != 0:
+        return ui_build_exit_code
 
     try:
         run_validation_smoke_check()
