@@ -1,13 +1,47 @@
+import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter } from "react-router-dom";
 
 import { AppShell, buildPlaceholderPage, navigationItems } from "./App";
-import { AnalyticsPage } from "./analytics";
-import { ApplicationsPage } from "./applications";
-import { CompaniesPage } from "./companies";
-import { DashboardPage } from "./dashboard";
-import { MachinePage } from "./machine";
-import { OpeningsPage } from "./openings";
-import { SourcesPage } from "./sources";
+
+const DashboardPage = lazy(() =>
+  import("./dashboard").then((module) => ({ default: module.DashboardPage })),
+);
+const MachinePage = lazy(() =>
+  import("./machine").then((module) => ({ default: module.MachinePage })),
+);
+const SourcesPage = lazy(() =>
+  import("./sources").then((module) => ({ default: module.SourcesPage })),
+);
+const CompaniesPage = lazy(() =>
+  import("./companies").then((module) => ({ default: module.CompaniesPage })),
+);
+const OpeningsPage = lazy(() =>
+  import("./openings").then((module) => ({ default: module.OpeningsPage })),
+);
+const ApplicationsPage = lazy(() =>
+  import("./applications").then((module) => ({ default: module.ApplicationsPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import("./analytics").then((module) => ({ default: module.AnalyticsPage })),
+);
+
+function RouteLoadingState() {
+  return (
+    <section className="page-panel">
+      <div className="page-panel__header">
+        <p className="eyebrow">Route loading</p>
+        <h1>Loading UI module</h1>
+        <p className="page-panel__description">
+          The page chunk is being fetched on demand to keep the initial shell bundle smaller.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function withRouteSuspense(element: ReactNode) {
+  return <Suspense fallback={<RouteLoadingState />}>{element}</Suspense>;
+}
 
 export const router = createBrowserRouter([
   {
@@ -16,19 +50,19 @@ export const router = createBrowserRouter([
     children: navigationItems.map((item) => {
       const element =
         item.to === "/"
-          ? <DashboardPage />
+          ? withRouteSuspense(<DashboardPage />)
           : item.to === "/machine"
-            ? <MachinePage />
+            ? withRouteSuspense(<MachinePage />)
             : item.to === "/sources"
-              ? <SourcesPage />
+              ? withRouteSuspense(<SourcesPage />)
             : item.to === "/companies"
-              ? <CompaniesPage />
+              ? withRouteSuspense(<CompaniesPage />)
             : item.to === "/openings"
-                ? <OpeningsPage />
+                ? withRouteSuspense(<OpeningsPage />)
             : item.to === "/applications"
-                  ? <ApplicationsPage />
+                  ? withRouteSuspense(<ApplicationsPage />)
             : item.to === "/analytics"
-                  ? <AnalyticsPage />
+                  ? withRouteSuspense(<AnalyticsPage />)
               : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),

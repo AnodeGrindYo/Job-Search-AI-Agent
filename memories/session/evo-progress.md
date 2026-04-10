@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0022-dark-mode-responsive
-- Current implementation item: NONE
-- Current evolution item: EVO-0023-A
+- Current branch: fix/init-0069-ui-bundle-splitting
+- Current implementation item: INIT-0069-B
+- Current evolution item: INIT-0069
 - Current phase: 5
 
 ## What is done
@@ -104,9 +104,19 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0022 implementation state
 - EVO-0022 implementation commit `8f8abe6` pushed on `feature/evo-0022-dark-mode-responsive`
 - GitHub Actions CI run `24220117197`: success on EVO-0022 implementation commit `8f8abe6`
+- Started `INIT-0069` on dedicated fix branch
+- Locked `INIT-0069` scope to UI bundle splitting without backend or product-scope changes
+- Replaced eager route imports with lazy route loading so heavy pages are no longer forced into the initial shell bundle
+- Added explicit Vite chunk splitting for `recharts` and `d3-*`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on INIT-0069 implementation state
+- The Vite `> 500 kB` warning is gone on the current INIT-0069 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on INIT-0069 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on INIT-0069 implementation state
 
 ## What remains
-- Start `EVO-0023-A`
+- Commit and push the INIT-0069 implementation state
+- Confirm GitHub Actions on the implementation commit
+- Close INIT-0069 tracking, rerun `dev.py validate`, and confirm GitHub Actions on the final HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -118,7 +128,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Start EVO-0023-A after the EVO-0022 tracking-close state is committed, pushed, and green in CI
+- Close INIT-0069 after commit, push, validation, and CI confirmation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
