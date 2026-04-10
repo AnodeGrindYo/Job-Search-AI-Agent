@@ -65,6 +65,8 @@ def parse_aijobs_com(html: str) -> List[Dict]:
                 "salary": salary,
                 "published": published,
                 "snippet": snippet,
+                "description": snippet,
+                "description_source": "listing_snippet" if snippet else None,
             }
         )
 

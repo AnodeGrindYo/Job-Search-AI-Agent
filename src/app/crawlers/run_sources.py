@@ -168,6 +168,10 @@ def run_crawl_sources(
                     score, reasons, rejections = score_job_opening(raw_title, raw_loc)
                     reasons_json = json.dumps(reasons) if reasons else None
                     rejections_json = json.dumps(rejections) if rejections else None
+                    description_text = job.get("description") or job.get("snippet") or None
+                    description_source = job.get("description_source") or (
+                        "listing_snippet" if description_text else None
+                    )
 
                     upsert_job_opening(
                         connection,
@@ -181,6 +185,8 @@ def run_crawl_sources(
                         canonical_url=canonical_url,
                         salary_raw=job.get("salary") or None,
                         published_at=job.get("published") or None,
+                        description_text=description_text,
+                        description_source=description_source,
                         relevance_score=score,
                         seniority_hint=seniority,
                         relevance_reasons=reasons_json,

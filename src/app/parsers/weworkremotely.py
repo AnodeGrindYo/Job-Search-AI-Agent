@@ -59,6 +59,8 @@ def parse_weworkremotely(html: str) -> List[Dict]:
                 "salary": salary,
                 "published": published,
                 "snippet": None,
+                "description": None,
+                "description_source": None,
             }
         )
 

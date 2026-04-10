@@ -4,11 +4,11 @@
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 5
 - Dernier item complete : EVO-0023
-- Item en cours : NONE
-- Prochain prompt executable : EVO-0024-A (after resolving INIT-0066 opening-description persistence)
-- Branche : feature/evo-0023-settings-page
-- Tests : green on EVO-0023 final tracking-close state
-- Validation : green on EVO-0023 final tracking-close state
+- Item en cours : INIT-0070
+- Prochain prompt executable : INIT-0070-B
+- Branche : feature/init-0070-opening-description-persistence
+- Tests : pending on INIT-0070 implementation state
+- Validation : pending on INIT-0070 implementation state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -72,7 +72,7 @@
 | EVO-0020 | Sources page | 4 | DONE | feature/evo-0020-sources-page | b763022 |
 | EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020, 87c6af7 |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
-| EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, pending-close |
+| EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
@@ -104,3 +104,4 @@
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
+| INIT-0070 | Opening description persistence baseline | support | IN PROGRESS | feature/init-0070-opening-description-persistence | - |

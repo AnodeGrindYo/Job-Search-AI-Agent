@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS job_openings (
     canonical_url TEXT,
     published_at TEXT,
     last_seen_at TEXT,
+    description_text TEXT,
+    description_source TEXT,
     relevance_score REAL,
     seniority_hint TEXT,
     relevance_reasons TEXT,

@@ -25,5 +25,7 @@ def parse_aijobs_tech(html: str) -> List[Dict]:
             "salary": salary,
             "published": published,
             "snippet": snippet,
+            "description": snippet,
+            "description_source": "listing_snippet" if snippet else None,
         })
     return jobs

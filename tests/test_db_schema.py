@@ -117,6 +117,18 @@ class DatabaseSchemaTests(unittest.TestCase):
                         "https://example.test/jobs/1",
                     ),
                 ).lastrowid
+                connection.execute(
+                    """
+                    UPDATE job_openings
+                    SET description_text = ?, description_source = ?
+                    WHERE id = ?;
+                    """,
+                    (
+                        "Python AI Engineer role focused on automation, APIs, and local-first workflows.",
+                        "single_job_llm",
+                        job_opening_id,
+                    ),
+                )
                 application_target_id = connection.execute(
                     """
                     INSERT INTO application_targets (
@@ -281,6 +293,62 @@ class DatabaseSchemaTests(unittest.TestCase):
                 connection.close()
 
             self.assertEqual(table_names, {"companies"})
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_bootstrap_adds_missing_opening_description_columns_additively(self) -> None:
+        root_dir = make_root("db-schema-opening-description-migration")
+
+        try:
+            sqlite_path = root_dir / "foundation.sqlite3"
+            sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+
+            connection = sqlite3.connect(sqlite_path)
+            try:
+                connection.execute(
+                    """
+                    CREATE TABLE job_openings (
+                        id INTEGER PRIMARY KEY,
+                        company_id INTEGER NOT NULL,
+                        source_id INTEGER,
+                        raw_title TEXT NOT NULL,
+                        normalized_title TEXT,
+                        raw_location TEXT,
+                        normalized_location TEXT,
+                        remote_type TEXT,
+                        contract_type TEXT,
+                        salary_raw TEXT,
+                        salary_min REAL,
+                        salary_max REAL,
+                        posting_url TEXT,
+                        canonical_url TEXT,
+                        published_at TEXT,
+                        last_seen_at TEXT,
+                        relevance_score REAL,
+                        seniority_hint TEXT,
+                        relevance_reasons TEXT,
+                        rejection_reasons TEXT,
+                        status TEXT NOT NULL DEFAULT 'discovered',
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    """
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            bootstrap_database(sqlite_path)
+
+            connection = sqlite3.connect(sqlite_path)
+            try:
+                columns = read_table_columns(connection, "job_openings")
+                self.assertIn("description_text", columns)
+                self.assertIn("description_source", columns)
+                user_version = connection.execute("PRAGMA user_version;").fetchone()[0]
+                self.assertEqual(user_version, SCHEMA_VERSION)
+            finally:
+                connection.close()
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 

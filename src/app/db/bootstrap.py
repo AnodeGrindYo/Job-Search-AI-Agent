@@ -5,7 +5,13 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
     """Return True if all managed tables are compatible for additive migration (only missing supported columns)."""
     # Tables that support additive migration (only missing supported columns)
     additive_columns = {
-        "job_openings": {"seniority_hint", "relevance_reasons", "rejection_reasons"},
+        "job_openings": {
+            "description_text",
+            "description_source",
+            "seniority_hint",
+            "relevance_reasons",
+            "rejection_reasons",
+        },
         "source_candidates": {
             "llm_score", "llm_reasoning", "llm_site_type",
             "llm_geography", "llm_job_domain", "llm_assessed_at",
@@ -50,7 +56,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -95,6 +101,8 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "canonical_url",
         "published_at",
         "last_seen_at",
+        "description_text",
+        "description_source",
         "relevance_score",
         "seniority_hint",
         "relevance_reasons",
@@ -259,6 +267,8 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
         connection,
         "job_openings",
         [
+            ("description_text", "TEXT"),
+            ("description_source", "TEXT"),
             ("seniority_hint", "TEXT"),
             ("relevance_reasons", "TEXT"),
             ("rejection_reasons", "TEXT"),

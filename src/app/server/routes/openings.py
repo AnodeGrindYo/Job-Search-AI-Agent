@@ -84,22 +84,24 @@ def _build_opening_filters(
             "jo.normalized_title LIKE ? OR "
             "jo.raw_location LIKE ? OR "
             "jo.normalized_location LIKE ? OR "
+            "jo.description_text LIKE ? OR "
             "c.name LIKE ? OR "
             "c.canonical_name LIKE ? OR "
             "sr.source_name LIKE ?"
             ")"
         )
-        params.extend([like_value] * 7)
+        params.extend([like_value] * 8)
 
     return filters, params
 
 
 def _serialize_opening_row(row: tuple[object, ...]) -> dict[str, object]:
-    opening = JobOpeningRecord.from_row(row[: len(JobOpeningRecord.__dataclass_fields__)])
+    base_size = len(JobOpeningRecord.__dataclass_fields__)
+    opening = JobOpeningRecord.from_row(row[:base_size])
     record = asdict(opening)
-    record["company_name"] = row[23]
-    record["company_canonical_name"] = row[24]
-    record["source_name"] = row[25]
+    record["company_name"] = row[base_size]
+    record["company_canonical_name"] = row[base_size + 1]
+    record["source_name"] = row[base_size + 2]
     record["opening_url"] = opening.canonical_url or opening.posting_url
     return record
 
@@ -186,7 +188,7 @@ def _get_opening_detail(
         raise RuntimeError(f"failed to load opening detail for id={opening.id}")
 
     record = _serialize_opening_row(row)
-    record["applications_count"] = int(row[26])
+    record["applications_count"] = int(row[len(JobOpeningRecord.__dataclass_fields__) + 3])
     return record
 
 

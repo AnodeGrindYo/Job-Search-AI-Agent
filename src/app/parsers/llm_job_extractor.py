@@ -63,6 +63,7 @@ Return a JSON array of objects. Each object MUST have these keys:
 - "stack": technologies/tools mentioned (string or null)
 - "published": publication date if visible (string or null)
 - "snippet": short description or first sentence (string or null)
+- "description": best available role description text visible on the page (string or null)
 
 Rules:
 - Only include actual job postings, not navigation links or ads.
@@ -87,6 +88,7 @@ Return a JSON array with exactly ONE object having these keys:
 - "stack": technologies/tools mentioned (string or null)
 - "published": publication date if visible (string or null)
 - "snippet": short description, first 1-2 sentences of the job (string or null)
+- "description": the best available job description text, preserving responsibilities/requirements when visible (string or null)
 
 Rules:
 - If this is not actually a job posting, return an empty array: []
@@ -110,6 +112,7 @@ Return a JSON array of objects. Each object MUST have these keys:
 - "stack": technologies/tools mentioned (string or null)
 - "published": publication date if visible (string or null)
 - "snippet": short description or first sentence (string or null)
+- "description": best available role description text visible on the page (string or null)
 
 Rules:
 - Only include actual job postings, not general company information.
@@ -202,7 +205,7 @@ def extract_jobs(
 
     Returns:
         List of job dicts with keys: title, company, url, location, remote,
-        salary, contract_type, stack, published, snippet.
+        salary, contract_type, stack, published, snippet, description.
     """
     if not html or not html.strip():
         return []
@@ -247,7 +250,7 @@ def extract_jobs(
         return []
 
     jobs = _parse_llm_json(raw)
-    return _normalize_jobs(jobs, source_name)
+    return _normalize_jobs(jobs, source_name, page_type=page_type)
 
 
 # ---------------------------------------------------------------------------
@@ -298,14 +301,22 @@ def _parse_classification(text: str) -> dict[str, Any]:
 
 
 def _normalize_jobs(
-    raw_jobs: list[dict], source_name: str,
+    raw_jobs: list[dict], source_name: str, *, page_type: str | None = None,
 ) -> list[dict[str, Any]]:
     """Ensure all required keys exist and filter out garbage entries."""
+    if page_type == "single_job":
+        description_source = "single_job_llm"
+    elif page_type == "careers_hub":
+        description_source = "careers_hub_llm"
+    else:
+        description_source = "listing_page_llm"
+
     result: list[dict[str, Any]] = []
     for job in raw_jobs:
         title = _safe_str(job.get("title"))
         if not title:
             continue
+        description = _safe_str(job.get("description")) or None
         result.append({
             "title": title,
             "company": _safe_str(job.get("company")) or source_name,
@@ -317,6 +328,8 @@ def _normalize_jobs(
             "stack": _safe_str(job.get("stack")) or None,
             "published": _safe_str(job.get("published")) or None,
             "snippet": _safe_str(job.get("snippet")) or None,
+            "description": description,
+            "description_source": description_source if description else None,
         })
     return result
 

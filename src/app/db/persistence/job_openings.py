@@ -23,6 +23,8 @@ JOB_OPENING_COLUMNS = (
     "canonical_url",
     "published_at",
     "last_seen_at",
+    "description_text",
+    "description_source",
     "relevance_score",
     "seniority_hint",
     "relevance_reasons",
@@ -53,6 +55,8 @@ class JobOpeningRecord:
     canonical_url: str | None
     published_at: str | None
     last_seen_at: str | None
+    description_text: str | None
+    description_source: str | None
     relevance_score: float | None
     seniority_hint: str | None
     relevance_reasons: str | None
@@ -80,13 +84,15 @@ class JobOpeningRecord:
             canonical_url=row[13],
             published_at=row[14],
             last_seen_at=row[15],
-            relevance_score=row[16],
-            seniority_hint=row[17],
-            relevance_reasons=row[18],
-            rejection_reasons=row[19],
-            status=row[20],
-            created_at=row[21],
-            updated_at=row[22],
+            description_text=row[16],
+            description_source=row[17],
+            relevance_score=row[18],
+            seniority_hint=row[19],
+            relevance_reasons=row[20],
+            rejection_reasons=row[21],
+            status=row[22],
+            created_at=row[23],
+            updated_at=row[24],
         )
 
 
@@ -167,6 +173,8 @@ def create_job_opening(
     canonical_url: str | None = None,
     published_at: str | None = None,
     last_seen_at: str | None = None,
+    description_text: str | None = None,
+    description_source: str | None = None,
     relevance_score: float | None = None,
     seniority_hint: str | None = None,
     relevance_reasons: str | None = None,
@@ -191,13 +199,15 @@ def create_job_opening(
             canonical_url,
             published_at,
             last_seen_at,
+            description_text,
+            description_source,
             relevance_score,
             seniority_hint,
             relevance_reasons,
             rejection_reasons,
             status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             company_id,
@@ -215,6 +225,8 @@ def create_job_opening(
             canonical_url,
             published_at,
             last_seen_at,
+            description_text,
+            description_source,
             relevance_score,
             seniority_hint,
             relevance_reasons,
@@ -246,6 +258,8 @@ def upsert_job_opening(
     canonical_url: str | None = None,
     published_at: str | None = None,
     last_seen_at: str | None = None,
+    description_text: str | None = None,
+    description_source: str | None = None,
     relevance_score: float | None = None,
     seniority_hint: str | None = None,
     relevance_reasons: str | None = None,
@@ -276,6 +290,8 @@ def upsert_job_opening(
             canonical_url=canonical_url,
             published_at=published_at,
             last_seen_at=last_seen_at,
+            description_text=description_text,
+            description_source=description_source,
             relevance_score=relevance_score,
             seniority_hint=seniority_hint,
             relevance_reasons=relevance_reasons,
@@ -301,6 +317,8 @@ def upsert_job_opening(
             canonical_url = ?,
             published_at = ?,
             last_seen_at = ?,
+            description_text = ?,
+            description_source = ?,
             relevance_score = ?,
             seniority_hint = ?,
             relevance_reasons = ?,
@@ -323,6 +341,8 @@ def upsert_job_opening(
             canonical_url,
             published_at,
             last_seen_at,
+            description_text,
+            description_source,
             relevance_score,
             seniority_hint,
             relevance_reasons,

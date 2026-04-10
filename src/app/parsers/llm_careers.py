@@ -29,6 +29,7 @@ Return a JSON array of objects. Each object MUST have these keys:
 - "salary": salary info if mentioned (string or null)
 - "published": publication date if visible (string or null)
 - "snippet": short description or first sentence (string or null)
+- "description": best available role description text visible on the page (string or null)
 
 Rules:
 - Only include actual job postings, not navigation links or company info.
@@ -56,7 +57,7 @@ def parse_careers_page(
 
     Returns:
         List of job dicts with keys: title, company, url, location,
-        remote, salary, published, snippet.
+        remote, salary, published, snippet, description.
     """
     from app.llm.ollama_client import generate
 
@@ -102,6 +103,8 @@ def parse_careers_page(
             "salary": _safe_str(job.get("salary")) or None,
             "published": _safe_str(job.get("published")) or None,
             "snippet": _safe_str(job.get("snippet")) or None,
+            "description": _safe_str(job.get("description")) or None,
+            "description_source": "careers_page_llm",
         })
 
     return result

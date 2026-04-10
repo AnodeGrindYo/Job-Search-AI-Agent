@@ -120,7 +120,7 @@ class TestOpeningsInspectCLI(unittest.TestCase):
             'opening_id', 'company_id', 'source_id', 'company_name', 'company_canonical_name', 'source_name',
             'raw_title', 'normalized_title', 'raw_location', 'normalized_location', 'remote_type', 'canonical_url',
             'salary_raw', 'published_at', 'created_at', 'updated_at', 'relevance_score', 'seniority_hint',
-            'relevance_reasons', 'rejection_reasons', 'status'
+            'relevance_reasons', 'rejection_reasons', 'status', 'description_text', 'description_source',
         ]))
 
     def test_reasons_json_parsing(self):
