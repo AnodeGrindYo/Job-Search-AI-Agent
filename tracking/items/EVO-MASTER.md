@@ -106,4 +106,4 @@
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
 | INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |
-| INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | - |
+| INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | 6057376 |

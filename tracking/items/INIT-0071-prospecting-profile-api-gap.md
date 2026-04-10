@@ -33,7 +33,8 @@
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the current repository state
-- Pending final commit, push, and CI confirmation
+- Implementation commit `6057376` pushed on `feature/init-0071-prospecting-profile-api-gap`
+- GitHub Actions CI run `24259954316`: success on branch HEAD `6057376044c90bf04dac189efd69f79a2027bf37`
 
 ## Follow-up notes
 - If a future item needs rich prospecting profile subsections, create a bounded backend item first:
