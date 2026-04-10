@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0024-profile-qualification
-- Current implementation item: EVO-0024-C
-- Current evolution item: EVO-0024
-- Current phase: 6
+- Current implementation item: EVO-0030-A
+- Current evolution item: EVO-0030
+- Current phase: 7
 
 ## What is done
 - Persistent execution system added to the repository
@@ -150,10 +150,16 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0024-B state
 - EVO-0024-B implementation commit `2e04940` pushed on `feature/evo-0024-profile-qualification`
 - GitHub Actions CI run `24243657305`: success on EVO-0024-B branch HEAD `2e049406f95220d5e865e07a8aeb7fafdaa5d212`
+- Added `GET /api/v1/qualification/queue`, `matched`, `rejected`, and `stats`
+- Extended `tests.test_server_profile` with queue/matched/rejected/stats coverage and pagination assertions
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_profile -v`: OK on EVO-0024-C implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0024-C implementation state
+- EVO-0024-C implementation commit `8850326` pushed on `feature/evo-0024-profile-qualification`
+- GitHub Actions CI run `24246890293`: success on EVO-0024 final implementation HEAD `88503262c204943182715418cf1e10a0fcdddacb`
 
 ## What remains
-- Add the richer qualification read endpoints if this item is to be fully closed
-- Close the tracking cleanly after rerunning `.\.venv\Scripts\python.exe dev.py validate` on the final current repository state
+- Start `EVO-0030-A` with bounded CV-profile schema and API inspection
+- Keep `EVO-0028` as a later UI follow-up on the now-complete qualification/profile backend
 
 ## Blockers
 - No functional blocker on current repository state
@@ -165,7 +171,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Implement `EVO-0024-C`: add the richer qualification read endpoints (`queue`, `matched`, `rejected`, `stats`) and close the tracking item
+- Implement `EVO-0030-A`: inspect the current CV/profile surface, create the tracked item if needed, and scaffold the bounded schema/API plan for guided CV profile persistence
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
