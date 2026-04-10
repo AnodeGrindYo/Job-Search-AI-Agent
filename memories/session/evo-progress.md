@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0028-prospecting-profile-page
-- Current implementation item: EVO-0028-C
-- Current evolution item: EVO-0028
+- Current implementation item: EVO-0030-A
+- Current evolution item: EVO-0030
 - Current phase: 6
 
 ## What is done
@@ -156,10 +156,18 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0024-C implementation state
 - EVO-0024-C implementation commit `8850326` pushed on `feature/evo-0024-profile-qualification`
 - GitHub Actions CI run `24246890293`: success on EVO-0024 final implementation HEAD `88503262c204943182715418cf1e10a0fcdddacb`
+- Profile page implemented on top of the completed `EVO-0024` backend
+- Added shell navigation and lazy route wiring for `/profile`
+- Added bounded profile editing, qualification stats, queue/matched/rejected inspection, and live qualification feed
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0028 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0028 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0028 implementation state
+- EVO-0028 implementation commit `ee2bc0e` pushed on `feature/evo-0028-prospecting-profile-page`
+- GitHub Actions CI run `24257909593`: success on EVO-0028 implementation HEAD `ee2bc0e`
 
 ## What remains
-- Push the EVO-0028 implementation commit and confirm GitHub Actions on the branch HEAD
-- Close `EVO-0028` cleanly after rerunning `.\.venv\Scripts\python.exe dev.py validate` on the final current repository state
+- Start `EVO-0030-A` on a dedicated branch
+- Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
 - No functional blocker on current repository state
@@ -171,7 +179,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Execute `EVO-0028-C`: push the implementation, confirm CI on the branch HEAD, then close tracking on the final validated state
+- Execute `EVO-0030-A`: inspect the current CV/profile storage surface, create the dedicated tracking item and branch, then add the bounded CV profile persistence foundation required before autonomous application generation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

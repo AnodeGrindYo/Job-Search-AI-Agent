@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 6
-- Dernier item complete : EVO-0024
-- Item en cours : EVO-0028
-- Prochain prompt executable : EVO-0028-C
+- Dernier item complete : EVO-0028
+- Item en cours : -
+- Prochain prompt executable : EVO-0030-A
 - Branche : feature/evo-0028-prospecting-profile-page
-- Tests : OK on EVO-0028 implementation local state
-- Validation : OK on EVO-0028 implementation local state
+- Tests : OK on EVO-0028 final branch HEAD
+- Validation : OK on EVO-0028 final branch HEAD
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -77,7 +77,7 @@
 | EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
-| EVO-0028 | Page UI Profil de prospection | 6 | IN PROGRESS | feature/evo-0028-prospecting-profile-page | - |
+| EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | PLANNED | - | - |
 | EVO-0030 | Profil CV et construction guidee | 7 | PLANNED | - | - |
 | EVO-0031 | Generation CV par offre | 7 | PLANNED | - | - |

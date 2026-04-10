@@ -1,7 +1,7 @@
 # EVO-0028 - Prospecting profile page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 6
 - Branch: feature/evo-0028-prospecting-profile-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md
@@ -27,8 +27,8 @@
 - [x] The page surfaces qualification stats plus queue / matched / rejected data from the existing qualification APIs
 - [x] The UI remains responsive and coherent with the existing shell design
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: tracking + route wiring + page scaffold
@@ -41,11 +41,14 @@
 - Wired the page into the shell navigation and lazy router
 - Added responsive profile-specific layout styles without widening backend scope
 - Reran frontend build, `tests.test_server_ui`, and `.\.venv\Scripts\python.exe dev.py validate` on the current repository state
+- Implementation commit `ee2bc0e` pushed on `feature/evo-0028-prospecting-profile-page`
+- GitHub Actions CI run `24257909593` succeeded on implementation HEAD `ee2bc0e`
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- GitHub Actions CI run `24257909593`: success
 
 ## Follow-up notes
 - If future UX needs separate profile subsections with dedicated APIs, that should be a backend item and not be invented here
