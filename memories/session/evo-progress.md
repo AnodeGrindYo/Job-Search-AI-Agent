@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0022-dark-mode-responsive
-- Current implementation item: EVO-0022-B
-- Current evolution item: EVO-0022
+- Current implementation item: NONE
+- Current evolution item: EVO-0023-A
 - Current phase: 5
 
 ## What is done
@@ -102,11 +102,11 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0022 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0022 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0022 implementation state
+- EVO-0022 implementation commit `8f8abe6` pushed on `feature/evo-0022-dark-mode-responsive`
+- GitHub Actions CI run `24220117197`: success on EVO-0022 implementation commit `8f8abe6`
 
 ## What remains
-- Commit and push the EVO-0022 implementation state
-- Confirm GitHub Actions CI on the EVO-0022 implementation commit
-- Commit, push, and confirm GitHub Actions on the final `EVO-0022` HEAD
+- Start `EVO-0023-A`
 
 ## Blockers
 - No functional blocker on current repository state
@@ -118,7 +118,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Commit the EVO-0022 implementation state, then close EVO-0022 after final HEAD validation and CI
+- Start EVO-0023-A after the EVO-0022 tracking-close state is committed, pushed, and green in CI
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

@@ -1,7 +1,7 @@
 # EVO-0022 - Dark mode and responsive shell
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 5
 - Branch: feature/evo-0022-dark-mode-responsive
 - Related docs: docs/evolution/00_vision.md, docs/evolution/03_ui_specification.md, docs/evolution/05_implementation_roadmap.md
@@ -28,8 +28,8 @@
 - [x] The existing entity pages remain usable within the updated responsive shell
 - [x] No PWA manifest or service worker is added under this item
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect the current shell, lock the non-PWA scope, and prepare tracking
@@ -48,6 +48,8 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Implementation commit `8f8abe6` pushed on `feature/evo-0022-dark-mode-responsive`
+- GitHub Actions CI run `24220117197`: success on implementation commit `8f8abe6`
 
 ## Follow-up notes
 - If installability or offline behavior is ever needed, that must be introduced as a separate item and must not override the product target of native mobile apps
