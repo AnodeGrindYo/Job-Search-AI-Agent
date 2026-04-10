@@ -6,7 +6,7 @@
 - Dernier item complete : EVO-0028
 - Item en cours : -
 - Prochain prompt executable : EVO-0030-A
-- Branche : feature/evo-0028-prospecting-profile-page
+- Branche : feature/init-0071-prospecting-profile-api-gap
 - Tests : OK on EVO-0028 final branch HEAD
 - Validation : OK on EVO-0028 final branch HEAD
 - Systeme d'execution : en place
@@ -39,6 +39,7 @@
 - `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
+- `INIT-0071` : le profil de prospection ne dispose toujours pas de sous-sections backend riches ni de sous-routes dediees (`/profile/geography`, `/profile/skills`, `/profile/process-preferences`, etc.). Ce point doit etre traite avant tout scope qui pretendra qu'un profil de prospection riche est persiste et edite section par section.
 
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
@@ -105,3 +106,4 @@
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
 | INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |
+| INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | - |

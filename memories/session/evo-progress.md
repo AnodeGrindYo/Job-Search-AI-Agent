@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0028-prospecting-profile-page
+- Current branch: feature/init-0071-prospecting-profile-api-gap
 - Current implementation item: EVO-0030-A
 - Current evolution item: EVO-0030
 - Current phase: 6
@@ -164,6 +164,8 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0028 implementation state
 - EVO-0028 implementation commit `ee2bc0e` pushed on `feature/evo-0028-prospecting-profile-page`
 - GitHub Actions CI run `24257909593`: success on EVO-0028 implementation HEAD `ee2bc0e`
+- Started `INIT-0071` to formalize the missing backend support for rich prospecting profile subsections
+- Confirmed the current backend only exposes the singleton `GET/PUT /api/v1/profile` contract and does not provide dedicated `/profile/*` subroutes for geography, skills, process preferences, or portfolio sections
 
 ## What remains
 - Start `EVO-0030-A` on a dedicated branch
@@ -177,6 +179,7 @@
 - No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
 - Full persisted letter-body storage still does not exist for applications
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
+- Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 
 ## Next prompt
 - Execute `EVO-0030-A`: inspect the current CV/profile storage surface, create the dedicated tracking item and branch, then add the bounded CV profile persistence foundation required before autonomous application generation

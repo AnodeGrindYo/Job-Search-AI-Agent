@@ -52,3 +52,4 @@
 
 ## Follow-up notes
 - If future UX needs separate profile subsections with dedicated APIs, that should be a backend item and not be invented here
+- This gap is now tracked durably in `INIT-0071`
