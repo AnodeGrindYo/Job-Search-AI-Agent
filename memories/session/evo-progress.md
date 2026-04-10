@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0024-profile-qualification
-- Current implementation item: EVO-0030-A
-- Current evolution item: EVO-0030
-- Current phase: 7
+- Current branch: feature/evo-0028-prospecting-profile-page
+- Current implementation item: EVO-0028-C
+- Current evolution item: EVO-0028
+- Current phase: 6
 
 ## What is done
 - Persistent execution system added to the repository
@@ -158,8 +158,8 @@
 - GitHub Actions CI run `24246890293`: success on EVO-0024 final implementation HEAD `88503262c204943182715418cf1e10a0fcdddacb`
 
 ## What remains
-- Start `EVO-0030-A` with bounded CV-profile schema and API inspection
-- Keep `EVO-0028` as a later UI follow-up on the now-complete qualification/profile backend
+- Push the EVO-0028 implementation commit and confirm GitHub Actions on the branch HEAD
+- Close `EVO-0028` cleanly after rerunning `.\.venv\Scripts\python.exe dev.py validate` on the final current repository state
 
 ## Blockers
 - No functional blocker on current repository state
@@ -171,7 +171,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Implement `EVO-0030-A`: inspect the current CV/profile surface, create the tracked item if needed, and scaffold the bounded schema/API plan for guided CV profile persistence
+- Execute `EVO-0028-C`: push the implementation, confirm CI on the branch HEAD, then close tracking on the final validated state
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -212,3 +212,6 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0020 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0020 implementation state
 - GitHub Actions CI run `24199524867`: success on EVO-0020 implementation commit `b763022`
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0028 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0028 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0028 implementation state

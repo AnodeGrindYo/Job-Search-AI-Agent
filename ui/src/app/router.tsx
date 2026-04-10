@@ -24,6 +24,9 @@ const ApplicationsPage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import("./analytics").then((module) => ({ default: module.AnalyticsPage })),
 );
+const ProfilePage = lazy(() =>
+  import("./profile").then((module) => ({ default: module.ProfilePage })),
+);
 const SettingsPage = lazy(() =>
   import("./settings").then((module) => ({ default: module.SettingsPage })),
 );
@@ -65,10 +68,12 @@ export const router = createBrowserRouter([
             : item.to === "/applications"
                   ? withRouteSuspense(<ApplicationsPage />)
             : item.to === "/analytics"
-                  ? withRouteSuspense(<AnalyticsPage />)
+              ? withRouteSuspense(<AnalyticsPage />)
+            : item.to === "/profile"
+              ? withRouteSuspense(<ProfilePage />)
             : item.to === "/settings"
-                  ? withRouteSuspense(<SettingsPage />)
-              : buildPlaceholderPage(item);
+              ? withRouteSuspense(<SettingsPage />)
+            : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),
         index: item.to === "/",

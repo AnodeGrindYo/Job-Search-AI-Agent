@@ -387,6 +387,12 @@ a {
   gap: 1rem;
 }
 
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -477,6 +483,12 @@ a {
   gap: 1rem;
 }
 
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
+  gap: 1rem;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -496,6 +508,10 @@ a {
 }
 
 .machine-hero {
+  grid-column: span 2;
+}
+
+.profile-hero {
   grid-column: span 2;
 }
 
@@ -576,6 +592,12 @@ a {
 }
 
 .settings-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.profile-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.8rem;
@@ -944,6 +966,18 @@ a {
   gap: 0.85rem;
 }
 
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.profile-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
 .settings-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1211,6 +1245,85 @@ a {
   flex-direction: column;
   gap: 0.15rem;
   font-size: 0.88rem;
+}
+
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.profile-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.profile-row:hover,
+.profile-row--selected {
+  transform: translateY(-1px);
+  border-color: var(--panel-border-strong);
+  background: var(--surface-selected);
+}
+
+.profile-row__main,
+.profile-row__meta,
+.profile-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-row__main,
+.profile-section {
+  gap: 0.45rem;
+}
+
+.profile-row__main p,
+.profile-row__meta small,
+.profile-section__header small {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.profile-row__meta {
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
+.profile-section {
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.profile-section h4 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.profile-section__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.profile-field--wide,
+.profile-section--wide {
+  grid-column: span 2;
 }
 
 .sources-row__chips {
@@ -1592,6 +1705,7 @@ a {
   .stats-grid,
   .dashboard-grid,
   .machine-grid,
+  .profile-grid,
   .settings-grid,
   .companies-grid,
   .sources-grid,
@@ -1608,6 +1722,8 @@ a {
   .sources-toolbar,
   .openings-toolbar,
   .applications-toolbar,
+  .profile-form-grid,
+  .profile-detail-grid,
   .settings-form-grid,
   .settings-model-grid,
   .settings-runtime-grid,
@@ -1619,13 +1735,17 @@ a {
   .machine-coverage,
   .cycle-summary,
   .machine-status-grid,
+  .profile-stats-grid,
   .settings-kpi-grid,
   .applications-board {
     grid-template-columns: 1fr 1fr;
   }
 
   .dashboard-panel--wide,
-  .machine-hero {
+  .machine-hero,
+  .profile-hero,
+  .profile-field--wide,
+  .profile-section--wide {
     grid-column: auto;
   }
 }
@@ -1654,6 +1774,7 @@ a {
   .stats-grid,
   .dashboard-grid,
   .machine-grid,
+  .profile-grid,
   .settings-grid,
   .companies-grid,
   .sources-grid,
@@ -1670,6 +1791,8 @@ a {
   .sources-toolbar,
   .openings-toolbar,
   .applications-toolbar,
+  .profile-form-grid,
+  .profile-detail-grid,
   .settings-form-grid,
   .settings-model-grid,
   .settings-runtime-grid,
@@ -1682,12 +1805,14 @@ a {
   .machine-coverage,
   .cycle-summary,
   .machine-status-grid,
+  .profile-stats-grid,
   .settings-kpi-grid,
   .applications-board {
     grid-template-columns: 1fr;
   }
 
   .dashboard-panel__header,
+  .profile-row,
   .companies-row,
   .sources-row,
   .openings-row,
@@ -1719,6 +1844,7 @@ a {
   }
 
   .companies-row__meta,
+  .profile-row__meta,
   .sources-row__meta,
   .openings-row__meta,
   .applications-summary__chips,

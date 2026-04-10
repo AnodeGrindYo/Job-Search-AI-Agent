@@ -63,6 +63,13 @@ export const navigationItems: NavigationItem[] = [
     summary: "Pipeline performance, funnel metrics, and source productivity.",
   },
   {
+    to: "/profile",
+    label: "Profile",
+    shortLabel: "Prof",
+    accent: "Match",
+    summary: "Prospecting constraints, qualification contract, and live match output.",
+  },
+  {
     to: "/settings",
     label: "Settings",
     shortLabel: "Cfg",
