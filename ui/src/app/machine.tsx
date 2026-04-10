@@ -2,6 +2,11 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import { apiClient } from "./api";
 import { useShellContext, type ShellOutletContext } from "./App";
+import {
+  DEFAULT_WORKFLOW_START_PRESET,
+  type WorkflowStartPreset,
+  readWorkflowStartPreset,
+} from "./workflow-presets";
 
 type WorkflowStatusPayload = {
   running: boolean;
@@ -306,9 +311,10 @@ export function MachinePage() {
   const handleStart = async () => {
     setActionState({ status: "running", label: "Starting", detail: "Booting autopilot worker" });
     try {
-      const payload = await apiClient.post<Record<string, never>, Record<string, unknown>>(
+      const preset = readWorkflowStartPreset(DEFAULT_WORKFLOW_START_PRESET);
+      const payload = await apiClient.post<WorkflowStartPreset, Record<string, unknown>>(
         "/workflow/start",
-        {},
+        preset,
       );
       setActionState({
         status: "ok",
@@ -358,10 +364,12 @@ export function MachinePage() {
       detail: `Executing ${humanizeStepName(selectedStep)}`,
     });
     try {
+      const preset = readWorkflowStartPreset(DEFAULT_WORKFLOW_START_PRESET);
       const payload = await apiClient.post<
-        { step_name: string; dry_run: boolean },
+        { step_name: string; dry_run: boolean } & typeof DEFAULT_WORKFLOW_START_PRESET,
         Record<string, unknown>
       >("/workflow/step", {
+        ...preset,
         step_name: selectedStep,
         dry_run: stepDryRun,
       });
@@ -549,6 +557,10 @@ export function MachinePage() {
                 : actionState.detail}
             </span>
           </div>
+
+          <p className="dashboard-footnote">
+            Autopilot starts reuse the browser-local presets saved from <code>/settings</code>.
+          </p>
         </article>
 
         <article className="dashboard-panel">

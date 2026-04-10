@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: fix/init-0069-ui-bundle-splitting
-- Current implementation item: NONE
-- Current evolution item: EVO-0023-A
+- Current branch: feature/evo-0023-settings-page
+- Current implementation item: EVO-0023-B
+- Current evolution item: EVO-0023
 - Current phase: 5
 
 ## What is done
@@ -114,9 +114,23 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on INIT-0069 implementation state
 - INIT-0069 implementation commit `ce7e848` pushed on `fix/init-0069-ui-bundle-splitting`
 - GitHub Actions CI run `24226668593`: success on INIT-0069 implementation commit `ce7e848`
+- Started `EVO-0023` on a dedicated feature branch
+- Locked the item to a bounded read-only settings contract plus a real Settings UI page
+- Explicitly rejected fake persistent settings storage in this item
+- Added a bounded `GET /api/v1/settings` contract exposing runtime defaults, local integration state, and documentation paths
+- Added server coverage for both reachable and unreachable Ollama states through `tests.test_server_settings`
+- Replaced the Settings placeholder with a real page wired to the new settings API
+- Added browser-local workflow presets and reused them from the Machine page for future start/step payloads
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_settings tests.test_server_health tests.test_server_ui -v`: OK on EVO-0023 implementation state
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0023 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0023 implementation state
 
 ## What remains
-- Start `EVO-0023-A`
+- Commit and push the EVO-0023 implementation state
+- Confirm GitHub Actions on the implementation commit
+- Close the tracking item on the final EVO-0023 HEAD
+- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the final tracking-close state
+- Push the tracking-close commit and confirm GitHub Actions on the final EVO-0023 HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -128,7 +142,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Start `EVO-0023-A`
+- Execute `EVO-0023-C`: commit the validated implementation state, push, confirm CI, then close the item on the final HEAD
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

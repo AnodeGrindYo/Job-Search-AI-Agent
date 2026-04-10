@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from urllib.error import URLError
+
+from fastapi.testclient import TestClient
+
+from app.server import create_app
+
+
+class ServerSettingsTests(unittest.TestCase):
+    def test_settings_route_returns_runtime_payload(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            def fake_fetch(path: str) -> dict[str, object]:
+                if path == "/api/version":
+                    return {"version": "0.7.0"}
+                if path == "/api/tags":
+                    return {
+                        "models": [
+                            {
+                                "name": "qwen3.5",
+                                "model": "qwen3.5",
+                                "size": 123,
+                                "details": {"parameter_size": "8B"},
+                            }
+                        ]
+                    }
+                if path == "/api/ps":
+                    return {
+                        "models": [
+                            {
+                                "name": "qwen3.5",
+                                "model": "qwen3.5",
+                                "size_vram": 456,
+                            }
+                        ]
+                    }
+                raise AssertionError(f"Unexpected path: {path}")
+
+            with patch("app.server.routes.settings._fetch_ollama_json", side_effect=fake_fetch):
+                with TestClient(app) as client:
+                    response = client.get("/api/v1/settings")
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()["data"]
+            self.assertEqual(payload["app"]["name"], "fastjobcrawler")
+            self.assertEqual(payload["server"]["api_prefix"], "/api/v1")
+            self.assertEqual(payload["workflow_defaults"]["start_payload"]["sleep_seconds"], 300)
+            self.assertFalse(payload["workflow_defaults"]["persisted"])
+            self.assertEqual(payload["runtime"]["llm"]["primary_model"], "qwen3.5")
+            self.assertEqual(payload["ollama"]["version"], "0.7.0")
+            self.assertTrue(payload["ollama"]["reachable"])
+            self.assertEqual(payload["ollama"]["available_model_count"], 1)
+            self.assertEqual(payload["ollama"]["running_model_count"], 1)
+            self.assertEqual(payload["docs"]["development"], "docs/development.md")
+            self.assertEqual(payload["sheets"]["source_of_truth"], "sqlite")
+
+    def test_settings_route_reports_ollama_unreachable_without_failing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with patch(
+                "app.server.routes.settings._fetch_ollama_json",
+                side_effect=URLError("connection refused"),
+            ):
+                with TestClient(app) as client:
+                    response = client.get("/api/v1/settings")
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()["data"]
+            self.assertFalse(payload["ollama"]["reachable"])
+            self.assertEqual(payload["ollama"]["available_model_count"], 0)
+            self.assertEqual(payload["ollama"]["running_model_count"], 0)
+            self.assertIn("connection refused", payload["ollama"]["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

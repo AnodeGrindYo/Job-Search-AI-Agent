@@ -24,6 +24,9 @@ const ApplicationsPage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import("./analytics").then((module) => ({ default: module.AnalyticsPage })),
 );
+const SettingsPage = lazy(() =>
+  import("./settings").then((module) => ({ default: module.SettingsPage })),
+);
 
 function RouteLoadingState() {
   return (
@@ -63,6 +66,8 @@ export const router = createBrowserRouter([
                   ? withRouteSuspense(<ApplicationsPage />)
             : item.to === "/analytics"
                   ? withRouteSuspense(<AnalyticsPage />)
+            : item.to === "/settings"
+                  ? withRouteSuspense(<SettingsPage />)
               : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),
