@@ -66,6 +66,7 @@ const WORKFLOW_STEPS = [
   "source_expansion",
   "candidate_promotion",
   "crawl_openings",
+  "qualification",
   "company_evidence_harvest",
   "company_intelligence",
   "motivation_letters",
@@ -569,7 +570,7 @@ export function MachinePage() {
               <p className="eyebrow">Pipeline timeline</p>
               <h3>Ordered workflow steps</h3>
             </div>
-            <span className="status-badge status-badge--muted">9 tracked steps</span>
+            <span className="status-badge status-badge--muted">{WORKFLOW_STEPS.length} tracked steps</span>
           </div>
 
           <div className="timeline-list">

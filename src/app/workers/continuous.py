@@ -27,6 +27,7 @@ _STEP_NAMES = [
     "source_expansion",
     "candidate_promotion",
     "crawl_openings",
+    "qualification",
     "company_evidence_harvest",
     "company_intelligence",
     "motivation_letters",
@@ -250,8 +251,19 @@ def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
     )
 
 
+def _run_step_qualification(connection, budget: CycleBudget, dry_run: bool):
+    """Step 4: qualify newly discovered openings against the stored profile."""
+    from app.qualification.qualifier import qualify_openings
+
+    return qualify_openings(
+        connection,
+        dry_run=dry_run,
+        status_filter="discovered",
+    )
+
+
 def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run: bool):
-    """Step 4: harvest evidence for companies."""
+    """Step 5: harvest evidence for companies."""
     from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
 
     fetcher = _make_urllib_fetch_fn("FastJobCrawler/0.1 EvidenceHarvest")
@@ -271,7 +283,7 @@ def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run:
 
 
 def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: bool):
-    """Step 4: build company intelligence snapshots."""
+    """Step 6: build company intelligence snapshots."""
     import argparse
     from app.cli.workflow_build_proof_tracker import _run_company_intelligence
 
@@ -314,7 +326,7 @@ def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool)
 
 
 def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
-    """Step 5: rebuild the master tracker projection (local only, no Sheets)."""
+    """Step 8: rebuild the master tracker projection (local only, no Sheets)."""
     from app.reporting.master_tracker import (
         build_master_tracker_projection,
         count_row_types,
@@ -461,6 +473,7 @@ _CYCLE_STEP_NAMES = [
     "source_expansion",
     "candidate_promotion",
     "crawl_openings",
+    "qualification",
     "company_evidence_harvest",
     "company_intelligence",
     "motivation_letters",

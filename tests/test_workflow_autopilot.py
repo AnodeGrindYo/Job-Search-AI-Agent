@@ -76,6 +76,10 @@ def _ok_crawl_openings(conn, budget, dry_run):
     return {"total_selected": 2, "total_parsed": 10, "total_persisted": 8}
 
 
+def _ok_qualification(conn, budget, dry_run):
+    return {"status": "ok", "qualified": 5, "rejected": 3, "dry_run": dry_run}
+
+
 def _ok_evidence(conn, budget, dry_run):
     return {"status": "ok", "total_harvested": 2}
 
@@ -121,12 +125,13 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 9 cycle steps to succeed."""
+    """Return context managers that mock all 10 pipeline steps to succeed."""
     return [
         patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
         patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_ok_promotion),
         patch("app.workers.continuous._run_step_crawl_openings", side_effect=_ok_crawl_openings),
+        patch("app.workers.continuous._run_step_qualification", side_effect=_ok_qualification),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
         patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
@@ -162,11 +167,11 @@ class _BaseAutopilotTest(unittest.TestCase):
 # ===========================================================================
 
 class TestStepNames(unittest.TestCase):
-    def test_cycle_step_names_has_8_entries(self):
-        self.assertEqual(len(_CYCLE_STEP_NAMES), 8)
+    def test_cycle_step_names_has_9_entries(self):
+        self.assertEqual(len(_CYCLE_STEP_NAMES), 9)
 
-    def test_all_step_names_has_9_entries(self):
-        self.assertEqual(len(_STEP_NAMES), 9)
+    def test_all_step_names_has_10_entries(self):
+        self.assertEqual(len(_STEP_NAMES), 10)
 
     def test_step_order(self):
         expected = [
@@ -174,6 +179,7 @@ class TestStepNames(unittest.TestCase):
             "source_expansion",
             "candidate_promotion",
             "crawl_openings",
+            "qualification",
             "company_evidence_harvest",
             "company_intelligence",
             "motivation_letters",
@@ -189,9 +195,20 @@ class TestStepNames(unittest.TestCase):
     def test_new_steps_present(self):
         self.assertIn("seed_discovery", _CYCLE_STEP_NAMES)
         self.assertIn("crawl_openings", _CYCLE_STEP_NAMES)
+        self.assertIn("qualification", _CYCLE_STEP_NAMES)
 
     def test_seed_discovery_is_first(self):
         self.assertEqual(_CYCLE_STEP_NAMES[0], "seed_discovery")
+
+    def test_qualification_after_crawl_openings(self):
+        crawl_idx = _CYCLE_STEP_NAMES.index("crawl_openings")
+        qualification_idx = _CYCLE_STEP_NAMES.index("qualification")
+        self.assertEqual(qualification_idx, crawl_idx + 1)
+
+    def test_evidence_harvest_after_qualification(self):
+        qualification_idx = _CYCLE_STEP_NAMES.index("qualification")
+        evidence_idx = _CYCLE_STEP_NAMES.index("company_evidence_harvest")
+        self.assertEqual(evidence_idx, qualification_idx + 1)
 
     def test_crawl_openings_after_candidate_promotion(self):
         promo_idx = _CYCLE_STEP_NAMES.index("candidate_promotion")
@@ -364,6 +381,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
             patch("app.workers.continuous._run_step_source_expansion", side_effect=_capture_budget("source_expansion")),
             patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_capture_budget("candidate_promotion")),
             patch("app.workers.continuous._run_step_crawl_openings", side_effect=_capture_budget("crawl_openings")),
+            patch("app.workers.continuous._run_step_qualification", side_effect=_capture_budget("qualification")),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_capture_budget("company_evidence_harvest")),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_capture_budget("company_intelligence")),
             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_capture_budget("motivation_letters")),
@@ -379,7 +397,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
                 p.stop()
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(len(captured_budgets), 8)
+        self.assertEqual(len(captured_budgets), 9)
         for name, budget in captured_budgets:
             self.assertEqual(budget.max_sources_to_expand, 5)
             self.assertEqual(budget.max_candidate_promotions, 10)
@@ -389,12 +407,12 @@ class TestBudgetPropagation(_BaseAutopilotTest):
 
 
 # ===========================================================================
-# Full cycle ledger with 9 steps
+# Full cycle ledger with 10 steps
 # ===========================================================================
 
 class TestFullCycleLedger(_BaseAutopilotTest):
     @patch("app.workers.continuous._print")
-    def test_9_steps_recorded_in_ledger(self, mock_print):
+    def test_10_steps_recorded_in_ledger(self, mock_print):
         config = WorkerConfig(mode="once")
 
         patches = _all_steps_patches()
@@ -414,7 +432,7 @@ class TestFullCycleLedger(_BaseAutopilotTest):
             self.assertEqual(len(runs), 1)
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 9)
+            self.assertEqual(len(steps), 10)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
             for step in steps:
@@ -447,6 +465,7 @@ class TestStepExecutionOrder(_BaseAutopilotTest):
              patch("app.workers.continuous._run_step_source_expansion", side_effect=_track("source_expansion")), \
              patch("app.workers.continuous._run_step_candidate_promotion", side_effect=_track("candidate_promotion")), \
              patch("app.workers.continuous._run_step_crawl_openings", side_effect=_track("crawl_openings")), \
+             patch("app.workers.continuous._run_step_qualification", side_effect=_track("qualification")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
              patch("app.workers.continuous._run_step_motivation_letters", side_effect=_track("motivation_letters")), \
@@ -731,6 +750,27 @@ class TestCrawlOpeningsStep(_BaseAutopilotTest):
             call_kwargs = mock_fn.call_args
             self.assertEqual(call_kwargs.kwargs["max_sources"], 5)
             self.assertFalse(call_kwargs.kwargs["dry_run"])
+
+
+class TestQualificationStep(_BaseAutopilotTest):
+    def test_step_function_exists(self):
+        from app.workers.continuous import _run_step_qualification
+        self.assertTrue(callable(_run_step_qualification))
+
+    def test_step_calls_qualify_openings(self):
+        from app.workers.continuous import _run_step_qualification
+
+        mock_result = {"status": "ok", "qualified": 1, "rejected": 0}
+
+        with patch("app.qualification.qualifier.qualify_openings", return_value=mock_result) as mock_fn:
+            conn = connect_database(self.sqlite_path)
+            try:
+                result = _run_step_qualification(conn, CycleBudget(), dry_run=True)
+            finally:
+                conn.close()
+
+            self.assertEqual(result, mock_result)
+            mock_fn.assert_called_once_with(conn, dry_run=True, status_filter="discovered")
 
 
 # ===========================================================================

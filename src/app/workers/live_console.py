@@ -23,6 +23,7 @@ _STEP_LABELS: dict[str, str] = {
     "source_expansion": "Source Expansion",
     "candidate_promotion": "Candidate Promotion",
     "crawl_openings": "Crawl Openings",
+    "qualification": "Qualification",
     "company_evidence_harvest": "Evidence Harvest",
     "company_intelligence": "Company Intelligence",
     "motivation_letters": "Motivation Letters",
@@ -35,6 +36,7 @@ _STEP_WORK_LABELS: dict[str, str] = {
     "source_expansion": "Expanding source registry from discovered pages...",
     "candidate_promotion": "Promoting eligible candidates to registry...",
     "crawl_openings": "Crawling sources for job openings...",
+    "qualification": "Matching discovered openings against the stored profile...",
     "company_evidence_harvest": "Harvesting evidence from company pages...",
     "company_intelligence": "Building company intelligence snapshots (LLM)...",
     "motivation_letters": "Generating motivation letters (LLM)...",
@@ -229,6 +231,7 @@ class LiveReporter:
             "source_expansion": self._fmt_source_expansion,
             "candidate_promotion": self._fmt_candidate_promotion,
             "crawl_openings": self._fmt_crawl_openings,
+            "qualification": self._fmt_qualification,
             "company_evidence_harvest": self._fmt_evidence_harvest,
             "company_intelligence": self._fmt_intelligence,
             "motivation_letters": self._fmt_motivation_letters,
@@ -333,6 +336,18 @@ class LiveReporter:
                 self._console.print(
                     f"       [dim]│   ... and {len(sources) - 8} more[/]"
                 )
+
+    def _fmt_qualification(self, r: dict) -> None:
+        status = r.get("status", "")
+        if status == "skipped":
+            self._console.print(
+                f"       [dim]│ Skipped: {r.get('reason', '')}[/]"
+            )
+            return
+        self._kv("Qualified", r.get("qualified", 0), color="green")
+        self._kv("Rejected", r.get("rejected", 0), color="yellow")
+        if r.get("dry_run"):
+            self._kv("Mode", "dry run", color="dim")
 
     def _fmt_evidence_harvest(self, r: dict) -> None:
         self._kv("Companies selected", r.get("total_selected", 0))
