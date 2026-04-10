@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0024-profile-qualification
-- Current implementation item: EVO-0024-B
+- Current implementation item: EVO-0024-C
 - Current evolution item: EVO-0024
 - Current phase: 6
 
@@ -143,13 +143,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on current EVO-0024 state
 - EVO-0024-A implementation commit `99077a2` pushed on `feature/evo-0024-profile-qualification`
 - GitHub Actions CI run `24241952310`: success on EVO-0024-A branch HEAD `99077a20b30dbacce4436f3b784003dee10a4011`
+- Integrated `qualification` into the continuous worker immediately after `crawl_openings`
+- Updated the workflow-facing step surfaces through `LiveReporter`, `SUPPORTED_WORKFLOW_STEPS`, and the Machine page step list
+- Updated workflow/autopilot suites so the durable worker contract is now a 10-step pipeline including `qualification`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot tests.test_workflow_run_continuously tests.test_qualification tests.test_server_profile tests.test_server_workflow -v`: OK on EVO-0024-B state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0024-B state
+- EVO-0024-B implementation commit `2e04940` pushed on `feature/evo-0024-profile-qualification`
+- GitHub Actions CI run `24243657305`: success on EVO-0024-B branch HEAD `2e049406f95220d5e865e07a8aeb7fafdaa5d212`
 
 ## What remains
-- Commit and push the current EVO-0024 backend foundation
-- Confirm GitHub Actions on the pushed EVO-0024 branch HEAD
-- Integrate the `qualification` step into the continuous worker after `crawl_openings`
-- Update workflow-facing tests and the Machine UI step list for the new step
 - Add the richer qualification read endpoints if this item is to be fully closed
+- Close the tracking cleanly after rerunning `.\.venv\Scripts\python.exe dev.py validate` on the final current repository state
 
 ## Blockers
 - No functional blocker on current repository state
@@ -161,7 +165,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Implement `EVO-0024-B`: integrate the `qualification` step into the continuous worker, workflow surfaces, and associated tests
+- Implement `EVO-0024-C`: add the richer qualification read endpoints (`queue`, `matched`, `rejected`, `stats`) and close the tracking item
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
