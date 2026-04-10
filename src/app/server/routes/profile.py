@@ -2,25 +2,34 @@
 
 GET  /api/v1/profile                  -> current user profile (defaults if absent)
 PUT  /api/v1/profile                  -> upsert user profile
-GET  /api/v1/qualification/summary    -> qualification stats on job_openings
+GET  /api/v1/qualification/queue      -> openings pending qualification
+GET  /api/v1/qualification/matched    -> qualified openings
+GET  /api/v1/qualification/rejected   -> rejected openings
+GET  /api/v1/qualification/summary    -> legacy lightweight counters
+GET  /api/v1/qualification/stats      -> richer qualification counters and rates
 POST /api/v1/qualification/run        -> trigger qualification step (dry_run aware)
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict
+import sqlite3
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.qualification.qualifier import qualify_openings
 from app.server.dependencies import get_db
 
 
 router = APIRouter(tags=["profile"])
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 500
+QUALIFICATION_SELECT = ", ".join(f"jo.{column}" for column in JOB_OPENING_COLUMNS)
 
 
 # ---------------------------------------------------------------------------
@@ -46,6 +55,76 @@ def _profile_to_dict(p: UserProfileRecord) -> dict[str, Any]:
 
 def _default_profile_dict() -> dict[str, Any]:
     return _profile_to_dict(UserProfileRecord())
+
+
+def _safe_ratio(numerator: int, denominator: int) -> float:
+    if denominator <= 0:
+        return 0.0
+    return round(numerator / denominator, 4)
+
+
+def _serialize_qualification_row(row: tuple[object, ...]) -> dict[str, object]:
+    base_size = len(JobOpeningRecord.__dataclass_fields__)
+    opening = JobOpeningRecord.from_row(row[:base_size])
+    record = asdict(opening)
+    record["company_name"] = row[base_size]
+    record["company_canonical_name"] = row[base_size + 1]
+    record["source_name"] = row[base_size + 2]
+    record["opening_url"] = opening.canonical_url or opening.posting_url
+    return record
+
+
+def _list_qualification_openings(
+    connection: sqlite3.Connection,
+    *,
+    status: str,
+    limit: int,
+    offset: int,
+) -> dict[str, object]:
+    count_row = connection.execute(
+        "SELECT COUNT(*) FROM job_openings WHERE status = ?;",
+        (status,),
+    ).fetchone()
+    total = int(count_row[0]) if count_row is not None else 0
+
+    rows = connection.execute(
+        f"""
+        SELECT
+            {QUALIFICATION_SELECT},
+            c.name AS company_name,
+            c.canonical_name AS company_canonical_name,
+            sr.source_name AS source_name
+        FROM job_openings jo
+        LEFT JOIN companies c ON c.id = jo.company_id
+        LEFT JOIN sources_registry sr ON sr.id = jo.source_id
+        WHERE jo.status = ?
+        ORDER BY jo.updated_at DESC, jo.id DESC
+        LIMIT ? OFFSET ?;
+        """,
+        (status, limit, offset),
+    ).fetchall()
+
+    return {
+        "data": [_serialize_qualification_row(row) for row in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def _qualification_counts(connection: sqlite3.Connection) -> dict[str, int]:
+    rows = connection.execute(
+        """
+        SELECT status, COUNT(*)
+        FROM job_openings
+        WHERE status IN ('discovered', 'qualified', 'rejected')
+        GROUP BY status;
+        """
+    ).fetchall()
+    counts: dict[str, int] = {"discovered": 0, "qualified": 0, "rejected": 0}
+    for status, count in rows:
+        counts[status] = int(count)
+    return counts
 
 
 # ---------------------------------------------------------------------------
@@ -99,21 +178,63 @@ def put_user_profile(payload: ProfilePayload, db=Depends(get_db)):
 # Qualification endpoints
 # ---------------------------------------------------------------------------
 
+@router.get("/qualification/queue")
+def get_qualification_queue(
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+):
+    return _list_qualification_openings(db, status="discovered", limit=limit, offset=offset)
+
+
+@router.get("/qualification/matched")
+def get_qualification_matched(
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+):
+    return _list_qualification_openings(db, status="qualified", limit=limit, offset=offset)
+
+
+@router.get("/qualification/rejected")
+def get_qualification_rejected(
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+):
+    return _list_qualification_openings(db, status="rejected", limit=limit, offset=offset)
+
+
 @router.get("/qualification/summary")
 def get_qualification_summary(db=Depends(get_db)):
-    conn = db
-    rows = conn.execute(
-        """
-        SELECT status, COUNT(*) FROM job_openings
-        WHERE status IN ('discovered', 'qualified', 'rejected')
-        GROUP BY status;
-        """
-    ).fetchall()
-    counts: dict[str, int] = {"discovered": 0, "qualified": 0, "rejected": 0}
-    for status, count in rows:
-        counts[status] = count
+    counts = _qualification_counts(db)
     total = sum(counts.values())
     return JSONResponse(content={"total": total, **counts}, status_code=200)
+
+
+@router.get("/qualification/stats")
+def get_qualification_stats(db=Depends(get_db)):
+    profile = get_profile(db)
+    counts = _qualification_counts(db)
+    total = sum(counts.values())
+    processed_total = counts["qualified"] + counts["rejected"]
+    payload = {
+        "profile_configured": profile is not None,
+        "counts": {
+            "queue": counts["discovered"],
+            "matched": counts["qualified"],
+            "rejected": counts["rejected"],
+            "processed_total": processed_total,
+            "total_seen": total,
+        },
+        "rates": {
+            "qualification_rate": _safe_ratio(counts["qualified"], total),
+            "rejection_rate": _safe_ratio(counts["rejected"], total),
+            "processed_rate": _safe_ratio(processed_total, total),
+            "match_rate_among_processed": _safe_ratio(counts["qualified"], processed_total),
+        },
+    }
+    return JSONResponse(content=payload, status_code=200)
 
 
 class QualificationRunPayload(BaseModel):

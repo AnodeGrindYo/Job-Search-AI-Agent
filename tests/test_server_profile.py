@@ -8,6 +8,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence import create_company, create_job_opening, create_source
 from app.server import create_app
 
 
@@ -68,19 +70,175 @@ class TestQualificationEndpoints(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        connection = connect_database(self.app.state.sqlite_path)
+        try:
+            company = create_company(
+                connection,
+                canonical_name="acme",
+                name="Acme",
+            )
+            source = create_source(
+                connection,
+                source_name="Acme source",
+                root_url="https://example.com/jobs",
+                source_type="job_board",
+                access_mode="html",
+            )
+            connection.commit()
+            self.company_id = company.id
+            self.source_id = source.id
+        finally:
+            connection.close()
 
     def tearDown(self):
         self.tmpdir.cleanup()
 
+    def _create_opening(
+        self,
+        *,
+        title: str,
+        status: str,
+        canonical_url: str,
+    ):
+        connection = connect_database(self.app.state.sqlite_path)
+        try:
+            opening = create_job_opening(
+                connection,
+                company_id=self.company_id,
+                source_id=self.source_id,
+                raw_title=title,
+                normalized_title=title,
+                canonical_url=canonical_url,
+                posting_url=canonical_url,
+                normalized_location="Toulouse",
+                description_text=f"{title} description",
+                status=status,
+            )
+            connection.commit()
+            return opening
+        finally:
+            connection.close()
+
     def test_qualification_summary_returns_counts(self):
+        self._create_opening(
+            title="Queued role",
+            status="discovered",
+            canonical_url="https://example.com/jobs/queue",
+        )
+        self._create_opening(
+            title="Matched role",
+            status="qualified",
+            canonical_url="https://example.com/jobs/matched",
+        )
+        self._create_opening(
+            title="Rejected role",
+            status="rejected",
+            canonical_url="https://example.com/jobs/rejected",
+        )
         response = self.client.get("/api/v1/qualification/summary")
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertIn("total", data)
-        self.assertIn("discovered", data)
-        self.assertIn("qualified", data)
-        self.assertIn("rejected", data)
-        self.assertEqual(data["total"], 0)
+        self.assertEqual(data["total"], 3)
+        self.assertEqual(data["discovered"], 1)
+        self.assertEqual(data["qualified"], 1)
+        self.assertEqual(data["rejected"], 1)
+
+    def test_qualification_queue_returns_discovered_openings(self):
+        queued = self._create_opening(
+            title="Queued role",
+            status="discovered",
+            canonical_url="https://example.com/jobs/queue",
+        )
+        self._create_opening(
+            title="Qualified role",
+            status="qualified",
+            canonical_url="https://example.com/jobs/qualified",
+        )
+        response = self.client.get("/api/v1/qualification/queue")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertEqual(payload["data"][0]["id"], queued.id)
+        self.assertEqual(payload["data"][0]["status"], "discovered")
+        self.assertEqual(payload["data"][0]["company_name"], "Acme")
+        self.assertEqual(payload["data"][0]["source_name"], "Acme source")
+
+    def test_qualification_matched_and_rejected_are_paginated(self):
+        first = self._create_opening(
+            title="Qualified one",
+            status="qualified",
+            canonical_url="https://example.com/jobs/qualified-1",
+        )
+        second = self._create_opening(
+            title="Qualified two",
+            status="qualified",
+            canonical_url="https://example.com/jobs/qualified-2",
+        )
+        rejected = self._create_opening(
+            title="Rejected one",
+            status="rejected",
+            canonical_url="https://example.com/jobs/rejected-1",
+        )
+        matched_response = self.client.get(
+            "/api/v1/qualification/matched",
+            params={"limit": 1, "offset": 1},
+        )
+        rejected_response = self.client.get("/api/v1/qualification/rejected")
+
+        self.assertEqual(matched_response.status_code, 200)
+        matched_payload = matched_response.json()
+        self.assertEqual(matched_payload["total"], 2)
+        self.assertEqual(matched_payload["limit"], 1)
+        self.assertEqual(matched_payload["offset"], 1)
+        self.assertEqual(len(matched_payload["data"]), 1)
+        self.assertIn(
+            matched_payload["data"][0]["id"],
+            {first.id, second.id},
+        )
+
+        self.assertEqual(rejected_response.status_code, 200)
+        rejected_payload = rejected_response.json()
+        self.assertEqual(rejected_payload["total"], 1)
+        self.assertEqual(rejected_payload["data"][0]["id"], rejected.id)
+        self.assertEqual(rejected_payload["data"][0]["status"], "rejected")
+
+    def test_qualification_stats_reports_counts_rates_and_profile_state(self):
+        self._create_opening(
+            title="Queued role",
+            status="discovered",
+            canonical_url="https://example.com/jobs/queue",
+        )
+        self._create_opening(
+            title="Matched role",
+            status="qualified",
+            canonical_url="https://example.com/jobs/matched",
+        )
+        self._create_opening(
+            title="Rejected role",
+            status="rejected",
+            canonical_url="https://example.com/jobs/rejected",
+        )
+        stats_before = self.client.get("/api/v1/qualification/stats")
+        self.client.put("/api/v1/profile", json={"remote_level": "full"})
+        stats_after = self.client.get("/api/v1/qualification/stats")
+
+        self.assertEqual(stats_before.status_code, 200)
+        before_payload = stats_before.json()
+        self.assertFalse(before_payload["profile_configured"])
+        self.assertEqual(before_payload["counts"]["queue"], 1)
+        self.assertEqual(before_payload["counts"]["matched"], 1)
+        self.assertEqual(before_payload["counts"]["rejected"], 1)
+        self.assertEqual(before_payload["counts"]["processed_total"], 2)
+        self.assertEqual(before_payload["counts"]["total_seen"], 3)
+        self.assertEqual(before_payload["rates"]["qualification_rate"], 0.3333)
+        self.assertEqual(before_payload["rates"]["rejection_rate"], 0.3333)
+        self.assertEqual(before_payload["rates"]["processed_rate"], 0.6667)
+        self.assertEqual(before_payload["rates"]["match_rate_among_processed"], 0.5)
+
+        self.assertEqual(stats_after.status_code, 200)
+        self.assertTrue(stats_after.json()["profile_configured"])
 
     def test_run_qualification_no_profile_returns_skipped(self):
         response = self.client.post("/api/v1/qualification/run", json={"dry_run": False})
