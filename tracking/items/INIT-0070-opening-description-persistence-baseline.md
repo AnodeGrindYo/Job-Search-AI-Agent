@@ -27,7 +27,7 @@
 - [x] The read-side openings APIs expose the persisted description fields
 - [x] Targeted tests cover additive migration, persistence round-trip, and API exposure
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
 - [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Prompt slices
@@ -51,6 +51,8 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_openings_inspect`: OK (exit 0)
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Implementation commit: `9634836` on `feature/init-0070-opening-description-persistence`
+- Pushed to remote: `feature/init-0070-opening-description-persistence`
 
 ## Follow-up notes
 - If later phases require richer coverage than listing snippets and LLM-provided descriptions, introduce a separate item for per-opening detail-page harvesting
