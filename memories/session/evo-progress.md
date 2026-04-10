@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0023-settings-page
-- Current implementation item: EVO-0023-B
-- Current evolution item: EVO-0023
+- Current implementation item: EVO-0023-C
+- Current evolution item: EVO-0024 gate pending
 - Current phase: 5
 
 ## What is done
@@ -124,11 +124,10 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_settings tests.test_server_health tests.test_server_ui -v`: OK on EVO-0023 implementation state
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0023 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0023 implementation state
+- EVO-0023 implementation commit `9994351` pushed on `feature/evo-0023-settings-page`
+- GitHub Actions CI run `24228618663`: success on EVO-0023 implementation HEAD `9994351fba245966577d1b15260a1dcab1b1b1f5`
 
 ## What remains
-- Commit and push the EVO-0023 implementation state
-- Confirm GitHub Actions on the implementation commit
-- Close the tracking item on the final EVO-0023 HEAD
 - Rerun `.\.venv\Scripts\python.exe dev.py validate` on the final tracking-close state
 - Push the tracking-close commit and confirm GitHub Actions on the final EVO-0023 HEAD
 
@@ -142,7 +141,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Execute `EVO-0023-C`: commit the validated implementation state, push, confirm CI, then close the item on the final HEAD
+- Close `EVO-0023` on the final HEAD, then start the `INIT-0066` prerequisite implementation before `EVO-0024-A`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

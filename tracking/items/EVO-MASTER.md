@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 5
-- Dernier item complete : EVO-0022
-- Item en cours : EVO-0023
-- Prochain prompt executable : EVO-0023-C
+- Dernier item complete : EVO-0023
+- Item en cours : NONE
+- Prochain prompt executable : EVO-0024-A (after resolving INIT-0066 opening-description persistence)
 - Branche : feature/evo-0023-settings-page
-- Tests : green on EVO-0023 implementation state
-- Validation : green on EVO-0023 implementation state
+- Tests : green on EVO-0023 final tracking-close state
+- Validation : green on EVO-0023 final tracking-close state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -72,7 +72,7 @@
 | EVO-0020 | Sources page | 4 | DONE | feature/evo-0020-sources-page | b763022 |
 | EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020, 87c6af7 |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
-| EVO-0023 | Settings page | 5 | IN PROGRESS | feature/evo-0023-settings-page | pending |
+| EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, pending-close |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |

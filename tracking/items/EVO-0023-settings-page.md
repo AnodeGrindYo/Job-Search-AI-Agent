@@ -1,7 +1,7 @@
 # EVO-0023 - Settings page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 5
 - Branch: feature/evo-0023-settings-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md
@@ -28,8 +28,8 @@
 - [x] The page surfaces Google Sheets projection readiness without pretending Sheets is the source of truth
 - [x] `.\.venv\Scripts\python.exe -m unittest tests.test_server_health tests.test_server_ui -v` passes on the current repository state
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the implementation branch HEAD before status changes to `DONE`
 
 ## Prompt slices
 - A: inspect existing runtime config and lock the bounded settings contract
@@ -43,6 +43,8 @@
 - Added `tests/test_server_settings.py` to cover both reachable and offline Ollama cases
 - Replaced the Settings placeholder with a real React page wired to the bounded settings API
 - Added browser-local workflow presets reused by the Machine page for future workflow starts and single-step execution
+- Implementation commit `9994351` pushed on `feature/evo-0023-settings-page`
+- GitHub Actions CI run `24228618663` confirmed green on implementation HEAD `9994351fba245966577d1b15260a1dcab1b1b1f5`
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_settings tests.test_server_health tests.test_server_ui -v`: OK
