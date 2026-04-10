@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0024-profile-qualification
-- Current implementation item: EVO-0024-A
+- Current implementation item: EVO-0024-B
 - Current evolution item: EVO-0024
 - Current phase: 6
 
@@ -141,6 +141,8 @@
 - Repaired validation regressions triggered by the interrupted work in `tests.test_llm_job_extractor` and `tests.test_workflow_run_ledger`
 - `.\.venv\Scripts\python.exe -m unittest tests.test_llm_job_extractor tests.test_workflow_run_ledger tests.test_qualification tests.test_server_profile -v`: OK on current EVO-0024 state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on current EVO-0024 state
+- EVO-0024-A implementation commit `99077a2` pushed on `feature/evo-0024-profile-qualification`
+- GitHub Actions CI run `24241952310`: success on EVO-0024-A branch HEAD `99077a20b30dbacce4436f3b784003dee10a4011`
 
 ## What remains
 - Commit and push the current EVO-0024 backend foundation
@@ -159,7 +161,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Commit and push `EVO-0024-A`, confirm CI, then implement `EVO-0024-B` for worker integration
+- Implement `EVO-0024-B`: integrate the `qualification` step into the continuous worker, workflow surfaces, and associated tests
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

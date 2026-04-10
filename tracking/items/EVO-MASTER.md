@@ -7,8 +7,8 @@
 - Item en cours : EVO-0024
 - Prochain prompt executable : EVO-0024-B
 - Branche : feature/evo-0024-profile-qualification
-- Tests : OK on EVO-0024-A implementation state
-- Validation : OK on EVO-0024-A implementation state
+- Tests : OK on EVO-0024-A branch HEAD
+- Validation : OK on EVO-0024-A branch HEAD
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -73,7 +73,7 @@
 | EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020, 87c6af7 |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
-| EVO-0024 | Profil utilisateur + qualification auto | 6 | IN PROGRESS | feature/evo-0024-profile-qualification | - |
+| EVO-0024 | Profil utilisateur + qualification auto | 6 | IN PROGRESS | feature/evo-0024-profile-qualification | 99077a2 |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |

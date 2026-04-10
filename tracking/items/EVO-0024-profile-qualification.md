@@ -53,6 +53,9 @@
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_llm_job_extractor tests.test_workflow_run_ledger tests.test_qualification tests.test_server_profile -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK
+- Implementation commit: `99077a2` on `feature/evo-0024-profile-qualification`
+- Pushed to remote: `feature/evo-0024-profile-qualification`
+- GitHub Actions CI run `24241952310`: success on branch HEAD `99077a20b30dbacce4436f3b784003dee10a4011`
 
 ## Follow-up notes
 - `EVO-0024-B` should integrate the new `qualification` step into the continuous worker and workflow-facing surfaces before this item can be closed
