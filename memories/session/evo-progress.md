@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0021-analytics-page
-- Current implementation item: NONE
-- Current evolution item: EVO-0022-A
+- Current branch: feature/evo-0022-dark-mode-responsive
+- Current implementation item: EVO-0022-B
+- Current evolution item: EVO-0022
 - Current phase: 5
 
 ## What is done
@@ -93,9 +93,20 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0021 tracking-close state
 - EVO-0021 tracking-close commit `87c6af7` pushed on `feature/evo-0021-analytics-page`
 - GitHub Actions CI run `24218585378`: success on final EVO-0021 HEAD `87c6af7`
+- Started `EVO-0022` on dedicated feature branch
+- Locked `EVO-0022` scope to dark mode and responsive shell behavior only
+- Explicitly recorded that PWA manifest and service worker are out of scope for this item
+- Added a persistent light/dark theme toggle to the React shell with dark-first local preference
+- Extended the mobile navigation so every shell route remains reachable on small screens
+- Refactored global UI tokens so the shell and chart surfaces can render in both dark and light modes
+- `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0022 implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0022 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0022 implementation state
 
 ## What remains
-- Start `EVO-0022-A`
+- Commit and push the EVO-0022 implementation state
+- Confirm GitHub Actions CI on the EVO-0022 implementation commit
+- Commit, push, and confirm GitHub Actions on the final `EVO-0022` HEAD
 
 ## Blockers
 - No functional blocker on current repository state
@@ -107,7 +118,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Start EVO-0022-A after the EVO-0021 tracking-close state is committed, pushed, and green in CI
+- Commit the EVO-0022 implementation state, then close EVO-0022 after final HEAD validation and CI
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

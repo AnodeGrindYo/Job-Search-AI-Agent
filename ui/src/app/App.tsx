@@ -84,6 +84,28 @@ export type ShellOutletContext = {
   liveMessages: RealtimeMessage[];
 };
 
+type ThemeMode = "dark" | "light";
+
+const THEME_STORAGE_KEY = "fastjobcrawler.theme";
+
+function readThemePreference(): ThemeMode {
+  if (typeof window === "undefined") {
+    return "dark";
+  }
+
+  const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return storedTheme === "light" ? "light" : "dark";
+}
+
+function applyThemePreference(theme: ThemeMode) {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+}
+
 type HealthPayload = {
   status: string;
 };
@@ -131,6 +153,7 @@ export function AppShell() {
     "connecting",
   );
   const [liveMessages, setLiveMessages] = useState<RealtimeMessage[]>([]);
+  const [theme, setTheme] = useState<ThemeMode>(() => readThemePreference());
 
   useEffect(() => {
     let active = true;
@@ -154,6 +177,11 @@ export function AppShell() {
     };
   }, []);
 
+  useEffect(() => {
+    applyThemePreference(theme);
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
   const subscribedChannels = useMemo<EventChannel[]>(
     () => ["workflow", "applications", "discovery", "machine", "intelligence", "qualification"],
     [],
@@ -168,6 +196,7 @@ export function AppShell() {
       ) ?? navigationItems[0]
     );
   }, [location.pathname]);
+  const themeLabel = theme === "dark" ? "Dark" : "Light";
 
   useEffect(() => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -222,31 +251,43 @@ export function AppShell() {
       <main className="content">
         <header className="content-header">
           <div>
-            <p className="eyebrow">Phase 3 · {activeItem.accent}</p>
+            <p className="eyebrow">Control room | {activeItem.accent}</p>
             <h2>{activeItem.label}</h2>
             <p className="content-header__summary">{activeItem.summary}</p>
           </div>
-          <div className="status-row">
-            <Badge
-              label={
-                apiState === "loading"
-                  ? "API checking"
-                  : apiState === "ready"
-                    ? "API ready"
-                    : "API unavailable"
-              }
-              tone={apiState === "ready" ? "live" : apiState === "failed" ? "warn" : "muted"}
-            />
-            <Badge
-              label={
-                socketState === "open"
-                  ? `WS live · ${subscribedChannels.length} channels`
-                  : socketState === "connecting"
-                    ? "WS connecting"
-                    : "WS reconnecting"
-              }
-              tone={socketState === "open" ? "live" : "muted"}
-            />
+          <div className="content-header__actions">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              aria-pressed={theme === "light"}
+            >
+              <span className="theme-toggle__label">Theme</span>
+              <strong className="theme-toggle__value">{themeLabel}</strong>
+            </button>
+            <div className="status-row">
+              <Badge
+                label={
+                  apiState === "loading"
+                    ? "API checking"
+                    : apiState === "ready"
+                      ? "API ready"
+                      : "API unavailable"
+                }
+                tone={apiState === "ready" ? "live" : apiState === "failed" ? "warn" : "muted"}
+              />
+              <Badge
+                label={
+                  socketState === "open"
+                    ? `WS live | ${subscribedChannels.length} channels`
+                    : socketState === "connecting"
+                      ? "WS connecting"
+                      : "WS reconnecting"
+                }
+                tone={socketState === "open" ? "live" : "muted"}
+              />
+            </div>
           </div>
         </header>
 
@@ -281,7 +322,7 @@ export function AppShell() {
         <Outlet context={{ socketState, subscribedChannels, liveMessages } satisfies ShellOutletContext} />
 
         <nav className="mobile-nav" aria-label="Primary">
-          {navigationItems.slice(0, 5).map((item) => (
+          {navigationItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -289,6 +330,7 @@ export function AppShell() {
               className={({ isActive }) =>
                 isActive ? "mobile-nav__link mobile-nav__link--active" : "mobile-nav__link"
               }
+              aria-label={item.label}
             >
               {item.shortLabel}
             </NavLink>

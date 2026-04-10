@@ -111,6 +111,19 @@ type AnalyticsState =
 
 const REFRESH_INTERVAL_MS = 30000;
 const CHART_HEIGHT = 280;
+const chartTheme = {
+  blue: "var(--chart-blue)",
+  blueSoft: "var(--chart-blue-soft)",
+  green: "var(--chart-green)",
+  greenSoft: "var(--chart-green-soft)",
+  amber: "var(--chart-amber)",
+  red: "var(--chart-red)",
+  purple: "var(--chart-purple)",
+  grid: "var(--chart-grid)",
+  axis: "var(--chart-axis)",
+  tooltipBackground: "var(--tooltip-background)",
+  tooltipBorder: "var(--tooltip-border)",
+};
 
 function refreshStamp() {
   return new Date().toISOString();
@@ -329,11 +342,11 @@ export function AnalyticsPage() {
     yield_value: source.yield_score ?? 0,
   }));
   const funnelBars = [
-    { stage: "Openings", count: payload.funnel.openings_total, tone: "#8fb9ff" },
-    { stage: "Qualified", count: payload.funnel.qualified_openings, tone: "#3b82f6" },
-    { stage: "Applied", count: payload.funnel.applications_total, tone: "#22c55e" },
-    { stage: "Responses", count: payload.funnel.responses_total, tone: "#f59e0b" },
-    { stage: "Interviews", count: payload.funnel.interviews_total, tone: "#ef4444" },
+    { stage: "Openings", count: payload.funnel.openings_total, tone: chartTheme.blue },
+    { stage: "Qualified", count: payload.funnel.qualified_openings, tone: chartTheme.blue },
+    { stage: "Applied", count: payload.funnel.applications_total, tone: chartTheme.green },
+    { stage: "Responses", count: payload.funnel.responses_total, tone: chartTheme.amber },
+    { stage: "Interviews", count: payload.funnel.interviews_total, tone: chartTheme.red },
   ];
   const machineReach = [
     { label: "Qualified", value: payload.machine.qualified_openings },
@@ -409,35 +422,35 @@ export function AnalyticsPage() {
                 <AreaChart data={discoverySeries}>
                   <defs>
                     <linearGradient id="discovery-openings" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.45} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                      <stop offset="5%" stopColor={chartTheme.blue} stopOpacity={0.45} />
+                      <stop offset="95%" stopColor={chartTheme.blue} stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="discovery-promoted" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#22c55e" stopOpacity={0.45} />
-                      <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
+                      <stop offset="5%" stopColor={chartTheme.green} stopOpacity={0.45} />
+                      <stop offset="95%" stopColor={chartTheme.green} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
-                  <XAxis dataKey="shortDate" stroke="#8da1bd" tickLine={false} axisLine={false} />
-                  <YAxis stroke="#8da1bd" tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke={chartTheme.grid} vertical={false} />
+                  <XAxis dataKey="shortDate" stroke={chartTheme.axis} tickLine={false} axisLine={false} />
+                  <YAxis stroke={chartTheme.axis} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "rgba(7, 14, 26, 0.96)",
-                      border: "1px solid rgba(148, 163, 184, 0.18)",
+                      background: chartTheme.tooltipBackground,
+                      border: chartTheme.tooltipBorder,
                       borderRadius: "12px",
                     }}
                   />
                   <Area
                     type="monotone"
                     dataKey="openings_discovered"
-                    stroke="#3b82f6"
+                    stroke={chartTheme.blue}
                     fill="url(#discovery-openings)"
                     strokeWidth={2}
                   />
                   <Area
                     type="monotone"
                     dataKey="candidates_promoted"
-                    stroke="#22c55e"
+                    stroke={chartTheme.green}
                     fill="url(#discovery-promoted)"
                     strokeWidth={2}
                   />
@@ -468,25 +481,25 @@ export function AnalyticsPage() {
               <div className="chart-surface">
                 <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
                   <BarChart data={pipelineSteps} layout="vertical" margin={{ left: 18 }}>
-                    <CartesianGrid stroke="rgba(148, 163, 184, 0.14)" horizontal={false} />
-                    <XAxis type="number" stroke="#8da1bd" tickLine={false} axisLine={false} />
+                    <CartesianGrid stroke={chartTheme.grid} horizontal={false} />
+                    <XAxis type="number" stroke={chartTheme.axis} tickLine={false} axisLine={false} />
                     <YAxis
                       type="category"
                       dataKey="label"
-                      stroke="#8da1bd"
+                      stroke={chartTheme.axis}
                       tickLine={false}
                       axisLine={false}
                       width={120}
                     />
                     <Tooltip
                       contentStyle={{
-                        background: "rgba(7, 14, 26, 0.96)",
-                        border: "1px solid rgba(148, 163, 184, 0.18)",
+                        background: chartTheme.tooltipBackground,
+                        border: chartTheme.tooltipBorder,
                         borderRadius: "12px",
                       }}
                     />
-                    <Bar dataKey="avg_duration_seconds" fill="#8fb9ff" radius={[0, 8, 8, 0]} />
-                    <Bar dataKey="error_count" fill="#f59e0b" radius={[0, 8, 8, 0]} />
+                    <Bar dataKey="avg_duration_seconds" fill={chartTheme.blue} radius={[0, 8, 8, 0]} />
+                    <Bar dataKey="error_count" fill={chartTheme.amber} radius={[0, 8, 8, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -534,18 +547,18 @@ export function AnalyticsPage() {
             <div className="chart-surface">
               <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
                 <BarChart data={sourceYield}>
-                  <CartesianGrid stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
-                  <XAxis dataKey="label" stroke="#8da1bd" tickLine={false} axisLine={false} />
-                  <YAxis stroke="#8da1bd" tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke={chartTheme.grid} vertical={false} />
+                  <XAxis dataKey="label" stroke={chartTheme.axis} tickLine={false} axisLine={false} />
+                  <YAxis stroke={chartTheme.axis} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "rgba(7, 14, 26, 0.96)",
-                      border: "1px solid rgba(148, 163, 184, 0.18)",
+                      background: chartTheme.tooltipBackground,
+                      border: chartTheme.tooltipBorder,
                       borderRadius: "12px",
                     }}
                   />
-                  <Bar dataKey="yield_value" fill="#22c55e" radius={[8, 8, 0, 0]} />
-                  <Bar dataKey="current_openings_count" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="yield_value" fill={chartTheme.green} radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="current_openings_count" fill={chartTheme.blue} radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -571,13 +584,13 @@ export function AnalyticsPage() {
           <div className="chart-surface">
             <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
               <BarChart data={funnelBars}>
-                <CartesianGrid stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
-                <XAxis dataKey="stage" stroke="#8da1bd" tickLine={false} axisLine={false} />
-                <YAxis stroke="#8da1bd" tickLine={false} axisLine={false} />
+                <CartesianGrid stroke={chartTheme.grid} vertical={false} />
+                <XAxis dataKey="stage" stroke={chartTheme.axis} tickLine={false} axisLine={false} />
+                <YAxis stroke={chartTheme.axis} tickLine={false} axisLine={false} />
                 <Tooltip
                   contentStyle={{
-                    background: "rgba(7, 14, 26, 0.96)",
-                    border: "1px solid rgba(148, 163, 184, 0.18)",
+                    background: chartTheme.tooltipBackground,
+                    border: chartTheme.tooltipBorder,
                     borderRadius: "12px",
                   }}
                 />
@@ -623,17 +636,17 @@ export function AnalyticsPage() {
             <div className="chart-surface chart-surface--compact">
               <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
                 <BarChart data={machineReach}>
-                  <CartesianGrid stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
-                  <XAxis dataKey="label" stroke="#8da1bd" tickLine={false} axisLine={false} />
-                  <YAxis stroke="#8da1bd" tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke={chartTheme.grid} vertical={false} />
+                  <XAxis dataKey="label" stroke={chartTheme.axis} tickLine={false} axisLine={false} />
+                  <YAxis stroke={chartTheme.axis} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "rgba(7, 14, 26, 0.96)",
-                      border: "1px solid rgba(148, 163, 184, 0.18)",
+                      background: chartTheme.tooltipBackground,
+                      border: chartTheme.tooltipBorder,
                       borderRadius: "12px",
                     }}
                   />
-                  <Bar dataKey="value" fill="#8b5cf6" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="value" fill={chartTheme.purple} radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
