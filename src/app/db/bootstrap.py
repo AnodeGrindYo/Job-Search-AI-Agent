@@ -254,6 +254,20 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "summary_json",
         "error_message",
     ),
+    "user_profile": (
+        "id",
+        "onsite_zones",
+        "remote_level",
+        "min_salary",
+        "max_salary",
+        "salary_currency",
+        "skills_required",
+        "skills_nice_to_have",
+        "blacklisted_companies",
+        "blacklisted_sectors",
+        "blacklisted_keywords",
+        "portfolio_url",
+    ),
 }
 
 

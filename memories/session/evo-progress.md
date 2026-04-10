@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0023-settings-page
-- Current implementation item: EVO-0023-C
-- Current evolution item: EVO-0024 gate pending
-- Current phase: 5
+- Current branch: feature/evo-0024-profile-qualification
+- Current implementation item: EVO-0024-A
+- Current evolution item: EVO-0024
+- Current phase: 6
 
 ## What is done
 - Persistent execution system added to the repository
@@ -126,22 +126,40 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0023 implementation state
 - EVO-0023 implementation commit `9994351` pushed on `feature/evo-0023-settings-page`
 - GitHub Actions CI run `24228618663`: success on EVO-0023 implementation HEAD `9994351fba245966577d1b15260a1dcab1b1b1f5`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0023 tracking-close state
+- EVO-0023 tracking-close commit `0e52fd0` pushed on `feature/evo-0023-settings-page`
+- GitHub Actions CI run `24229217934`: success on final EVO-0023 HEAD `0e52fd0fa4358e4042c01399cb79834a97eeb4bb`
+- Started `INIT-0070` on a dedicated support branch
+- Locked `INIT-0070` scope to additive opening-description storage and API exposure, without inventing a per-opening detail-fetch layer in the same item
+- `INIT-0070` is complete on its dedicated branch with commits `9634836` and `0fae5dc`
+- Started `EVO-0024` on `feature/evo-0024-profile-qualification`
+- Added additive `user_profile` storage to the DB schema and bootstrap contract
+- Added `app.qualification.profile` for singleton profile CRUD
+- Added `app.qualification.qualifier` for bounded geography, salary, and blacklist filtering
+- Added `GET/PUT /api/v1/profile`, `GET /api/v1/qualification/summary`, and `POST /api/v1/qualification/run`
+- Added `tests.test_qualification` and `tests.test_server_profile`
+- Repaired validation regressions triggered by the interrupted work in `tests.test_llm_job_extractor` and `tests.test_workflow_run_ledger`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_llm_job_extractor tests.test_workflow_run_ledger tests.test_qualification tests.test_server_profile -v`: OK on current EVO-0024 state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on current EVO-0024 state
 
 ## What remains
-- Rerun `.\.venv\Scripts\python.exe dev.py validate` on the final tracking-close state
-- Push the tracking-close commit and confirm GitHub Actions on the final EVO-0023 HEAD
+- Commit and push the current EVO-0024 backend foundation
+- Confirm GitHub Actions on the pushed EVO-0024 branch HEAD
+- Integrate the `qualification` step into the continuous worker after `crawl_openings`
+- Update workflow-facing tests and the Machine UI step list for the new step
+- Add the richer qualification read endpoints if this item is to be fully closed
 
 ## Blockers
 - No functional blocker on current repository state
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
-- Future automation quality is still limited until opening-description persistence exists
+- Opening-description persistence now exists only as a best-available baseline, not as a guaranteed full detail-fetch architecture
 - True pause/resume control is still absent from the workflow API
 - No dedicated follow-up mutation endpoint exists yet for applications; the page keeps `next_followup_at` read-only
 - Full persisted letter-body storage still does not exist for applications
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Close `EVO-0023` on the final HEAD, then start the `INIT-0066` prerequisite implementation before `EVO-0024-A`
+- Commit and push `EVO-0024-A`, confirm CI, then implement `EVO-0024-B` for worker integration
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

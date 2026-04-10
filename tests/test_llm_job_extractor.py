@@ -304,6 +304,7 @@ class TestExtractJobs(unittest.TestCase):
         expected_keys = {
             "title", "company", "url", "location", "remote",
             "salary", "contract_type", "stack", "published", "snippet",
+            "description", "description_source",
         }
         self.assertEqual(set(job.keys()), expected_keys)
         self.assertEqual(job["title"], "ML Engineer")
@@ -403,7 +404,8 @@ class TestNormalizeJobs(unittest.TestCase):
         result = self._normalize([{"title": "Dev"}])
         job = result[0]
         for key in ("url", "location", "remote", "salary",
-                    "contract_type", "stack", "published", "snippet"):
+                    "contract_type", "stack", "published", "snippet",
+                    "description", "description_source"):
             self.assertIsNone(job[key], f"Expected None for {key}")
 
     def test_whitespace_values_become_none(self):

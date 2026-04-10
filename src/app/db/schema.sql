@@ -287,3 +287,20 @@ ON workflow_run_steps(workflow_run_id);
 
 CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_step_name
 ON workflow_run_steps(step_name);
+-- Singleton user profile (only one row allowed, id must be 1)
+CREATE TABLE IF NOT EXISTS user_profile (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    onsite_zones TEXT,
+    remote_level TEXT,
+    min_salary REAL,
+    max_salary REAL,
+    salary_currency TEXT NOT NULL DEFAULT 'EUR',
+    skills_required TEXT,
+    skills_nice_to_have TEXT,
+    blacklisted_companies TEXT,
+    blacklisted_sectors TEXT,
+    blacklisted_keywords TEXT,
+    portfolio_url TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

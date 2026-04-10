@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 5
+- Phase active : 6
 - Dernier item complete : EVO-0023
-- Item en cours : INIT-0070
-- Prochain prompt executable : INIT-0070-B
-- Branche : feature/init-0070-opening-description-persistence
-- Tests : pending on INIT-0070 implementation state
-- Validation : pending on INIT-0070 implementation state
+- Item en cours : EVO-0024
+- Prochain prompt executable : EVO-0024-B
+- Branche : feature/evo-0024-profile-qualification
+- Tests : OK on EVO-0024-A implementation state
+- Validation : OK on EVO-0024-A implementation state
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -34,7 +34,7 @@
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
 
 ## Gaps techniques a ne pas oublier
-- `INIT-0066` : `job_openings` ne persiste pas encore le corps complet des annonces. Ce point doit etre traite avant `EVO-0024`, `EVO-0025` et `EVO-0031`, sinon la qualification fine, le CV sur mesure et les candidatures personnalisees resteront degrades.
+- `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
 - `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
 - `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
@@ -73,7 +73,7 @@
 | EVO-0021 | Analytics page | 5 | DONE | feature/evo-0021-analytics-page | f33f020, 87c6af7 |
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
-| EVO-0024 | Profil utilisateur + qualification auto | 6 | PLANNED | - | - |
+| EVO-0024 | Profil utilisateur + qualification auto | 6 | IN PROGRESS | feature/evo-0024-profile-qualification | - |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
@@ -104,4 +104,4 @@
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
-| INIT-0070 | Opening description persistence baseline | support | IN PROGRESS | feature/init-0070-opening-description-persistence | - |
+| INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |

@@ -1,29 +1,59 @@
-# EVO-0024 — Profil utilisateur + qualification automatique
+# EVO-0024 - Profile and opening qualification
 
 ## Metadata
-- Status: PLANNED
+- Status: IN PROGRESS
 - Phase: 6
-- Branch: —
-- Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md
+- Branch: feature/evo-0024-profile-qualification
+- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md
+- Depends on: INIT-0070
 
 ## Scope
-- Table DB `user_profile` : géographie (zones on-site TC, remote mondial), compétences, salaire cible, préférences process, blacklist, portfolio
-- Module `src/app/qualification/profile.py` : CRUD profil
-- Module `src/app/qualification/qualifier.py` : orchestrateur qualification
-- Filtres : `geo_filter.py`, `salary_filter.py`, `skill_matcher.py`, `blacklist.py`
-- Étape pipeline `qualification` entre `crawl_openings` et `evidence_harvest`
-- API : `GET/PUT /api/v1/profile`, `GET /api/v1/qualification/*`
-- Tests unitaires pour chaque filtre et l'orchestrateur
+- Add singleton `user_profile` storage in the local SQLite schema
+- Add backend profile CRUD helpers under `src/app/qualification/`
+- Add bounded qualification filters and orchestrator logic for openings
+- Expose the first profile and qualification API endpoints under `/api/v1/profile` and `/api/v1/qualification/*`
+- Cover the backend foundation with `unittest`
+
+## Scope arbitration
+- This branch currently implements the backend foundation for `EVO-0024`
+- It does not yet integrate the `qualification` step into the continuous worker
+- It does not yet expose the full read contract described in `docs/evolution/04_api_layer.md`
+- It does not yet include the future UI page, which belongs to `EVO-0028`
 
 ## Acceptance criteria
-- [ ] Profil stocké en DB, CRUD opérationnel
-- [ ] Qualification filtre automatiquement les offres vs profil
-- [ ] Géographie TC Toulouse + remote mondial supportés
-- [ ] Blacklist entreprise/secteur/mots-clés fonctionnelle
-- [ ] Étape intégrée dans l'autopilot comme step pipeline
-- [ ] Tests unitaires passent
-- [ ] `python dev.py validate` vert
+- [x] `user_profile` exists in the DB bootstrap contract
+- [x] Profile CRUD helpers exist and round-trip against SQLite
+- [x] Qualification filters exist for geography, salary, and blacklist keywords
+- [x] The first API endpoints exist for `GET/PUT /api/v1/profile` and bounded qualification execution
+- [x] Targeted `unittest` coverage exists for profile CRUD, filters, orchestrator, and API routes
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [ ] Continuous worker includes the `qualification` step after `crawl_openings`
+- [ ] Workflow control/UI step lists include the new step
+- [ ] The richer qualification read endpoints (`queue`, `matched`, `rejected`, `stats`) exist
+- [ ] Work committed and pushed before status changes to `DONE`
+- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+
+## Prompt slices
+- A: schema + qualification backend foundation + first API routes + tests
+- B: worker integration + workflow tests + machine UI step list alignment
+- C: richer qualification read endpoints + tracking close + CI confirmation
 
 ## Work log
+- Started `EVO-0024` on `feature/evo-0024-profile-qualification`
+- Added additive `user_profile` table to `schema.sql`
+- Extended `bootstrap.py` so `user_profile` is part of the required schema contract
+- Added `src/app/qualification/profile.py` for singleton profile persistence
+- Added `src/app/qualification/qualifier.py` with geography, salary, and blacklist filters plus `qualify_openings()`
+- Added `src/app/server/routes/profile.py` with `GET/PUT /api/v1/profile`, `GET /api/v1/qualification/summary`, and `POST /api/v1/qualification/run`
+- Registered the profile router in the FastAPI API tree
+- Added `tests/test_qualification.py`
+- Added `tests/test_server_profile.py`
+- Repaired validate regressions left by the interrupted work (`tests/test_llm_job_extractor.py`, `tests/test_workflow_run_ledger.py`)
 
 ## Verification notes
+- `.\.venv\Scripts\python.exe -m unittest tests.test_llm_job_extractor tests.test_workflow_run_ledger tests.test_qualification tests.test_server_profile -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK
+
+## Follow-up notes
+- `EVO-0024-B` should integrate the new `qualification` step into the continuous worker and workflow-facing surfaces before this item can be closed
+- `INIT-0070` solved baseline opening-description persistence, but it did not create a guaranteed per-opening full-detail fetch architecture
