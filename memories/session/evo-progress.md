@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: fix/init-0069-ui-bundle-splitting
-- Current implementation item: INIT-0069-B
-- Current evolution item: INIT-0069
+- Current implementation item: NONE
+- Current evolution item: EVO-0023-A
 - Current phase: 5
 
 ## What is done
@@ -112,11 +112,11 @@
 - The Vite `> 500 kB` warning is gone on the current INIT-0069 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on INIT-0069 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on INIT-0069 implementation state
+- INIT-0069 implementation commit `ce7e848` pushed on `fix/init-0069-ui-bundle-splitting`
+- GitHub Actions CI run `24226668593`: success on INIT-0069 implementation commit `ce7e848`
 
 ## What remains
-- Commit and push the INIT-0069 implementation state
-- Confirm GitHub Actions on the implementation commit
-- Close INIT-0069 tracking, rerun `dev.py validate`, and confirm GitHub Actions on the final HEAD
+- Start `EVO-0023-A`
 
 ## Blockers
 - No functional blocker on current repository state
@@ -128,7 +128,7 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 
 ## Next prompt
-- Close INIT-0069 after commit, push, validation, and CI confirmation
+- Start `EVO-0023-A`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

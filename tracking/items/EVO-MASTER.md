@@ -4,8 +4,8 @@
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 5
 - Dernier item complete : EVO-0022
-- Item en cours : INIT-0069
-- Prochain prompt executable : INIT-0069-B
+- Item en cours : none
+- Prochain prompt executable : EVO-0023-A
 - Branche : fix/init-0069-ui-bundle-splitting
 - Tests : `tests.test_server_ui` green on INIT-0069 implementation state
 - Validation : `.\.venv\Scripts\python.exe dev.py validate` green on INIT-0069 implementation state
@@ -103,4 +103,4 @@
 | INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
-| INIT-0069 | UI bundle splitting | support | IN PROGRESS | fix/init-0069-ui-bundle-splitting | - |
+| INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
