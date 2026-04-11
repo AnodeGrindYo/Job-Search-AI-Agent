@@ -1,0 +1,119 @@
+"""API tests for CV profile endpoints."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.server import create_app
+
+
+class TestCVProfileEndpoints(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.app = create_app(root_dir=Path(self.tmpdir.name))
+        self.client = TestClient(self.app)
+
+    def tearDown(self):
+        self.tmpdir.cleanup()
+
+    def test_get_cv_profile_returns_defaults_when_absent(self):
+        response = self.client.get("/api/v1/cv/profile")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["id"], 1)
+        self.assertIsNone(data["headline"])
+        self.assertEqual(data["target_roles"], [])
+        self.assertEqual(data["guided_answers"], {})
+
+    def test_put_cv_profile_stores_and_returns_payload(self):
+        payload = {
+            "headline": "Lead AI Engineer",
+            "summary": "Designs production-grade AI systems.",
+            "target_roles": ["Principal Engineer"],
+            "core_skills": ["Python", "AI"],
+            "experiences": [
+                {
+                    "title": "Lead Engineer",
+                    "company": "Acme",
+                    "raw_notes": "Led the data platform",
+                }
+            ],
+            "guided_answers": {
+                "latest_role_question": "What was your latest role?",
+                "latest_role_answer": "I led the platform team.",
+            },
+        }
+
+        response = self.client.put("/api/v1/cv/profile", json=payload)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["headline"], "Lead AI Engineer")
+        self.assertEqual(data["target_roles"], ["Principal Engineer"])
+        self.assertEqual(data["experiences"][0]["company"], "Acme")
+        self.assertEqual(
+            data["guided_answers"]["latest_role_answer"],
+            "I led the platform team.",
+        )
+
+    def test_put_cv_profile_then_get_returns_stored_state(self):
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={
+                "summary": "API and platform specialist.",
+                "languages": [{"language": "French", "level": "native"}],
+                "certifications": [{"name": "CKA"}],
+            },
+        )
+
+        response = self.client.get("/api/v1/cv/profile")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["summary"], "API and platform specialist.")
+        self.assertEqual(data["languages"][0]["level"], "native")
+        self.assertEqual(data["certifications"][0]["name"], "CKA")
+
+    def test_put_cv_profile_partial_update_preserves_existing(self):
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={
+                "headline": "Backend Engineer",
+                "guided_answers": {"skills_answer": "Python, SQL, APIs"},
+                "projects": [{"name": "FastJobCrawler"}],
+            },
+        )
+
+        response = self.client.put(
+            "/api/v1/cv/profile",
+            json={"core_skills": ["Python", "SQL"]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["headline"], "Backend Engineer")
+        self.assertEqual(data["core_skills"], ["Python", "SQL"])
+        self.assertEqual(data["projects"][0]["name"], "FastJobCrawler")
+        self.assertEqual(data["guided_answers"]["skills_answer"], "Python, SQL, APIs")
+
+    def test_cv_profile_updates_do_not_widen_qualification_profile_contract(self):
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={"headline": "Lead Engineer", "target_roles": ["Architect"]},
+        )
+
+        response = self.client.get("/api/v1/profile")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["onsite_zones"], [])
+        self.assertEqual(data["remote_level"], "any")
+
+
+if __name__ == "__main__":
+    unittest.main()

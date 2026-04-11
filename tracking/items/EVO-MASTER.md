@@ -5,10 +5,10 @@
 - Phase active : 7
 - Dernier item complete : EVO-0028
 - Item en cours : EVO-0030
-- Prochain prompt executable : EVO-0030-B
+- Prochain prompt executable : EVO-0030-C
 - Branche : feature/evo-0030-cv-profile-guided-construction
-- Tests : covered by `.\.venv\Scripts\python.exe dev.py validate` on EVO-0030-A branch state
-- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0030-A branch state
+- Tests : targeted CV profile suites and full `dev.py validate` OK on EVO-0030-B branch state
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0030-B branch state
 - Systeme d'execution : en place
 
 ## Documents de conception

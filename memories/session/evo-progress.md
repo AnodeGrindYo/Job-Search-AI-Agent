@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0030-cv-profile-guided-construction
-- Current implementation item: EVO-0030-B
+- Current implementation item: EVO-0030-C
 - Current evolution item: EVO-0030
 - Current phase: 7
 
@@ -169,9 +169,13 @@
 - Started `EVO-0030-A` on `feature/evo-0030-cv-profile-guided-construction`
 - Created the dedicated item tracker and locked the item to an additive `/api/v1/cv/profile` contract
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the EVO-0030-A tracking state
+- Added the bounded `cv_profile` persistence foundation and dedicated `/api/v1/cv/profile` backend routes
+- Added targeted persistence/API/schema tests for the new CV profile contract
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on the EVO-0030-B implementation state
 
 ## What remains
-- Implement `EVO-0030-B` on the dedicated branch
+- Execute `EVO-0030-C` to close tracking for the completed backend foundation
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -185,7 +189,7 @@
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 
 ## Next prompt
-- Execute `EVO-0030-B`: add the bounded CV profile persistence and `/api/v1/cv/profile` API foundation without widening the existing qualification profile contract
+- Execute `EVO-0030-C`: confirm final validation on the exact tracking state, update trackers, commit, and push the completed backend foundation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -230,3 +234,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0028 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0028 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-A tracking state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK on EVO-0030-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-B implementation state

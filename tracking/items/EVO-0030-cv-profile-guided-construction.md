@@ -38,9 +38,16 @@
 - Inspected the current `user_profile` singleton, `/api/v1/profile`, and the CV target contracts in the evolution docs
 - Locked the item to an additive `/api/v1/cv/profile` backend surface so the qualification profile remains stable
 - Reran `.\.venv\Scripts\python.exe dev.py validate` on the branch state after opening the tracking item
+- Session 2026-04-11 20:45
+- Added a dedicated `cv_profile` singleton table and persistence module for normalized CV data plus guided raw answers
+- Added bounded `GET /api/v1/cv/profile` and `PUT /api/v1/cv/profile` routes without widening `/api/v1/profile`
+- Added `unittest` coverage for CV profile persistence, CV profile API behavior, and schema bootstrap expectations
+- Reran targeted scope tests and full repository validation on the current branch state
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0030-A` tracking state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0030-B` implementation state
 
 ## Follow-up notes
 - `EVO-0031` should consume this CV profile contract instead of extending `/api/v1/profile`

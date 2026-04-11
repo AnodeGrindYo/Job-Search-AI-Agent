@@ -59,7 +59,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -278,6 +278,19 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "blacklisted_sectors",
         "blacklisted_keywords",
         "portfolio_url",
+    ),
+    "cv_profile": (
+        "id",
+        "headline",
+        "summary",
+        "target_roles",
+        "core_skills",
+        "experiences",
+        "education_entries",
+        "languages",
+        "certifications",
+        "projects",
+        "guided_answers",
     ),
 }
 

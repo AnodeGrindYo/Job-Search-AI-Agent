@@ -324,3 +324,20 @@ CREATE TABLE IF NOT EXISTS user_profile (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Singleton CV profile used by the CV generation pipeline
+CREATE TABLE IF NOT EXISTS cv_profile (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    headline TEXT,
+    summary TEXT,
+    target_roles TEXT,
+    core_skills TEXT,
+    experiences TEXT,
+    education_entries TEXT,
+    languages TEXT,
+    certifications TEXT,
+    projects TEXT,
+    guided_answers TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
