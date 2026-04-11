@@ -251,6 +251,9 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(payload["source_name"], "Career Example")
         self.assertEqual(payload["promoted_source_name"], "Promoted Candidate Source")
         self.assertEqual(payload["llm_reasoning"], "strong fit")
+        self.assertIn("priority_score", payload)
+        self.assertIn("priority_band", payload)
+        self.assertIn("priority_reasons", payload)
 
     def test_candidate_read_paths_expose_duplicate_metadata(self) -> None:
         source = create_source(
@@ -282,6 +285,41 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         detail_payload = detail_response.json()["data"]
         self.assertEqual(detail_payload["duplicate_of_source_id"], source.id)
         self.assertGreaterEqual(detail_payload["duplicate_match_score"], 0.82)
+        self.assertIn("priority_score", detail_payload)
+        self.assertIn("session_quality_score", detail_payload)
+
+    def test_list_candidates_can_sort_by_priority_score(self) -> None:
+        accepted = create_source_candidate(
+            self.connection,
+            discovered_url="https://priority-accepted.example.com/jobs",
+            source_name="Priority Accepted",
+            confidence_score=0.75,
+            llm_score=0.85,
+            is_promotable=True,
+            review_status="accepted",
+            discovery_session_id="session-priority",
+        )
+        create_source_candidate(
+            self.connection,
+            discovered_url="https://priority-rejected.example.com/jobs",
+            source_name="Priority Rejected",
+            confidence_score=0.75,
+            llm_score=0.85,
+            is_promotable=False,
+            review_status="rejected",
+            discovery_session_id="session-priority",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/candidates",
+            params={"sort": "priority_score", "order": "desc"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload[0]["id"], accepted.id)
+        self.assertGreaterEqual(payload[0]["priority_score"], payload[1]["priority_score"])
 
     def test_patch_candidate_review_updates_review_state(self) -> None:
         candidate = create_source_candidate(

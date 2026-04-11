@@ -204,20 +204,20 @@ class BulkPromotionTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
-    def test_bulk_promote_rejects_unresolved_duplicate_candidate(self) -> None:
-        root_dir = make_root("bulk-promote-reject-duplicate-candidate")
+    def test_bulk_promote_resolves_duplicate_candidate_pair_in_priority_order(self) -> None:
+        root_dir = make_root("bulk-promote-resolve-duplicate-candidate")
         try:
             connection = connect_database(
                 bootstrap_database(root_dir / "foundation.sqlite3")
             )
             try:
-                _insert_promotable_candidate(
+                canonical = _insert_promotable_candidate(
                     connection,
                     discovered_url="https://jobs.beta.example.com/openings",
                     source_name="Beta Careers",
                     source_type_candidate="company_careers_hub",
                 )
-                _insert_promotable_candidate(
+                duplicate = _insert_promotable_candidate(
                     connection,
                     discovered_url="https://beta.example.com/careers",
                     source_name="Beta Jobs",
@@ -228,10 +228,12 @@ class BulkPromotionTests(unittest.TestCase):
                 result = bulk_promote_candidates(connection)
                 connection.commit()
 
-                self.assertEqual(result.candidates_rejected, 1)
-                rejected = [d for d in result.details if d["action"] == "rejected"]
-                self.assertEqual(len(rejected), 1)
-                self.assertIn("duplicates unresolved candidate", rejected[0]["reason"])
+                self.assertEqual(result.candidates_rejected, 0)
+                self.assertEqual(result.candidates_promoted, 2)
+                self.assertEqual(result.details[0]["candidate_id"], canonical.id)
+                self.assertEqual(result.details[0]["action"], "promoted")
+                self.assertEqual(result.details[1]["candidate_id"], duplicate.id)
+                self.assertEqual(result.details[1]["action"], "linked_duplicate_candidate")
             finally:
                 connection.close()
         finally:
@@ -353,6 +355,55 @@ class BulkPromotionTests(unittest.TestCase):
 
                 self.assertEqual(result.candidates_seen, 3)
                 self.assertLessEqual(result.candidates_promoted, 3)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_bulk_promote_limit_uses_priority_ordering(self) -> None:
+        root_dir = make_root("bulk-promote-priority-limit")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                lower = _insert_promotable_candidate(
+                    connection,
+                    discovered_url="https://priority-low.example.com/jobs",
+                    source_name="Priority Low",
+                    confidence_score=0.6,
+                )
+                higher = _insert_promotable_candidate(
+                    connection,
+                    discovered_url="https://priority-high.example.com/jobs",
+                    source_name="Priority High",
+                    confidence_score=0.6,
+                    is_promotable=True,
+                )
+                from app.db.persistence.source_candidates import update_source_candidate_review
+
+                update_source_candidate_review(
+                    connection,
+                    candidate_id=higher.id,
+                    review_status="accepted",
+                    review_notes="operator accepted",
+                )
+                connection.commit()
+
+                result = bulk_promote_candidates(connection, limit=1)
+                connection.commit()
+
+                self.assertEqual(result.candidates_seen, 1)
+                self.assertEqual(result.candidates_promoted, 1)
+                self.assertEqual(result.details[0]["candidate_id"], higher.id)
+                self.assertGreater(
+                    result.details[0]["priority_score"],
+                    0.45,
+                )
+                refreshed_low = get_source_candidate_by_id(connection, lower.id)
+                refreshed_high = get_source_candidate_by_id(connection, higher.id)
+                self.assertIsNone(refreshed_low.promoted_source_id)
+                self.assertIsNotNone(refreshed_high.promoted_source_id)
             finally:
                 connection.close()
         finally:

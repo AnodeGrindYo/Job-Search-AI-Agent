@@ -23,6 +23,7 @@ from app.db.persistence.source_candidates import SOURCE_CANDIDATE_COLUMNS
 from app.db.persistence.sources_registry import SOURCE_COLUMNS
 from app.server.dependencies import get_db
 from app.sources.discovery import bulk_promote_candidates, promote_candidate_to_source
+from app.sources.discovery_priority import score_source_candidates
 from app.sources.planning import SourceCrawlPlanningOverride
 from app.sources.registry import SourceRegistryRepository
 
@@ -48,6 +49,7 @@ CANDIDATE_SORT_SQL = {
     "discovered_url": "sc.discovered_url",
     "confidence_score": "sc.confidence_score",
     "llm_score": "sc.llm_score",
+    "priority_score": "sc.id",
     "created_at": "sc.created_at",
     "updated_at": "sc.updated_at",
     "review_status": "sc.review_status",
@@ -184,7 +186,11 @@ def _serialize_source_row(
     return record
 
 
-def _serialize_candidate_row(row: tuple[object, ...]) -> dict[str, object]:
+def _serialize_candidate_row(
+    row: tuple[object, ...],
+    *,
+    priority_payload: dict[str, object] | None = None,
+) -> dict[str, object]:
     candidate = SourceCandidateRecord.from_row(
         row[: len(SourceCandidateRecord.__dataclass_fields__)]
     )
@@ -192,7 +198,32 @@ def _serialize_candidate_row(row: tuple[object, ...]) -> dict[str, object]:
     promoted_offset = len(SOURCE_CANDIDATE_COLUMNS)
     record["promoted_source_name"] = row[promoted_offset]
     record["promoted_source_type"] = row[promoted_offset + 1]
+    if priority_payload is not None:
+        record.update(priority_payload)
     return record
+
+
+def _build_candidate_priority_payloads(
+    connection: sqlite3.Connection,
+    rows: list[tuple[object, ...]],
+) -> dict[int, dict[str, object]]:
+    candidates = [
+        SourceCandidateRecord.from_row(
+            row[: len(SourceCandidateRecord.__dataclass_fields__)]
+        )
+        for row in rows
+    ]
+    priority_map = score_source_candidates(connection, candidates)
+    payloads: dict[int, dict[str, object]] = {}
+    for candidate in candidates:
+        priority = priority_map[candidate.id]
+        payloads[candidate.id] = {
+            "priority_score": priority.priority_score,
+            "priority_band": priority.priority_band,
+            "priority_reasons": list(priority.priority_reasons),
+            "session_quality_score": priority.session_quality_score,
+        }
+    return payloads
 
 
 def _build_source_filters(
@@ -406,6 +437,48 @@ def _list_candidates(
     ).fetchone()
     total = int(count_row[0]) if count_row is not None else 0
 
+    if sort == "priority_score":
+        rows = connection.execute(
+            f"""
+            SELECT
+                {QUALIFIED_CANDIDATE_SELECT},
+                promoted.source_name AS promoted_source_name,
+                promoted.source_type AS promoted_source_type
+            FROM source_candidates sc
+            LEFT JOIN sources_registry promoted ON promoted.id = sc.promoted_source_id
+            {where_clause};
+            """,
+            params,
+        ).fetchall()
+        priority_payloads = _build_candidate_priority_payloads(connection, rows)
+        serialized = [
+            _serialize_candidate_row(
+                row,
+                priority_payload=priority_payloads.get(int(row[0])),
+            )
+            for row in rows
+        ]
+        if order.lower() == "desc":
+            serialized.sort(
+                key=lambda record: (
+                    -float(record["priority_score"]),
+                    record["domain"] or "",
+                    record["discovered_url"],
+                    int(record["id"]),
+                )
+            )
+        else:
+            serialized.sort(
+                key=lambda record: (
+                    float(record["priority_score"]),
+                    record["domain"] or "",
+                    record["discovered_url"],
+                    int(record["id"]),
+                )
+            )
+        paginated = serialized[offset: offset + limit]
+        return paginated, total
+
     rows = connection.execute(
         f"""
         SELECT
@@ -420,8 +493,14 @@ def _list_candidates(
         """,
         [*params, limit, offset],
     ).fetchall()
-
-    return [_serialize_candidate_row(row) for row in rows], total
+    priority_payloads = _build_candidate_priority_payloads(connection, rows)
+    return [
+        _serialize_candidate_row(
+            row,
+            priority_payload=priority_payloads.get(int(row[0])),
+        )
+        for row in rows
+    ], total
 
 
 def _get_candidate_detail(
@@ -442,7 +521,11 @@ def _get_candidate_detail(
     ).fetchone()
     if row is None:  # pragma: no cover - defensive guard
         raise RuntimeError(f"failed to load candidate detail for id={candidate.id}")
-    return _serialize_candidate_row(row)
+    priority_payloads = _build_candidate_priority_payloads(connection, [row])
+    return _serialize_candidate_row(
+        row,
+        priority_payload=priority_payloads.get(candidate.id),
+    )
 
 
 def _normalize_required_text(value: str | None, *, field_name: str) -> str:

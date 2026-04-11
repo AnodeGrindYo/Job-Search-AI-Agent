@@ -1703,9 +1703,18 @@ def handle_sources_planning_override_clear(args: argparse.Namespace) -> int:
     return 0
 
 
-def _serialize_source_candidate(record) -> dict:
+def _serialize_source_candidate(record, *, connection=None) -> dict:
     from dataclasses import asdict
-    return asdict(record)
+    payload = asdict(record)
+    if connection is not None:
+        from app.sources.discovery_priority import score_source_candidates
+
+        priority = score_source_candidates(connection, [record])[record.id]
+        payload["priority_score"] = priority.priority_score
+        payload["priority_band"] = priority.priority_band
+        payload["priority_reasons"] = list(priority.priority_reasons)
+        payload["session_quality_score"] = priority.session_quality_score
+    return payload
 
 
 def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
@@ -1811,22 +1820,24 @@ def handle_sources_list_candidates(args: argparse.Namespace) -> int:
             discovery_session_id=args.discovery_session_id,
             limit=args.limit,
         )
+        print(
+            json.dumps(
+                {
+                    "count": len(records),
+                    "candidates": [
+                        _serialize_source_candidate(r, connection=connection)
+                        for r in records
+                    ],
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
     except ValueError as exc:
         print(f"Invalid list-candidates request: {exc}", file=sys.stderr)
         return 1
     finally:
         connection.close()
-
-    print(
-        json.dumps(
-            {
-                "count": len(records),
-                "candidates": [_serialize_source_candidate(r) for r in records],
-            },
-            indent=2,
-            sort_keys=True,
-        )
-    )
     return 0
 
 
@@ -1839,17 +1850,22 @@ def handle_sources_inspect_candidate(args: argparse.Namespace) -> int:
 
     try:
         record = get_source_candidate_by_id(connection, args.candidate_id)
+        if record is None:
+            print(
+                f"Source candidate not found: id={args.candidate_id}",
+                file=sys.stderr,
+            )
+            return 1
+
+        print(
+            json.dumps(
+                _serialize_source_candidate(record, connection=connection),
+                indent=2,
+                sort_keys=True,
+            )
+        )
     finally:
         connection.close()
-
-    if record is None:
-        print(
-            f"Source candidate not found: id={args.candidate_id}",
-            file=sys.stderr,
-        )
-        return 1
-
-    print(json.dumps(_serialize_source_candidate(record), indent=2, sort_keys=True))
     return 0
 
 

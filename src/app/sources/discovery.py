@@ -12,6 +12,7 @@ from app.db.persistence.source_candidates import (
     extract_domain,
     normalize_url_for_dedupe,
 )
+from app.sources.discovery_priority import score_source_candidates
 
 
 # ---------------------------------------------------------------------------
@@ -574,8 +575,22 @@ def bulk_promote_candidates(
         min_confidence=min_confidence,
         min_llm_score=min_llm_score,
         source_type_candidate=source_type_candidate,
-        limit=limit,
+        limit=None,
     )
+    priority_map = score_source_candidates(connection, candidates)
+    candidates = tuple(
+        sorted(
+            candidates,
+            key=lambda candidate: (
+                -(priority_map[candidate.id].priority_score),
+                candidate.domain or "",
+                candidate.discovered_url,
+                candidate.id,
+            ),
+        )
+    )
+    if limit is not None and limit > 0:
+        candidates = candidates[:limit]
 
     # Build a set of existing source root_urls for fast dedupe
     all_sources = list_sources(connection)
@@ -601,6 +616,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "skipped_already_promoted",
                 "reason": f"already promoted to source {candidate.promoted_source_id}",
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -611,6 +628,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "rejected",
                 "reason": candidate.rejection_reason or "not promotable",
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -624,6 +643,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "rejected",
                 "reason": f"confidence {candidate.confidence_score} below threshold {min_confidence}",
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -634,6 +655,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "rejected",
                 "reason": "no discovered URL",
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -645,6 +668,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "skipped_existing",
                 "reason": f"source with URL {candidate_dedupe} already registered",
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -664,6 +689,8 @@ def bulk_promote_candidates(
                     "source_type": source_type,
                     "root_url": candidate.discovered_url,
                     "confidence_score": candidate.confidence_score,
+                    "priority_score": priority_map[candidate.id].priority_score,
+                    "priority_band": priority_map[candidate.id].priority_band,
                 })
                 continue
             details.append({
@@ -673,6 +700,8 @@ def bulk_promote_candidates(
                 "source_type": source_type,
                 "root_url": candidate.discovered_url,
                 "confidence_score": candidate.confidence_score,
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
 
@@ -685,6 +714,8 @@ def bulk_promote_candidates(
                 "candidate_id": candidate.id,
                 "action": "rejected",
                 "reason": str(exc),
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
             })
             continue
         promoted_source_id = result["promoted_source_id"]
@@ -699,6 +730,8 @@ def bulk_promote_candidates(
             "promoted_source_id": promoted_source_id,
             "source_name": source_name,
             "source_type": source_type,
+            "priority_score": priority_map[candidate.id].priority_score,
+            "priority_band": priority_map[candidate.id].priority_band,
         })
 
     return BulkPromotionResult(

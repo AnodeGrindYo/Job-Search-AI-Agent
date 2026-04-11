@@ -374,6 +374,8 @@ class SourceCandidatesCLITests(unittest.TestCase):
             data = json.loads(result.stdout)
             self.assertEqual(data["count"], 1)
             self.assertEqual(data["candidates"][0]["source_name"], "Test Board")
+            self.assertIn("priority_score", data["candidates"][0])
+            self.assertIn("priority_band", data["candidates"][0])
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
@@ -411,6 +413,8 @@ class SourceCandidatesCLITests(unittest.TestCase):
             data = json.loads(result.stdout)
             self.assertEqual(data["source_name"], "Inspect Me Board")
             self.assertEqual(data["id"], candidate_id)
+            self.assertIn("priority_score", data)
+            self.assertIn("priority_reasons", data)
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
