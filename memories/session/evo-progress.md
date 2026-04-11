@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0030-cv-profile-guided-construction
-- Current implementation item: EVO-0031-A
+- Current branch: feature/evo-0031-cv-generation-per-opening
+- Current implementation item: EVO-0031-B
 - Current evolution item: EVO-0031
 - Current phase: 7
 
@@ -175,9 +175,12 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the EVO-0030-B implementation state
 - User-confirmed GitHub Actions screenshot shows CI green for `EVO-0030` implementation commits `82ac6b4` and `56f3df8`
 - EVO-0030 is ready for closure tracking on this branch
+- Started `EVO-0031-A` on `feature/evo-0031-cv-generation-per-opening`
+- Created the dedicated item tracker and locked the item to additive `cv_documents`, `POST /api/v1/cv/generate`, `GET /api/v1/cv/documents`, ATS scoring metadata, and a bounded `cv_generation` workflow step
+- Explicitly recorded that `EVO-0031` will consume only the current opening evidence baseline (`description_text`) and will not claim PDF rendering or CV Builder UI work
 
 ## What remains
-- Start `EVO-0031-A` on the existing phase-7 branch or split to a dedicated follow-up branch if scope expands
+- Execute `EVO-0031-B`: implement `cv_documents`, the generation/scoring backend, and the bounded workflow/API surfaces
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -189,9 +192,10 @@
 - Full persisted letter-body storage still does not exist for applications
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
+- Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0031-A`: inspect the new CV profile foundation, open the dedicated item tracker if needed, and lock the bounded schema/API seams for per-opening CV generation
+- Execute `EVO-0031-B`: implement the bounded `cv_documents` persistence, CV generation/scoring service, and backend/workflow seams for per-opening CV generation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -239,3 +243,4 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK on EVO-0030-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-B implementation state
 - GitHub Actions CI: user-confirmed green via screenshot for runs `#173` and `#174`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0031-A tracking state
