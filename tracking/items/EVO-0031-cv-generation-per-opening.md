@@ -45,6 +45,7 @@
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0031-A` tracking state
+- Commit: `c52142f` (`EVO-0031: start cv generation item`)
 
 ## Follow-up notes
 - `EVO-0032` should consume stored `cv_documents` records for PDF rendering instead of regenerating CV content from scratch

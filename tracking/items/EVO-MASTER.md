@@ -81,7 +81,7 @@
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | PLANNED | - | - |
 | EVO-0030 | Profil CV et construction guidee | 7 | DONE | feature/evo-0030-cv-profile-guided-construction | 82ac6b4, 56f3df8 |
-| EVO-0031 | Generation CV par offre | 7 | IN PROGRESS | feature/evo-0031-cv-generation-per-opening | - |
+| EVO-0031 | Generation CV par offre | 7 | IN PROGRESS | feature/evo-0031-cv-generation-per-opening | c52142f |
 | EVO-0032 | Rendu PDF professionnel | 7 | PLANNED | - | - |
 | EVO-0033 | Page UI CV Builder | 7 | PLANNED | - | - |
 | EVO-0034 | Moteur de simulation d'entretien | 8 | PLANNED | - | - |
