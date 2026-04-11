@@ -1,7 +1,7 @@
 # DISC-0001 - Discovery traceability + optional human review
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Track: Discovery urgent
 - Branch: feature/init-0072-discovery-traceability-review
 - Related docs: docs/research/roadmap_llm_agent_impl_tests_2026.md, docs/research/spec_tests_validation_amelioration.md, tracking/items/INIT-0046-source-discovery-candidates-pipeline.md, tracking/items/INIT-0051-web-source-discovery-harvest.md, tracking/items/INIT-0061-llm-source-discovery.md
@@ -33,7 +33,7 @@
 - [x] Sources/candidates API exposes filtering by session and review status plus an explicit review mutation
 - [x] Targeted `unittest` coverage exists for persistence, orchestrator propagation, and API behavior
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
 
 ## Prompt slices
 - A: create the urgent tracker, inspect discovery persistence/API seams, lock the additive contract
@@ -50,6 +50,9 @@
 - Persisted `discovery_session_id` through discovery, harvest, and active discovery flows and wrote bounded execution summaries to `execution_logs`
 - Extended CLI/API surfaces with session/review filters and explicit review mutation semantics
 - Added and updated `unittest` coverage, then fixed legacy manual-schema fixtures so full validation passed on the current state
+- Session 2026-04-11 02:00
+- Committed the bounded implementation as `d9a3873` (`DISC-0001: add discovery traceability controls`)
+- Pushed `feature/init-0072-discovery-traceability-review` to `origin`, then closed the item as done
 
 ## Verification notes
 - Targeted validation passed:
@@ -58,7 +61,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_llm_promotion_logic tests.test_planner -v`
 - Full repository validation passed:
 - `.\.venv\Scripts\python.exe dev.py validate`
-- Tracking remains `IN PROGRESS` until the bounded commit and push are completed on this branch
+- Commit created: `d9a3873`
+- Push completed to `origin/feature/init-0072-discovery-traceability-review`
 
 ## Follow-up notes
 - `DISC-0002` should extend duplicate detection only after `DISC-0001` makes rediscovery and review decisions auditable
