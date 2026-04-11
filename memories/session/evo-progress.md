@@ -1,10 +1,10 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0071-prospecting-profile-api-gap
-- Current implementation item: EVO-0030-A
+- Current branch: feature/evo-0030-cv-profile-guided-construction
+- Current implementation item: EVO-0030-B
 - Current evolution item: EVO-0030
-- Current phase: 6
+- Current phase: 7
 
 ## What is done
 - Persistent execution system added to the repository
@@ -166,9 +166,12 @@
 - GitHub Actions CI run `24257909593`: success on EVO-0028 implementation HEAD `ee2bc0e`
 - Started `INIT-0071` to formalize the missing backend support for rich prospecting profile subsections
 - Confirmed the current backend only exposes the singleton `GET/PUT /api/v1/profile` contract and does not provide dedicated `/profile/*` subroutes for geography, skills, process preferences, or portfolio sections
+- Started `EVO-0030-A` on `feature/evo-0030-cv-profile-guided-construction`
+- Created the dedicated item tracker and locked the item to an additive `/api/v1/cv/profile` contract
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on the EVO-0030-A tracking state
 
 ## What remains
-- Start `EVO-0030-A` on a dedicated branch
+- Implement `EVO-0030-B` on the dedicated branch
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -182,7 +185,7 @@
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 
 ## Next prompt
-- Execute `EVO-0030-A`: inspect the current CV/profile storage surface, create the dedicated tracking item and branch, then add the bounded CV profile persistence foundation required before autonomous application generation
+- Execute `EVO-0030-B`: add the bounded CV profile persistence and `/api/v1/cv/profile` API foundation without widening the existing qualification profile contract
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -226,3 +229,4 @@
 - `.\.venv\Scripts\python.exe -c "import dev, sys; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0028 implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0028 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0028 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-A tracking state

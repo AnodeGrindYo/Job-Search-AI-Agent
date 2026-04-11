@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 6
+- Phase active : 7
 - Dernier item complete : EVO-0028
-- Item en cours : -
-- Prochain prompt executable : EVO-0030-A
-- Branche : feature/init-0071-prospecting-profile-api-gap
-- Tests : OK on EVO-0028 final branch HEAD
-- Validation : OK on EVO-0028 final branch HEAD
+- Item en cours : EVO-0030
+- Prochain prompt executable : EVO-0030-B
+- Branche : feature/evo-0030-cv-profile-guided-construction
+- Tests : covered by `.\.venv\Scripts\python.exe dev.py validate` on EVO-0030-A branch state
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0030-A branch state
 - Systeme d'execution : en place
 
 ## Documents de conception
