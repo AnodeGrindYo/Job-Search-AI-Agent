@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 7
-- Dernier item complete : EVO-0028
-- Item en cours : EVO-0030
-- Prochain prompt executable : EVO-0030-C
+- Dernier item complete : EVO-0030
+- Item en cours : -
+- Prochain prompt executable : EVO-0031-A
 - Branche : feature/evo-0030-cv-profile-guided-construction
-- Tests : targeted CV profile suites and full `dev.py validate` OK on EVO-0030-B branch state
-- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0030-B branch state
+- Tests : targeted CV profile suites and full `dev.py validate` OK on EVO-0030 final local state
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0030 final local state; CI green user-confirmed for implementation commits
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -80,7 +80,7 @@
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | PLANNED | - | - |
-| EVO-0030 | Profil CV et construction guidee | 7 | PLANNED | - | - |
+| EVO-0030 | Profil CV et construction guidee | 7 | DONE | feature/evo-0030-cv-profile-guided-construction | 82ac6b4, 56f3df8 |
 | EVO-0031 | Generation CV par offre | 7 | PLANNED | - | - |
 | EVO-0032 | Rendu PDF professionnel | 7 | PLANNED | - | - |
 | EVO-0033 | Page UI CV Builder | 7 | PLANNED | - | - |

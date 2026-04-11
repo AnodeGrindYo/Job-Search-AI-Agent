@@ -1,7 +1,7 @@
 # EVO-0030 - CV profile and guided construction
 
 ## Metadata
-- Status: IN_PROGRESS
+- Status: DONE
 - Phase: 7
 - Branch: feature/evo-0030-cv-profile-guided-construction
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md
@@ -20,12 +20,12 @@
 - It must not claim full autonomous application generation, which still depends on `EVO-0031`, `EVO-0032`, and the documented application gaps
 
 ## Acceptance criteria
-- [ ] A dedicated persisted CV profile contract exists in SQLite
-- [ ] The backend exposes bounded `GET /api/v1/cv/profile` and `PUT /api/v1/cv/profile`
-- [ ] The stored CV profile supports guided raw-answer capture plus normalized professionalized fields
-- [ ] Automated `unittest` coverage exists for persistence and API behavior
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work is committed and pushed before the item is marked `DONE`
+- [x] A dedicated persisted CV profile contract exists in SQLite
+- [x] The backend exposes bounded `GET /api/v1/cv/profile` and `PUT /api/v1/cv/profile`
+- [x] The stored CV profile supports guided raw-answer capture plus normalized professionalized fields
+- [x] Automated `unittest` coverage exists for persistence and API behavior
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [x] Work is committed and pushed before the item is marked `DONE`
 
 ## Prompt slices
 - A: inspect seams, lock additive contracts, open tracking and branch
@@ -43,11 +43,15 @@
 - Added bounded `GET /api/v1/cv/profile` and `PUT /api/v1/cv/profile` routes without widening `/api/v1/profile`
 - Added `unittest` coverage for CV profile persistence, CV profile API behavior, and schema bootstrap expectations
 - Reran targeted scope tests and full repository validation on the current branch state
+- Session 2026-04-12 09:05
+- Confirmed from the user-provided GitHub Actions screenshot that CI runs `#173` and `#174` were green for commits `82ac6b4` and `56f3df8`
+- Closed `EVO-0030` after updating the trackers for the completed backend foundation
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0030-A` tracking state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0030-B` implementation state
+- GitHub Actions CI: user-confirmed green via screenshot for workflow runs `#173` (`82ac6b4`) and `#174` (`56f3df8`)
 
 ## Follow-up notes
 - `EVO-0031` should consume this CV profile contract instead of extending `/api/v1/profile`

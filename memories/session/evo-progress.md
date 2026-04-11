@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0030-cv-profile-guided-construction
-- Current implementation item: EVO-0030-C
-- Current evolution item: EVO-0030
+- Current implementation item: EVO-0031-A
+- Current evolution item: EVO-0031
 - Current phase: 7
 
 ## What is done
@@ -173,9 +173,11 @@
 - Added targeted persistence/API/schema tests for the new CV profile contract
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the EVO-0030-B implementation state
+- User-confirmed GitHub Actions screenshot shows CI green for `EVO-0030` implementation commits `82ac6b4` and `56f3df8`
+- EVO-0030 is ready for closure tracking on this branch
 
 ## What remains
-- Execute `EVO-0030-C` to close tracking for the completed backend foundation
+- Start `EVO-0031-A` on the existing phase-7 branch or split to a dedicated follow-up branch if scope expands
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -189,7 +191,7 @@
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 
 ## Next prompt
-- Execute `EVO-0030-C`: confirm final validation on the exact tracking state, update trackers, commit, and push the completed backend foundation
+- Execute `EVO-0031-A`: inspect the new CV profile foundation, open the dedicated item tracker if needed, and lock the bounded schema/API seams for per-opening CV generation
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -236,3 +238,4 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-A tracking state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_profile tests.test_workflow_run_ledger -v`: OK on EVO-0030-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-B implementation state
+- GitHub Actions CI: user-confirmed green via screenshot for runs `#173` and `#174`
