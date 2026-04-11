@@ -171,6 +171,72 @@ class BulkPromotionTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
+    def test_bulk_promote_links_duplicate_source_candidate(self) -> None:
+        root_dir = make_root("bulk-promote-link-duplicate-source")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                source = create_source(
+                    connection,
+                    source_name="Acme Careers",
+                    source_type="careers_site",
+                    root_url="https://acme.example.com/careers",
+                )
+                duplicate = _insert_promotable_candidate(
+                    connection,
+                    discovered_url="https://jobs.acme.example.com/openings",
+                    source_name="Acme Jobs",
+                    source_type_candidate="company_careers_hub",
+                )
+                connection.commit()
+
+                result = bulk_promote_candidates(connection)
+                connection.commit()
+
+                self.assertEqual(result.candidates_promoted, 1)
+                self.assertEqual(result.details[0]["action"], "linked_existing_duplicate")
+                refreshed = get_source_candidate_by_id(connection, duplicate.id)
+                self.assertEqual(refreshed.promoted_source_id, source.id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_bulk_promote_rejects_unresolved_duplicate_candidate(self) -> None:
+        root_dir = make_root("bulk-promote-reject-duplicate-candidate")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                _insert_promotable_candidate(
+                    connection,
+                    discovered_url="https://jobs.beta.example.com/openings",
+                    source_name="Beta Careers",
+                    source_type_candidate="company_careers_hub",
+                )
+                _insert_promotable_candidate(
+                    connection,
+                    discovered_url="https://beta.example.com/careers",
+                    source_name="Beta Jobs",
+                    source_type_candidate="company_careers_hub",
+                )
+                connection.commit()
+
+                result = bulk_promote_candidates(connection)
+                connection.commit()
+
+                self.assertEqual(result.candidates_rejected, 1)
+                rejected = [d for d in result.details if d["action"] == "rejected"]
+                self.assertEqual(len(rejected), 1)
+                self.assertIn("duplicates unresolved candidate", rejected[0]["reason"])
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
     def test_bulk_promote_skips_already_promoted(self) -> None:
         root_dir = make_root("bulk-promote-skip-already")
         try:

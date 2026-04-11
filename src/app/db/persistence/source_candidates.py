@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
 from ._common import fetch_optional_single
@@ -31,6 +34,10 @@ SOURCE_CANDIDATE_COLUMNS = (
     "promoted_source_id",
     "first_seen_at",
     "last_seen_at",
+    "duplicate_of_candidate_id",
+    "duplicate_of_source_id",
+    "duplicate_match_method",
+    "duplicate_match_score",
     "discovery_session_id",
     "review_status",
     "review_notes",
@@ -47,6 +54,68 @@ SOURCE_CANDIDATE_COLUMNS = (
 
 SOURCE_CANDIDATE_SELECT = ", ".join(SOURCE_CANDIDATE_COLUMNS)
 VALID_REVIEW_STATUSES = frozenset({"pending", "accepted", "rejected"})
+_DUPLICATE_PREFIX_LABELS = frozenset(
+    {
+        "www",
+        "jobs",
+        "job",
+        "careers",
+        "career",
+        "emploi",
+        "recrutement",
+        "talent",
+        "join",
+        "apply",
+        "work",
+        "welcome",
+        "boards",
+        "board",
+        "portal",
+        "remote",
+    }
+)
+_DUPLICATE_LABEL_NOISE = frozenset(
+    {
+        "job",
+        "jobs",
+        "board",
+        "boards",
+        "career",
+        "careers",
+        "hiring",
+        "remote",
+        "emploi",
+        "emplois",
+        "offre",
+        "offres",
+        "recrutement",
+        "portal",
+        "site",
+        "official",
+    }
+)
+_ATS_HOST_SUFFIXES = frozenset(
+    {
+        "greenhouse.io",
+        "boards.greenhouse.io",
+        "lever.co",
+        "jobs.lever.co",
+        "smartrecruiters.com",
+        "jobs.smartrecruiters.com",
+        "workable.com",
+        "apply.workable.com",
+        "recruitee.com",
+        "ashbyhq.com",
+        "jobs.ashbyhq.com",
+        "breezy.hr",
+        "jobvite.com",
+        "icims.com",
+        "myworkdayjobs.com",
+        "ultipro.com",
+        "teamtailor.com",
+        "welcometothejungle.com",
+    }
+)
 
 
 def normalize_url_for_dedupe(url: str) -> str:
@@ -75,6 +144,272 @@ def extract_domain(url: str) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
+class SourceCandidateDuplicateMatch:
+    duplicate_of_candidate_id: int | None
+    duplicate_of_source_id: int | None
+    duplicate_match_method: str | None
+    duplicate_match_score: float | None
+
+
+NO_DUPLICATE_MATCH = SourceCandidateDuplicateMatch(
+    duplicate_of_candidate_id=None,
+    duplicate_of_source_id=None,
+    duplicate_match_method=None,
+    duplicate_match_score=None,
+)
+
+
+def _ascii_fold(value: str) -> str:
+    return (
+        unicodedata.normalize("NFKD", value)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+
+
+def normalize_candidate_label_for_match(value: str | None) -> str:
+    if not value:
+        return ""
+    folded = _ascii_fold(value).lower()
+    tokens = re.findall(r"[a-z0-9]+", folded)
+    if not tokens:
+        return ""
+    filtered = [token for token in tokens if token not in _DUPLICATE_LABEL_NOISE]
+    if filtered:
+        tokens = filtered
+    long_tokens = [token for token in tokens if len(token) > 1]
+    if long_tokens:
+        tokens = long_tokens
+    return " ".join(tokens)
+
+
+def normalize_candidate_domain_for_match(
+    discovered_url: str,
+    *,
+    domain: str | None = None,
+) -> str:
+    parsed = urlparse(discovered_url.strip())
+    host = (domain or parsed.hostname or "").lower().strip(".")
+    if not host:
+        return ""
+
+    if any(host == suffix or host.endswith(f".{suffix}") for suffix in _ATS_HOST_SUFFIXES):
+        first_segment = ""
+        for segment in parsed.path.split("/"):
+            trimmed = segment.strip().lower()
+            if trimmed:
+                first_segment = trimmed
+                break
+        if first_segment:
+            return f"{host}/{first_segment}"
+        return host
+
+    labels = [label for label in host.split(".") if label]
+    while len(labels) > 2 and labels[0] in _DUPLICATE_PREFIX_LABELS:
+        labels = labels[1:]
+    return ".".join(labels)
+
+
+def _candidate_type_family(source_type: str | None) -> str:
+    normalized = (source_type or "unknown").strip().lower()
+    if normalized in {"job_board", "remote_job_board", "remote_board"}:
+        return "job_board"
+    if normalized in {"company_careers_hub", "careers_site"}:
+        return "careers_site"
+    if normalized == "aggregator":
+        return "aggregator"
+    return "unknown"
+
+
+def _candidate_type_families_compatible(left: str | None, right: str | None) -> bool:
+    left_family = _candidate_type_family(left)
+    right_family = _candidate_type_family(right)
+    if "unknown" in {left_family, right_family}:
+        return True
+    return left_family == right_family
+
+
+def _build_candidate_match_label(
+    *,
+    discovered_url: str,
+    domain: str | None,
+    source_name: str | None,
+    title_hint: str | None,
+) -> str:
+    for candidate_text in (source_name, title_hint):
+        label = normalize_candidate_label_for_match(candidate_text)
+        if label:
+            return label
+
+    domain_key = normalize_candidate_domain_for_match(discovered_url, domain=domain)
+    if "/" in domain_key:
+        host_part, path_part = domain_key.split("/", 1)
+        path_label = normalize_candidate_label_for_match(path_part)
+        if path_label:
+            return path_label
+    else:
+        host_part = domain_key
+
+    host_labels = [label for label in host_part.split(".") if label]
+    if len(host_labels) > 1:
+        host_labels = host_labels[:-1]
+    host_labels = [label for label in host_labels if label not in _DUPLICATE_PREFIX_LABELS]
+    return normalize_candidate_label_for_match(" ".join(host_labels))
+
+
+def _label_similarity(left: str, right: str) -> float:
+    if not left or not right:
+        return 0.0
+    if left == right:
+        return 1.0
+    ratio = SequenceMatcher(None, left, right).ratio()
+    left_tokens = set(left.split())
+    right_tokens = set(right.split())
+    if not left_tokens or not right_tokens:
+        return ratio
+    overlap = len(left_tokens & right_tokens) / len(left_tokens | right_tokens)
+    return max(ratio, overlap)
+
+
+def detect_source_candidate_duplicate_match(
+    connection: sqlite3.Connection,
+    *,
+    discovered_url: str,
+    domain: str | None = None,
+    source_name: str | None = None,
+    title_hint: str | None = None,
+    source_type_candidate: str | None = None,
+    exclude_candidate_id: int | None = None,
+) -> SourceCandidateDuplicateMatch:
+    dedupe_key = normalize_url_for_dedupe(discovered_url)
+    effective_domain = domain or extract_domain(discovered_url)
+    domain_key = normalize_candidate_domain_for_match(
+        discovered_url,
+        domain=effective_domain,
+    )
+    if not domain_key:
+        return NO_DUPLICATE_MATCH
+
+    label_key = _build_candidate_match_label(
+        discovered_url=discovered_url,
+        domain=effective_domain,
+        source_name=source_name,
+        title_hint=title_hint,
+    )
+
+    best_match = NO_DUPLICATE_MATCH
+    best_score = 0.0
+
+    source_rows = connection.execute(
+        """
+        SELECT id, source_name, root_url, source_type
+        FROM sources_registry
+        WHERE root_url IS NOT NULL;
+        """
+    ).fetchall()
+    for source_id, existing_name, existing_root_url, existing_type in source_rows:
+        if not existing_root_url:
+            continue
+        existing_dedupe_key = normalize_url_for_dedupe(existing_root_url)
+        if existing_dedupe_key == dedupe_key:
+            return SourceCandidateDuplicateMatch(
+                duplicate_of_candidate_id=None,
+                duplicate_of_source_id=int(source_id),
+                duplicate_match_method="exact_source_url",
+                duplicate_match_score=1.0,
+            )
+
+        existing_domain = extract_domain(existing_root_url)
+        existing_domain_key = normalize_candidate_domain_for_match(
+            existing_root_url,
+            domain=existing_domain,
+        )
+        if existing_domain_key != domain_key:
+            continue
+        if not _candidate_type_families_compatible(source_type_candidate, existing_type):
+            continue
+
+        existing_label = _build_candidate_match_label(
+            discovered_url=existing_root_url,
+            domain=existing_domain,
+            source_name=existing_name,
+            title_hint=None,
+        )
+        score = _label_similarity(label_key, existing_label)
+        if score >= 0.82 and score > best_score:
+            best_score = score
+            best_match = SourceCandidateDuplicateMatch(
+                duplicate_of_candidate_id=None,
+                duplicate_of_source_id=int(source_id),
+                duplicate_match_method="domain_label_source_match",
+                duplicate_match_score=round(score, 4),
+            )
+
+    candidate_rows = connection.execute(
+        """
+        SELECT
+            id,
+            discovered_url,
+            domain,
+            source_name,
+            title_hint,
+            source_type_candidate,
+            promoted_source_id
+        FROM source_candidates
+        WHERE (? IS NULL OR id != ?);
+        """,
+        (exclude_candidate_id, exclude_candidate_id),
+    ).fetchall()
+    for (
+        existing_id,
+        existing_url,
+        existing_domain,
+        existing_name,
+        existing_title_hint,
+        existing_type,
+        promoted_source_id,
+    ) in candidate_rows:
+        if not existing_url:
+            continue
+        existing_domain_key = normalize_candidate_domain_for_match(
+            existing_url,
+            domain=existing_domain,
+        )
+        if existing_domain_key != domain_key:
+            continue
+        if not _candidate_type_families_compatible(source_type_candidate, existing_type):
+            continue
+
+        existing_label = _build_candidate_match_label(
+            discovered_url=existing_url,
+            domain=existing_domain,
+            source_name=existing_name,
+            title_hint=existing_title_hint,
+        )
+        score = _label_similarity(label_key, existing_label)
+        if score < 0.82 or score <= best_score:
+            continue
+
+        if promoted_source_id is not None:
+            best_match = SourceCandidateDuplicateMatch(
+                duplicate_of_candidate_id=None,
+                duplicate_of_source_id=int(promoted_source_id),
+                duplicate_match_method="promoted_candidate_duplicate",
+                duplicate_match_score=round(score, 4),
+            )
+        else:
+            best_match = SourceCandidateDuplicateMatch(
+                duplicate_of_candidate_id=int(existing_id),
+                duplicate_of_source_id=None,
+                duplicate_match_method="domain_label_candidate_match",
+                duplicate_match_score=round(score, 4),
+            )
+        best_score = score
+
+    return best_match
+
+
+@dataclass(frozen=True, slots=True)
 class SourceCandidateRecord:
     id: int
     discovered_url: str
@@ -99,6 +434,10 @@ class SourceCandidateRecord:
     promoted_source_id: int | None
     first_seen_at: str
     last_seen_at: str
+    duplicate_of_candidate_id: int | None
+    duplicate_of_source_id: int | None
+    duplicate_match_method: str | None
+    duplicate_match_score: float | None
     discovery_session_id: str | None
     review_status: str
     review_notes: str | None
@@ -138,18 +477,22 @@ class SourceCandidateRecord:
             promoted_source_id=row[20],
             first_seen_at=row[21],
             last_seen_at=row[22],
-            discovery_session_id=row[23],
-            review_status=row[24],
-            review_notes=row[25],
-            reviewed_at=row[26],
-            created_at=row[27],
-            updated_at=row[28],
-            llm_score=float(row[29]) if row[29] is not None else None,
-            llm_reasoning=row[30],
-            llm_site_type=row[31],
-            llm_geography=row[32],
-            llm_job_domain=row[33],
-            llm_assessed_at=row[34],
+            duplicate_of_candidate_id=row[23],
+            duplicate_of_source_id=row[24],
+            duplicate_match_method=row[25],
+            duplicate_match_score=float(row[26]) if row[26] is not None else None,
+            discovery_session_id=row[27],
+            review_status=row[28],
+            review_notes=row[29],
+            reviewed_at=row[30],
+            created_at=row[31],
+            updated_at=row[32],
+            llm_score=float(row[33]) if row[33] is not None else None,
+            llm_reasoning=row[34],
+            llm_site_type=row[35],
+            llm_geography=row[36],
+            llm_job_domain=row[37],
+            llm_assessed_at=row[38],
         )
 
 
@@ -212,6 +555,10 @@ def create_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    duplicate_of_candidate_id: int | None = None,
+    duplicate_of_source_id: int | None = None,
+    duplicate_match_method: str | None = None,
+    duplicate_match_score: float | None = None,
     discovery_session_id: str | None = None,
     review_status: str = "pending",
     review_notes: str | None = None,
@@ -228,6 +575,24 @@ def create_source_candidate(
     if domain is None:
         domain = extract_domain(discovered_url)
     review_status = _normalize_review_status(review_status)
+    if (
+        duplicate_of_candidate_id is None
+        and duplicate_of_source_id is None
+        and duplicate_match_method is None
+        and duplicate_match_score is None
+    ):
+        duplicate_match = detect_source_candidate_duplicate_match(
+            connection,
+            discovered_url=discovered_url,
+            domain=domain,
+            source_name=source_name,
+            title_hint=title_hint,
+            source_type_candidate=source_type_candidate,
+        )
+        duplicate_of_candidate_id = duplicate_match.duplicate_of_candidate_id
+        duplicate_of_source_id = duplicate_match.duplicate_of_source_id
+        duplicate_match_method = duplicate_match.duplicate_match_method
+        duplicate_match_score = duplicate_match.duplicate_match_score
 
     remote_int = None
     if remote_friendly_hint is not None:
@@ -242,11 +607,13 @@ def create_source_candidate(
             domain, title_hint, description_hint,
             country_hint, language_hint, remote_friendly_hint,
             confidence_score, is_promotable, promotion_reason, rejection_reason,
+            duplicate_of_candidate_id, duplicate_of_source_id,
+            duplicate_match_method, duplicate_match_score,
             discovery_session_id, review_status, review_notes, reviewed_at,
             llm_score, llm_reasoning, llm_site_type,
             llm_geography, llm_job_domain, llm_assessed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             discovered_url,
@@ -268,6 +635,10 @@ def create_source_candidate(
             1 if is_promotable else 0,
             promotion_reason,
             rejection_reason,
+            duplicate_of_candidate_id,
+            duplicate_of_source_id,
+            duplicate_match_method,
+            duplicate_match_score,
             discovery_session_id,
             review_status,
             review_notes,
@@ -308,6 +679,10 @@ def upsert_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    duplicate_of_candidate_id: int | None = None,
+    duplicate_of_source_id: int | None = None,
+    duplicate_match_method: str | None = None,
+    duplicate_match_score: float | None = None,
     discovery_session_id: str | None = None,
     review_status: str = "pending",
     review_notes: str | None = None,
@@ -334,6 +709,25 @@ def upsert_source_candidate(
         remote_int = None
         if remote_friendly_hint is not None:
             remote_int = 1 if remote_friendly_hint else 0
+        if (
+            duplicate_of_candidate_id is None
+            and duplicate_of_source_id is None
+            and duplicate_match_method is None
+            and duplicate_match_score is None
+        ):
+            duplicate_match = detect_source_candidate_duplicate_match(
+                connection,
+                discovered_url=discovered_url,
+                domain=domain,
+                source_name=source_name,
+                title_hint=title_hint,
+                source_type_candidate=source_type_candidate,
+                exclude_candidate_id=existing.id,
+            )
+            duplicate_of_candidate_id = duplicate_match.duplicate_of_candidate_id
+            duplicate_of_source_id = duplicate_match.duplicate_of_source_id
+            duplicate_match_method = duplicate_match.duplicate_match_method
+            duplicate_match_score = duplicate_match.duplicate_match_score
 
         effective_review_status = existing.review_status or "pending"
         effective_review_notes = existing.review_notes
@@ -370,6 +764,10 @@ def upsert_source_candidate(
                 is_promotable = ?,
                 promotion_reason = COALESCE(?, promotion_reason),
                 rejection_reason = COALESCE(?, rejection_reason),
+                duplicate_of_candidate_id = ?,
+                duplicate_of_source_id = ?,
+                duplicate_match_method = ?,
+                duplicate_match_score = ?,
                 review_status = ?,
                 review_notes = ?,
                 reviewed_at = ?,
@@ -395,6 +793,10 @@ def upsert_source_candidate(
                 1 if effective_is_promotable else 0,
                 effective_promotion_reason,
                 effective_rejection_reason,
+                duplicate_of_candidate_id,
+                duplicate_of_source_id,
+                duplicate_match_method,
+                duplicate_match_score,
                 effective_review_status,
                 effective_review_notes,
                 effective_reviewed_at,
@@ -433,6 +835,10 @@ def upsert_source_candidate(
         is_promotable=is_promotable,
         promotion_reason=promotion_reason,
         rejection_reason=rejection_reason,
+        duplicate_of_candidate_id=duplicate_of_candidate_id,
+        duplicate_of_source_id=duplicate_of_source_id,
+        duplicate_match_method=duplicate_match_method,
+        duplicate_match_score=duplicate_match_score,
         discovery_session_id=discovery_session_id,
         review_status=review_status,
         review_notes=review_notes,

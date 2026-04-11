@@ -224,6 +224,10 @@ CREATE TABLE IF NOT EXISTS source_candidates (
     promoted_source_id INTEGER,
     first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    duplicate_of_candidate_id INTEGER,
+    duplicate_of_source_id INTEGER,
+    duplicate_match_method TEXT,
+    duplicate_match_score REAL,
     discovery_session_id TEXT,
     review_status TEXT NOT NULL DEFAULT 'pending',
     review_notes TEXT,
@@ -256,6 +260,12 @@ ON source_candidates(discovery_session_id);
 
 CREATE INDEX IF NOT EXISTS idx_source_candidates_review_status
 ON source_candidates(review_status);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_duplicate_of_candidate_id
+ON source_candidates(duplicate_of_candidate_id);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_duplicate_of_source_id
+ON source_candidates(duplicate_of_source_id);
 
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id INTEGER PRIMARY KEY,

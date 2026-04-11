@@ -403,6 +403,7 @@ def promote_candidate_to_source(
     from app.db.persistence.sources_registry import (
         get_source_by_lookup_key,
         create_source,
+        list_sources,
     )
 
     candidate = get_source_candidate_by_id(connection, candidate_id)
@@ -417,13 +418,45 @@ def promote_candidate_to_source(
             "promoted_source_id": candidate.promoted_source_id,
         }
 
+    if candidate.duplicate_of_source_id is not None:
+        mark_candidate_promoted(connection, candidate_id, candidate.duplicate_of_source_id)
+        return {
+            "action": "linked_existing_duplicate",
+            "candidate_id": candidate.id,
+            "promoted_source_id": candidate.duplicate_of_source_id,
+        }
+
+    if candidate.duplicate_of_candidate_id is not None:
+        duplicate_candidate = get_source_candidate_by_id(
+            connection,
+            candidate.duplicate_of_candidate_id,
+        )
+        if (
+            duplicate_candidate is not None
+            and duplicate_candidate.promoted_source_id is not None
+        ):
+            mark_candidate_promoted(
+                connection,
+                candidate_id,
+                duplicate_candidate.promoted_source_id,
+            )
+            return {
+                "action": "linked_duplicate_candidate",
+                "candidate_id": candidate.id,
+                "promoted_source_id": duplicate_candidate.promoted_source_id,
+            }
+        raise ValueError(
+            f"source candidate {candidate_id} duplicates unresolved candidate "
+            f"{candidate.duplicate_of_candidate_id}"
+        )
+
     if not candidate.is_promotable:
         raise ValueError(
             f"source candidate {candidate_id} is not promotable: "
             f"{candidate.rejection_reason or 'insufficient confidence or unknown type'}"
         )
 
-    source_type = candidate.source_type_candidate or "job_board"
+    source_type = map_candidate_type_to_source_type(candidate.source_type_candidate)
     source_name = candidate.source_name or candidate.domain or "unknown"
 
     # Check if source already exists with same lookup key
@@ -441,6 +474,17 @@ def promote_candidate_to_source(
             "candidate_id": candidate.id,
             "promoted_source_id": existing.id,
         }
+
+    for source in list_sources(connection):
+        if not source.root_url:
+            continue
+        if normalize_url_for_dedupe(source.root_url) == candidate.dedupe_key:
+            mark_candidate_promoted(connection, candidate_id, source.id)
+            return {
+                "action": "linked_existing",
+                "candidate_id": candidate.id,
+                "promoted_source_id": source.id,
+            }
 
     new_source = create_source(
         connection,
@@ -519,12 +563,8 @@ def bulk_promote_candidates(
     """
     from app.db.persistence.source_candidates import (
         list_source_candidates,
-        get_source_candidate_by_id,
-        mark_candidate_promoted,
     )
     from app.db.persistence.sources_registry import (
-        get_source_by_lookup_key,
-        create_source,
         list_sources,
     )
 
@@ -615,6 +655,17 @@ def bulk_promote_candidates(
         source_name = candidate.source_name or candidate.domain or "unknown"
 
         if dry_run:
+            if candidate.duplicate_of_source_id is not None:
+                details.append({
+                    "candidate_id": candidate.id,
+                    "action": "would_link_existing_duplicate",
+                    "promoted_source_id": candidate.duplicate_of_source_id,
+                    "source_name": source_name,
+                    "source_type": source_type,
+                    "root_url": candidate.discovered_url,
+                    "confidence_score": candidate.confidence_score,
+                })
+                continue
             details.append({
                 "candidate_id": candidate.id,
                 "action": "would_promote",
@@ -626,23 +677,26 @@ def bulk_promote_candidates(
             continue
 
         # Actually promote
-        new_source = create_source(
-            connection,
-            source_name=source_name,
-            source_type=source_type,
-            root_url=candidate.discovered_url,
-            access_mode=candidate.access_mode_candidate or "html",
-            status="pending",
-            notes=f"Bulk promoted from source candidate {candidate.id}",
-        )
-        mark_candidate_promoted(connection, candidate.id, new_source.id)
+        try:
+            result = promote_candidate_to_source(connection, candidate.id)
+        except ValueError as exc:
+            candidates_rejected += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "rejected",
+                "reason": str(exc),
+            })
+            continue
+        promoted_source_id = result["promoted_source_id"]
         existing_urls.add(candidate_dedupe)
-        promoted_source_ids.append(new_source.id)
-        candidates_promoted += 1
+        action = str(result["action"])
+        if action in {"promoted", "linked_existing", "linked_existing_duplicate", "linked_duplicate_candidate"}:
+            promoted_source_ids.append(promoted_source_id)
+            candidates_promoted += 1
         details.append({
             "candidate_id": candidate.id,
-            "action": "promoted",
-            "promoted_source_id": new_source.id,
+            "action": action,
+            "promoted_source_id": promoted_source_id,
             "source_name": source_name,
             "source_type": source_type,
         })

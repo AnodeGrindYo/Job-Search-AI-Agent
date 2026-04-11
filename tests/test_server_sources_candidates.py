@@ -252,6 +252,37 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(payload["promoted_source_name"], "Promoted Candidate Source")
         self.assertEqual(payload["llm_reasoning"], "strong fit")
 
+    def test_candidate_read_paths_expose_duplicate_metadata(self) -> None:
+        source = create_source(
+            self.connection,
+            source_name="Acme Careers",
+            source_type="careers_site",
+            root_url="https://acme.example.com/careers",
+            status="active",
+        )
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://jobs.acme.example.com/openings",
+            source_name="Acme Jobs",
+            source_type_candidate="company_careers_hub",
+            is_promotable=True,
+        )
+        self.connection.commit()
+
+        list_response = self.client.get("/api/v1/candidates")
+        self.assertEqual(list_response.status_code, 200)
+        list_payload = list_response.json()["data"]
+        duplicate_row = next(row for row in list_payload if row["id"] == candidate.id)
+        self.assertEqual(duplicate_row["duplicate_of_source_id"], source.id)
+        self.assertEqual(duplicate_row["duplicate_match_method"], "domain_label_source_match")
+        self.assertIsNone(duplicate_row["duplicate_of_candidate_id"])
+
+        detail_response = self.client.get(f"/api/v1/candidates/{candidate.id}")
+        self.assertEqual(detail_response.status_code, 200)
+        detail_payload = detail_response.json()["data"]
+        self.assertEqual(detail_payload["duplicate_of_source_id"], source.id)
+        self.assertGreaterEqual(detail_payload["duplicate_match_score"], 0.82)
+
     def test_patch_candidate_review_updates_review_state(self) -> None:
         candidate = create_source_candidate(
             self.connection,
@@ -502,7 +533,16 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()["data"]
         self.assertEqual(payload["result"]["candidate_id"], candidate.id)
-        self.assertIn(payload["result"]["action"], {"promoted", "linked_existing", "already_promoted"})
+        self.assertIn(
+            payload["result"]["action"],
+            {
+                "promoted",
+                "linked_existing",
+                "linked_existing_duplicate",
+                "linked_duplicate_candidate",
+                "already_promoted",
+            },
+        )
         refreshed = get_source_candidate_by_id(self.connection, candidate.id)
         self.assertIsNotNone(refreshed)
         assert refreshed is not None

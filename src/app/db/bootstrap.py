@@ -16,6 +16,8 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "llm_score", "llm_reasoning", "llm_site_type",
             "llm_geography", "llm_job_domain", "llm_assessed_at",
             "discovery_session_id", "review_status", "review_notes", "reviewed_at",
+            "duplicate_of_candidate_id", "duplicate_of_source_id",
+            "duplicate_match_method", "duplicate_match_score",
         },
         "sources_registry": {
             "openings_extracted_count", "openings_relevant_count",
@@ -57,7 +59,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -225,6 +227,10 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "promoted_source_id",
         "first_seen_at",
         "last_seen_at",
+        "duplicate_of_candidate_id",
+        "duplicate_of_source_id",
+        "duplicate_match_method",
+        "duplicate_match_score",
         "discovery_session_id",
         "review_status",
         "review_notes",
@@ -297,6 +303,10 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
         connection,
         "source_candidates",
         [
+            ("duplicate_of_candidate_id", "INTEGER"),
+            ("duplicate_of_source_id", "INTEGER"),
+            ("duplicate_match_method", "TEXT"),
+            ("duplicate_match_score", "REAL"),
             ("discovery_session_id", "TEXT"),
             ("review_status", "TEXT NOT NULL DEFAULT 'pending'"),
             ("review_notes", "TEXT"),

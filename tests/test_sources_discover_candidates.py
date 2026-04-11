@@ -531,6 +531,77 @@ class PromoteCandidateIntegrationTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
+    def test_promote_duplicate_source_links_existing_source(self) -> None:
+        root_dir = make_root("sc-promote-duplicate-source")
+        try:
+            from app.db import bootstrap_database, connect_database
+            from app.db.persistence.source_candidates import create_source_candidate
+            from app.db.persistence.sources_registry import create_source
+            from app.sources.discovery import promote_candidate_to_source
+
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                source = create_source(
+                    connection,
+                    source_name="Acme Careers",
+                    source_type="careers_site",
+                    root_url="https://acme.example.com/careers",
+                )
+                candidate = create_source_candidate(
+                    connection,
+                    discovered_url="https://jobs.acme.example.com/openings",
+                    source_name="Acme Jobs",
+                    source_type_candidate="company_careers_hub",
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                result = promote_candidate_to_source(connection, candidate.id)
+                connection.commit()
+
+                self.assertEqual(result["action"], "linked_existing_duplicate")
+                self.assertEqual(result["promoted_source_id"], source.id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_promote_unresolved_duplicate_candidate_raises(self) -> None:
+        root_dir = make_root("sc-promote-unresolved-duplicate")
+        try:
+            from app.db import bootstrap_database, connect_database
+            from app.db.persistence.source_candidates import create_source_candidate
+            from app.sources.discovery import promote_candidate_to_source
+
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                create_source_candidate(
+                    connection,
+                    discovered_url="https://jobs.beta.example.com/openings",
+                    source_name="Beta Careers",
+                    source_type_candidate="company_careers_hub",
+                    is_promotable=True,
+                )
+                duplicate = create_source_candidate(
+                    connection,
+                    discovered_url="https://beta.example.com/careers",
+                    source_name="Beta Jobs",
+                    source_type_candidate="company_careers_hub",
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                with self.assertRaises(ValueError):
+                    promote_candidate_to_source(connection, duplicate.id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

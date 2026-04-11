@@ -8,6 +8,9 @@ from pathlib import Path
 from app.db import bootstrap_database, connect_database
 from app.db.persistence.source_candidates import (
     VALID_REVIEW_STATUSES,
+    detect_source_candidate_duplicate_match,
+    normalize_candidate_domain_for_match,
+    normalize_candidate_label_for_match,
     SourceCandidateRecord,
     create_source_candidate,
     extract_domain,
@@ -76,6 +79,28 @@ class ExtractDomainTests(unittest.TestCase):
 
     def test_returns_none_for_no_host(self) -> None:
         self.assertIsNone(extract_domain("not-a-url"))
+
+
+class DuplicateNormalizationTests(unittest.TestCase):
+    def test_label_normalization_removes_noise_and_accents(self) -> None:
+        self.assertEqual(
+            normalize_candidate_label_for_match("Offres d'emploi Acmé Careers"),
+            "acme",
+        )
+
+    def test_domain_normalization_strips_common_prefix(self) -> None:
+        self.assertEqual(
+            normalize_candidate_domain_for_match("https://jobs.example.com/careers"),
+            "example.com",
+        )
+
+    def test_domain_normalization_keeps_ats_host_and_first_segment(self) -> None:
+        self.assertEqual(
+            normalize_candidate_domain_for_match(
+                "https://boards.greenhouse.io/acme/jobs/123"
+            ),
+            "boards.greenhouse.io/acme",
+        )
 
 
 class SourceCandidateCRUDTests(unittest.TestCase):
@@ -323,6 +348,98 @@ class SourceCandidateCRUDTests(unittest.TestCase):
                 self.assertTrue(record2.is_promotable)
                 self.assertEqual(record2.review_notes, "human override")
                 self.assertEqual(record2.discovery_session_id, "session-rediscovery")
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_create_marks_duplicate_of_existing_source(self) -> None:
+        root_dir = make_root("sc-create-duplicate-source")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                from app.db.persistence.sources_registry import create_source
+
+                source = create_source(
+                    connection,
+                    source_name="Acme Careers",
+                    source_type="careers_site",
+                    root_url="https://acme.example.com/careers",
+                )
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://jobs.acme.example.com/openings",
+                    source_name="Acme Jobs",
+                    source_type_candidate="company_careers_hub",
+                )
+                connection.commit()
+
+                self.assertIsNone(record.duplicate_of_candidate_id)
+                self.assertEqual(record.duplicate_of_source_id, source.id)
+                self.assertEqual(record.duplicate_match_method, "domain_label_source_match")
+                self.assertGreaterEqual(record.duplicate_match_score, 0.82)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_create_marks_duplicate_of_existing_candidate(self) -> None:
+        root_dir = make_root("sc-create-duplicate-candidate")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                original = create_source_candidate(
+                    connection,
+                    discovered_url="https://jobs.beta.example.com/openings",
+                    source_name="Beta Careers",
+                    source_type_candidate="company_careers_hub",
+                )
+                duplicate = create_source_candidate(
+                    connection,
+                    discovered_url="https://beta.example.com/careers",
+                    source_name="Beta Jobs",
+                    source_type_candidate="company_careers_hub",
+                )
+                connection.commit()
+
+                self.assertEqual(duplicate.duplicate_of_candidate_id, original.id)
+                self.assertIsNone(duplicate.duplicate_of_source_id)
+                self.assertEqual(
+                    duplicate.duplicate_match_method,
+                    "domain_label_candidate_match",
+                )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_shared_ats_host_does_not_false_match_other_company(self) -> None:
+        root_dir = make_root("sc-no-false-ats-duplicate")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                from app.db.persistence.sources_registry import create_source
+
+                create_source(
+                    connection,
+                    source_name="Acme Careers",
+                    source_type="careers_site",
+                    root_url="https://boards.greenhouse.io/acme",
+                )
+                duplicate_match = detect_source_candidate_duplicate_match(
+                    connection,
+                    discovered_url="https://boards.greenhouse.io/otherco/jobs",
+                    source_name="OtherCo Careers",
+                    source_type_candidate="company_careers_hub",
+                )
+                self.assertIsNone(duplicate_match.duplicate_of_source_id)
+                self.assertIsNone(duplicate_match.duplicate_of_candidate_id)
             finally:
                 connection.close()
         finally:
