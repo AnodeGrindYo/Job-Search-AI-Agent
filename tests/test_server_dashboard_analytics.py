@@ -22,6 +22,7 @@ from app.db.persistence import (
 )
 from app.db.persistence.sources_registry import update_source_yield
 from app.server import create_app
+from app.sources.discovery_audit import record_discovery_execution
 
 
 class ServerDashboardAnalyticsTests(unittest.TestCase):
@@ -72,6 +73,7 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         )
         self.assertEqual(payload["worker_status"], "idle")
         self.assertEqual(payload["machine_status"]["state"], "idle")
+        self.assertEqual(payload["discovery_monitoring"]["summary"]["recent_sessions"], 0)
         self.assertEqual(
             payload["deltas_since_last_cycle"],
             {"openings": 0, "qualified": 0, "applied": 0, "responses": 0},
@@ -300,6 +302,55 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertEqual(second_day["candidates_promoted"], 1)
         self.assertEqual(second_day["openings_discovered"], 1)
         self.assertEqual(second_day["companies_created"], 1)
+
+    def test_discovery_monitoring_endpoint_returns_alerts_and_sessions(self) -> None:
+        canonical = create_source_candidate(
+            self.connection,
+            discovered_url="https://monitor-alpha.example.com/jobs",
+            source_name="Monitor Alpha",
+            discovery_session_id="monitor-session",
+            confidence_score=0.9,
+            llm_score=0.9,
+            is_promotable=True,
+            review_status="accepted",
+        )
+        create_source_candidate(
+            self.connection,
+            discovered_url="https://jobs.monitor-alpha.example.com/openings",
+            source_name="Monitor Alpha Duplicate",
+            discovery_session_id="monitor-session",
+            confidence_score=0.8,
+            llm_score=0.8,
+            is_promotable=True,
+            duplicate_of_candidate_id=canonical.id,
+            duplicate_match_method="domain_label_candidate_match",
+            duplicate_match_score=0.9,
+        )
+        record_discovery_execution(
+            self.connection,
+            run_type="sources_discover_active",
+            discovery_session_id="monitor-session",
+            started_at="2026-04-11T08:00:00Z",
+            finished_at="2026-04-11T08:05:00Z",
+            sources_checked=3,
+            errors_count=1,
+            summary={"candidates_discovered": 2},
+            status="partial",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/analytics/discovery-monitoring",
+            params={"stale_after_hours": 24 * 30},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["summary"]["recent_sessions"], 1)
+        self.assertEqual(payload["sessions"][0]["discovery_session_id"], "monitor-session")
+        alert_codes = {alert["alert_code"] for alert in payload["alerts"]}
+        self.assertIn("discovery_run_partial", alert_codes)
+        self.assertIn("duplicate_spike", alert_codes)
 
     def test_pipeline_analytics_returns_step_averages(self) -> None:
         run_a = create_workflow_run(

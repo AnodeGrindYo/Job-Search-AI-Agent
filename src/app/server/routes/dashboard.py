@@ -13,6 +13,7 @@ from app.db.persistence import (
     list_workflow_runs,
 )
 from app.server.dependencies import get_db, get_runtime_config
+from app.sources.discovery_monitoring import build_discovery_monitoring_snapshot
 from app.workers.continuous import is_stop_requested, read_lock
 
 
@@ -237,6 +238,7 @@ def get_dashboard(
     last_cycle = _build_last_cycle(connection)
     last_run = list_workflow_runs(connection, limit=1)
     deltas = _extract_cycle_deltas(last_run[0] if last_run else None)
+    discovery_monitoring = build_discovery_monitoring_snapshot(connection)
 
     return {
         "data": {
@@ -260,6 +262,7 @@ def get_dashboard(
             "deltas_since_last_cycle": deltas,
             "last_cycle": last_cycle,
             "worker_status": machine["worker_status"],
+            "discovery_monitoring": discovery_monitoring,
         }
     }
 
@@ -341,6 +344,21 @@ def get_discovery_analytics(
         "companies_created": sum(item["companies_created"] for item in ordered),
     }
     return {"data": {"days": days, "series": ordered, "totals": totals}}
+
+
+@router.get("/analytics/discovery-monitoring")
+def get_discovery_monitoring_analytics(
+    limit_sessions: int = Query(default=10, ge=1, le=100),
+    stale_after_hours: int = Query(default=24, ge=1, le=24 * 30),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    return {
+        "data": build_discovery_monitoring_snapshot(
+            connection,
+            limit_sessions=limit_sessions,
+            stale_after_hours=stale_after_hours,
+        )
+    }
 
 
 @router.get("/analytics/pipeline")
