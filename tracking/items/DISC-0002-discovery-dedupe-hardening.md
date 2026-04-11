@@ -1,7 +1,7 @@
 # DISC-0002 - Discovery dedupe hardening
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Track: Discovery urgent
 - Branch: feature/init-0072-discovery-traceability-review
 - Related docs: docs/research/roadmap_llm_agent_impl_tests_2026.md, docs/research/roadmap_llm_agent_impl_tests_mapping.md, tracking/items/INIT-0046-source-discovery-candidates-pipeline.md, tracking/items/INIT-0053-registry-wide-source-expansion.md, tracking/items/DISC-0001-discovery-traceability-review.md
@@ -32,7 +32,7 @@
 - [x] Candidate/API read paths expose duplicate metadata for human review
 - [x] Targeted `unittest` coverage exists for duplicate persistence and promotion behavior
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
 
 ## Prompt slices
 - A: open the tracker, inspect dedupe seams, lock a non-destructive contract
@@ -49,13 +49,17 @@
 - Implemented deterministic duplicate matching against existing candidates and registered sources, including ATS-aware path handling
 - Hardened single and bulk candidate promotion to link existing sources or reject unresolved duplicate-candidate promotion
 - Added duplicate read-path coverage and updated manual-schema fixtures so the full validation workflow passes
+- Session 2026-04-11 04:00
+- Committed the bounded implementation as `32d1ad9` (`DISC-0002: harden discovery duplicate detection`)
+- Pushed `feature/init-0072-discovery-traceability-review` to `origin`, then closed the item as done
 
 ## Verification notes
 - Targeted validation passed:
 - `.\.venv\Scripts\python.exe -m unittest tests.test_source_candidates_persistence tests.test_sources_discover_candidates tests.test_sources_promote_candidates tests.test_server_sources_candidates tests.test_llm_promotion_logic tests.test_planner tests.test_workflow_run_ledger -v`
 - Full repository validation passed:
 - `.\.venv\Scripts\python.exe dev.py validate`
-- Tracking remains `IN PROGRESS` until the bounded commit and push are completed on this branch
+- Commit created: `32d1ad9`
+- Push completed to `origin/feature/init-0072-discovery-traceability-review`
 
 ## Follow-up notes
 - `DISC-0003` should consume duplicate outcomes as a scoring signal rather than infer them from console behavior
