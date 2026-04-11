@@ -318,6 +318,7 @@ class DiscoveryReport:
     candidates_updated: int
     candidates_promotable: int
     candidates_rejected: int
+    discovery_session_id: str | None = None
 
 
 def run_discovery(
@@ -325,6 +326,7 @@ def run_discovery(
     seeds: tuple[dict[str, str], ...] | None = None,
     fetch_fn: Callable[[str], str | None],
     persist_fn: Callable[[ExtractedCandidate, str, str], tuple[bool, bool]],
+    discovery_session_id: str | None = None,
 ) -> DiscoveryReport:
     """Execute a bounded discovery run.
 
@@ -381,6 +383,7 @@ def run_discovery(
         candidates_updated=candidates_updated,
         candidates_promotable=candidates_promotable,
         candidates_rejected=candidates_rejected,
+        discovery_session_id=discovery_session_id,
     )
 
 

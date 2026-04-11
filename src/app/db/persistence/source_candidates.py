@@ -31,6 +31,10 @@ SOURCE_CANDIDATE_COLUMNS = (
     "promoted_source_id",
     "first_seen_at",
     "last_seen_at",
+    "discovery_session_id",
+    "review_status",
+    "review_notes",
+    "reviewed_at",
     "created_at",
     "updated_at",
     "llm_score",
@@ -42,6 +46,7 @@ SOURCE_CANDIDATE_COLUMNS = (
 )
 
 SOURCE_CANDIDATE_SELECT = ", ".join(SOURCE_CANDIDATE_COLUMNS)
+VALID_REVIEW_STATUSES = frozenset({"pending", "accepted", "rejected"})
 
 
 def normalize_url_for_dedupe(url: str) -> str:
@@ -94,6 +99,10 @@ class SourceCandidateRecord:
     promoted_source_id: int | None
     first_seen_at: str
     last_seen_at: str
+    discovery_session_id: str | None
+    review_status: str
+    review_notes: str | None
+    reviewed_at: str | None
     created_at: str
     updated_at: str
     llm_score: float | None
@@ -129,15 +138,28 @@ class SourceCandidateRecord:
             promoted_source_id=row[20],
             first_seen_at=row[21],
             last_seen_at=row[22],
-            created_at=row[23],
-            updated_at=row[24],
-            llm_score=float(row[25]) if row[25] is not None else None,
-            llm_reasoning=row[26],
-            llm_site_type=row[27],
-            llm_geography=row[28],
-            llm_job_domain=row[29],
-            llm_assessed_at=row[30],
+            discovery_session_id=row[23],
+            review_status=row[24],
+            review_notes=row[25],
+            reviewed_at=row[26],
+            created_at=row[27],
+            updated_at=row[28],
+            llm_score=float(row[29]) if row[29] is not None else None,
+            llm_reasoning=row[30],
+            llm_site_type=row[31],
+            llm_geography=row[32],
+            llm_job_domain=row[33],
+            llm_assessed_at=row[34],
         )
+
+
+def _normalize_review_status(review_status: str | None) -> str:
+    status = (review_status or "pending").strip().lower()
+    if status not in VALID_REVIEW_STATUSES:
+        raise ValueError(
+            f"review_status must be one of {sorted(VALID_REVIEW_STATUSES)}"
+        )
+    return status
 
 
 def get_source_candidate_by_id(
@@ -190,6 +212,10 @@ def create_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    discovery_session_id: str | None = None,
+    review_status: str = "pending",
+    review_notes: str | None = None,
+    reviewed_at: str | None = None,
     llm_score: float | None = None,
     llm_reasoning: str | None = None,
     llm_site_type: str | None = None,
@@ -201,6 +227,7 @@ def create_source_candidate(
         dedupe_key = normalize_url_for_dedupe(discovered_url)
     if domain is None:
         domain = extract_domain(discovered_url)
+    review_status = _normalize_review_status(review_status)
 
     remote_int = None
     if remote_friendly_hint is not None:
@@ -215,10 +242,11 @@ def create_source_candidate(
             domain, title_hint, description_hint,
             country_hint, language_hint, remote_friendly_hint,
             confidence_score, is_promotable, promotion_reason, rejection_reason,
+            discovery_session_id, review_status, review_notes, reviewed_at,
             llm_score, llm_reasoning, llm_site_type,
             llm_geography, llm_job_domain, llm_assessed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             discovered_url,
@@ -240,6 +268,10 @@ def create_source_candidate(
             1 if is_promotable else 0,
             promotion_reason,
             rejection_reason,
+            discovery_session_id,
+            review_status,
+            review_notes,
+            reviewed_at,
             llm_score,
             llm_reasoning,
             llm_site_type,
@@ -276,6 +308,10 @@ def upsert_source_candidate(
     is_promotable: bool = False,
     promotion_reason: str | None = None,
     rejection_reason: str | None = None,
+    discovery_session_id: str | None = None,
+    review_status: str = "pending",
+    review_notes: str | None = None,
+    reviewed_at: str | None = None,
     llm_score: float | None = None,
     llm_reasoning: str | None = None,
     llm_site_type: str | None = None,
@@ -291,6 +327,7 @@ def upsert_source_candidate(
         dedupe_key = normalize_url_for_dedupe(discovered_url)
     if domain is None:
         domain = extract_domain(discovered_url)
+    review_status = _normalize_review_status(review_status)
 
     existing = get_source_candidate_by_dedupe_key(connection, dedupe_key)
     if existing is not None:
@@ -298,12 +335,29 @@ def upsert_source_candidate(
         if remote_friendly_hint is not None:
             remote_int = 1 if remote_friendly_hint else 0
 
+        effective_review_status = existing.review_status or "pending"
+        effective_review_notes = existing.review_notes
+        effective_reviewed_at = existing.reviewed_at
+        effective_is_promotable = bool(is_promotable)
+        effective_promotion_reason = promotion_reason
+        effective_rejection_reason = rejection_reason
+
+        if effective_review_status == "accepted":
+            effective_is_promotable = True
+            effective_promotion_reason = existing.promotion_reason or promotion_reason
+            effective_rejection_reason = None
+        elif effective_review_status == "rejected":
+            effective_is_promotable = False
+            effective_promotion_reason = None
+            effective_rejection_reason = existing.rejection_reason or rejection_reason
+
         connection.execute(
             """
             UPDATE source_candidates
             SET
                 last_seen_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP,
+                discovery_session_id = COALESCE(?, discovery_session_id),
                 source_name = COALESCE(?, source_name),
                 source_type_candidate = COALESCE(?, source_type_candidate),
                 access_mode_candidate = COALESCE(?, access_mode_candidate),
@@ -316,6 +370,9 @@ def upsert_source_candidate(
                 is_promotable = ?,
                 promotion_reason = COALESCE(?, promotion_reason),
                 rejection_reason = COALESCE(?, rejection_reason),
+                review_status = ?,
+                review_notes = ?,
+                reviewed_at = ?,
                 llm_score = COALESCE(?, llm_score),
                 llm_reasoning = COALESCE(?, llm_reasoning),
                 llm_site_type = COALESCE(?, llm_site_type),
@@ -325,6 +382,7 @@ def upsert_source_candidate(
             WHERE id = ?;
             """,
             (
+                discovery_session_id,
                 source_name,
                 source_type_candidate,
                 access_mode_candidate,
@@ -334,9 +392,12 @@ def upsert_source_candidate(
                 language_hint,
                 remote_int,
                 confidence_score,
-                1 if is_promotable else 0,
-                promotion_reason,
-                rejection_reason,
+                1 if effective_is_promotable else 0,
+                effective_promotion_reason,
+                effective_rejection_reason,
+                effective_review_status,
+                effective_review_notes,
+                effective_reviewed_at,
                 llm_score,
                 llm_reasoning,
                 llm_site_type,
@@ -372,6 +433,10 @@ def upsert_source_candidate(
         is_promotable=is_promotable,
         promotion_reason=promotion_reason,
         rejection_reason=rejection_reason,
+        discovery_session_id=discovery_session_id,
+        review_status=review_status,
+        review_notes=review_notes,
+        reviewed_at=reviewed_at,
         llm_score=llm_score,
         llm_reasoning=llm_reasoning,
         llm_site_type=llm_site_type,
@@ -390,6 +455,8 @@ def list_source_candidates(
     domain: str | None = None,
     min_confidence: float | None = None,
     min_llm_score: float | None = None,
+    review_status: str | None = None,
+    discovery_session_id: str | None = None,
     limit: int | None = None,
 ) -> tuple[SourceCandidateRecord, ...]:
     filters: list[str] = []
@@ -413,6 +480,14 @@ def list_source_candidates(
     if min_llm_score is not None:
         filters.append("llm_score >= ?")
         parameters.append(min_llm_score)
+
+    if review_status is not None:
+        filters.append("review_status = ?")
+        parameters.append(_normalize_review_status(review_status))
+
+    if discovery_session_id is not None:
+        filters.append("discovery_session_id = ?")
+        parameters.append(discovery_session_id)
 
     where_clause = ""
     if filters:
@@ -453,3 +528,89 @@ def mark_candidate_promoted(
     if record is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load source candidate after promotion mark")
     return record
+
+
+def update_source_candidate_review(
+    connection: sqlite3.Connection,
+    *,
+    candidate_id: int,
+    review_status: str,
+    review_notes: str | None = None,
+    reviewed_at: str | None = None,
+) -> SourceCandidateRecord | None:
+    existing = get_source_candidate_by_id(connection, candidate_id)
+    if existing is None:
+        return None
+
+    normalized_status = _normalize_review_status(review_status)
+    if normalized_status not in {"accepted", "rejected"}:
+        raise ValueError("review_status must be 'accepted' or 'rejected'")
+
+    effective_reviewed_at = reviewed_at or "CURRENT_TIMESTAMP"
+    if effective_reviewed_at == "CURRENT_TIMESTAMP":
+        reviewed_value = None
+    else:
+        reviewed_value = effective_reviewed_at
+
+    promotion_reason = existing.promotion_reason
+    rejection_reason = existing.rejection_reason
+    is_promotable = existing.is_promotable
+
+    if normalized_status == "accepted":
+        is_promotable = True
+        promotion_reason = review_notes or existing.promotion_reason or "accepted by manual review"
+        rejection_reason = None
+    else:
+        is_promotable = False
+        promotion_reason = None
+        rejection_reason = review_notes or existing.rejection_reason or "rejected by manual review"
+
+    if reviewed_value is None:
+        connection.execute(
+            """
+            UPDATE source_candidates
+            SET
+                review_status = ?,
+                review_notes = ?,
+                reviewed_at = CURRENT_TIMESTAMP,
+                is_promotable = ?,
+                promotion_reason = ?,
+                rejection_reason = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?;
+            """,
+            (
+                normalized_status,
+                review_notes,
+                1 if is_promotable else 0,
+                promotion_reason,
+                rejection_reason,
+                candidate_id,
+            ),
+        )
+    else:
+        connection.execute(
+            """
+            UPDATE source_candidates
+            SET
+                review_status = ?,
+                review_notes = ?,
+                reviewed_at = ?,
+                is_promotable = ?,
+                promotion_reason = ?,
+                rejection_reason = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?;
+            """,
+            (
+                normalized_status,
+                review_notes,
+                reviewed_value,
+                1 if is_promotable else 0,
+                promotion_reason,
+                rejection_reason,
+                candidate_id,
+            ),
+        )
+
+    return get_source_candidate_by_id(connection, candidate_id)

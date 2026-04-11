@@ -224,6 +224,10 @@ CREATE TABLE IF NOT EXISTS source_candidates (
     promoted_source_id INTEGER,
     first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    discovery_session_id TEXT,
+    review_status TEXT NOT NULL DEFAULT 'pending',
+    review_notes TEXT,
+    reviewed_at TEXT,
     llm_score REAL,
     llm_reasoning TEXT,
     llm_site_type TEXT,
@@ -246,6 +250,12 @@ ON source_candidates(source_type_candidate);
 
 CREATE INDEX IF NOT EXISTS idx_source_candidates_is_promotable
 ON source_candidates(is_promotable);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_discovery_session_id
+ON source_candidates(discovery_session_id);
+
+CREATE INDEX IF NOT EXISTS idx_source_candidates_review_status
+ON source_candidates(review_status);
 
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id INTEGER PRIMARY KEY,

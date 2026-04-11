@@ -453,6 +453,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Minimum confidence score threshold.",
     )
     sources_list_candidates.add_argument(
+        "--review-status",
+        default=None,
+        help="Filter by review status: pending, accepted, rejected.",
+    )
+    sources_list_candidates.add_argument(
+        "--discovery-session-id",
+        default=None,
+        help="Filter by discovery session identifier.",
+    )
+    sources_list_candidates.add_argument(
         "--limit",
         type=int,
         default=None,
@@ -1699,16 +1709,24 @@ def _serialize_source_candidate(record) -> dict:
 
 
 def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
     from app.sources.discovery import (
         DISCOVERY_SEEDS,
         ExtractedCandidate,
         run_discovery,
+    )
+    from app.sources.discovery_audit import (
+        build_discovery_session_id,
+        record_discovery_execution,
+        utc_now_iso,
     )
     from app.db.persistence.source_candidates import upsert_source_candidate
 
     config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
     connection = connect_database(sqlite_path)
+    started_at = utc_now_iso()
+    discovery_session_id = build_discovery_session_id("sources_discover_candidates", now=started_at)
 
     try:
         import urllib.request
@@ -1742,6 +1760,7 @@ def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
                 title_hint=candidate.link_text[:500] if candidate.link_text else None,
                 confidence_score=candidate.confidence_score,
                 is_promotable=candidate.is_promotable,
+                discovery_session_id=discovery_session_id,
             )
             return (created, record.is_promotable)
 
@@ -1749,6 +1768,19 @@ def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
             seeds=DISCOVERY_SEEDS,
             fetch_fn=fetch_fn,
             persist_fn=persist_fn,
+            discovery_session_id=discovery_session_id,
+        )
+        finished_at = utc_now_iso()
+        output = asdict(report)
+        record_discovery_execution(
+            connection,
+            run_type="sources_discover_candidates",
+            discovery_session_id=discovery_session_id,
+            started_at=started_at,
+            finished_at=finished_at,
+            sources_checked=report.pages_scanned,
+            errors_count=0,
+            summary=output,
         )
         connection.commit()
     except Exception:
@@ -1757,7 +1789,6 @@ def handle_sources_discover_candidates(args: argparse.Namespace) -> int:
     finally:
         connection.close()
 
-    from dataclasses import asdict
     print(json.dumps(asdict(report), indent=2, sort_keys=True))
     return 0
 
@@ -1776,8 +1807,13 @@ def handle_sources_list_candidates(args: argparse.Namespace) -> int:
             promotable_only=args.promotable_only,
             domain=args.domain,
             min_confidence=args.min_confidence,
+            review_status=args.review_status,
+            discovery_session_id=args.discovery_session_id,
             limit=args.limit,
         )
+    except ValueError as exc:
+        print(f"Invalid list-candidates request: {exc}", file=sys.stderr)
+        return 1
     finally:
         connection.close()
 
@@ -1882,13 +1918,21 @@ def handle_sources_promote_candidates(args: argparse.Namespace) -> int:
 
 
 def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
     from app.sources.harvest import HarvestCandidate, run_harvest
+    from app.sources.discovery_audit import (
+        build_discovery_session_id,
+        record_discovery_execution,
+        utc_now_iso,
+    )
     from app.db.persistence.source_candidates import upsert_source_candidate
     from app.db.persistence.sources_registry import list_sources, get_source_by_id
 
     config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
     connection = connect_database(sqlite_path)
+    started_at = utc_now_iso()
+    discovery_session_id = build_discovery_session_id("sources_harvest_discovery", now=started_at)
 
     include_external = True
     if getattr(args, "no_external_domains", False):
@@ -1975,6 +2019,7 @@ def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
                 is_promotable=candidate.is_promotable,
                 promotion_reason=candidate.evidence_notes[:500] if candidate.is_promotable else None,
                 rejection_reason=candidate.evidence_notes[:500] if not candidate.is_promotable else None,
+                discovery_session_id=discovery_session_id,
             )
             return (created, record.is_promotable)
 
@@ -1988,9 +2033,27 @@ def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
             min_confidence=getattr(args, "min_confidence", 0.0),
             include_external_domains=include_external,
             dry_run=getattr(args, "dry_run", False),
+            discovery_session_id=discovery_session_id,
         )
 
+        output = asdict(report)
+        output["errors"] = list(report.errors)
+        output["dry_run"] = getattr(args, "dry_run", False)
+        finished_at = utc_now_iso()
+        record_discovery_execution(
+            connection,
+            run_type="sources_harvest_discovery",
+            discovery_session_id=discovery_session_id,
+            started_at=started_at,
+            finished_at=finished_at,
+            sources_checked=report.sources_used + report.seed_urls_used,
+            errors_count=len(report.errors),
+            summary=output,
+            status="ok" if not report.errors else "partial",
+        )
         if not getattr(args, "dry_run", False):
+            connection.commit()
+        else:
             connection.commit()
 
     except Exception:
@@ -1999,7 +2062,6 @@ def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
     finally:
         connection.close()
 
-    from dataclasses import asdict
     output = asdict(report)
     output["errors"] = list(report.errors)
     output["dry_run"] = getattr(args, "dry_run", False)
@@ -2025,6 +2087,11 @@ def handle_sources_catalog_summary(args: argparse.Namespace) -> int:
 
 def handle_sources_discover_active(args: argparse.Namespace) -> int:
     from app.sources.active_discovery import run_active_discovery
+    from app.sources.discovery_audit import (
+        build_discovery_session_id,
+        record_discovery_execution,
+        utc_now_iso,
+    )
     from app.sources.quality_tracking import build_yield_feedback
     from app.db.persistence.source_candidates import upsert_source_candidate
     from app.db.persistence.sources_registry import list_sources
@@ -2032,6 +2099,8 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
     config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
     connection = connect_database(sqlite_path)
+    started_at = utc_now_iso()
+    discovery_session_id = build_discovery_session_id("sources_discover_active", now=started_at)
 
     try:
         sources = list_sources(connection)
@@ -2050,10 +2119,45 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
             dry_run=getattr(args, "dry_run", False),
             verbose=getattr(args, "verbose", False),
             feedback=feedback,
+            discovery_session_id=discovery_session_id,
         )
 
-        if not getattr(args, "dry_run", False):
-            connection.commit()
+        output = {
+            "queries_generated": report.queries_generated,
+            "queries_searched": report.queries_searched,
+            "urls_found": report.urls_found,
+            "urls_classified": report.urls_classified,
+            "candidates_persisted": report.candidates_persisted,
+            "candidates_skipped": report.candidates_skipped,
+            "errors": list(report.errors),
+            "dry_run": getattr(args, "dry_run", False),
+            "discovery_session_id": discovery_session_id,
+            "candidates": [
+                {
+                    "url": c.url,
+                    "title": c.title,
+                    "llm_site_type": c.llm_site_type,
+                    "llm_relevance_score": c.llm_relevance_score,
+                    "llm_geography": c.llm_geography,
+                    "llm_job_domain": c.llm_job_domain,
+                    "persisted": c.persisted,
+                }
+                for c in report.candidates
+            ],
+        }
+        finished_at = utc_now_iso()
+        record_discovery_execution(
+            connection,
+            run_type="sources_discover_active",
+            discovery_session_id=discovery_session_id,
+            started_at=started_at,
+            finished_at=finished_at,
+            sources_checked=report.queries_searched,
+            errors_count=len(report.errors),
+            summary=output,
+            status="ok" if not report.errors else "partial",
+        )
+        connection.commit()
 
     except Exception:
         connection.rollback()
@@ -2070,6 +2174,7 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
         "candidates_skipped": report.candidates_skipped,
         "errors": list(report.errors),
         "dry_run": getattr(args, "dry_run", False),
+        "discovery_session_id": discovery_session_id,
         "candidates": [
             {
                 "url": c.url,

@@ -50,7 +50,11 @@ CREATE TABLE source_candidates (
     confidence_score REAL,
     llm_assessed_at TEXT,
     first_seen_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    last_seen_at TEXT DEFAULT CURRENT_TIMESTAMP
+    last_seen_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    discovery_session_id TEXT,
+    review_status TEXT DEFAULT 'pending',
+    review_notes TEXT,
+    reviewed_at TEXT
 );
 
 CREATE TABLE companies (

@@ -32,3 +32,10 @@ Cross-chat continuity files for the evolution workflow:
 * `memories/session/evo-progress.md`
 * `docs/evolution/07_execution_system.md`
 * `docs/evolution/08_prompt_catalog.md`
+
+Optional dedicated trackers may coexist for bounded non-EVO workstreams when
+they must not disturb the active evolution chain. The urgent discovery roadmap
+currently uses:
+
+* `tracking/items/DISCOVERY-URGENT-MASTER.md`
+* `tracking/items/DISC-XXXX-*.md`

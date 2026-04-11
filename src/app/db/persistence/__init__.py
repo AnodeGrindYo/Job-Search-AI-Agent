@@ -46,6 +46,7 @@ from .job_openings import (
 )
 from .source_candidates import (
     SourceCandidateRecord,
+    VALID_REVIEW_STATUSES,
     create_source_candidate,
     extract_domain,
     get_source_candidate_by_dedupe_key,
@@ -53,6 +54,7 @@ from .source_candidates import (
     list_source_candidates,
     mark_candidate_promoted,
     normalize_url_for_dedupe,
+    update_source_candidate_review,
     upsert_source_candidate,
 )
 from .sources_registry import (
@@ -87,6 +89,7 @@ __all__ = [
     "CompanyIntelligenceRecord",
     "JobOpeningRecord",
     "SourceCandidateRecord",
+    "VALID_REVIEW_STATUSES",
     "SourceCrawlPlanningOverrideRecord",
     "SourceRecord",
     "create_application",
@@ -119,6 +122,7 @@ __all__ = [
     "list_applications_for_target",
     "mark_candidate_promoted",
     "normalize_url_for_dedupe",
+    "update_source_candidate_review",
     "update_company_partial",
     "update_application",
     "upsert_application_target",

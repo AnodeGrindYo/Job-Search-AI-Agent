@@ -163,6 +163,10 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
             domain="remote.example",
             confidence_score=0.9,
             llm_score=0.8,
+            discovery_session_id="session-remote",
+            review_status="accepted",
+            review_notes="human ok",
+            reviewed_at="2026-04-11T12:00:00Z",
             is_promotable=True,
         )
         mark_candidate_promoted(
@@ -193,6 +197,8 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
                 "domain": "remote.example",
                 "min_confidence": 0.5,
                 "min_llm_score": 0.5,
+                "review_status": "accepted",
+                "discovery_session_id": "session-remote",
                 "sort": "confidence_score",
                 "order": "desc",
                 "limit": 10,
@@ -207,6 +213,8 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         record = payload["data"][0]
         self.assertEqual(record["domain"], "remote.example")
         self.assertTrue(record["is_promotable"])
+        self.assertEqual(record["review_status"], "accepted")
+        self.assertEqual(record["discovery_session_id"], "session-remote")
         self.assertEqual(record["promoted_source_id"], promoted_source.id)
         self.assertEqual(record["promoted_source_name"], "Promoted Source")
 
@@ -243,6 +251,44 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(payload["source_name"], "Career Example")
         self.assertEqual(payload["promoted_source_name"], "Promoted Candidate Source")
         self.assertEqual(payload["llm_reasoning"], "strong fit")
+
+    def test_patch_candidate_review_updates_review_state(self) -> None:
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://review-me.example/jobs",
+            source_name="Review Me",
+            is_promotable=False,
+        )
+        self.connection.commit()
+
+        response = self.client.patch(
+            f"/api/v1/candidates/{candidate.id}/review",
+            json={"review_status": "accepted", "review_notes": "validated by operator"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["review_status"], "accepted")
+        self.assertEqual(payload["review_notes"], "validated by operator")
+        self.assertTrue(payload["is_promotable"])
+        self.assertIsNotNone(payload["reviewed_at"])
+
+    def test_patch_candidate_review_rejects_invalid_status(self) -> None:
+        candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://review-invalid.example/jobs",
+            source_name="Review Invalid",
+            is_promotable=False,
+        )
+        self.connection.commit()
+
+        response = self.client.patch(
+            f"/api/v1/candidates/{candidate.id}/review",
+            json={"review_status": "pending"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INVALID_CANDIDATE_REVIEW")
 
     def test_not_found_routes_return_api_error_shape(self) -> None:
         source_response = self.client.get("/api/v1/sources/999")

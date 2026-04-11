@@ -47,6 +47,7 @@ class ActiveDiscoveryReport:
     candidates: tuple[DiscoveryCandidate, ...]
     rescue_queries_generated: int = 0
     rescue_urls_found: int = 0
+    discovery_session_id: str | None = None
 
 
 def run_active_discovery(
@@ -64,6 +65,7 @@ def run_active_discovery(
     dry_run: bool = False,
     verbose: bool = False,
     feedback=None,
+    discovery_session_id: str | None = None,
 ) -> ActiveDiscoveryReport:
     """Run the full active discovery pipeline.
 
@@ -132,6 +134,7 @@ def run_active_discovery(
             candidates_skipped=0,
             errors=tuple(errors),
             candidates=(),
+            discovery_session_id=discovery_session_id,
         )
 
     if limit_queries is not None and limit_queries > 0:
@@ -321,6 +324,7 @@ def run_active_discovery(
                     is_promotable=classification.relevance_score >= 0.5,
                     promotion_reason=classification.reasoning[:500] if classification.relevance_score >= 0.5 else None,
                     rejection_reason=classification.reasoning[:500] if classification.relevance_score < 0.5 else None,
+                    discovery_session_id=discovery_session_id,
                     llm_score=classification.relevance_score,
                     llm_reasoning=classification.reasoning,
                     llm_site_type=classification.site_type,
@@ -364,4 +368,5 @@ def run_active_discovery(
         candidates=tuple(candidates),
         rescue_queries_generated=rescue_queries_generated,
         rescue_urls_found=rescue_urls_found,
+        discovery_session_id=discovery_session_id,
     )

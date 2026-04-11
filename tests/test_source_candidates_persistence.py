@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.db import bootstrap_database, connect_database
 from app.db.persistence.source_candidates import (
+    VALID_REVIEW_STATUSES,
     SourceCandidateRecord,
     create_source_candidate,
     extract_domain,
@@ -15,6 +16,7 @@ from app.db.persistence.source_candidates import (
     list_source_candidates,
     mark_candidate_promoted,
     normalize_url_for_dedupe,
+    update_source_candidate_review,
     upsert_source_candidate,
 )
 
@@ -107,6 +109,8 @@ class SourceCandidateCRUDTests(unittest.TestCase):
                 self.assertEqual(record.confidence_score, 0.6)
                 self.assertIsNotNone(record.dedupe_key)
                 self.assertEqual(record.domain, "remote-jobs.example.com")
+                self.assertEqual(record.review_status, "pending")
+                self.assertIsNone(record.discovery_session_id)
 
                 fetched = get_source_candidate_by_id(connection, record.id)
                 self.assertIsNotNone(fetched)
@@ -229,6 +233,96 @@ class SourceCandidateCRUDTests(unittest.TestCase):
                         connection,
                         discovered_url="https://unique.example.com/jobs",
                     )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_create_round_trips_session_and_review_metadata(self) -> None:
+        root_dir = make_root("sc-create-review-metadata")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://reviewed.example.com/jobs",
+                    discovery_session_id="session-123",
+                    review_status="accepted",
+                    review_notes="human accepted",
+                    reviewed_at="2026-04-11T08:30:00Z",
+                    is_promotable=True,
+                )
+                connection.commit()
+
+                self.assertEqual(record.discovery_session_id, "session-123")
+                self.assertEqual(record.review_status, "accepted")
+                self.assertEqual(record.review_notes, "human accepted")
+                self.assertEqual(record.reviewed_at, "2026-04-11T08:30:00Z")
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_invalid_review_status_rejected(self) -> None:
+        root_dir = make_root("sc-invalid-review-status")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                with self.assertRaises(ValueError):
+                    create_source_candidate(
+                        connection,
+                        discovered_url="https://bad-review.example.com/jobs",
+                        review_status="bad-status",
+                    )
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_upsert_preserves_human_accepted_decision(self) -> None:
+        root_dir = make_root("sc-upsert-preserve-accepted")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record1, created1 = upsert_source_candidate(
+                    connection,
+                    discovered_url="https://manual-accepted.example.com/jobs",
+                    source_name="Manual Accepted",
+                    confidence_score=0.2,
+                    is_promotable=False,
+                )
+                self.assertTrue(created1)
+                reviewed = update_source_candidate_review(
+                    connection,
+                    candidate_id=record1.id,
+                    review_status="accepted",
+                    review_notes="human override",
+                    reviewed_at="2026-04-11T09:00:00Z",
+                )
+                self.assertIsNotNone(reviewed)
+
+                record2, created2 = upsert_source_candidate(
+                    connection,
+                    discovered_url="https://manual-accepted.example.com/jobs",
+                    source_name="Manual Accepted v2",
+                    confidence_score=0.1,
+                    is_promotable=False,
+                    rejection_reason="automation low signal",
+                    discovery_session_id="session-rediscovery",
+                )
+                connection.commit()
+
+                self.assertFalse(created2)
+                self.assertEqual(record2.review_status, "accepted")
+                self.assertTrue(record2.is_promotable)
+                self.assertEqual(record2.review_notes, "human override")
+                self.assertEqual(record2.discovery_session_id, "session-rediscovery")
             finally:
                 connection.close()
         finally:
@@ -363,6 +457,43 @@ class ListSourceCandidatesTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
+    def test_filter_by_review_status_and_discovery_session_id(self) -> None:
+        root_dir = make_root("sc-list-review-session")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                accepted = create_source_candidate(
+                    connection,
+                    discovered_url="https://accepted.example.com/jobs",
+                    discovery_session_id="session-a",
+                    review_status="accepted",
+                    review_notes="ok",
+                    reviewed_at="2026-04-11T10:00:00Z",
+                    is_promotable=True,
+                )
+                create_source_candidate(
+                    connection,
+                    discovered_url="https://pending.example.com/jobs",
+                    discovery_session_id="session-b",
+                    review_status="pending",
+                    is_promotable=False,
+                )
+                connection.commit()
+
+                records = list_source_candidates(
+                    connection,
+                    review_status="accepted",
+                    discovery_session_id="session-a",
+                )
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0].id, accepted.id)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
 
 class MarkCandidatePromotedTests(unittest.TestCase):
     def test_mark_promoted_links_source_id(self) -> None:
@@ -404,6 +535,77 @@ class MarkCandidatePromotedTests(unittest.TestCase):
                 connection.close()
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
+
+
+class ReviewCandidateTests(unittest.TestCase):
+    def test_update_review_accepts_candidate_and_sets_timestamp(self) -> None:
+        root_dir = make_root("sc-review-accept")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://review-accept.example.com/jobs",
+                    is_promotable=False,
+                )
+                updated = update_source_candidate_review(
+                    connection,
+                    candidate_id=record.id,
+                    review_status="accepted",
+                    review_notes="looks good",
+                )
+                connection.commit()
+
+                self.assertIsNotNone(updated)
+                assert updated is not None
+                self.assertEqual(updated.review_status, "accepted")
+                self.assertTrue(updated.is_promotable)
+                self.assertEqual(updated.review_notes, "looks good")
+                self.assertIsNotNone(updated.reviewed_at)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_update_review_rejects_candidate(self) -> None:
+        root_dir = make_root("sc-review-reject")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "test.sqlite3")
+            )
+            try:
+                record = create_source_candidate(
+                    connection,
+                    discovered_url="https://review-reject.example.com/jobs",
+                    is_promotable=True,
+                )
+                updated = update_source_candidate_review(
+                    connection,
+                    candidate_id=record.id,
+                    review_status="rejected",
+                    review_notes="not in scope",
+                    reviewed_at="2026-04-11T11:00:00Z",
+                )
+                connection.commit()
+
+                self.assertIsNotNone(updated)
+                assert updated is not None
+                self.assertEqual(updated.review_status, "rejected")
+                self.assertFalse(updated.is_promotable)
+                self.assertEqual(updated.reviewed_at, "2026-04-11T11:00:00Z")
+                self.assertEqual(updated.rejection_reason, "not in scope")
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_only_expected_review_statuses_supported(self) -> None:
+        self.assertEqual(
+            VALID_REVIEW_STATUSES,
+            frozenset({"pending", "accepted", "rejected"}),
+        )
 
 
 class RemoteFriendlyHintTests(unittest.TestCase):

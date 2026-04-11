@@ -533,6 +533,7 @@ class HarvestReport:
     candidates_promotable: int
     follow_targets_fetched: int
     errors: tuple[str, ...]
+    discovery_session_id: str | None = None
 
 
 def run_harvest(
@@ -548,6 +549,7 @@ def run_harvest(
     min_confidence: float = 0.0,
     include_external_domains: bool = True,
     dry_run: bool = False,
+    discovery_session_id: str | None = None,
 ) -> tuple[HarvestReport, list[HarvestCandidate]]:
     """Execute a bounded harvest discovery run.
 
@@ -712,6 +714,7 @@ def run_harvest(
         candidates_promotable=candidates_promotable,
         follow_targets_fetched=follow_targets_fetched,
         errors=tuple(errors),
+        discovery_session_id=discovery_session_id,
     )
 
     return report, all_candidates

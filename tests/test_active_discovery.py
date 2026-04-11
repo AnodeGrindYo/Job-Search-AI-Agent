@@ -94,6 +94,7 @@ class TestRunActiveDiscoveryFullPipeline(unittest.TestCase):
             classify_fn=_fake_classify_fn,
             persist_fn=persist_fn,
             delay_seconds=0,
+            discovery_session_id="session-001",
         )
 
         self.assertIsInstance(report, ActiveDiscoveryReport)
@@ -108,6 +109,8 @@ class TestRunActiveDiscoveryFullPipeline(unittest.TestCase):
             self.assertEqual(call["discovery_method"], "llm_web_search")
             self.assertIsNotNone(call["llm_score"])
             self.assertIsNotNone(call["llm_site_type"])
+            self.assertEqual(call["discovery_session_id"], "session-001")
+        self.assertEqual(report.discovery_session_id, "session-001")
 
     def test_dry_run_skips_persistence(self):
         sources = [FakeSource(root_url="https://known-site.com")]

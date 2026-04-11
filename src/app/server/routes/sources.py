@@ -10,11 +10,13 @@ from pydantic import BaseModel, ConfigDict
 from app.db.persistence import (
     SourceCandidateRecord,
     SourceRecord,
+    VALID_REVIEW_STATUSES,
     create_source,
     get_source_by_id,
     get_source_candidate_by_id,
     get_source_crawl_planning_override,
     get_source_by_lookup_key,
+    update_source_candidate_review,
     update_source_partial,
 )
 from app.db.persistence.source_candidates import SOURCE_CANDIDATE_COLUMNS
@@ -48,6 +50,7 @@ CANDIDATE_SORT_SQL = {
     "llm_score": "sc.llm_score",
     "created_at": "sc.created_at",
     "updated_at": "sc.updated_at",
+    "review_status": "sc.review_status",
 }
 
 QUALIFIED_SOURCE_SELECT = ", ".join(f"s.{column}" for column in SOURCE_COLUMNS)
@@ -123,6 +126,13 @@ class BulkPromotePayload(BaseModel):
     dry_run: bool = False
 
 
+class CandidateReviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    review_status: str
+    review_notes: str | None = None
+
+
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -179,8 +189,9 @@ def _serialize_candidate_row(row: tuple[object, ...]) -> dict[str, object]:
         row[: len(SourceCandidateRecord.__dataclass_fields__)]
     )
     record = asdict(candidate)
-    record["promoted_source_name"] = row[31]
-    record["promoted_source_type"] = row[32]
+    promoted_offset = len(SOURCE_CANDIDATE_COLUMNS)
+    record["promoted_source_name"] = row[promoted_offset]
+    record["promoted_source_type"] = row[promoted_offset + 1]
     return record
 
 
@@ -217,6 +228,8 @@ def _build_candidate_filters(
     domain: str | None,
     min_confidence: float | None,
     min_llm_score: float | None,
+    review_status: str | None,
+    discovery_session_id: str | None,
 ) -> tuple[list[str], list[object]]:
     filters: list[str] = []
     params: list[object] = []
@@ -251,6 +264,15 @@ def _build_candidate_filters(
     if min_llm_score is not None:
         filters.append("COALESCE(sc.llm_score, 0) >= ?")
         params.append(min_llm_score)
+
+    if review_status:
+        normalized_review_status = review_status.strip().lower()
+        filters.append("sc.review_status = ?")
+        params.append(normalized_review_status)
+
+    if discovery_session_id:
+        filters.append("sc.discovery_session_id = ?")
+        params.append(discovery_session_id)
 
     return filters, params
 
@@ -357,6 +379,8 @@ def _list_candidates(
     domain: str | None,
     min_confidence: float | None,
     min_llm_score: float | None,
+    review_status: str | None,
+    discovery_session_id: str | None,
     sort: str,
     order: str,
     limit: int,
@@ -370,6 +394,8 @@ def _list_candidates(
         domain=domain,
         min_confidence=min_confidence,
         min_llm_score=min_llm_score,
+        review_status=review_status,
+        discovery_session_id=discovery_session_id,
     )
     where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
     sort_sql = CANDIDATE_SORT_SQL[sort]
@@ -731,6 +757,8 @@ def list_candidates(
     domain: str | None = Query(default=None),
     min_confidence: float | None = Query(default=None),
     min_llm_score: float | None = Query(default=None),
+    review_status: str | None = Query(default=None),
+    discovery_session_id: str | None = Query(default=None),
     sort: str = Query(default="domain"),
     order: str = Query(default="asc"),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
@@ -749,6 +777,18 @@ def list_candidates(
             error=f"Unsupported order value: {order}",
             code="INVALID_ORDER",
         )
+    if review_status is not None:
+        normalized_review_status = review_status.strip().lower()
+        if normalized_review_status not in VALID_REVIEW_STATUSES:
+            return _error_response(
+                400,
+                error=(
+                    "Unsupported review_status value: "
+                    f"{review_status}. Expected one of {sorted(VALID_REVIEW_STATUSES)}"
+                ),
+                code="INVALID_REVIEW_STATUS",
+            )
+        review_status = normalized_review_status
 
     data, total = _list_candidates(
         connection,
@@ -759,6 +799,8 @@ def list_candidates(
         domain=domain,
         min_confidence=min_confidence,
         min_llm_score=min_llm_score,
+        review_status=review_status,
+        discovery_session_id=discovery_session_id,
         sort=sort,
         order=order,
         limit=limit,
@@ -776,6 +818,47 @@ def get_candidate(
     if candidate is None:
         return _candidate_not_found(candidate_id)
     return {"data": _get_candidate_detail(connection, candidate)}
+
+
+@candidates_router.patch("/candidates/{candidate_id}/review")
+def review_candidate(
+    candidate_id: int,
+    payload: CandidateReviewPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    candidate = get_source_candidate_by_id(connection, candidate_id)
+    if candidate is None:
+        return _candidate_not_found(candidate_id)
+
+    normalized_status = payload.review_status.strip().lower()
+    if normalized_status not in {"accepted", "rejected"}:
+        return _error_response(
+            400,
+            error=(
+                "review_status must be one of "
+                f"{sorted(s for s in VALID_REVIEW_STATUSES if s != 'pending')}"
+            ),
+            code="INVALID_CANDIDATE_REVIEW",
+        )
+
+    try:
+        updated = update_source_candidate_review(
+            connection,
+            candidate_id=candidate_id,
+            review_status=normalized_status,
+            review_notes=payload.review_notes,
+        )
+        connection.commit()
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_CANDIDATE_REVIEW",
+        )
+
+    if updated is None:
+        return _candidate_not_found(candidate_id)
+    return {"data": _get_candidate_detail(connection, updated)}
 
 
 @candidates_router.post("/candidates/{candidate_id}/promote")
