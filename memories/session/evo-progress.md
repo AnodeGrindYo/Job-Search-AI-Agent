@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0032-pdf-rendering
-- Current implementation item: EVO-0032-B
-- Current evolution item: EVO-0032
+- Current implementation item: EVO-0033-A
+- Current evolution item: EVO-0033
 - Current phase: 7
 
 ## What is done
@@ -198,9 +198,16 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0032-A` tracking state
 - EVO-0032-A tracking commit `46981ab` pushed on `feature/evo-0032-pdf-rendering`
 - GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
+- Implemented `EVO-0032-B` with a bounded `app.cv_pdf` renderer that consumes persisted `cv_documents` only
+- Added `GET /api/v1/cv/documents/{id}/pdf` returning inline `application/pdf` bytes for existing CV documents and `CV_DOCUMENT_NOT_FOUND` for missing records
+- Added `unittest` coverage for PDF bytes, header-safe filenames, all templates, FR/EN/ES rendering, core-font fallback, and API response headers
+- Fixed the PDF renderer to import `fpdf` lazily so unrelated CLI paths can still run in subprocess environments that do not preload PDF dependencies
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_pdf tests.test_server_cv_generation tests.test_openings_list.OpeningsListCLITests.test_list_all_openings -v`: OK on EVO-0032-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0032 final local state
+- EVO-0032 implementation commit `82a3657` created on `feature/evo-0032-pdf-rendering`
 
 ## What remains
-- Execute `EVO-0032-B`: implement bounded CV PDF rendering and `GET /api/v1/cv/documents/{id}/pdf`
+- Execute `EVO-0033-A`: inspect the CV Builder UI seams, create/update tracking, and lock a bounded UI preview/download scope on top of the EVO-0032 PDF endpoint
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -215,7 +222,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0032-B`: implement professional PDF rendering from persisted `cv_documents`
+- Execute `EVO-0033-A`: start the CV Builder UI item on top of the completed CV profile, generation, and PDF backend chain
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
