@@ -59,8 +59,10 @@
 - Commit: `4789e89` (`EVO-0031: add cv generation backend`)
 - Commit: `d6ab599` (`EVO-0031: record cv generation implementation`)
 - GitHub Actions CI run `24576493152`: success on `feature/evo-0031-cv-generation-per-opening`
+- Commit: `7b8defa` (`EVO-0031: close cv generation item`)
+- GitHub Actions CI run `24582664154`: success on final `EVO-0031` branch HEAD
 
 ## Follow-up notes
 - `EVO-0032` should consume stored `cv_documents` records for PDF rendering instead of regenerating CV content from scratch
 - If richer opening-detail persistence becomes mandatory for ATS quality, open a bounded follow-up item instead of widening `EVO-0031` implicitly
-- `EVO-0031-C` should close the item only after the branch has been pushed and CI has been confirmed green
+- `EVO-0031` is closed; downstream PDF rendering begins in `EVO-0032`
