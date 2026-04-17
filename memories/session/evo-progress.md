@@ -209,6 +209,8 @@
 - Created the dedicated `EVO-0033` tracker and locked scope to a bounded React CV Builder page backed by existing CV endpoints
 - Confirmed the current backend supports `GET/PUT /cv/profile`, `POST /cv/generate`, `GET /cv/documents`, and `GET /cv/documents/{id}/pdf`
 - Explicitly excluded unimplemented CV detail, manual edit, regeneration, template-list, backend stats, and response-rate analytics contracts from the UI scope
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0033-A tracking state
+- EVO-0033-A tracking commit `704b721` created on `feature/evo-0033-cv-builder-page`
 
 ## What remains
 - Execute `EVO-0033-B`: implement the CV Builder route, API integration, generation form, gallery, derived stats, and PDF preview using existing endpoints only

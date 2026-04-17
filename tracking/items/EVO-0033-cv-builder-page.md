@@ -48,7 +48,8 @@
 - Explicitly excluded unimplemented backend contracts: CV detail endpoint, manual CV edit, regeneration, template endpoint, backend CV stats, and response-rate analytics
 
 ## Verification notes
-- Pending validation for `EVO-0033-A` tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0033-A` tracking state, including 1895 tests, UI bundle build, and validation smoke check
+- Commit: `704b721` (`EVO-0033: start cv builder item`)
 
 ## Follow-up notes
 - `EVO-0033-B` should implement the UI route and page without widening backend scope
