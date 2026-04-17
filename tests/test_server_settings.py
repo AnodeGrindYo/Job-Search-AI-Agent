@@ -51,6 +51,7 @@ class ServerSettingsTests(unittest.TestCase):
             self.assertEqual(payload["app"]["name"], "fastjobcrawler")
             self.assertEqual(payload["server"]["api_prefix"], "/api/v1")
             self.assertEqual(payload["workflow_defaults"]["start_payload"]["sleep_seconds"], 300)
+            self.assertIsNone(payload["workflow_defaults"]["start_payload"]["max_cv_generations"])
             self.assertFalse(payload["workflow_defaults"]["persisted"])
             self.assertEqual(payload["runtime"]["llm"]["primary_model"], "qwen3.5")
             self.assertEqual(payload["ollama"]["version"], "0.7.0")

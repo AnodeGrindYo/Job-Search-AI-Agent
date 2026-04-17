@@ -36,6 +36,13 @@ from .company_intelligence import (
     get_company_intelligence_by_id,
     upsert_company_intelligence,
 )
+from .cv_documents import (
+    CVDocumentRecord,
+    create_cv_document,
+    get_cv_document_by_id,
+    get_latest_cv_document_for_opening,
+    list_cv_documents,
+)
 from .job_openings import (
     JobOpeningRecord,
     create_job_opening,
@@ -91,6 +98,7 @@ __all__ = [
     "ApplicationTargetRecord",
     "CompanyRecord",
     "CompanyIntelligenceRecord",
+    "CVDocumentRecord",
     "JobOpeningRecord",
     "SourceCandidateRecord",
     "SourceCandidateDuplicateMatch",
@@ -101,6 +109,7 @@ __all__ = [
     "create_application_target",
     "create_company",
     "create_company_intelligence",
+    "create_cv_document",
     "create_job_opening",
     "create_source",
     "update_source_partial",
@@ -115,6 +124,8 @@ __all__ = [
     "get_company_by_id",
     "get_company_intelligence_by_company_id",
     "get_company_intelligence_by_id",
+    "get_cv_document_by_id",
+    "get_latest_cv_document_for_opening",
     "get_job_opening_by_company_and_url",
     "get_job_opening_by_id",
     "get_source_by_id",
@@ -126,6 +137,7 @@ __all__ = [
     "list_sources",
     "list_applications_for_company",
     "list_applications_for_target",
+    "list_cv_documents",
     "mark_candidate_promoted",
     "normalize_candidate_domain_for_match",
     "normalize_candidate_label_for_match",

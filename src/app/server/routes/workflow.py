@@ -38,6 +38,7 @@ class WorkflowControlPayload(BaseModel):
     max_sources_expand: int | None = Field(default=None, ge=1)
     max_candidate_promotions: int | None = Field(default=None, ge=1)
     max_sources_crawl: int | None = Field(default=None, ge=1)
+    max_cv_generations: int | None = Field(default=None, ge=1)
     max_companies_harvest: int | None = Field(default=None, ge=1)
     max_companies_intelligence: int | None = Field(default=None, ge=1)
     max_motivation_letters: int | None = Field(default=None, ge=1)
@@ -338,6 +339,7 @@ def _build_cycle_budget(payload: WorkflowControlPayload) -> CycleBudget:
         max_sources_to_expand=payload.max_sources_expand,
         max_candidate_promotions=payload.max_candidate_promotions,
         max_sources_to_crawl=payload.max_sources_crawl,
+        max_cv_generations=payload.max_cv_generations,
         max_companies_to_harvest=payload.max_companies_harvest,
         max_companies_to_build_intelligence=payload.max_companies_intelligence,
         max_motivation_letters=payload.max_motivation_letters,

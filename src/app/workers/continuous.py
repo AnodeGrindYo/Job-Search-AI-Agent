@@ -28,6 +28,7 @@ _STEP_NAMES = [
     "candidate_promotion",
     "crawl_openings",
     "qualification",
+    "cv_generation",
     "company_evidence_harvest",
     "company_intelligence",
     "motivation_letters",
@@ -42,6 +43,7 @@ class CycleBudget:
     max_sources_to_expand: int | None = None
     max_candidate_promotions: int | None = None
     max_sources_to_crawl: int | None = None
+    max_cv_generations: int | None = None
     max_companies_to_harvest: int | None = None
     max_companies_to_build_intelligence: int | None = None
     max_motivation_letters: int | None = None
@@ -262,8 +264,20 @@ def _run_step_qualification(connection, budget: CycleBudget, dry_run: bool):
     )
 
 
+def _run_step_cv_generation(connection, budget: CycleBudget, dry_run: bool):
+    """Step 5: generate structured CV documents for qualified openings."""
+    from app.cv_generation import run_cv_generation
+
+    return run_cv_generation(
+        connection,
+        limit=budget.max_cv_generations,
+        dry_run=dry_run,
+        status_filter="qualified",
+    )
+
+
 def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run: bool):
-    """Step 5: harvest evidence for companies."""
+    """Step 6: harvest evidence for companies."""
     from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
 
     fetcher = _make_urllib_fetch_fn("FastJobCrawler/0.1 EvidenceHarvest")
@@ -283,7 +297,7 @@ def _run_step_company_evidence_harvest(connection, budget: CycleBudget, dry_run:
 
 
 def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: bool):
-    """Step 6: build company intelligence snapshots."""
+    """Step 7: build company intelligence snapshots."""
     import argparse
     from app.cli.workflow_build_proof_tracker import _run_company_intelligence
 
@@ -326,7 +340,7 @@ def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool)
 
 
 def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
-    """Step 8: rebuild the master tracker projection (local only, no Sheets)."""
+    """Step 9: rebuild the master tracker projection (local only, no Sheets)."""
     from app.reporting.master_tracker import (
         build_master_tracker_projection,
         count_row_types,
@@ -474,6 +488,7 @@ _CYCLE_STEP_NAMES = [
     "candidate_promotion",
     "crawl_openings",
     "qualification",
+    "cv_generation",
     "company_evidence_harvest",
     "company_intelligence",
     "motivation_letters",

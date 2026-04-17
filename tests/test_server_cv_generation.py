@@ -1,0 +1,137 @@
+"""API tests for generated CV document endpoints."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.cv_profile import upsert_cv_profile
+from app.db import connect_database
+from app.db.persistence import create_company, create_job_opening, list_cv_documents
+from app.server import create_app
+
+
+class TestCVGenerationEndpoints(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.app = create_app(root_dir=Path(self.tmpdir.name))
+        self.client = TestClient(self.app)
+        self.conn = connect_database(self.app.state.sqlite_path)
+        self.company = create_company(
+            self.conn,
+            name="Example Tech",
+            canonical_name="example-tech",
+            company_type="software_company",
+        )
+        self.conn.commit()
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        self.client.close()
+        self.tmpdir.cleanup()
+
+    def _create_opening(self) -> int:
+        opening = create_job_opening(
+            self.conn,
+            company_id=self.company.id,
+            raw_title="Python Backend Engineer",
+            normalized_title="python backend engineer",
+            raw_location="Toulouse",
+            normalized_location="Toulouse",
+            remote_type="hybrid",
+            posting_url="https://example.test/jobs/python-backend",
+            description_text="Python FastAPI SQLite backend automation.",
+            description_source="test",
+            relevance_score=95.0,
+            status="qualified",
+        )
+        self.conn.commit()
+        return opening.id
+
+    def _store_profile(self) -> None:
+        upsert_cv_profile(
+            self.conn,
+            headline="Senior Python Engineer",
+            summary="Builds local-first automation platforms.",
+            target_roles=["Backend Engineer"],
+            core_skills=["Python", "FastAPI", "SQLite", "React"],
+            experiences=[
+                {
+                    "title": "Lead Engineer",
+                    "company": "Acme",
+                    "raw_notes": "Delivered Python API automation.",
+                }
+            ],
+        )
+
+    def test_post_generate_cv_requires_existing_profile(self) -> None:
+        opening_id = self._create_opening()
+
+        response = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "CV_PROFILE_MISSING")
+
+    def test_post_generate_cv_creates_document_and_list_returns_it(self) -> None:
+        self._store_profile()
+        opening_id = self._create_opening()
+
+        response = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id, "template": "modern", "language": "fr"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        document = response.json()["data"]
+        self.assertEqual(document["opening_id"], opening_id)
+        self.assertEqual(document["template"], "modern")
+        self.assertEqual(document["language"], "fr")
+        self.assertGreaterEqual(document["ats_score"], 60.0)
+        self.assertIn("Python", document["content"]["skills"])
+        self.assertIn("ats_keywords", document)
+
+        list_response = self.client.get(
+            "/api/v1/cv/documents",
+            params={"opening_id": opening_id},
+        )
+        self.assertEqual(list_response.status_code, 200)
+        listing = list_response.json()
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["data"][0]["id"], document["id"])
+
+        documents, total = list_cv_documents(self.conn, opening_id=opening_id)
+        self.assertEqual(total, 1)
+        self.assertEqual(documents[0].id, document["id"])
+
+    def test_post_generate_cv_reports_missing_opening(self) -> None:
+        self._store_profile()
+
+        response = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": 9999},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "OPENING_NOT_FOUND")
+
+    def test_post_generate_cv_rejects_invalid_option(self) -> None:
+        self._store_profile()
+        opening_id = self._create_opening()
+
+        response = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id, "template": "unknown"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "CV_GENERATION_INVALID_OPTION")
+
+
+if __name__ == "__main__":
+    unittest.main()

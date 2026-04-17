@@ -222,6 +222,8 @@ DEFAULT_STEPS: list[str] = [
     "source_expansion",
     "candidate_promotion",
     "crawl_openings",
+    "qualification",
+    "cv_generation",
     "company_evidence_harvest",
     "company_intelligence",
     "motivation_letters",

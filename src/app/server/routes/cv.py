@@ -5,19 +5,51 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.cv_generation import (
+    CVGenerationInvalidOption,
+    CVGenerationOpeningMissing,
+    CVGenerationProfileMissing,
+    generate_cv_for_opening,
+)
 from app.cv_profile import CVProfileRecord, get_cv_profile, upsert_cv_profile
+from app.db.persistence.cv_documents import CVDocumentRecord, list_cv_documents
 from app.server.dependencies import get_db
 
 
 router = APIRouter(tags=["cv"])
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 500
 
 
 def _default_cv_profile_dict() -> dict[str, Any]:
     return asdict(CVProfileRecord())
+
+
+def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
+    return JSONResponse(status_code=status_code, content={"error": error, "code": code})
+
+
+def _serialize_cv_document(document: CVDocumentRecord) -> dict[str, Any]:
+    return {
+        "id": document.id,
+        "cv_id": document.id,
+        "opening_id": document.opening_id,
+        "template": document.template,
+        "language": document.language,
+        "ats_score": document.ats_score,
+        "ats_keywords": document.ats_keywords,
+        "ats_missing_keywords": document.ats_missing_keywords,
+        "content": document.content,
+        "highlights": document.content.get("highlights", []),
+        "status": document.status,
+        "generated_at": document.created_at,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
 
 
 @router.get("/cv/profile")
@@ -41,6 +73,12 @@ class CVProfilePayload(BaseModel):
     guided_answers: dict[str, Any] | None = None
 
 
+class CVGeneratePayload(BaseModel):
+    opening_id: int = Field(..., ge=1)
+    template: str = "modern"
+    language: str = "fr"
+
+
 @router.put("/cv/profile")
 def put_current_cv_profile(payload: CVProfilePayload, db=Depends(get_db)):
     profile = upsert_cv_profile(
@@ -57,3 +95,55 @@ def put_current_cv_profile(payload: CVProfilePayload, db=Depends(get_db)):
         guided_answers=payload.guided_answers,
     )
     return JSONResponse(content=asdict(profile), status_code=200)
+
+
+@router.post("/cv/generate", response_model=None)
+def post_generate_cv(payload: CVGeneratePayload, db=Depends(get_db)):
+    try:
+        document = generate_cv_for_opening(
+            db,
+            opening_id=payload.opening_id,
+            template=payload.template,
+            language=payload.language,
+        )
+    except CVGenerationOpeningMissing:
+        return _error_response(
+            404,
+            error=f"Opening not found: {payload.opening_id}",
+            code="OPENING_NOT_FOUND",
+        )
+    except CVGenerationProfileMissing:
+        return _error_response(
+            409,
+            error="CV profile must be created before generating CV documents",
+            code="CV_PROFILE_MISSING",
+        )
+    except CVGenerationInvalidOption as exc:
+        return _error_response(400, error=str(exc), code="CV_GENERATION_INVALID_OPTION")
+
+    return {"data": _serialize_cv_document(document)}
+
+
+@router.get("/cv/documents")
+def get_cv_documents(
+    opening_id: int | None = Query(default=None, ge=1),
+    template: str | None = Query(default=None),
+    language: str | None = Query(default=None),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    db=Depends(get_db),
+) -> dict[str, Any]:
+    documents, total = list_cv_documents(
+        db,
+        opening_id=opening_id,
+        template=template,
+        language=language,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "data": [_serialize_cv_document(document) for document in documents],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }

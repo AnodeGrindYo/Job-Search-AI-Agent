@@ -24,6 +24,7 @@ _STEP_LABELS: dict[str, str] = {
     "candidate_promotion": "Candidate Promotion",
     "crawl_openings": "Crawl Openings",
     "qualification": "Qualification",
+    "cv_generation": "CV Generation",
     "company_evidence_harvest": "Evidence Harvest",
     "company_intelligence": "Company Intelligence",
     "motivation_letters": "Motivation Letters",
@@ -37,6 +38,7 @@ _STEP_WORK_LABELS: dict[str, str] = {
     "candidate_promotion": "Promoting eligible candidates to registry...",
     "crawl_openings": "Crawling sources for job openings...",
     "qualification": "Matching discovered openings against the stored profile...",
+    "cv_generation": "Generating structured CV variants for qualified openings...",
     "company_evidence_harvest": "Harvesting evidence from company pages...",
     "company_intelligence": "Building company intelligence snapshots (LLM)...",
     "motivation_letters": "Generating motivation letters (LLM)...",
@@ -232,6 +234,7 @@ class LiveReporter:
             "candidate_promotion": self._fmt_candidate_promotion,
             "crawl_openings": self._fmt_crawl_openings,
             "qualification": self._fmt_qualification,
+            "cv_generation": self._fmt_cv_generation,
             "company_evidence_harvest": self._fmt_evidence_harvest,
             "company_intelligence": self._fmt_intelligence,
             "motivation_letters": self._fmt_motivation_letters,
@@ -346,6 +349,26 @@ class LiveReporter:
             return
         self._kv("Qualified", r.get("qualified", 0), color="green")
         self._kv("Rejected", r.get("rejected", 0), color="yellow")
+        if r.get("dry_run"):
+            self._kv("Mode", "dry run", color="dim")
+
+    def _fmt_cv_generation(self, r: dict) -> None:
+        status = r.get("status", "")
+        if status == "skipped":
+            self._console.print(
+                f"       [dim]â”‚ Skipped: {r.get('reason', '')}[/]"
+            )
+            return
+        self._kv("Openings selected", r.get("selected", 0))
+        skipped = r.get("skipped_existing", 0)
+        if skipped:
+            self._kv("Skipped existing", skipped, color="dim")
+        generated = r.get("generated", 0)
+        self._kv(
+            "CV documents generated",
+            generated,
+            color="green" if generated else "dim",
+        )
         if r.get("dry_run"):
             self._kv("Mode", "dry run", color="dim")
 

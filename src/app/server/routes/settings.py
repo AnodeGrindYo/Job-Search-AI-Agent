@@ -52,6 +52,7 @@ def _default_workflow_payload() -> dict[str, Any]:
         "max_sources_expand": budget.max_sources_to_expand,
         "max_candidate_promotions": budget.max_candidate_promotions,
         "max_sources_crawl": budget.max_sources_to_crawl,
+        "max_cv_generations": budget.max_cv_generations,
         "max_companies_harvest": budget.max_companies_to_harvest,
         "max_companies_intelligence": budget.max_companies_to_build_intelligence,
         "max_motivation_letters": budget.max_motivation_letters,

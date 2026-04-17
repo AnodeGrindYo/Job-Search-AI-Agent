@@ -341,3 +341,27 @@ CREATE TABLE IF NOT EXISTS cv_profile (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS cv_documents (
+    id INTEGER PRIMARY KEY,
+    opening_id INTEGER NOT NULL,
+    template TEXT NOT NULL DEFAULT 'modern',
+    language TEXT NOT NULL DEFAULT 'fr',
+    profile_snapshot_json TEXT,
+    opening_snapshot_json TEXT,
+    content_json TEXT NOT NULL,
+    ats_score REAL NOT NULL,
+    ats_keywords_json TEXT,
+    ats_missing_keywords_json TEXT,
+    generation_notes_json TEXT,
+    status TEXT NOT NULL DEFAULT 'generated',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(opening_id) REFERENCES job_openings(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cv_documents_opening_id
+ON cv_documents(opening_id);
+
+CREATE INDEX IF NOT EXISTS idx_cv_documents_template_language
+ON cv_documents(template, language);

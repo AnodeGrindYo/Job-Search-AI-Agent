@@ -138,6 +138,7 @@ class ServerWorkflowTests(unittest.TestCase):
                 "dry_run": True,
                 "max_cycles": 1,
                 "max_sources_crawl": 2,
+                "max_cv_generations": 4,
             },
         )
 
@@ -156,6 +157,7 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(config.max_cycles, 1)
         self.assertTrue(config.dry_run)
         self.assertEqual(config.budget.max_sources_to_crawl, 2)
+        self.assertEqual(config.budget.max_cv_generations, 4)
 
     def test_post_workflow_start_rejects_existing_worker(self) -> None:
         self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})

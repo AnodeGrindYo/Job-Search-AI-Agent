@@ -59,7 +59,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -291,6 +291,20 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "certifications",
         "projects",
         "guided_answers",
+    ),
+    "cv_documents": (
+        "id",
+        "opening_id",
+        "template",
+        "language",
+        "profile_snapshot_json",
+        "opening_snapshot_json",
+        "content_json",
+        "ats_score",
+        "ats_keywords_json",
+        "ats_missing_keywords_json",
+        "generation_notes_json",
+        "status",
     ),
 }
 

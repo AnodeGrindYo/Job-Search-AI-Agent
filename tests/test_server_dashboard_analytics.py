@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -226,6 +227,10 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertEqual(len(payload["last_cycle"]["steps"]), 2)
 
     def test_discovery_analytics_returns_daily_series(self) -> None:
+        today = datetime.now(timezone.utc).date()
+        first_day = today - timedelta(days=1)
+        first_day_text = first_day.isoformat()
+        second_day_text = today.isoformat()
         company = create_company(self.connection, name="Gamma", canonical_name="gamma")
         source = create_source(
             self.connection,
@@ -261,28 +266,28 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self._set_row_values(
             "source_candidates",
             candidate_a.id,
-            first_seen_at="2026-04-06 09:00:00",
-            created_at="2026-04-06 09:00:00",
-            updated_at="2026-04-07 11:00:00",
+            first_seen_at=f"{first_day_text} 09:00:00",
+            created_at=f"{first_day_text} 09:00:00",
+            updated_at=f"{second_day_text} 11:00:00",
         )
         self._set_row_values(
             "source_candidates",
             candidate_b.id,
-            first_seen_at="2026-04-07 09:00:00",
-            created_at="2026-04-07 09:00:00",
-            updated_at="2026-04-07 09:00:00",
+            first_seen_at=f"{second_day_text} 09:00:00",
+            created_at=f"{second_day_text} 09:00:00",
+            updated_at=f"{second_day_text} 09:00:00",
         )
         self._set_row_values(
             "companies",
             company.id,
-            created_at="2026-04-07 10:00:00",
-            updated_at="2026-04-07 10:00:00",
+            created_at=f"{second_day_text} 10:00:00",
+            updated_at=f"{second_day_text} 10:00:00",
         )
         self._set_row_values(
             "job_openings",
             opening.id,
-            created_at="2026-04-07 12:00:00",
-            updated_at="2026-04-07 12:00:00",
+            created_at=f"{second_day_text} 12:00:00",
+            updated_at=f"{second_day_text} 12:00:00",
         )
         self.connection.commit()
 
@@ -295,9 +300,9 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertEqual(payload["totals"]["candidates_promoted"], 1)
         self.assertEqual(payload["totals"]["openings_discovered"], 1)
         self.assertEqual(payload["totals"]["companies_created"], 1)
-        self.assertEqual(payload["series"][0]["date"], "2026-04-06")
+        self.assertEqual(payload["series"][0]["date"], first_day_text)
         self.assertEqual(payload["series"][0]["candidates_discovered"], 1)
-        second_day = next(item for item in payload["series"] if item["date"] == "2026-04-07")
+        second_day = next(item for item in payload["series"] if item["date"] == second_day_text)
         self.assertEqual(second_day["candidates_discovered"], 1)
         self.assertEqual(second_day["candidates_promoted"], 1)
         self.assertEqual(second_day["openings_discovered"], 1)

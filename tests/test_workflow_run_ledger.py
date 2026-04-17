@@ -104,12 +104,32 @@ class TestSchemaBootstrap(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_cv_documents_table_exists(self):
+        conn = connect_database(self.sqlite_path)
+        try:
+            rows = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='cv_documents';"
+            ).fetchall()
+            self.assertEqual(len(rows), 1)
+        finally:
+            conn.close()
+
+    def test_cv_documents_columns_match_required(self):
+        conn = connect_database(self.sqlite_path)
+        try:
+            column_rows = conn.execute("PRAGMA table_info(cv_documents);").fetchall()
+            columns = [r[1] for r in column_rows]
+            for col in REQUIRED_TABLE_COLUMNS["cv_documents"]:
+                self.assertIn(col, columns)
+        finally:
+            conn.close()
+
     def test_schema_version_matches_current_foundation(self):
-        self.assertEqual(SCHEMA_VERSION, 12)
+        self.assertEqual(SCHEMA_VERSION, 13)
         conn = connect_database(self.sqlite_path)
         try:
             row = conn.execute("PRAGMA user_version;").fetchone()
-            self.assertEqual(row[0], 12)
+            self.assertEqual(row[0], 13)
         finally:
             conn.close()
 
