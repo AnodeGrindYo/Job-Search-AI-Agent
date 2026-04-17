@@ -45,6 +45,8 @@
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0032-A` tracking state
+- Commit: `46981ab` (`EVO-0032: start pdf rendering item`)
+- GitHub Actions CI run `24583654907`: success on `feature/evo-0032-pdf-rendering`
 
 ## Follow-up notes
 - `EVO-0032-B` should add renderer code and tests in one bounded backend/API slice

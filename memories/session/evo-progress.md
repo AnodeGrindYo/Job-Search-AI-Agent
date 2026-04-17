@@ -196,6 +196,8 @@
 - Created the dedicated `EVO-0032` tracker and locked scope to backend PDF rendering from persisted `cv_documents`
 - Explicitly excluded CV Builder UI, CV regeneration, and unverified external ATS/parser certification from `EVO-0032`
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0032-A` tracking state
+- EVO-0032-A tracking commit `46981ab` pushed on `feature/evo-0032-pdf-rendering`
+- GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
 
 ## What remains
 - Execute `EVO-0032-B`: implement bounded CV PDF rendering and `GET /api/v1/cv/documents/{id}/pdf`
@@ -266,3 +268,4 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0031-B tracking state
 - GitHub Actions CI run `24576493152`: success on EVO-0031 final pushed branch state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0032-A tracking state
+- GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
