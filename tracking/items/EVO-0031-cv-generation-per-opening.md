@@ -1,7 +1,7 @@
 # EVO-0031 - CV generation per opening
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 7
 - Branch: feature/evo-0031-cv-generation-per-opening
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md
@@ -28,7 +28,7 @@
 - [x] The worker exposes an additive `cv_generation` step without regressing the current CLI or workflow controls
 - [x] Automated `unittest` coverage exists for persistence, API behavior, and variation/ATS scoring behavior
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work is committed and pushed before the item is marked `DONE`
+- [x] Work is committed and pushed before the item is marked `DONE`
 
 ## Prompt slices
 - A: inspect current CV/opening/workflow seams, open dedicated tracking, and lock the bounded schema/API scope
@@ -57,6 +57,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics.ServerDashboardAnalyticsTests.test_discovery_analytics_returns_daily_series -v`: OK
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the final `EVO-0031-B` tracking state
 - Commit: `4789e89` (`EVO-0031: add cv generation backend`)
+- Commit: `d6ab599` (`EVO-0031: record cv generation implementation`)
+- GitHub Actions CI run `24576493152`: success on `feature/evo-0031-cv-generation-per-opening`
 
 ## Follow-up notes
 - `EVO-0032` should consume stored `cv_documents` records for PDF rendering instead of regenerating CV content from scratch

@@ -1,9 +1,9 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0031-cv-generation-per-opening
-- Current implementation item: EVO-0031-C
-- Current evolution item: EVO-0031
+- Current branch: -
+- Current implementation item: EVO-0032-A
+- Current evolution item: EVO-0032
 - Current phase: 7
 
 ## What is done
@@ -188,9 +188,12 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics.ServerDashboardAnalyticsTests.test_discovery_analytics_returns_daily_series -v`: OK after the date-stability fix
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0031-B tracking state
 - EVO-0031-B implementation commit `4789e89` created on `feature/evo-0031-cv-generation-per-opening`
+- EVO-0031 tracking commit `d6ab599` pushed on `feature/evo-0031-cv-generation-per-opening`
+- GitHub Actions CI run `24576493152`: success on `feature/evo-0031-cv-generation-per-opening`
+- EVO-0031 is complete and ready for downstream `EVO-0032` PDF rendering work
 
 ## What remains
-- Execute `EVO-0031-C`: push the branch, confirm CI, and close the item only when the remote branch is green
+- Execute `EVO-0032-A`: open the PDF rendering item and lock its scope to consume stored `cv_documents`
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -205,7 +208,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0031-C`: push the validated branch, confirm CI, and close `EVO-0031` if the branch is green
+- Execute `EVO-0032-A`: start professional PDF rendering from persisted `cv_documents`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -256,3 +259,4 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0031-A tracking state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_documents tests.test_server_cv_generation tests.test_server_cv_profile tests.test_workflow_autopilot tests.test_workflow_run_continuously tests.test_server_workflow tests.test_server_settings tests.test_workflow_run_ledger tests.test_db_schema tests.test_planner -v`: OK on EVO-0031-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0031-B tracking state
+- GitHub Actions CI run `24576493152`: success on EVO-0031 final pushed branch state
