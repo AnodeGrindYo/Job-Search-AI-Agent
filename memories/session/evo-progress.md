@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0032-pdf-rendering
-- Current implementation item: EVO-0033-A
+- Current branch: feature/evo-0033-cv-builder-page
+- Current implementation item: EVO-0033-B
 - Current evolution item: EVO-0033
 - Current phase: 7
 
@@ -205,9 +205,13 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_pdf tests.test_server_cv_generation tests.test_openings_list.OpeningsListCLITests.test_list_all_openings -v`: OK on EVO-0032-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0032 final local state
 - EVO-0032 implementation commit `82a3657` created on `feature/evo-0032-pdf-rendering`
+- Started `EVO-0033-A` on `feature/evo-0033-cv-builder-page`
+- Created the dedicated `EVO-0033` tracker and locked scope to a bounded React CV Builder page backed by existing CV endpoints
+- Confirmed the current backend supports `GET/PUT /cv/profile`, `POST /cv/generate`, `GET /cv/documents`, and `GET /cv/documents/{id}/pdf`
+- Explicitly excluded unimplemented CV detail, manual edit, regeneration, template-list, backend stats, and response-rate analytics contracts from the UI scope
 
 ## What remains
-- Execute `EVO-0033-A`: inspect the CV Builder UI seams, create/update tracking, and lock a bounded UI preview/download scope on top of the EVO-0032 PDF endpoint
+- Execute `EVO-0033-B`: implement the CV Builder route, API integration, generation form, gallery, derived stats, and PDF preview using existing endpoints only
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -222,7 +226,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0033-A`: start the CV Builder UI item on top of the completed CV profile, generation, and PDF backend chain
+- Execute `EVO-0033-B`: implement the bounded CV Builder UI page on top of the completed CV profile, generation, and PDF backend chain
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
