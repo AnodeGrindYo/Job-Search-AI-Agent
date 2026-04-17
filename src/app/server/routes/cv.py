@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Path, Query
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.cv_generation import (
@@ -15,8 +15,13 @@ from app.cv_generation import (
     CVGenerationProfileMissing,
     generate_cv_for_opening,
 )
+from app.cv_pdf import cv_pdf_filename, render_cv_pdf_bytes
 from app.cv_profile import CVProfileRecord, get_cv_profile, upsert_cv_profile
-from app.db.persistence.cv_documents import CVDocumentRecord, list_cv_documents
+from app.db.persistence.cv_documents import (
+    CVDocumentRecord,
+    get_cv_document_by_id,
+    list_cv_documents,
+)
 from app.server.dependencies import get_db
 
 
@@ -147,3 +152,25 @@ def get_cv_documents(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/cv/documents/{cv_document_id}/pdf")
+def get_cv_document_pdf(
+    cv_document_id: int = Path(..., ge=1),
+    db=Depends(get_db),
+) -> Response:
+    document = get_cv_document_by_id(db, cv_document_id)
+    if document is None:
+        return _error_response(
+            404,
+            error=f"CV document not found: {cv_document_id}",
+            code="CV_DOCUMENT_NOT_FOUND",
+        )
+
+    pdf_bytes = render_cv_pdf_bytes(document)
+    filename = cv_pdf_filename(document)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )

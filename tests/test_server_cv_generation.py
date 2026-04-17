@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 
 from app.cv_profile import upsert_cv_profile
 from app.db import connect_database
-from app.db.persistence import create_company, create_job_opening, list_cv_documents
+from app.db.persistence import (
+    create_company,
+    create_cv_document,
+    create_job_opening,
+    list_cv_documents,
+)
 from app.server import create_app
 
 
@@ -131,6 +136,54 @@ class TestCVGenerationEndpoints(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "CV_GENERATION_INVALID_OPTION")
+
+    def test_get_cv_document_pdf_returns_pdf_response(self) -> None:
+        opening_id = self._create_opening()
+        document = create_cv_document(
+            self.conn,
+            opening_id=opening_id,
+            template="classic",
+            language="en",
+            profile_snapshot={"headline": "Senior Python Engineer"},
+            opening_snapshot={"raw_title": "Python Backend Engineer"},
+            content={
+                "headline": "Senior Python Engineer",
+                "summary": "Builds local-first automation platforms.",
+                "target_role": "Python Backend Engineer",
+                "skills": ["Python", "FastAPI", "SQLite"],
+                "experiences": [
+                    {
+                        "title": "Lead Engineer",
+                        "company": "Acme",
+                        "raw_notes": "Delivered API automation.",
+                    }
+                ],
+                "ats": {
+                    "keywords": ["python", "fastapi"],
+                    "missing_keywords": ["docker"],
+                },
+            },
+            ats_score=88.0,
+            ats_keywords=["python", "fastapi"],
+            ats_missing_keywords=["docker"],
+            generation_notes={"llm_used": False},
+        )
+        self.conn.commit()
+
+        response = self.client.get(f"/api/v1/cv/documents/{document.id}/pdf")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "application/pdf")
+        self.assertIn("inline", response.headers["content-disposition"])
+        self.assertIn(f"cv-{document.id}-classic-en", response.headers["content-disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+        self.assertGreater(len(response.content), 900)
+
+    def test_get_cv_document_pdf_reports_missing_document(self) -> None:
+        response = self.client.get("/api/v1/cv/documents/9999/pdf")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "CV_DOCUMENT_NOT_FOUND")
 
 
 if __name__ == "__main__":
