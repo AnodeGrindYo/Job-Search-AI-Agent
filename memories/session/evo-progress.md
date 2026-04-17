@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0031-cv-generation-per-opening
-- Current implementation item: EVO-0031-B
+- Current implementation item: EVO-0031-C
 - Current evolution item: EVO-0031
 - Current phase: 7
 
@@ -178,9 +178,19 @@
 - Started `EVO-0031-A` on `feature/evo-0031-cv-generation-per-opening`
 - Created the dedicated item tracker and locked the item to additive `cv_documents`, `POST /api/v1/cv/generate`, `GET /api/v1/cv/documents`, ATS scoring metadata, and a bounded `cv_generation` workflow step
 - Explicitly recorded that `EVO-0031` will consume only the current opening evidence baseline (`description_text`) and will not claim PDF rendering or CV Builder UI work
+- Added additive `cv_documents` persistence and schema version 13
+- Added deterministic per-opening CV generation from stored `cv_profile` plus persisted opening evidence, with explicit ATS keyword scoring and generation notes
+- Added `POST /api/v1/cv/generate` and `GET /api/v1/cv/documents`
+- Added the bounded `cv_generation` workflow step with `max_cv_generations` propagation through CLI, settings, workflow API, live console, and planner fallback order
+- Added `tests.test_cv_documents` and `tests.test_server_cv_generation`, and extended workflow/schema/API coverage for the new step and payloads
+- Stabilized the discovery analytics daily-series test so it no longer depends on stale fixed April 2026 dates outside the endpoint's rolling `days` window
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_documents tests.test_server_cv_generation tests.test_server_cv_profile tests.test_workflow_autopilot tests.test_workflow_run_continuously tests.test_server_workflow tests.test_server_settings tests.test_workflow_run_ledger tests.test_db_schema tests.test_planner -v`: OK on EVO-0031-B implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics.ServerDashboardAnalyticsTests.test_discovery_analytics_returns_daily_series -v`: OK after the date-stability fix
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0031-B tracking state
+- EVO-0031-B implementation commit `4789e89` created on `feature/evo-0031-cv-generation-per-opening`
 
 ## What remains
-- Execute `EVO-0031-B`: implement `cv_documents`, the generation/scoring backend, and the bounded workflow/API surfaces
+- Execute `EVO-0031-C`: push the branch, confirm CI, and close the item only when the remote branch is green
 - Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
 
 ## Blockers
@@ -195,7 +205,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0031-B`: implement the bounded `cv_documents` persistence, CV generation/scoring service, and backend/workflow seams for per-opening CV generation
+- Execute `EVO-0031-C`: push the validated branch, confirm CI, and close `EVO-0031` if the branch is green
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -244,3 +254,5 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0030-B implementation state
 - GitHub Actions CI: user-confirmed green via screenshot for runs `#173` and `#174`
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0031-A tracking state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_documents tests.test_server_cv_generation tests.test_server_cv_profile tests.test_workflow_autopilot tests.test_workflow_run_continuously tests.test_server_workflow tests.test_server_settings tests.test_workflow_run_ledger tests.test_db_schema tests.test_planner -v`: OK on EVO-0031-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on final EVO-0031-B tracking state

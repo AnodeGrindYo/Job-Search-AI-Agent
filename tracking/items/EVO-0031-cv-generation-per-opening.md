@@ -22,12 +22,12 @@
 - Cover-letter generation remains `EVO-0025`; if the worker step rename from `motivation_letters` to `candidate_generation` becomes necessary, it must be handled explicitly and truthfully
 
 ## Acceptance criteria
-- [ ] A persisted `cv_documents` contract exists in SQLite with opening linkage, template/language metadata, CV content payload, and ATS score fields
-- [ ] The backend exposes bounded `POST /api/v1/cv/generate` and `GET /api/v1/cv/documents` routes
-- [ ] Generating against two materially different openings can produce different stored CV variants from the same base profile
-- [ ] The worker exposes an additive `cv_generation` step without regressing the current CLI or workflow controls
-- [ ] Automated `unittest` coverage exists for persistence, API behavior, and variation/ATS scoring behavior
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [x] A persisted `cv_documents` contract exists in SQLite with opening linkage, template/language metadata, CV content payload, and ATS score fields
+- [x] The backend exposes bounded `POST /api/v1/cv/generate` and `GET /api/v1/cv/documents` routes
+- [x] Generating against two materially different openings can produce different stored CV variants from the same base profile
+- [x] The worker exposes an additive `cv_generation` step without regressing the current CLI or workflow controls
+- [x] Automated `unittest` coverage exists for persistence, API behavior, and variation/ATS scoring behavior
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
 - [ ] Work is committed and pushed before the item is marked `DONE`
 
 ## Prompt slices
@@ -42,11 +42,23 @@
 - Locked `EVO-0031` to an additive backend-first scope around `cv_documents`, `POST /api/v1/cv/generate`, `GET /api/v1/cv/documents`, ATS scoring metadata, and a bounded `cv_generation` workflow step
 - Explicitly recorded that this item will consume only the currently persisted opening evidence baseline and will not claim PDF rendering or CV Builder UI work
 - Reran `.\.venv\Scripts\python.exe dev.py validate` on the branch state after opening the tracking item and switching to the dedicated branch
+- Session 2026-04-17 16:20
+- Completed `EVO-0031-B` implementation on `feature/evo-0031-cv-generation-per-opening`
+- Added SQLite schema version 13 with additive `cv_documents` persistence and JSON payload fields for profile snapshot, opening snapshot, generated content, ATS keywords, missing keywords, and generation notes
+- Added deterministic local CV generation from the stored `cv_profile` plus persisted `job_openings` evidence, including explicit ATS scoring and per-opening variation behavior
+- Added bounded backend routes `POST /api/v1/cv/generate` and `GET /api/v1/cv/documents`
+- Added additive workflow integration through `cv_generation`, `max_cv_generations`, live reporter output, settings defaults, workflow API payloads, CLI flags, and planner fallback order
+- Added persistence, service, API, schema, workflow, and regression coverage, including a date-stable analytics test fix required by the current date window
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0031-A` tracking state
 - Commit: `c52142f` (`EVO-0031: start cv generation item`)
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cv_documents tests.test_server_cv_generation tests.test_server_cv_profile tests.test_workflow_autopilot tests.test_workflow_run_continuously tests.test_server_workflow tests.test_server_settings tests.test_workflow_run_ledger tests.test_db_schema tests.test_planner -v`: OK
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics.ServerDashboardAnalyticsTests.test_discovery_analytics_returns_daily_series -v`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on the final `EVO-0031-B` tracking state
+- Commit: `4789e89` (`EVO-0031: add cv generation backend`)
 
 ## Follow-up notes
 - `EVO-0032` should consume stored `cv_documents` records for PDF rendering instead of regenerating CV content from scratch
 - If richer opening-detail persistence becomes mandatory for ATS quality, open a bounded follow-up item instead of widening `EVO-0031` implicitly
+- `EVO-0031-C` should close the item only after the branch has been pushed and CI has been confirmed green
