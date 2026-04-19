@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0029-worldwide-source-coverage
-- Current implementation item: EVO-0029-C
-- Current evolution item: EVO-0029
-- Current phase: 6
+- Current implementation item: EVO-0034-A
+- Current evolution item: EVO-0034
+- Current phase: 8
 
 ## What is done
 - Persistent execution system added to the repository
@@ -236,11 +236,17 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK, 55 tests
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0029-B tracked state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1902 tests plus UI build and smoke check on EVO-0029-B tracked state
-- Next implementation slice is catalog/monitoring coverage for worldwide source coverage without claiming live multi-continent success
+- Implemented `EVO-0029-C` in commit `3937072`
+- Added metadata-only `coverage_monitoring` to the source catalog summary
+- Coverage monitoring reports `basis=source_registry_metadata` and `live_crawl_verified=false`
+- Curated catalog metadata now reports `remote_worldwide`: 18 sources, 8 parseable sources, 7 parser-backed crawl-eligible sources
+- `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates -v`: OK, 24 tests
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-C tracked state
+- `EVO-0029` is complete; next item by corrected execution order is `EVO-0034-A`
 
 ## What remains
-- Commit tracking, push, and confirm CI for `EVO-0029-B`
-- Execute `EVO-0029-C`: add catalog/monitoring coverage for worldwide source coverage
+- Commit tracking, push, and confirm CI for `EVO-0029-C`
+- Execute `EVO-0034-A`: start the interview simulation engine item with bounded inspection/tracking
 
 ## Blockers
 - No functional blocker on current repository state
@@ -254,7 +260,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0029-C`: add catalog/monitoring coverage for worldwide source coverage
+- Execute `EVO-0034-A`: start the interview simulation engine item
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -314,3 +320,5 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK on EVO-0029-B implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK on EVO-0029-B tracked state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-B tracked state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates -v`: OK on EVO-0029-C implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-C tracked state

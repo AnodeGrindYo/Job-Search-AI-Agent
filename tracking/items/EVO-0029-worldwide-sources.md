@@ -1,7 +1,7 @@
 # EVO-0029 - Worldwide source coverage
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 6
 - Branch: feature/evo-0029-worldwide-source-coverage
 - Related docs: docs/evolution/00_vision.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -13,7 +13,8 @@
 - Current source types: 51 `job_board`, 8 `careers_site`
 - Current parser-backed curated sources: 9 definitions
 - Current parser-backed crawl-eligible curated sources: 7 definitions
-- Current remote/worldwide-related curated sources by URL or notes: 14 definitions
+- Current remote/worldwide-related curated sources by URL or notes: 18 metadata-signal definitions
+- Current metadata-only remote/worldwide coverage: 18 sources, 8 parseable sources, 7 parser-backed crawl-eligible sources
 - Parser-backed families currently include AIJobs, Remote Rocketship, and We Work Remotely
 - The existing crawler selects parser-backed sources with crawl-eligible statuses and can optionally fall back to LLM extraction
 - The existing discovery stack already includes active discovery, candidate persistence, source promotion, priority scoring, quality tracking, and monitoring snapshots
@@ -40,7 +41,7 @@
 - [x] A first implementation batch adds or activates a small set of worldwide/remote sources with deterministic parser or extraction coverage
 - [x] Added sources are deduplicated, idempotent, and covered by registry/selection tests
 - [x] Added parsers, if any, have HTML fixtures and `unittest` parser coverage
-- [ ] Monitoring or catalog coverage output reflects the new worldwide/remote coverage without inventing live crawl success
+- [x] Monitoring or catalog coverage output reflects the new worldwide/remote coverage without inventing live crawl success
 - [x] Existing discovery, crawl, qualification, CV, and UI validation remains green
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
 - [x] Work is committed and pushed before any slice is reported complete
@@ -67,6 +68,14 @@
 - Added seed, selection, CLI, and workflow crawl-selection coverage for the activated worldwide batch
 - Post-change baseline: 59 curated definitions, 52 `pending`, 7 `seed`, 9 parser-backed definitions, 7 parser-backed crawl-eligible definitions
 
+### Session 2026-04-19 18:05
+- Implemented `EVO-0029-C` in commit `3937072`
+- Added `coverage_monitoring` to the catalog summary with explicit `basis=source_registry_metadata` and `live_crawl_verified=false`
+- Added coverage signal buckets for `remote_worldwide`, `europe`, `france`, and `toulouse`
+- Added crawl-ready coverage source details for parser-backed crawl-eligible sources with coverage signals
+- Confirmed on the curated catalog that `remote_worldwide` currently reports 18 metadata-signal sources, 8 parseable sources, and 7 parser-backed crawl-eligible sources
+- Kept live multi-continent crawl verification out of scope; metadata coverage is reported separately from real crawl yield
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests
 - `git diff --check`: OK, no blocking whitespace errors
@@ -75,7 +84,9 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK, 55 tests
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on the `EVO-0029-B` tracked state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1902 tests, UI bundle build, and validation smoke check on the `EVO-0029-B` tracked state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates -v`: OK, 24 tests
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on the `EVO-0029-C` tracked state
 
 ## Follow-up notes
-- `EVO-0029-C` should add catalog/monitoring coverage for worldwide and crawl-eligible source coverage without claiming live multi-continent success from metadata alone
 - Protected or dynamic platforms should stay pending/watchlist until inspected separately
+- Live "3+ continents crawled" remains unclaimed until real parser-backed crawl results exist from multiple regions
