@@ -243,9 +243,12 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates -v`: OK, 24 tests
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-C tracked state
 - `EVO-0029` is complete; next item by corrected execution order is `EVO-0034-A`
+- Post-close live crawl probe for `EVO-0029`: after seeding the ignored local SQLite database, `$env:PYTHONIOENCODING='utf-8'; .\.venv\Scripts\python.exe -m app.cli.main crawl run --status seed` crawled 7/7 parser-backed `seed` sources, parsed/upserted 711 attempts, and left 401 unique openings / 319 companies in the local DB
+- The default Windows console encoding blocked the first live Crawl4AI attempt before useful fetch; `PYTHONIOENCODING=utf-8` is required locally for Crawl4AI progress output
+- The live probe proves bounded seed-source yield only; live "3+ continents crawled" remains unclaimed
 
 ## What remains
-- Commit tracking, push, and confirm CI for `EVO-0029-C`
+- Commit and push the `EVO-0029` live crawl probe tracking note
 - Execute `EVO-0034-A`: start the interview simulation engine item with bounded inspection/tracking
 
 ## Blockers

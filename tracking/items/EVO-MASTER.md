@@ -8,7 +8,7 @@
 - Prochain prompt executable : EVO-0034-A
 - Branche : feature/evo-0029-worldwide-source-coverage
 - Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0029-C tracked state
-- Validation : EVO-0029-C implementation commit `3937072`; CI pending after push
+- Validation : EVO-0029-C CI green on GitHub Actions run `24635783964`; bounded live crawl probe OK with `PYTHONIOENCODING=utf-8`
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -40,6 +40,7 @@
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
 - `INIT-0071` : le profil de prospection ne dispose toujours pas de sous-sections backend riches ni de sous-routes dediees (`/profile/geography`, `/profile/skills`, `/profile/process-preferences`, etc.). Ce point doit etre traite avant tout scope qui pretendra qu'un profil de prospection riche est persiste et edite section par section.
+- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
