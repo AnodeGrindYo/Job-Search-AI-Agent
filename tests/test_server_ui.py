@@ -25,6 +25,7 @@ class ServerUiTests(unittest.TestCase):
             with TestClient(app) as client:
                 root_response = client.get("/")
                 route_response = client.get("/dashboard")
+                cv_route_response = client.get("/cv")
                 asset_response = client.get("/assets/app.js")
                 api_response = client.get("/api/v1/health")
                 missing_api_response = client.get("/api/v1/not-found")
@@ -33,6 +34,8 @@ class ServerUiTests(unittest.TestCase):
             self.assertIn("ui-shell", root_response.text)
             self.assertEqual(route_response.status_code, 200)
             self.assertIn("ui-shell", route_response.text)
+            self.assertEqual(cv_route_response.status_code, 200)
+            self.assertIn("ui-shell", cv_route_response.text)
             self.assertEqual(asset_response.status_code, 200)
             self.assertIn("console.log('ui');", asset_response.text)
             self.assertEqual(api_response.status_code, 200)

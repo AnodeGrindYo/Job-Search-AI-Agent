@@ -21,6 +21,9 @@ const OpeningsPage = lazy(() =>
 const ApplicationsPage = lazy(() =>
   import("./applications").then((module) => ({ default: module.ApplicationsPage })),
 );
+const CVBuilderPage = lazy(() =>
+  import("./cv").then((module) => ({ default: module.CVBuilderPage })),
+);
 const AnalyticsPage = lazy(() =>
   import("./analytics").then((module) => ({ default: module.AnalyticsPage })),
 );
@@ -49,35 +52,42 @@ function withRouteSuspense(element: ReactNode) {
   return <Suspense fallback={<RouteLoadingState />}>{element}</Suspense>;
 }
 
+function buildRouteElement(item: (typeof navigationItems)[number]) {
+  switch (item.to) {
+    case "/":
+      return withRouteSuspense(<DashboardPage />);
+    case "/machine":
+      return withRouteSuspense(<MachinePage />);
+    case "/sources":
+      return withRouteSuspense(<SourcesPage />);
+    case "/companies":
+      return withRouteSuspense(<CompaniesPage />);
+    case "/openings":
+      return withRouteSuspense(<OpeningsPage />);
+    case "/applications":
+      return withRouteSuspense(<ApplicationsPage />);
+    case "/cv":
+      return withRouteSuspense(<CVBuilderPage />);
+    case "/analytics":
+      return withRouteSuspense(<AnalyticsPage />);
+    case "/profile":
+      return withRouteSuspense(<ProfilePage />);
+    case "/settings":
+      return withRouteSuspense(<SettingsPage />);
+    default:
+      return buildPlaceholderPage(item);
+  }
+}
+
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
     children: navigationItems.map((item) => {
-      const element =
-        item.to === "/"
-          ? withRouteSuspense(<DashboardPage />)
-          : item.to === "/machine"
-            ? withRouteSuspense(<MachinePage />)
-            : item.to === "/sources"
-              ? withRouteSuspense(<SourcesPage />)
-            : item.to === "/companies"
-              ? withRouteSuspense(<CompaniesPage />)
-            : item.to === "/openings"
-                ? withRouteSuspense(<OpeningsPage />)
-            : item.to === "/applications"
-                  ? withRouteSuspense(<ApplicationsPage />)
-            : item.to === "/analytics"
-              ? withRouteSuspense(<AnalyticsPage />)
-            : item.to === "/profile"
-              ? withRouteSuspense(<ProfilePage />)
-            : item.to === "/settings"
-              ? withRouteSuspense(<SettingsPage />)
-            : buildPlaceholderPage(item);
       return {
         path: item.to === "/" ? undefined : item.to.slice(1),
         index: item.to === "/",
-        element,
+        element: buildRouteElement(item),
       };
     }),
   },

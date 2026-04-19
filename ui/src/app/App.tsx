@@ -56,6 +56,13 @@ export const navigationItems: NavigationItem[] = [
     summary: "Operational application flow, statuses, and follow-up handling.",
   },
   {
+    to: "/cv",
+    label: "CV Builder",
+    shortLabel: "CV",
+    accent: "CV",
+    summary: "Generated CV gallery, ATS metadata, and inline PDF review.",
+  },
+  {
     to: "/analytics",
     label: "Analytics",
     shortLabel: "Data",
@@ -190,7 +197,7 @@ export function AppShell() {
   }, [theme]);
 
   const subscribedChannels = useMemo<EventChannel[]>(
-    () => ["workflow", "applications", "discovery", "machine", "intelligence", "qualification"],
+    () => ["workflow", "applications", "discovery", "machine", "intelligence", "qualification", "cv"],
     [],
   );
   const activeItem = useMemo(() => {
@@ -319,7 +326,7 @@ export function AppShell() {
                 <strong>Waiting for events</strong>
                 <span>
                   Subscribed to workflow, applications, discovery, machine, intelligence,
-                  qualification
+                  qualification, cv
                 </span>
               </>
             )}

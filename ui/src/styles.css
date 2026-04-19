@@ -1618,6 +1618,193 @@ a {
   min-width: 0;
 }
 
+.cv-builder-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cv-builder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
+  gap: 1rem;
+}
+
+.cv-hero,
+.cv-preview-panel,
+.cv-feed-panel {
+  grid-column: span 2;
+}
+
+.cv-stats-grid,
+.cv-metadata-grid,
+.cv-document-detail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.cv-profile-summary,
+.cv-keyword-section,
+.cv-generation-panel,
+.cv-gallery-panel,
+.cv-preview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cv-profile-summary {
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.cv-profile-summary span,
+.cv-keyword-section span {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.cv-profile-summary strong {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+.cv-profile-summary p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.cv-pill-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cv-preview-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cv-generation-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.cv-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 44rem;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.cv-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.cv-card:hover,
+.cv-card--selected {
+  transform: translateY(-1px);
+  border-color: var(--panel-border-strong);
+  background: var(--accent-soft);
+}
+
+.cv-card__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.cv-card__header div,
+.cv-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cv-card__header span,
+.cv-card p {
+  color: var(--text-muted);
+}
+
+.cv-card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.cv-card__meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cv-card__meta span {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.75rem;
+  background: var(--panel-soft);
+  font-size: 0.82rem;
+}
+
+.cv-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem;
+  border: 1px dashed var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.cv-empty-state p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.cv-keyword-section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cv-keyword-section > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.95rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.cv-preview-frame {
+  width: 100%;
+  min-height: 720px;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--field-background);
+}
+
 .placeholder-card {
   position: relative;
   overflow: hidden;
@@ -1713,6 +1900,7 @@ a {
   .analytics-wide-grid,
   .openings-grid,
   .applications-grid,
+  .cv-builder-grid,
   .companies-section-grid,
   .sources-section-grid,
   .analytics-kpi-grid,
@@ -1732,6 +1920,8 @@ a {
   .sources-metric-grid,
   .openings-metric-grid,
   .applications-metric-grid,
+  .cv-generation-form,
+  .cv-keyword-section,
   .machine-coverage,
   .cycle-summary,
   .machine-status-grid,
@@ -1744,6 +1934,9 @@ a {
   .dashboard-panel--wide,
   .machine-hero,
   .profile-hero,
+  .cv-hero,
+  .cv-preview-panel,
+  .cv-feed-panel,
   .profile-field--wide,
   .profile-section--wide {
     grid-column: auto;
@@ -1782,6 +1975,7 @@ a {
   .analytics-wide-grid,
   .openings-grid,
   .applications-grid,
+  .cv-builder-grid,
   .companies-section-grid,
   .sources-section-grid,
   .analytics-kpi-grid,
@@ -1801,6 +1995,12 @@ a {
   .sources-metric-grid,
   .openings-metric-grid,
   .applications-metric-grid,
+  .cv-stats-grid,
+  .cv-metadata-grid,
+  .cv-document-detail,
+  .cv-generation-form,
+  .cv-keyword-section,
+  .cv-card__meta,
   .metric-grid,
   .machine-coverage,
   .cycle-summary,
@@ -1819,6 +2019,7 @@ a {
   .application-column__header,
   .application-card__header,
   .application-card__meta,
+  .cv-card__header,
   .companies-row__title,
   .openings-row__title,
   .applications-summary,
