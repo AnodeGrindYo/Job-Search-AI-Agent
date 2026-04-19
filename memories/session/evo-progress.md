@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0033-cv-builder-page
-- Current implementation item: EVO-0029-A
+- Current branch: feature/evo-0029-worldwide-source-coverage
+- Current implementation item: EVO-0029-B
 - Current evolution item: EVO-0029
 - Current phase: 6
 
@@ -219,10 +219,19 @@
 - `.\.venv\Scripts\python.exe dev.py test`: OK, 1895 tests in 640.029s on EVO-0033 implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1895 tests in 610.526s plus UI build and smoke check on the final EVO-0033 tracked state
 - EVO-0033 implementation commit `c834c30` created on `feature/evo-0033-cv-builder-page`
+- EVO-0033 tracking close commit `3ef666b` pushed on `feature/evo-0033-cv-builder-page`
+- GitHub Actions CI run `24627792241`: success on final EVO-0033 HEAD `3ef666b`
+- Started `EVO-0029-A` on `feature/evo-0029-worldwide-source-coverage`
+- Refreshed `EVO-0029` tracking with the current source/discovery/crawl baseline
+- Baseline recorded: 59 curated source definitions, 9 parser-backed definitions, 14 remote/worldwide-related definitions
+- Locked the scope away from unverified live LinkedIn/Indeed/Glassdoor crawl claims and anti-bot bypassing
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK on EVO-0029-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1895 tests in 654.193s plus UI build and smoke check on EVO-0029-A tracking state
+- Next implementation slice is a small parser-backed worldwide/remote source batch with fixtures and deterministic `unittest` coverage
 
 ## What remains
-- Push and confirm GitHub Actions for the final EVO-0033 branch state
-- Execute `EVO-0029-A`: start bounded worldwide source coverage work per the corrected execution order
+- Commit, push, and confirm CI for `EVO-0029-A`
+- Execute `EVO-0029-B`: implement a bounded worldwide/remote source batch with parser/fixture support where feasible
 
 ## Blockers
 - No functional blocker on current repository state
@@ -236,7 +245,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0029-A`: start bounded worldwide source coverage work per the corrected execution order
+- Execute `EVO-0029-B`: implement the first bounded worldwide/remote source batch
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -291,3 +300,4 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0032-A tracking state
 - GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0033 implementation state
+- GitHub Actions CI run `24627792241`: success on final EVO-0033 branch HEAD `3ef666b`
