@@ -8,7 +8,7 @@
 - Prochain prompt executable : EVO-0034-B
 - Branche : feature/evo-0034-interview-simulation
 - Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0034-A tracking state
-- Validation : EVO-0034-A tracking state validated locally; CI pending after push
+- Validation : EVO-0034-A tracking commit `85b30c9` validated locally and CI green on GitHub Actions run `24640492680`
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -85,7 +85,7 @@
 | EVO-0031 | Generation CV par offre | 7 | DONE | feature/evo-0031-cv-generation-per-opening | c52142f, 4789e89, d6ab599, 7b8defa |
 | EVO-0032 | Rendu PDF professionnel | 7 | DONE | feature/evo-0032-pdf-rendering | 46981ab, 82a3657 |
 | EVO-0033 | Page UI CV Builder | 7 | DONE | feature/evo-0033-cv-builder-page | 704b721, 3191b4b, c834c30 |
-| EVO-0034 | Moteur de simulation d'entretien | 8 | IN PROGRESS | feature/evo-0034-interview-simulation | - |
+| EVO-0034 | Moteur de simulation d'entretien | 8 | IN PROGRESS | feature/evo-0034-interview-simulation | 85b30c9 |
 | EVO-0035 | Recherche entreprise et techniques | 8 | PLANNED | - | - |
 | EVO-0036 | Page UI Coaching entretien | 8 | PLANNED | - | - |
 | EVO-0037 | Apprentissage par retour d'experience | 9 | PLANNED | - | - |

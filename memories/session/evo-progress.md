@@ -253,9 +253,10 @@
 - `git diff --check`: OK on `EVO-0034-A` tracking state; CRLF warnings only for edited Markdown files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0034-A` tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1903 tests plus UI build and smoke check on `EVO-0034-A` tracking state
+- EVO-0034-A tracking commit `85b30c9` pushed on `feature/evo-0034-interview-simulation`
+- GitHub Actions CI run `24640492680`: success on EVO-0034-A tracking commit `85b30c9`
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0034-A`
 - Execute `EVO-0034-B`: implement the bounded backend foundation for interview simulation
 
 ## Blockers
@@ -335,3 +336,4 @@
 - `git diff --check`: OK on EVO-0034-A tracking state; CRLF warnings only for edited Markdown files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0034-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1903 tests plus UI build and smoke check on EVO-0034-A tracking state
+- GitHub Actions CI run `24640492680`: success on EVO-0034-A tracking commit `85b30c9`
