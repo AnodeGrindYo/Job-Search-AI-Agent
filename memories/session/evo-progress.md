@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0034-interview-simulation
-- Current implementation item: EVO-0034-C
-- Current evolution item: EVO-0034
+- Current implementation item: EVO-0035-A
+- Current evolution item: EVO-0035
 - Current phase: 8
 
 ## What is done
@@ -262,9 +262,12 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_interview_simulation tests.test_server_interview -v`: OK, 47 tests on EVO-0034-B implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_cv_documents tests.test_server_cv_generation tests.test_server_interview tests.test_interview_simulation tests.test_server_applications tests.test_server_workflow tests.test_server_ui -v`: OK, 92 tests on EVO-0034-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0034-B implementation state
+- EVO-0034 implementation commit `5df8d42` pushed on `feature/evo-0034-interview-simulation`
+- GitHub Actions CI run `24641716465`: success on EVO-0034 implementation commit `5df8d42`
+- EVO-0034 is complete; next item is `EVO-0035-A`
 
 ## What remains
-- Execute `EVO-0034-C`: commit, push, and CI confirmation for interview simulation backend
+- Execute `EVO-0035-A`: start company research and interview techniques tracking
 
 ## Blockers
 - No functional blocker on current repository state
@@ -278,7 +281,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0034-C`: run full validation, update final tracking, commit, push, and confirm CI
+- Execute `EVO-0035-A`: create tracker and lock scope for company briefs, techniques library, and salary prep
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -347,3 +350,4 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_interview_simulation tests.test_server_interview -v`: OK, 47 tests on EVO-0034-B implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_cv_documents tests.test_server_cv_generation tests.test_server_interview tests.test_interview_simulation tests.test_server_applications tests.test_server_workflow tests.test_server_ui -v`: OK, 92 tests on EVO-0034-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0034-B implementation state
+- GitHub Actions CI run `24641716465`: success on EVO-0034 implementation commit `5df8d42`

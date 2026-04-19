@@ -1,7 +1,7 @@
 # EVO-0034 - Interview simulation engine
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 8
 - Branch: feature/evo-0034-interview-simulation
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -43,7 +43,7 @@
 - [x] API endpoints for schedule/detail/start/respond/feedback are covered by `unittest`.
 - [x] Existing CV, applications, workflow, and UI validations remain green in targeted validation.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before any slice is reported complete.
+- [x] Work is committed and pushed before any slice is reported complete.
 
 ## Prompt slices
 - A: inspect current API/DB/CV/application contracts, create this tracker, lock exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -68,6 +68,9 @@
 - Added bounded `/api/v1/interview/*` backend routes for upcoming sessions, scheduling, detail, simulation start, response submission, and feedback.
 - Added `unittest` coverage for persistence/service behavior and API flow.
 - Kept company briefs, techniques, salary preparation, UI, workflow integration, live LLM calls, and hidden network calls out of scope.
+- Created and pushed implementation commit `5df8d42`.
+- Confirmed GitHub Actions CI run `24641716465` succeeded on commit `5df8d42`.
+- Closed `EVO-0034`; next item is `EVO-0035-A`.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0034-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -77,9 +80,10 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_interview_simulation tests.test_server_interview -v`: OK, 47 tests on `EVO-0034-B` implementation state.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_cv_documents tests.test_server_cv_generation tests.test_server_interview tests.test_interview_simulation tests.test_server_applications tests.test_server_workflow tests.test_server_ui -v`: OK, 92 tests on `EVO-0034-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI bundle build and validation smoke check on `EVO-0034-B` implementation state.
+- GitHub Actions CI run `24641716465`: success on `feature/evo-0034-interview-simulation` commit `5df8d42`.
 
 ## Follow-up notes
-- `EVO-0034-C` must run full repository validation, update commit references, push, and confirm CI for the final implementation state.
+- `EVO-0035-A` should start by creating the company research and techniques tracker while keeping it separate from the completed simulation backend.
 - API docs describe a wider coaching surface than this item should implement; keep `EVO-0034-B` limited to simulation sessions, responses, feedback, and score.
 - `EVO-0035` should handle company briefs and techniques.
 - `EVO-0036` should handle the React Interview Prep page.
