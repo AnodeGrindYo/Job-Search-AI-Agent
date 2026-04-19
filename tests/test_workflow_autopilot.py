@@ -670,6 +670,39 @@ class TestRunCrawlSources(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_seeded_worldwide_ai_sources_are_selected_for_crawl(self):
+        """The first worldwide parser-backed batch is eligible for automation."""
+        from app.crawlers.run_sources import run_crawl_sources
+        from app.sources import SourceRegistryRepository, seed_curated_sources
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            repository = SourceRegistryRepository(conn)
+            seed_curated_sources(repository)
+
+            fetched_urls = []
+
+            def mock_fetch(url):
+                fetched_urls.append(url)
+                return None
+
+            result = run_crawl_sources(
+                conn,
+                fetch_fn=mock_fetch,
+                dry_run=False,
+            )
+
+            self.assertIn("https://www.aijobs.com/", fetched_urls)
+            self.assertIn("https://aijobs.net/", fetched_urls)
+            selected_names = [
+                source["source_name"]
+                for source in result["sources"]
+            ]
+            self.assertIn("AIJobs.com", selected_names)
+            self.assertIn("AIJobs.net", selected_names)
+        finally:
+            conn.close()
+
 
 # ===========================================================================
 # Evidence harvest fetcher fix

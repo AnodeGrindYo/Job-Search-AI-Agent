@@ -16,6 +16,10 @@ from app.sources import (
 )
 
 
+EXPECTED_PENDING_HIGH_PRIORITY_CURATED_SOURCE_NAMES = (
+    "AIJobs.tech",
+    "Remote Rocketship",
+)
 EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES = (
     "AIJobs.com",
     "AIJobs.net",
@@ -170,7 +174,7 @@ class CrawlTargetSelectionTests(unittest.TestCase):
                         registered.definition.source_name
                         for registered in high_priority_boards
                     ),
-                    EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES,
+                    EXPECTED_PENDING_HIGH_PRIORITY_CURATED_SOURCE_NAMES,
                 )
                 self.assertEqual(
                     tuple(

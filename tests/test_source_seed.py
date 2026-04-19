@@ -51,22 +51,29 @@ EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING = {
         "source_classification": "job_board",
     },
     ("AIJobs.com", "job_board", "https://www.aijobs.com/"): {
+        "status": "seed",
         "crawl_priority": "high",
         "target_page_type": "job_listings_index",
         "target_scope": "Global AI jobs board landing page",
-        "parser_strategy": "aijobs_com_listing_placeholder",
+        "parser_strategy": "aijobs_com_listing_parser",
         "pagination_expectation": "unknown",
         "source_classification": "job_board",
     },
     ("AIJobs.net", "job_board", "https://aijobs.net/"): {
+        "status": "seed",
         "crawl_priority": "high",
         "target_page_type": "job_listings_index",
         "target_scope": "Global AI jobs board landing page",
-        "parser_strategy": "aijobs_net_listing_placeholder",
+        "parser_strategy": "aijobs_net_listing_parser",
         "pagination_expectation": "unknown",
         "source_classification": "job_board",
     },
 }
+
+EXPECTED_WORLDWIDE_SEED_LOOKUP_KEYS = (
+    ("AIJobs.com", "job_board", "https://www.aijobs.com/"),
+    ("AIJobs.net", "job_board", "https://aijobs.net/"),
+)
 
 
 def make_root(name: str) -> Path:
@@ -181,7 +188,13 @@ class SourceSeedTests(unittest.TestCase):
                     )
                     self.assertIsNotNone(registered)
                     self.assertEqual(registered.definition.access_mode, "html")
-                    self.assertEqual(registered.definition.status, "pending")
+                    self.assertEqual(
+                        registered.definition.status,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key].get(
+                            "status",
+                            "pending",
+                        ),
+                    )
                     self.assertEqual(
                         registered.crawl_planning.crawl_priority,
                         EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
@@ -216,6 +229,45 @@ class SourceSeedTests(unittest.TestCase):
                         registered.crawl_planning.source_classification,
                         EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
                             "source_classification"
+                        ],
+                    )
+                    self.assertTrue(registered.crawl_planning.todos)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_seed_curated_sources_activates_first_worldwide_parser_batch(
+        self,
+    ) -> None:
+        from app.parsers.registry import get_parser_for_source
+
+        root_dir = make_root("source-seed-worldwide-parser-batch")
+
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                repository = SourceRegistryRepository(connection)
+
+                seed_curated_sources(repository)
+
+                for lookup_key in EXPECTED_WORLDWIDE_SEED_LOOKUP_KEYS:
+                    registered = repository.get_by_lookup_key(
+                        source_name=lookup_key[0],
+                        source_type=lookup_key[1],
+                        root_url=lookup_key[2],
+                    )
+                    self.assertIsNotNone(registered)
+                    self.assertEqual(registered.definition.status, "seed")
+                    self.assertIsNotNone(
+                        get_parser_for_source(registered.definition.source_name),
+                    )
+                    self.assertEqual(
+                        registered.crawl_planning.parser_strategy,
+                        EXPECTED_AI_JOB_BOARD_CRAWL_PLANNING[lookup_key][
+                            "parser_strategy"
                         ],
                     )
                     self.assertTrue(registered.crawl_planning.todos)
@@ -437,6 +489,20 @@ class SourceSeedTests(unittest.TestCase):
                 ("active", "seed", "discovered", "promoted"),
                 f"WWR source {d.parser_name} has status={d.status}, not crawl-eligible",
             )
+
+    def test_worldwide_seed_sources_are_eligible_for_crawl(self) -> None:
+        from app.parsers.registry import get_parser_for_source
+
+        definitions_by_lookup_key = {
+            definition.lookup_key: definition
+            for definition in CURATED_SOURCE_DEFINITIONS
+        }
+
+        for lookup_key in EXPECTED_WORLDWIDE_SEED_LOOKUP_KEYS:
+            definition = definitions_by_lookup_key[lookup_key]
+            self.assertEqual(definition.status, "seed")
+            self.assertIsNotNone(definition.root_url)
+            self.assertIsNotNone(get_parser_for_source(definition.source_name))
 
 
 if __name__ == "__main__":

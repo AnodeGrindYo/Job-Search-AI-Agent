@@ -75,6 +75,10 @@ EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER = [
     "AIJobs.tech",
     "Remote Rocketship",
 ]
+EXPECTED_PENDING_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER = [
+    "AIJobs.tech",
+    "Remote Rocketship",
+]
 FIXED_PREPARE_RUN_GENERATED_AT = "2026-03-30T06:00:00Z"
 FIXED_RUN_STUB_GENERATED_AT = "2026-03-30T06:30:00Z"
 FIXED_TASK_REQUESTS_GENERATED_AT = "2026-03-30T07:00:00Z"
@@ -101,7 +105,7 @@ EXPECTED_AI_JOB_BOARD_CLI_CRAWL_PLANNING = {
         "crawl_priority": "high",
         "target_page_type": "job_listings_index",
         "target_scope": "Global AI jobs board landing page",
-        "parser_strategy": "aijobs_com_listing_placeholder",
+        "parser_strategy": "aijobs_com_listing_parser",
         "pagination_expectation": "unknown",
         "source_classification": "job_board",
     },
@@ -109,7 +113,7 @@ EXPECTED_AI_JOB_BOARD_CLI_CRAWL_PLANNING = {
         "crawl_priority": "high",
         "target_page_type": "job_listings_index",
         "target_scope": "Global AI jobs board landing page",
-        "parser_strategy": "aijobs_net_listing_placeholder",
+        "parser_strategy": "aijobs_net_listing_parser",
         "pagination_expectation": "unknown",
         "source_classification": "job_board",
     },
@@ -384,7 +388,7 @@ class CliTests(unittest.TestCase):
             }
             self.assertEqual(
                 set(ai_source_payload),
-                set(EXPECTED_AI_JOB_BOARD_CLI_CRAWL_PLANNING),
+                set(EXPECTED_PENDING_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER),
             )
             for source_name, crawl_planning in ai_source_payload.items():
                 self.assertEqual(
@@ -720,10 +724,10 @@ class CliTests(unittest.TestCase):
 
             self.assertEqual(seed_exit_code, 0)
             self.assertEqual(select_exit_code, 0)
-            self.assertEqual(payload["count"], 4)
+            self.assertEqual(payload["count"], 2)
             self.assertEqual(
                 [source["source_name"] for source in payload["sources"]],
-                EXPECTED_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER,
+                EXPECTED_PENDING_HIGH_PRIORITY_CURATED_SOURCE_NAMES_IN_LIST_ORDER,
             )
             self.assertTrue(
                 all(

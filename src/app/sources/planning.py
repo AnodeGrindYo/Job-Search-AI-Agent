@@ -354,13 +354,13 @@ _CURATED_CRAWL_PLANNING_BY_LOOKUP_KEY: dict[
         source_classification="job_board",
         target_page_type="job_listings_index",
         target_scope="Global AI jobs board landing page",
-        parser_strategy="aijobs_com_listing_placeholder",
+        parser_strategy="aijobs_com_listing_parser",
         pagination_expectation="unknown",
         notes=(
-            "Treat this as a broad AI jobs board frontier until selectors and geography handling are inspected.",
+            "Fixture-backed listing parser is enabled for the first worldwide source batch.",
         ),
         todos=(
-            "Inspect listing-card structure and outbound job-link handling before crawl execution.",
+            "Monitor first crawl yield before adding pagination or extra category entrypoints.",
             "Decide whether geography narrowing belongs in crawl planning or later filtering.",
         ),
     ),
@@ -369,13 +369,13 @@ _CURATED_CRAWL_PLANNING_BY_LOOKUP_KEY: dict[
         source_classification="job_board",
         target_page_type="job_listings_index",
         target_scope="Global AI jobs board landing page",
-        parser_strategy="aijobs_net_listing_placeholder",
+        parser_strategy="aijobs_net_listing_parser",
         pagination_expectation="unknown",
         notes=(
-            "Keep the board entrypoint explicit so later crawl work can inspect category and location surfaces separately.",
+            "Fixture-backed compatible listing parser is enabled for the first worldwide source batch.",
         ),
         todos=(
-            "Confirm listing selectors and detail-page URLs before crawl execution.",
+            "Monitor first crawl yield before adding pagination or category partitions.",
             "Determine whether pagination uses numbered pages, next links, or category partitions.",
         ),
     ),

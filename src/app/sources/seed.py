@@ -124,8 +124,8 @@ CURATED_SOURCE_DEFINITIONS = (
         root_url="https://www.aijobs.com/",
         access_mode="html",
         parser_name="aijobs_com_search",
-        status="pending",
-        notes="Global AI jobs board.",
+        status="seed",
+        notes="Fixture-backed global AI jobs board, enabled as first worldwide source batch.",
     ),
     SourceDefinition(
         source_name="AIJobs.net",
@@ -133,8 +133,8 @@ CURATED_SOURCE_DEFINITIONS = (
         root_url="https://aijobs.net/",
         access_mode="html",
         parser_name="aijobs_net_search",
-        status="pending",
-        notes="Global AI jobs board.",
+        status="seed",
+        notes="Fixture-backed global AI jobs board, enabled as first worldwide source batch.",
     ),
     SourceDefinition(
         source_name="Hugging Face Jobs",
