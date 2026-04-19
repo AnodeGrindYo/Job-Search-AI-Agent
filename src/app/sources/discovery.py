@@ -750,6 +750,63 @@ def bulk_promote_candidates(
 # Source catalog summary
 # ---------------------------------------------------------------------------
 
+_COVERAGE_SIGNAL_MARKERS = {
+    "remote_worldwide": (
+        "remote",
+        "worldwide",
+        "global",
+        "anywhere",
+        "distributed",
+        "nomad",
+    ),
+    "europe": (
+        "euroremote",
+        "europe",
+        "european",
+        " eu ",
+        "eu-remote",
+    ),
+    "france": (
+        "france",
+        "french",
+        ".fr",
+        "/fr/",
+        "fr-fr",
+        "paris",
+        "toulouse",
+    ),
+    "toulouse": (
+        "toulouse",
+        "occitanie",
+    ),
+}
+
+
+def _source_coverage_text(src) -> str:
+    return " ".join(
+        str(part).lower()
+        for part in (src.source_name, src.source_type, src.root_url, src.notes)
+        if part
+    )
+
+
+def _source_coverage_signals(src) -> tuple[str, ...]:
+    text = _source_coverage_text(src)
+    return tuple(
+        signal
+        for signal, markers in sorted(_COVERAGE_SIGNAL_MARKERS.items())
+        if any(marker in text for marker in markers)
+    )
+
+
+def _empty_coverage_signal_bucket() -> dict[str, object]:
+    return {
+        "crawl_eligible_count": 0,
+        "parseable_count": 0,
+        "source_count": 0,
+    }
+
+
 def build_catalog_summary(connection) -> dict:
     """Build a deterministic JSON-serializable summary of the source catalog."""
     from app.db.persistence.sources_registry import list_sources
@@ -765,6 +822,11 @@ def build_catalog_summary(connection) -> dict:
     crawl_eligible_count = 0
     crawl_eligible_statuses = frozenset({"active", "seed", "discovered", "promoted"})
     crawl_ready_sources: list[dict] = []
+    coverage_by_signal: dict[str, dict[str, object]] = {
+        signal: _empty_coverage_signal_bucket()
+        for signal in sorted(_COVERAGE_SIGNAL_MARKERS)
+    }
+    crawl_ready_coverage_sources: list[dict] = []
 
     for src in sources:
         st = src.source_type or "unknown"
@@ -788,12 +850,35 @@ def build_catalog_summary(connection) -> dict:
         has_parser = get_parser_for_source(src.source_name) is not None
         if has_parser:
             parseable_count += 1
-        if has_parser and src.root_url and src.status in crawl_eligible_statuses:
+        is_crawl_eligible = (
+            has_parser and src.root_url and src.status in crawl_eligible_statuses
+        )
+        if is_crawl_eligible:
             crawl_eligible_count += 1
             crawl_ready_sources.append({
                 "source_id": src.id,
                 "source_name": src.source_name,
                 "root_url": src.root_url,
+                "status": src.status,
+            })
+
+        coverage_signals = _source_coverage_signals(src)
+        for signal in coverage_signals:
+            bucket = coverage_by_signal[signal]
+            bucket["source_count"] = int(bucket["source_count"]) + 1
+            if has_parser:
+                bucket["parseable_count"] = int(bucket["parseable_count"]) + 1
+            if is_crawl_eligible:
+                bucket["crawl_eligible_count"] = (
+                    int(bucket["crawl_eligible_count"]) + 1
+                )
+
+        if is_crawl_eligible and coverage_signals:
+            crawl_ready_coverage_sources.append({
+                "coverage_signals": list(coverage_signals),
+                "root_url": src.root_url,
+                "source_id": src.id,
+                "source_name": src.source_name,
                 "status": src.status,
             })
 
@@ -823,6 +908,12 @@ def build_catalog_summary(connection) -> dict:
         "parseable_count": parseable_count,
         "crawl_eligible_count": crawl_eligible_count,
         "crawl_ready_sources": crawl_ready_sources,
+        "coverage_monitoring": {
+            "basis": "source_registry_metadata",
+            "live_crawl_verified": False,
+            "signals": coverage_by_signal,
+            "crawl_ready_coverage_sources": crawl_ready_coverage_sources,
+        },
         "total_openings_collected": total_openings,
         "openings_by_source": openings_by_source,
     }

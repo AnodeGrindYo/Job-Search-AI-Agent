@@ -572,6 +572,36 @@ class CatalogSummaryTests(unittest.TestCase):
                 self.assertEqual(summary["parseable_count"], 0)
                 self.assertEqual(summary["crawl_eligible_count"], 0)
                 self.assertEqual(summary["crawl_ready_sources"], [])
+                self.assertEqual(
+                    summary["coverage_monitoring"],
+                    {
+                        "basis": "source_registry_metadata",
+                        "crawl_ready_coverage_sources": [],
+                        "live_crawl_verified": False,
+                        "signals": {
+                            "europe": {
+                                "crawl_eligible_count": 0,
+                                "parseable_count": 0,
+                                "source_count": 0,
+                            },
+                            "france": {
+                                "crawl_eligible_count": 0,
+                                "parseable_count": 0,
+                                "source_count": 0,
+                            },
+                            "remote_worldwide": {
+                                "crawl_eligible_count": 0,
+                                "parseable_count": 0,
+                                "source_count": 0,
+                            },
+                            "toulouse": {
+                                "crawl_eligible_count": 0,
+                                "parseable_count": 0,
+                                "source_count": 0,
+                            },
+                        },
+                    },
+                )
                 self.assertEqual(summary["total_openings_collected"], 0)
                 self.assertEqual(summary["openings_by_source"], {})
             finally:
@@ -636,6 +666,84 @@ class CatalogSummaryTests(unittest.TestCase):
                 self.assertIn("crawl_ready_sources", summary)
                 self.assertIn("total_openings_collected", summary)
                 self.assertIn("openings_by_source", summary)
+            finally:
+                connection.close()
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_catalog_summary_reports_worldwide_metadata_coverage(self) -> None:
+        root_dir = make_root("catalog-summary-worldwide-coverage")
+        try:
+            connection = connect_database(
+                bootstrap_database(root_dir / "foundation.sqlite3")
+            )
+            try:
+                create_source(
+                    connection,
+                    source_name="AIJobs.com",
+                    source_type="job_board",
+                    root_url="https://www.aijobs.com/",
+                    access_mode="html",
+                    status="seed",
+                    notes="Global AI jobs board.",
+                )
+                create_source(
+                    connection,
+                    source_name="AIJobs.net",
+                    source_type="job_board",
+                    root_url="https://aijobs.net/",
+                    access_mode="html",
+                    status="seed",
+                    notes="Global AI jobs board.",
+                )
+                create_source(
+                    connection,
+                    source_name="Remote Watchlist",
+                    source_type="job_board",
+                    root_url="https://remote-watch.example/jobs",
+                    access_mode="html",
+                    status="pending",
+                    notes="Remote-friendly board without parser yet.",
+                )
+                create_source(
+                    connection,
+                    source_name="Toulouse Board",
+                    source_type="job_board",
+                    root_url="https://jobs.example.test/toulouse",
+                    access_mode="html",
+                    status="pending",
+                    notes="Local Toulouse board without parser yet.",
+                )
+                connection.commit()
+
+                summary = build_catalog_summary(connection)
+                monitoring = summary["coverage_monitoring"]
+                signals = monitoring["signals"]
+
+                self.assertEqual(monitoring["basis"], "source_registry_metadata")
+                self.assertFalse(monitoring["live_crawl_verified"])
+                self.assertEqual(signals["remote_worldwide"]["source_count"], 3)
+                self.assertEqual(signals["remote_worldwide"]["parseable_count"], 2)
+                self.assertEqual(
+                    signals["remote_worldwide"]["crawl_eligible_count"],
+                    2,
+                )
+                self.assertEqual(signals["toulouse"]["source_count"], 1)
+                self.assertEqual(signals["toulouse"]["crawl_eligible_count"], 0)
+                self.assertEqual(
+                    [
+                        source["source_name"]
+                        for source in monitoring["crawl_ready_coverage_sources"]
+                    ],
+                    ["AIJobs.com", "AIJobs.net"],
+                )
+                self.assertEqual(
+                    [
+                        source["coverage_signals"]
+                        for source in monitoring["crawl_ready_coverage_sources"]
+                    ],
+                    [["remote_worldwide"], ["remote_worldwide"]],
+                )
             finally:
                 connection.close()
         finally:
