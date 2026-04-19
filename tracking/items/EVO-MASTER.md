@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 7
-- Dernier item complete : EVO-0032
-- Item en cours : EVO-0033
-- Prochain prompt executable : EVO-0033-B
+- Phase active : 6
+- Dernier item complete : EVO-0033
+- Item en cours : -
+- Prochain prompt executable : EVO-0029-A
 - Branche : feature/evo-0033-cv-builder-page
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0033-A tracking state
-- Validation : EVO-0033-A tracking opened on commit `704b721`, locally validated; CI pending on pushed branch HEAD
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0033 implementation state
+- Validation : EVO-0033 implemented on commit `c834c30`, locally validated; GitHub Actions to confirm after push
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -83,7 +83,7 @@
 | EVO-0030 | Profil CV et construction guidee | 7 | DONE | feature/evo-0030-cv-profile-guided-construction | 82ac6b4, 56f3df8 |
 | EVO-0031 | Generation CV par offre | 7 | DONE | feature/evo-0031-cv-generation-per-opening | c52142f, 4789e89, d6ab599, 7b8defa |
 | EVO-0032 | Rendu PDF professionnel | 7 | DONE | feature/evo-0032-pdf-rendering | 46981ab, 82a3657 |
-| EVO-0033 | Page UI CV Builder | 7 | IN PROGRESS | feature/evo-0033-cv-builder-page | 704b721 |
+| EVO-0033 | Page UI CV Builder | 7 | DONE | feature/evo-0033-cv-builder-page | 704b721, 3191b4b, c834c30 |
 | EVO-0034 | Moteur de simulation d'entretien | 8 | PLANNED | - | - |
 | EVO-0035 | Recherche entreprise et techniques | 8 | PLANNED | - | - |
 | EVO-0036 | Page UI Coaching entretien | 8 | PLANNED | - | - |

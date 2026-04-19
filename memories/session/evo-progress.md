@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0033-cv-builder-page
-- Current implementation item: EVO-0033-B
-- Current evolution item: EVO-0033
-- Current phase: 7
+- Current implementation item: EVO-0029-A
+- Current evolution item: EVO-0029
+- Current phase: 6
 
 ## What is done
 - Persistent execution system added to the repository
@@ -211,10 +211,18 @@
 - Explicitly excluded unimplemented CV detail, manual edit, regeneration, template-list, backend stats, and response-rate analytics contracts from the UI scope
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0033-A tracking state
 - EVO-0033-A tracking commit `704b721` created on `feature/evo-0033-cv-builder-page`
+- Implemented `EVO-0033-B` with a bounded `/cv` React page on top of the existing CV profile, generation, documents, and PDF endpoints
+- Added shell navigation, lazy route wiring, derived document stats, generated CV gallery, ATS keyword metadata, inline PDF preview, and direct PDF open/download links
+- Kept manual CV editing, regeneration, backend template discovery, backend CV stats, and response-rate attribution out of scope
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK on EVO-0033 implementation state
+- `.\.venv\Scripts\python.exe -c "import dev; raise SystemExit(dev.run_ui_build())"`: OK on EVO-0033 implementation state
+- `.\.venv\Scripts\python.exe dev.py test`: OK, 1895 tests in 640.029s on EVO-0033 implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1895 tests in 610.526s plus UI build and smoke check on the final EVO-0033 tracked state
+- EVO-0033 implementation commit `c834c30` created on `feature/evo-0033-cv-builder-page`
 
 ## What remains
-- Execute `EVO-0033-B`: implement the CV Builder route, API integration, generation form, gallery, derived stats, and PDF preview using existing endpoints only
-- Keep the strategic ordering that places `EVO-0030`, `EVO-0031`, and `EVO-0032` before `EVO-0025` and `EVO-0026`
+- Push and confirm GitHub Actions for the final EVO-0033 branch state
+- Execute `EVO-0029-A`: start bounded worldwide source coverage work per the corrected execution order
 
 ## Blockers
 - No functional blocker on current repository state
@@ -228,7 +236,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0033-B`: implement the bounded CV Builder UI page on top of the completed CV profile, generation, and PDF backend chain
+- Execute `EVO-0029-A`: start bounded worldwide source coverage work per the corrected execution order
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -282,3 +290,4 @@
 - GitHub Actions CI run `24576493152`: success on EVO-0031 final pushed branch state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0032-A tracking state
 - GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0033 implementation state
