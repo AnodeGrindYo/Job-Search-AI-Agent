@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0029-worldwide-source-coverage
-- Current implementation item: EVO-0034-A
+- Current branch: feature/evo-0034-interview-simulation
+- Current implementation item: EVO-0034-B
 - Current evolution item: EVO-0034
 - Current phase: 8
 
@@ -246,10 +246,17 @@
 - Post-close live crawl probe for `EVO-0029`: after seeding the ignored local SQLite database, `$env:PYTHONIOENCODING='utf-8'; .\.venv\Scripts\python.exe -m app.cli.main crawl run --status seed` crawled 7/7 parser-backed `seed` sources, parsed/upserted 711 attempts, and left 401 unique openings / 319 companies in the local DB
 - The default Windows console encoding blocked the first live Crawl4AI attempt before useful fetch; `PYTHONIOENCODING=utf-8` is required locally for Crawl4AI progress output
 - The live probe proves bounded seed-source yield only; live "3+ continents crawled" remains unclaimed
+- Started `EVO-0034-A` on `feature/evo-0034-interview-simulation`
+- Created the dedicated `EVO-0034` tracker and locked scope to backend simulation sessions, responses, feedback, and score
+- Confirmed no existing interview backend package, route module, or DB tables exist yet
+- Explicitly excluded Interview Prep UI, company briefs, techniques library, salary prep, hidden network calls, and unverified LLM realism from `EVO-0034`
+- `git diff --check`: OK on `EVO-0034-A` tracking state; CRLF warnings only for edited Markdown files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0034-A` tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1903 tests plus UI build and smoke check on `EVO-0034-A` tracking state
 
 ## What remains
-- Commit and push the `EVO-0029` live crawl probe tracking note
-- Execute `EVO-0034-A`: start the interview simulation engine item with bounded inspection/tracking
+- Commit, push, and confirm CI for `EVO-0034-A`
+- Execute `EVO-0034-B`: implement the bounded backend foundation for interview simulation
 
 ## Blockers
 - No functional blocker on current repository state
@@ -263,7 +270,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0034-A`: start the interview simulation engine item
+- Execute `EVO-0034-B`: backend schema, persistence, deterministic simulation/feedback service, API routes, and targeted tests
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -325,3 +332,6 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-B tracked state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates -v`: OK on EVO-0029-C implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-C tracked state
+- `git diff --check`: OK on EVO-0034-A tracking state; CRLF warnings only for edited Markdown files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0034-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1903 tests plus UI build and smoke check on EVO-0034-A tracking state
