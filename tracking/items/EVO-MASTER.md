@@ -5,10 +5,10 @@
 - Phase active : 6
 - Dernier item complete : EVO-0033
 - Item en cours : EVO-0029
-- Prochain prompt executable : EVO-0029-B
+- Prochain prompt executable : EVO-0029-C
 - Branche : feature/evo-0029-worldwide-source-coverage
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0029-A tracking state
-- Validation : EVO-0033 CI green on run `24627792241`; EVO-0029-A tracking opened locally, CI pending after push
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0029-B tracked state
+- Validation : EVO-0029-B implementation commit `a85c707`; CI pending after push
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -79,7 +79,7 @@
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
-| EVO-0029 | Couverture sources mondiale | 6 | IN PROGRESS | feature/evo-0029-worldwide-source-coverage | - |
+| EVO-0029 | Couverture sources mondiale | 6 | IN PROGRESS | feature/evo-0029-worldwide-source-coverage | 57fe732, a85c707 |
 | EVO-0030 | Profil CV et construction guidee | 7 | DONE | feature/evo-0030-cv-profile-guided-construction | 82ac6b4, 56f3df8 |
 | EVO-0031 | Generation CV par offre | 7 | DONE | feature/evo-0031-cv-generation-per-opening | c52142f, 4789e89, d6ab599, 7b8defa |
 | EVO-0032 | Rendu PDF professionnel | 7 | DONE | feature/evo-0032-pdf-rendering | 46981ab, 82a3657 |

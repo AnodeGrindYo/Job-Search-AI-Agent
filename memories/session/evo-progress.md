@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0029-worldwide-source-coverage
-- Current implementation item: EVO-0029-B
+- Current implementation item: EVO-0029-C
 - Current evolution item: EVO-0029
 - Current phase: 6
 
@@ -227,11 +227,20 @@
 - Locked the scope away from unverified live LinkedIn/Indeed/Glassdoor crawl claims and anti-bot bypassing
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK on EVO-0029-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1895 tests in 654.193s plus UI build and smoke check on EVO-0029-A tracking state
-- Next implementation slice is a small parser-backed worldwide/remote source batch with fixtures and deterministic `unittest` coverage
+- Implemented `EVO-0029-B` in commit `a85c707`
+- Activated `AIJobs.com` and `AIJobs.net` as `seed` sources for the first bounded worldwide parser-backed batch
+- Updated AIJobs.com and AIJobs.net crawl planning from placeholder strategies to fixture-backed parser strategies
+- Added direct AIJobs.tech-compatible parser coverage, registry/seed/selection coverage, CLI coverage, and workflow crawl-selection coverage
+- Post-change source baseline: 59 curated definitions, 52 pending, 7 seed, 9 parser-backed, 7 parser-backed crawl-eligible
+- `.\.venv\Scripts\python.exe -m unittest tests.test_aijobs_tech_parser tests.test_source_seed tests.test_source_selection tests.test_workflow_autopilot -v`: OK, 59 tests
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK, 55 tests
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0029-B tracked state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1902 tests plus UI build and smoke check on EVO-0029-B tracked state
+- Next implementation slice is catalog/monitoring coverage for worldwide source coverage without claiming live multi-continent success
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0029-A`
-- Execute `EVO-0029-B`: implement a bounded worldwide/remote source batch with parser/fixture support where feasible
+- Commit tracking, push, and confirm CI for `EVO-0029-B`
+- Execute `EVO-0029-C`: add catalog/monitoring coverage for worldwide source coverage
 
 ## Blockers
 - No functional blocker on current repository state
@@ -245,7 +254,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0029-B`: implement the first bounded worldwide/remote source batch
+- Execute `EVO-0029-C`: add catalog/monitoring coverage for worldwide source coverage
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -301,3 +310,7 @@
 - GitHub Actions CI run `24583654907`: success on EVO-0032-A branch HEAD `46981ab`
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0033 implementation state
 - GitHub Actions CI run `24627792241`: success on final EVO-0033 branch HEAD `3ef666b`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_aijobs_tech_parser tests.test_source_seed tests.test_source_selection tests.test_workflow_autopilot -v`: OK on EVO-0029-B implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK on EVO-0029-B implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK on EVO-0029-B tracked state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0029-B tracked state

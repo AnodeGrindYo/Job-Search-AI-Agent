@@ -9,9 +9,10 @@
 
 ## Current inspected baseline
 - `CURATED_SOURCE_DEFINITIONS` currently contains 59 source definitions
-- Current source statuses: 54 `pending`, 5 `seed`
+- Current source statuses after `EVO-0029-B`: 52 `pending`, 7 `seed`
 - Current source types: 51 `job_board`, 8 `careers_site`
 - Current parser-backed curated sources: 9 definitions
+- Current parser-backed crawl-eligible curated sources: 7 definitions
 - Current remote/worldwide-related curated sources by URL or notes: 14 definitions
 - Parser-backed families currently include AIJobs, Remote Rocketship, and We Work Remotely
 - The existing crawler selects parser-backed sources with crawl-eligible statuses and can optionally fall back to LLM extraction
@@ -35,14 +36,14 @@
 - Do not claim "3+ continents crawled" from registry metadata alone; only parser-backed crawl results count
 
 ## Acceptance criteria
-- [ ] `EVO-0029-A` records the bounded worldwide-source plan and current inspected baseline
-- [ ] A first implementation batch adds or activates a small set of worldwide/remote sources with deterministic parser or extraction coverage
-- [ ] Added sources are deduplicated, idempotent, and covered by registry/selection tests
-- [ ] Added parsers, if any, have HTML fixtures and `unittest` parser coverage
+- [x] `EVO-0029-A` records the bounded worldwide-source plan and current inspected baseline
+- [x] A first implementation batch adds or activates a small set of worldwide/remote sources with deterministic parser or extraction coverage
+- [x] Added sources are deduplicated, idempotent, and covered by registry/selection tests
+- [x] Added parsers, if any, have HTML fixtures and `unittest` parser coverage
 - [ ] Monitoring or catalog coverage output reflects the new worldwide/remote coverage without inventing live crawl success
-- [ ] Existing discovery, crawl, qualification, CV, and UI validation remains green
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work is committed and pushed before any slice is reported complete
+- [x] Existing discovery, crawl, qualification, CV, and UI validation remains green
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
+- [x] Work is committed and pushed before any slice is reported complete
 
 ## Prompt slices
 - A: inspect current source/discovery/crawl contracts, refresh this tracker, lock exclusions, validate, commit, push, and confirm CI
@@ -58,11 +59,23 @@
 - Locked the item away from unverified broad claims about LinkedIn, Indeed, Glassdoor, anti-bot bypassing, and live multi-continent crawl success
 - Recorded the current baseline: 59 curated definitions, 9 parser-backed definitions, 14 remote/worldwide-related definitions
 
+### Session 2026-04-19 17:35
+- Implemented `EVO-0029-B` in commit `a85c707`
+- Activated `AIJobs.com` and `AIJobs.net` as `seed` sources for the first bounded worldwide parser-backed batch
+- Updated AIJobs.com and AIJobs.net crawl planning from placeholder strategies to fixture-backed listing parser strategies
+- Added direct parser coverage for AIJobs.tech-compatible fixtures, including AIJobs.net registry routing
+- Added seed, selection, CLI, and workflow crawl-selection coverage for the activated worldwide batch
+- Post-change baseline: 59 curated definitions, 52 `pending`, 7 `seed`, 9 parser-backed definitions, 7 parser-backed crawl-eligible definitions
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests
 - `git diff --check`: OK, no blocking whitespace errors
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1895 tests in 654.193s, UI bundle build, and validation smoke check on the `EVO-0029-A` tracking state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_aijobs_tech_parser tests.test_source_seed tests.test_source_selection tests.test_workflow_autopilot -v`: OK, 59 tests
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_crawl_run tests.test_crawl_run_input tests.test_crawl_runner tests.test_crawl_task_requests tests.test_source_registry -v`: OK, 55 tests
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on the `EVO-0029-B` tracked state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1902 tests, UI bundle build, and validation smoke check on the `EVO-0029-B` tracked state
 
 ## Follow-up notes
-- `EVO-0029-B` should start with a small parser-backed batch rather than a large registry dump
-- Good first candidates are remote-first boards whose HTML can be fixture-tested; protected or dynamic platforms should stay pending/watchlist until inspected separately
+- `EVO-0029-C` should add catalog/monitoring coverage for worldwide and crawl-eligible source coverage without claiming live multi-continent success from metadata alone
+- Protected or dynamic platforms should stay pending/watchlist until inspected separately
