@@ -36,13 +36,13 @@
 
 ## Acceptance criteria
 - [x] `EVO-0034-A` creates the item tracker, records inspected contracts, locks exclusions, and updates master/session tracking.
-- [ ] `interview_sessions` persistence exists with additive schema coverage and migration discipline.
-- [ ] `simulation_responses` persistence exists with answer, feedback, score, and ordering semantics.
-- [ ] A deterministic simulation engine can start a session with at least 5 questions for an opening or application context.
-- [ ] A deterministic feedback engine scores submitted answers and returns structured improvement notes.
-- [ ] API endpoints for schedule/detail/start/respond/feedback are covered by `unittest`.
-- [ ] Existing CV, applications, workflow, and UI validations remain green.
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [x] `interview_sessions` persistence exists with additive schema coverage and migration discipline.
+- [x] `simulation_responses` persistence exists with answer, feedback, score, and ordering semantics.
+- [x] A deterministic simulation engine can start a session with at least 5 questions for an opening or application context.
+- [x] A deterministic feedback engine scores submitted answers and returns structured improvement notes.
+- [x] API endpoints for schedule/detail/start/respond/feedback are covered by `unittest`.
+- [x] Existing CV, applications, workflow, and UI validations remain green in targeted validation.
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before any slice is reported complete.
 
 ## Prompt slices
@@ -60,14 +60,26 @@
 - Created and pushed tracking commit `85b30c9`.
 - Confirmed GitHub Actions CI run `24640492680` succeeded on commit `85b30c9`.
 
+### Session 2026-04-20 00:55
+- Started `EVO-0034-B` on `feature/evo-0034-interview-simulation`.
+- Added schema version `14` with additive `interview_sessions` and `simulation_responses` tables.
+- Added interview persistence helpers for scheduling, simulation start state, ordered responses, and summary completion state.
+- Added deterministic local interview simulation service using stored company, opening, application, and CV profile evidence only.
+- Added bounded `/api/v1/interview/*` backend routes for upcoming sessions, scheduling, detail, simulation start, response submission, and feedback.
+- Added `unittest` coverage for persistence/service behavior and API flow.
+- Kept company briefs, techniques, salary preparation, UI, workflow integration, live LLM calls, and hidden network calls out of scope.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0034-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1903 tests plus UI bundle build and validation smoke check on `EVO-0034-A` tracking state.
 - GitHub Actions CI run `24640492680`: success on `feature/evo-0034-interview-simulation` commit `85b30c9`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_interview_simulation tests.test_server_interview -v`: OK, 47 tests on `EVO-0034-B` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_cv_documents tests.test_server_cv_generation tests.test_server_interview tests.test_interview_simulation tests.test_server_applications tests.test_server_workflow tests.test_server_ui -v`: OK, 92 tests on `EVO-0034-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI bundle build and validation smoke check on `EVO-0034-B` implementation state.
 
 ## Follow-up notes
-- `EVO-0034-B` should start with schema version `14` and additive tables, then add persistence and API tests before domain behavior widens.
+- `EVO-0034-C` must run full repository validation, update commit references, push, and confirm CI for the final implementation state.
 - API docs describe a wider coaching surface than this item should implement; keep `EVO-0034-B` limited to simulation sessions, responses, feedback, and score.
 - `EVO-0035` should handle company briefs and techniques.
 - `EVO-0036` should handle the React Interview Prep page.

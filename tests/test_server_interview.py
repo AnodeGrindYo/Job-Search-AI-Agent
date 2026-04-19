@@ -1,0 +1,149 @@
+"""API tests for interview simulation endpoints."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.cv_profile import upsert_cv_profile
+from app.db import connect_database
+from app.db.persistence import create_application, create_company, create_job_opening
+from app.server import create_app
+
+
+class ServerInterviewTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.app = create_app(root_dir=Path(self.tmpdir.name))
+        self.client = TestClient(self.app)
+        self.conn = connect_database(self.app.state.sqlite_path)
+        self.company = create_company(
+            self.conn,
+            name="Example Tech",
+            canonical_name="example-tech",
+            domain="example.test",
+            company_type="software_company",
+        )
+        self.opening = create_job_opening(
+            self.conn,
+            company_id=self.company.id,
+            raw_title="Python Backend Engineer",
+            normalized_title="python backend engineer",
+            raw_location="Toulouse",
+            normalized_location="Toulouse",
+            remote_type="hybrid",
+            posting_url="https://example.test/jobs/python",
+            description_text="Python FastAPI SQLite backend automation.",
+            description_source="test",
+            relevance_score=95.0,
+            status="qualified",
+        )
+        self.application = create_application(
+            self.conn,
+            company_id=self.company.id,
+            job_opening_id=self.opening.id,
+            application_type="opening_application",
+            status="interview",
+        )
+        upsert_cv_profile(
+            self.conn,
+            headline="Senior Python Engineer",
+            summary="Builds local-first automation platforms.",
+            target_roles=["Backend Engineer"],
+            core_skills=["Python", "FastAPI", "SQLite"],
+        )
+        self.conn.commit()
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        self.client.close()
+        self.tmpdir.cleanup()
+
+    def test_schedule_detail_start_respond_feedback_flow(self) -> None:
+        schedule_response = self.client.post(
+            "/api/v1/interview/schedule",
+            json={
+                "application_id": self.application.id,
+                "scheduled_at": "2099-01-01T10:00:00Z",
+                "interview_type": "technical",
+            },
+        )
+
+        self.assertEqual(schedule_response.status_code, 200)
+        session = schedule_response.json()["data"]
+        self.assertEqual(session["application_id"], self.application.id)
+        self.assertEqual(session["opening_id"], self.opening.id)
+        session_id = session["id"]
+
+        upcoming_response = self.client.get("/api/v1/interview/upcoming")
+        self.assertEqual(upcoming_response.status_code, 200)
+        self.assertEqual(upcoming_response.json()["total"], 1)
+
+        detail_response = self.client.get(f"/api/v1/interview/{session_id}")
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.json()["data"]["id"], session_id)
+
+        start_response = self.client.post(f"/api/v1/interview/{session_id}/simulate")
+        self.assertEqual(start_response.status_code, 200)
+        started = start_response.json()["data"]
+        self.assertEqual(started["question_count"], 5)
+        self.assertIn("first_question", started)
+
+        for index in range(5):
+            response = self.client.post(
+                f"/api/v1/interview/{session_id}/simulate/respond",
+                json={
+                    "answer_text": (
+                        "Example Tech fits my Python FastAPI SQLite experience. "
+                        "I can explain the context, action, result and impact "
+                        f"for question {index}."
+                    )
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()["data"]
+            self.assertEqual(payload["answered"], index + 1)
+
+        feedback_response = self.client.get(
+            f"/api/v1/interview/{session_id}/simulate/feedback"
+        )
+        self.assertEqual(feedback_response.status_code, 200)
+        feedback = feedback_response.json()["data"]
+        self.assertEqual(feedback["answered"], 5)
+        self.assertEqual(feedback["total_questions"], 5)
+        self.assertGreaterEqual(feedback["overall_score"], 70.0)
+        self.assertFalse(feedback["llm_used"])
+
+    def test_schedule_rejects_missing_context(self) -> None:
+        response = self.client.post("/api/v1/interview/schedule", json={})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INTERVIEW_CONTEXT_INVALID")
+
+    def test_respond_before_start_returns_conflict(self) -> None:
+        schedule_response = self.client.post(
+            "/api/v1/interview/schedule",
+            json={"opening_id": self.opening.id},
+        )
+        session_id = schedule_response.json()["data"]["id"]
+
+        response = self.client.post(
+            f"/api/v1/interview/{session_id}/simulate/respond",
+            json={"answer_text": "Not started yet."},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "INTERVIEW_SIMULATION_NOT_STARTED")
+
+    def test_start_missing_session_returns_404(self) -> None:
+        response = self.client.post("/api/v1/interview/9999/simulate")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+
+
+if __name__ == "__main__":
+    unittest.main()

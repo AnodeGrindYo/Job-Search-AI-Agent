@@ -59,7 +59,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -305,6 +305,32 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "ats_missing_keywords_json",
         "generation_notes_json",
         "status",
+    ),
+    "interview_sessions": (
+        "id",
+        "application_id",
+        "company_id",
+        "opening_id",
+        "scheduled_at",
+        "status",
+        "interview_type",
+        "interviewer_persona",
+        "context_snapshot_json",
+        "questions_json",
+        "overall_score",
+        "summary_feedback_json",
+        "notes",
+        "started_at",
+        "completed_at",
+    ),
+    "simulation_responses": (
+        "id",
+        "interview_session_id",
+        "question_order",
+        "question_text",
+        "answer_text",
+        "feedback_json",
+        "score",
     ),
 }
 

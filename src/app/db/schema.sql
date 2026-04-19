@@ -365,3 +365,57 @@ ON cv_documents(opening_id);
 
 CREATE INDEX IF NOT EXISTS idx_cv_documents_template_language
 ON cv_documents(template, language);
+
+CREATE TABLE IF NOT EXISTS interview_sessions (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER,
+    company_id INTEGER NOT NULL,
+    opening_id INTEGER,
+    scheduled_at TEXT,
+    status TEXT NOT NULL DEFAULT 'scheduled',
+    interview_type TEXT NOT NULL DEFAULT 'screening',
+    interviewer_persona TEXT,
+    context_snapshot_json TEXT,
+    questions_json TEXT,
+    overall_score REAL,
+    summary_feedback_json TEXT,
+    notes TEXT,
+    started_at TEXT,
+    completed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(application_id) REFERENCES applications(id) ON DELETE SET NULL,
+    FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
+    FOREIGN KEY(opening_id) REFERENCES job_openings(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_interview_sessions_application_id
+ON interview_sessions(application_id);
+
+CREATE INDEX IF NOT EXISTS idx_interview_sessions_company_id
+ON interview_sessions(company_id);
+
+CREATE INDEX IF NOT EXISTS idx_interview_sessions_opening_id
+ON interview_sessions(opening_id);
+
+CREATE INDEX IF NOT EXISTS idx_interview_sessions_scheduled_at
+ON interview_sessions(scheduled_at);
+
+CREATE INDEX IF NOT EXISTS idx_interview_sessions_status
+ON interview_sessions(status);
+
+CREATE TABLE IF NOT EXISTS simulation_responses (
+    id INTEGER PRIMARY KEY,
+    interview_session_id INTEGER NOT NULL,
+    question_order INTEGER NOT NULL,
+    question_text TEXT NOT NULL,
+    answer_text TEXT NOT NULL,
+    feedback_json TEXT,
+    score REAL NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(interview_session_id) REFERENCES interview_sessions(id) ON DELETE CASCADE,
+    UNIQUE(interview_session_id, question_order)
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_responses_session_id
+ON simulation_responses(interview_session_id);

@@ -5,6 +5,7 @@ from app.server.routes.companies import router as companies_router
 from app.server.routes.cv import router as cv_router
 from app.server.routes.dashboard import router as dashboard_router
 from app.server.routes.health import router as health_router
+from app.server.routes.interview import router as interview_router
 from app.server.routes.openings import router as openings_router
 from app.server.routes.profile import router as profile_router
 from app.server.routes.settings import router as settings_router
@@ -20,6 +21,7 @@ api_router.include_router(applications_router)
 api_router.include_router(companies_router)
 api_router.include_router(cv_router)
 api_router.include_router(dashboard_router)
+api_router.include_router(interview_router)
 api_router.include_router(openings_router)
 api_router.include_router(profile_router)
 api_router.include_router(settings_router)
