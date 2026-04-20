@@ -1,0 +1,74 @@
+# EVO-0035 - Company research and interview techniques
+
+## Metadata
+- Status: IN PROGRESS
+- Phase: 8
+- Branch: feature/evo-0035-company-research-techniques
+- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
+- Depends on: EVO-0034
+
+## Current inspected baseline
+- `EVO-0034` added the bounded interview simulation backend on `src/app/interview_simulation.py`.
+- Existing interview API routes are in `src/app/server/routes/interview.py`.
+- Existing interview routes cover upcoming sessions, scheduling, session detail, simulation start, simulation response submission, and simulation feedback.
+- No `company-brief`, `techniques`, `techniques/{id}`, or `salary-prep` route exists yet.
+- No dedicated `src/app/interview_coach/` package exists yet; the first simulation foundation lives in a flat module.
+- `interview_sessions` stores a local context snapshot and questions, which can be reused as evidence for company briefs and salary preparation.
+- Opening descriptions remain best-available stored local evidence, not guaranteed exhaustive source detail.
+
+## Scope
+- Add backend-only interview preparation support on top of persisted local evidence.
+- Generate inspectable company briefs for an interview session from stored company, opening, application, CV profile, and simulation context where available.
+- Provide a deterministic techniques library for STAR, storytelling, mirroring, stress management, trap questions, and salary negotiation preparation.
+- Provide bounded salary preparation for an interview session using stored salary/profile/opening evidence only.
+- Keep API routes thin and keep reusable preparation logic outside route handlers.
+- Preserve local-first behavior; SQLite remains the source of truth for sessions and stored evidence.
+- Record context warnings when preparation is based on partial local evidence.
+
+## Scope arbitration
+- Do not build the Interview Prep UI in this item; that belongs to `EVO-0036`.
+- Do not add live web research, cloud model calls, hidden network calls, or scraper/browser behavior.
+- Do not claim external salary benchmarking unless a later item adds a verified salary dataset or source.
+- Do not claim full company culture accuracy; company briefs must expose their evidence level and warnings.
+- Do not add workflow/autopilot integration in this item.
+- Do not alter Google Sheets projections; interview preparation state remains local-first.
+- Do not expand profile subsection APIs; `INIT-0071` still tracks that missing rich profile backend.
+
+## Acceptance criteria
+- [x] `EVO-0035-A` creates the item tracker, records inspected contracts, locks exclusions, and updates master/session tracking.
+- [ ] A company brief backend service exists and is covered by `unittest`.
+- [ ] `GET /api/v1/interview/{id}/company-brief` returns a deterministic evidence-based brief or a clear expected error.
+- [ ] A deterministic techniques library exists with stable IDs, categories, usage guidance, and example prompts.
+- [ ] `GET /api/v1/interview/techniques` and `GET /api/v1/interview/techniques/{id}` are covered by `unittest`.
+- [ ] Salary preparation returns constraints, talking points, risks, scripts, and warnings from stored local evidence only.
+- [ ] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
+- [ ] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
+- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [ ] Work is committed and pushed before any slice is reported complete.
+
+## Prompt slices
+- A: inspect existing interview/API/profile/contracts, create this tracker, split implementation into small endpoint-focused slices, update master/session tracking, validate, commit, push, and confirm CI.
+- B: implement the company brief service and `GET /api/v1/interview/{id}/company-brief` with targeted tests only.
+- C: implement the deterministic techniques library and `GET /api/v1/interview/techniques` plus `GET /api/v1/interview/techniques/{id}` with targeted tests only.
+- D: implement salary preparation and `POST /api/v1/interview/{id}/salary-prep` with targeted tests only.
+- E: run full validation, update tracking, push, confirm CI, and leave `EVO-0036-A` as the next executable prompt.
+
+## Work log
+### Session 2026-04-20 14:03
+- Started `EVO-0035-A` on `feature/evo-0035-company-research-techniques`.
+- Inspected durable execution docs, master tracker, session memory, roadmap, prompt catalog, target architecture, UI specification, API layer, and the completed `EVO-0034` interview simulation routes/service/tests.
+- Confirmed no existing company brief, techniques, or salary prep backend endpoints exist.
+- Split implementation into endpoint-focused slices because the generic item scope touches multiple API contracts.
+- Locked `EVO-0035` to backend preparation only: company brief, techniques library, salary prep, deterministic local evidence, and tests.
+- Explicitly excluded UI work, live research, hidden network calls, external salary benchmarks, workflow integration, Google Sheets projection changes, and rich profile subsection expansion.
+
+## Verification notes
+- `git diff --check`: OK on `EVO-0035-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0035-A` tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI bundle build and validation smoke check on `EVO-0035-A` tracking state.
+
+## Follow-up notes
+- `EVO-0035-B` should implement only the company brief service and endpoint.
+- Company briefs must expose evidence level and context warnings, especially when opening descriptions are partial.
+- Salary preparation must not present market benchmarks as verified external truth without a dedicated salary dataset/source.
+- `EVO-0036` should consume these backend contracts from the Interview Prep UI.

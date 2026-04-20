@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0034-interview-simulation
-- Current implementation item: EVO-0035-A
+- Current branch: feature/evo-0035-company-research-techniques
+- Current implementation item: EVO-0035-B
 - Current evolution item: EVO-0035
 - Current phase: 8
 
@@ -265,9 +265,18 @@
 - EVO-0034 implementation commit `5df8d42` pushed on `feature/evo-0034-interview-simulation`
 - GitHub Actions CI run `24641716465`: success on EVO-0034 implementation commit `5df8d42`
 - EVO-0034 is complete; next item is `EVO-0035-A`
+- EVO-0034 tracking-close commit `aaac70b` pushed on `feature/evo-0034-interview-simulation`
+- GitHub Actions CI run `24642170459`: success on EVO-0034 tracking-close commit `aaac70b`
+- Started `EVO-0035-A` on `feature/evo-0035-company-research-techniques`
+- Created the dedicated `EVO-0035` tracker and locked scope to backend company briefs, techniques library, and salary preparation
+- Split `EVO-0035` into endpoint-focused slices B/C/D plus final validation slice E because the generic scope touches multiple API contracts
+- Explicitly excluded Interview Prep UI, live research, hidden network calls, external salary benchmarks, workflow integration, Google Sheets projection changes, and rich profile subsection expansion
+- `git diff --check`: OK on EVO-0035-A tracking state; CRLF warnings only for edited Markdown files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0035-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
 
 ## What remains
-- Execute `EVO-0035-A`: start company research and interview techniques tracking
+- Execute `EVO-0035-B`: implement only the company brief service and endpoint
 
 ## Blockers
 - No functional blocker on current repository state
@@ -281,7 +290,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0035-A`: create tracker and lock scope for company briefs, techniques library, and salary prep
+- Execute `EVO-0035-B`: implement only the company brief service and `GET /api/v1/interview/{id}/company-brief`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -351,3 +360,7 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_db_schema tests.test_workflow_run_ledger tests.test_cv_documents tests.test_server_cv_generation tests.test_server_interview tests.test_interview_simulation tests.test_server_applications tests.test_server_workflow tests.test_server_ui -v`: OK, 92 tests on EVO-0034-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0034-B implementation state
 - GitHub Actions CI run `24641716465`: success on EVO-0034 implementation commit `5df8d42`
+- GitHub Actions CI run `24642170459`: success on EVO-0034 tracking-close commit `aaac70b`
+- `git diff --check`: OK on EVO-0035-A tracking state; CRLF warnings only for edited Markdown files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0035-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
