@@ -274,6 +274,8 @@
 - `git diff --check`: OK on EVO-0035-A tracking state; CRLF warnings only for edited Markdown files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0035-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
+- EVO-0035-A tracking commit `4436ab7` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24666425925`: success on EVO-0035-A tracking commit `4436ab7`
 
 ## What remains
 - Execute `EVO-0035-B`: implement only the company brief service and endpoint
@@ -364,3 +366,4 @@
 - `git diff --check`: OK on EVO-0035-A tracking state; CRLF warnings only for edited Markdown files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0035-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
+- GitHub Actions CI run `24666425925`: success on EVO-0035-A tracking commit `4436ab7`

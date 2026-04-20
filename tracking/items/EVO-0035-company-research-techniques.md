@@ -66,6 +66,7 @@
 - `git diff --check`: OK on `EVO-0035-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0035-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI bundle build and validation smoke check on `EVO-0035-A` tracking state.
+- GitHub Actions CI run `24666425925`: success on `feature/evo-0035-company-research-techniques` commit `4436ab7`.
 
 ## Follow-up notes
 - `EVO-0035-B` should implement only the company brief service and endpoint.
