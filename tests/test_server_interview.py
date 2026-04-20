@@ -158,6 +158,49 @@ class ServerInterviewTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
 
+    def test_techniques_endpoint_returns_deterministic_library(self) -> None:
+        response = self.client.get("/api/v1/interview/techniques")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        ids = [technique["id"] for technique in payload["data"]]
+        self.assertEqual(
+            ids,
+            [
+                "star",
+                "storytelling",
+                "mirroring",
+                "stress_management",
+                "trap_questions",
+                "salary_negotiation",
+            ],
+        )
+        self.assertEqual(payload["total"], 6)
+
+    def test_techniques_endpoint_filters_by_category(self) -> None:
+        response = self.client.get("/api/v1/interview/techniques?category=negotiation")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["data"][0]["id"], "salary_negotiation")
+
+    def test_technique_detail_endpoint_returns_expected_item(self) -> None:
+        response = self.client.get("/api/v1/interview/techniques/star")
+
+        self.assertEqual(response.status_code, 200)
+        technique = response.json()["data"]
+        self.assertEqual(technique["id"], "star")
+        self.assertEqual(technique["category"], "behavioral")
+        self.assertGreaterEqual(len(technique["steps"]), 4)
+        self.assertGreaterEqual(len(technique["example_prompts"]), 2)
+
+    def test_technique_detail_missing_returns_404(self) -> None:
+        response = self.client.get("/api/v1/interview/techniques/unknown")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "INTERVIEW_TECHNIQUE_NOT_FOUND")
+
     def test_schedule_rejects_missing_context(self) -> None:
         response = self.client.post("/api/v1/interview/schedule", json={})
 

@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0035-company-research-techniques
-- Current implementation item: EVO-0035-C
+- Current implementation item: EVO-0035-D
 - Current evolution item: EVO-0035
 - Current phase: 8
 
@@ -285,9 +285,19 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state
 - EVO-0035-B implementation commit `6e19104` pushed on `feature/evo-0035-company-research-techniques`
 - GitHub Actions CI run `24673924283`: success on EVO-0035-B implementation commit `6e19104`
+- EVO-0035-B tracking close commit `5dff1aa` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24675058147`: success on EVO-0035-B tracking close commit `5dff1aa`
+- Implemented `EVO-0035-C` as a bounded deterministic techniques library slice.
+- Added stable technique IDs for STAR, storytelling, mirroring, stress management, trap questions, and salary negotiation framing.
+- Added `GET /api/v1/interview/techniques` with optional category filtering.
+- Added `GET /api/v1/interview/techniques/{id}` with `INTERVIEW_TECHNIQUE_NOT_FOUND` handling.
+- Added `tests.test_interview_techniques` and extended `tests.test_server_interview` for library shape, filtering, detail, and missing-technique behavior.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_server_interview -v`: OK, 15 tests on EVO-0035-C implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 61 tests on EVO-0035-C implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-C implementation state
 
 ## What remains
-- Execute `EVO-0035-C`: implement only the deterministic techniques library and read endpoints
+- Execute `EVO-0035-D`: implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`
 
 ## Blockers
 - No functional blocker on current repository state
@@ -301,7 +311,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0035-C`: implement only the deterministic techniques library and `GET /api/v1/interview/techniques` plus `GET /api/v1/interview/techniques/{id}`
+- Execute `EVO-0035-D`: implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -380,3 +390,7 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on EVO-0035-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state
 - GitHub Actions CI run `24673924283`: success on EVO-0035-B implementation commit `6e19104`
+- GitHub Actions CI run `24675058147`: success on EVO-0035-B tracking close commit `5dff1aa`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_server_interview -v`: OK, 15 tests on EVO-0035-C implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 61 tests on EVO-0035-C implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-C implementation state

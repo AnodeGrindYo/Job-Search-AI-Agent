@@ -25,7 +25,12 @@ from app.interview_simulation import (
     start_interview_simulation,
     submit_simulation_response,
 )
-from app.interview_coach import build_company_brief
+from app.interview_coach import (
+    InterviewTechniqueMissing,
+    build_company_brief,
+    get_technique,
+    list_techniques,
+)
 from app.server.dependencies import get_db
 
 
@@ -103,6 +108,25 @@ def post_schedule_interview(
     except InterviewContextMissing as exc:
         return _error_response(400, error=str(exc), code="INTERVIEW_CONTEXT_INVALID")
     return {"data": _serialize_session(session)}
+
+
+@router.get("/interview/techniques")
+def get_interview_techniques(
+    category: str | None = Query(default=None, min_length=1),
+) -> dict[str, Any]:
+    techniques = list_techniques(category=category)
+    return {"data": techniques, "total": len(techniques)}
+
+
+@router.get("/interview/techniques/{technique_id}", response_model=None)
+def get_interview_technique(
+    technique_id: str = Path(..., min_length=1),
+) -> dict[str, Any] | JSONResponse:
+    try:
+        technique = get_technique(technique_id)
+    except InterviewTechniqueMissing as exc:
+        return _error_response(404, error=str(exc), code="INTERVIEW_TECHNIQUE_NOT_FOUND")
+    return {"data": technique}
 
 
 @router.get("/interview/{interview_session_id}", response_model=None)

@@ -38,8 +38,8 @@
 - [x] `EVO-0035-A` creates the item tracker, records inspected contracts, locks exclusions, and updates master/session tracking.
 - [x] A company brief backend service exists and is covered by `unittest`.
 - [x] `GET /api/v1/interview/{id}/company-brief` returns a deterministic evidence-based brief or a clear expected error.
-- [ ] A deterministic techniques library exists with stable IDs, categories, usage guidance, and example prompts.
-- [ ] `GET /api/v1/interview/techniques` and `GET /api/v1/interview/techniques/{id}` are covered by `unittest`.
+- [x] A deterministic techniques library exists with stable IDs, categories, usage guidance, and example prompts.
+- [x] `GET /api/v1/interview/techniques` and `GET /api/v1/interview/techniques/{id}` are covered by `unittest`.
 - [ ] Salary preparation returns constraints, talking points, risks, scripts, and warnings from stored local evidence only.
 - [ ] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
 - [x] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
@@ -69,6 +69,14 @@
 - Added `unittest` coverage for complete local evidence, partial company-only evidence, missing sessions, API success, and API 404 behavior.
 - Kept live research, hidden network calls, model calls, workflow integration, UI changes, salary preparation, and techniques endpoints out of this slice.
 
+### Session 2026-04-20 18:09
+- Implemented `EVO-0035-C` as a bounded deterministic techniques library slice.
+- Added stable technique IDs for STAR, storytelling, mirroring, stress management, trap questions, and salary negotiation framing.
+- Added `GET /api/v1/interview/techniques` with optional category filtering.
+- Added `GET /api/v1/interview/techniques/{id}` with `INTERVIEW_TECHNIQUE_NOT_FOUND` handling.
+- Added `unittest` coverage for library order, detail shape, category filtering, defensive copies, API success, API filtering, API detail, and API 404 behavior.
+- Kept salary preparation, persistence, workflow integration, UI changes, live research, hidden network calls, and model calls out of this slice.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0035-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0035-A` tracking state.
@@ -80,9 +88,15 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-B` implementation state.
 - Implementation commit `6e19104` pushed on `feature/evo-0035-company-research-techniques`.
 - GitHub Actions CI run `24673924283`: success on `EVO-0035-B` implementation commit `6e19104`.
+- Tracking close commit `5dff1aa` pushed on `feature/evo-0035-company-research-techniques`.
+- GitHub Actions CI run `24675058147`: success on `EVO-0035-B` tracking close commit `5dff1aa`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_server_interview -v`: OK, 15 tests on `EVO-0035-C` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 61 tests on `EVO-0035-C` implementation state.
+- `git diff --check`: OK on `EVO-0035-C` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-C` implementation state.
 
 ## Follow-up notes
-- `EVO-0035-C` should implement only the deterministic techniques library and read endpoints.
+- `EVO-0035-D` should implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`.
 - Company briefs must expose evidence level and context warnings, especially when opening descriptions are partial.
 - Salary preparation must not present market benchmarks as verified external truth without a dedicated salary dataset/source.
 - `EVO-0036` should consume these backend contracts from the Interview Prep UI.
