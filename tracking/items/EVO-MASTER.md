@@ -5,10 +5,10 @@
 - Phase active : 8
 - Dernier item complete : EVO-0034
 - Item en cours : EVO-0035
-- Prochain prompt executable : EVO-0035-B
+- Prochain prompt executable : EVO-0035-C
 - Branche : feature/evo-0035-company-research-techniques
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0035-A tracking state
-- Validation : EVO-0035-A tracking commit `4436ab7` validated locally and CI green on GitHub Actions run `24666425925`
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0035-B implementation state
+- Validation : EVO-0035-B locally validated; push and CI confirmation pending for the implementation commit
 - Systeme d'execution : en place
 
 ## Documents de conception

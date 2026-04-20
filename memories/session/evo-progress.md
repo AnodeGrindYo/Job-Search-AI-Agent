@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0035-company-research-techniques
-- Current implementation item: EVO-0035-B
+- Current implementation item: EVO-0035-C
 - Current evolution item: EVO-0035
 - Current phase: 8
 
@@ -276,9 +276,16 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
 - EVO-0035-A tracking commit `4436ab7` pushed on `feature/evo-0035-company-research-techniques`
 - GitHub Actions CI run `24666425925`: success on EVO-0035-A tracking commit `4436ab7`
+- Implemented `EVO-0035-B` as a bounded deterministic company brief backend slice.
+- Added `app.interview_coach.company_research.build_company_brief` using only stored local company, opening, application, company intelligence, CV profile, and interview session snapshot evidence.
+- Added `GET /api/v1/interview/{id}/company-brief` with `INTERVIEW_SESSION_NOT_FOUND` handling.
+- Added `tests.test_interview_company_brief` and extended `tests.test_server_interview` for brief success, partial evidence, missing session, and API behavior.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_server_interview -v`: OK, 9 tests on EVO-0035-B implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on EVO-0035-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state
 
 ## What remains
-- Execute `EVO-0035-B`: implement only the company brief service and endpoint
+- Execute `EVO-0035-C`: implement only the deterministic techniques library and read endpoints
 
 ## Blockers
 - No functional blocker on current repository state
@@ -292,7 +299,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0035-B`: implement only the company brief service and `GET /api/v1/interview/{id}/company-brief`
+- Execute `EVO-0035-C`: implement only the deterministic techniques library and `GET /api/v1/interview/techniques` plus `GET /api/v1/interview/techniques/{id}`
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -367,3 +374,6 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on EVO-0035-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI build and smoke check on EVO-0035-A tracking state
 - GitHub Actions CI run `24666425925`: success on EVO-0035-A tracking commit `4436ab7`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_server_interview -v`: OK, 9 tests on EVO-0035-B implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on EVO-0035-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state

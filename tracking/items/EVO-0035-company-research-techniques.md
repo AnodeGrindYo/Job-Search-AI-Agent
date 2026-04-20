@@ -36,14 +36,14 @@
 
 ## Acceptance criteria
 - [x] `EVO-0035-A` creates the item tracker, records inspected contracts, locks exclusions, and updates master/session tracking.
-- [ ] A company brief backend service exists and is covered by `unittest`.
-- [ ] `GET /api/v1/interview/{id}/company-brief` returns a deterministic evidence-based brief or a clear expected error.
+- [x] A company brief backend service exists and is covered by `unittest`.
+- [x] `GET /api/v1/interview/{id}/company-brief` returns a deterministic evidence-based brief or a clear expected error.
 - [ ] A deterministic techniques library exists with stable IDs, categories, usage guidance, and example prompts.
 - [ ] `GET /api/v1/interview/techniques` and `GET /api/v1/interview/techniques/{id}` are covered by `unittest`.
 - [ ] Salary preparation returns constraints, talking points, risks, scripts, and warnings from stored local evidence only.
 - [ ] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
-- [ ] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [x] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before any slice is reported complete.
 
 ## Prompt slices
@@ -62,14 +62,25 @@
 - Locked `EVO-0035` to backend preparation only: company brief, techniques library, salary prep, deterministic local evidence, and tests.
 - Explicitly excluded UI work, live research, hidden network calls, external salary benchmarks, workflow integration, Google Sheets projection changes, and rich profile subsection expansion.
 
+### Session 2026-04-20 16:51
+- Implemented `EVO-0035-B` as a bounded company brief backend slice.
+- Added `app.interview_coach.company_research.build_company_brief` to assemble deterministic interview preparation from stored local company, opening, application, company intelligence, CV profile, and session snapshot evidence.
+- Added `GET /api/v1/interview/{id}/company-brief` as a thin route returning the brief or `INTERVIEW_SESSION_NOT_FOUND`.
+- Added `unittest` coverage for complete local evidence, partial company-only evidence, missing sessions, API success, and API 404 behavior.
+- Kept live research, hidden network calls, model calls, workflow integration, UI changes, salary preparation, and techniques endpoints out of this slice.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0035-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0035-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1910 tests plus UI bundle build and validation smoke check on `EVO-0035-A` tracking state.
 - GitHub Actions CI run `24666425925`: success on `feature/evo-0035-company-research-techniques` commit `4436ab7`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_server_interview -v`: OK, 9 tests on `EVO-0035-B` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on `EVO-0035-B` implementation state.
+- `git diff --check`: OK on `EVO-0035-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-B` implementation state.
 
 ## Follow-up notes
-- `EVO-0035-B` should implement only the company brief service and endpoint.
+- `EVO-0035-C` should implement only the deterministic techniques library and read endpoints.
 - Company briefs must expose evidence level and context warnings, especially when opening descriptions are partial.
 - Salary preparation must not present market benchmarks as verified external truth without a dedicated salary dataset/source.
 - `EVO-0036` should consume these backend contracts from the Interview Prep UI.

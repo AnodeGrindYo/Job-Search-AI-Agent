@@ -25,6 +25,7 @@ from app.interview_simulation import (
     start_interview_simulation,
     submit_simulation_response,
 )
+from app.interview_coach import build_company_brief
 from app.server.dependencies import get_db
 
 
@@ -122,6 +123,18 @@ def get_interview_session(
     data = _serialize_session(session)
     data["responses"] = [_serialize_response(response) for response in responses]
     return {"data": data}
+
+
+@router.get("/interview/{interview_session_id}/company-brief", response_model=None)
+def get_company_brief(
+    interview_session_id: int = Path(..., ge=1),
+    db=Depends(get_db),
+) -> dict[str, Any] | JSONResponse:
+    try:
+        brief = build_company_brief(db, interview_session_id)
+    except InterviewSessionMissing as exc:
+        return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
+    return {"data": brief}
 
 
 @router.post("/interview/{interview_session_id}/simulate", response_model=None)

@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 
 from app.cv_profile import upsert_cv_profile
 from app.db import connect_database
-from app.db.persistence import create_application, create_company, create_job_opening
+from app.db.persistence import (
+    create_application,
+    create_company,
+    create_company_intelligence,
+    create_job_opening,
+)
 from app.server import create_app
 
 
@@ -47,6 +52,15 @@ class ServerInterviewTests(unittest.TestCase):
             job_opening_id=self.opening.id,
             application_type="opening_application",
             status="interview",
+        )
+        create_company_intelligence(
+            self.conn,
+            company_id=self.company.id,
+            summary_short="AI-first software company building automation tooling.",
+            products_or_services="Developer automation and AI workflow platforms.",
+            why_relevant_for_user="Strong overlap with local-first AI automation.",
+            investigation_status="completed",
+            investigation_confidence=0.8,
         )
         upsert_cv_profile(
             self.conn,
@@ -116,6 +130,33 @@ class ServerInterviewTests(unittest.TestCase):
         self.assertEqual(feedback["total_questions"], 5)
         self.assertGreaterEqual(feedback["overall_score"], 70.0)
         self.assertFalse(feedback["llm_used"])
+
+    def test_company_brief_endpoint_returns_local_evidence(self) -> None:
+        schedule_response = self.client.post(
+            "/api/v1/interview/schedule",
+            json={"application_id": self.application.id},
+        )
+        session_id = schedule_response.json()["data"]["id"]
+
+        response = self.client.get(f"/api/v1/interview/{session_id}/company-brief")
+
+        self.assertEqual(response.status_code, 200)
+        brief = response.json()["data"]
+        self.assertEqual(brief["interview_session_id"], session_id)
+        self.assertEqual(brief["company"]["name"], "Example Tech")
+        self.assertEqual(brief["role"]["title"], "python backend engineer")
+        self.assertEqual(
+            brief["summary"],
+            "AI-first software company building automation tooling.",
+        )
+        self.assertIn("company_intelligence", brief["evidence"]["sources"])
+        self.assertFalse(brief["llm_used"])
+
+    def test_company_brief_missing_session_returns_404(self) -> None:
+        response = self.client.get("/api/v1/interview/9999/company-brief")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
 
     def test_schedule_rejects_missing_context(self) -> None:
         response = self.client.post("/api/v1/interview/schedule", json={})
