@@ -44,7 +44,7 @@
 - [ ] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
 - [x] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before any slice is reported complete.
+- [x] Work is committed and pushed before any slice is reported complete.
 
 ## Prompt slices
 - A: inspect existing interview/API/profile/contracts, create this tracker, split implementation into small endpoint-focused slices, update master/session tracking, validate, commit, push, and confirm CI.
@@ -78,6 +78,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on `EVO-0035-B` implementation state.
 - `git diff --check`: OK on `EVO-0035-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-B` implementation state.
+- Implementation commit `6e19104` pushed on `feature/evo-0035-company-research-techniques`.
+- GitHub Actions CI run `24673924283`: success on `EVO-0035-B` implementation commit `6e19104`.
 
 ## Follow-up notes
 - `EVO-0035-C` should implement only the deterministic techniques library and read endpoints.

@@ -283,6 +283,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_server_interview -v`: OK, 9 tests on EVO-0035-B implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on EVO-0035-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state
+- EVO-0035-B implementation commit `6e19104` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24673924283`: success on EVO-0035-B implementation commit `6e19104`
 
 ## What remains
 - Execute `EVO-0035-C`: implement only the deterministic techniques library and read endpoints
@@ -377,3 +379,4 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_server_interview -v`: OK, 9 tests on EVO-0035-B implementation state
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 52 tests on EVO-0035-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-B implementation state
+- GitHub Actions CI run `24673924283`: success on EVO-0035-B implementation commit `6e19104`
