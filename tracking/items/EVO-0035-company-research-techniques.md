@@ -94,6 +94,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 61 tests on `EVO-0035-C` implementation state.
 - `git diff --check`: OK on `EVO-0035-C` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-C` implementation state.
+- Implementation commit `a1260c0` pushed on `feature/evo-0035-company-research-techniques`.
+- GitHub Actions CI run `24677665790`: success on `EVO-0035-C` implementation commit `a1260c0`.
 
 ## Follow-up notes
 - `EVO-0035-D` should implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`.
