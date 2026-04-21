@@ -41,7 +41,7 @@
 - [x] `EVO-0037-A` creates the item tracker, records the inspected baseline, locks exclusions, and updates master/session tracking.
 - [x] `learning_feedback` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
 - [x] Feedback persistence can record an explicit outcome for an existing application without treating Google Sheets as source of truth.
-- [ ] Thin API routes can create and list feedback records with clear expected errors.
+- [x] Thin API routes can create and list feedback records with clear expected errors.
 - [ ] Deterministic summary/recommendation logic reports only evidence-backed aggregate signals.
 - [ ] Existing application, CV, analytics, WebSocket, and UI validations remain green.
 - [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
@@ -72,6 +72,15 @@
 - Added validation for bounded outcomes, bounded feedback sources, score range, missing applications, missing CV documents, mismatched application overrides, and mismatched CV document/application opening attribution.
 - Kept API routes, WebSocket emission, summaries/recommendations, email/platform response detection, and silence inference out of this slice.
 
+### Session 2026-04-21 21:39
+- Executed `EVO-0037-C` on `feature/evo-0037-feedback-learning`.
+- Added thin `GET /api/v1/learning/feedback` and `POST /api/v1/learning/feedback` routes.
+- Kept create payloads application-centered so company/opening attribution is resolved from the local application and optional CV document.
+- Mapped expected persistence errors to stable API codes for missing applications, missing CV documents, invalid feedback values, invalid filters, and attribution conflicts.
+- Emitted `learning.feedback.recorded` only after the feedback row is created and committed.
+- Added server tests covering create/list/error behavior and WebSocket delivery on the `learning` channel.
+- Kept summaries/recommendations, silence inference, email/platform response detection, UI, and Google Sheets projections out of this slice.
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0037-A` tracking state.
 - `git diff --check`: OK on `EVO-0037-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -80,9 +89,13 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0037-B` implementation state.
 - `git diff --check`: OK on `EVO-0037-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1937 tests plus UI bundle build and validation smoke check on `EVO-0037-B` implementation state.
-- Pending current `EVO-0037-B` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24741982692`: success on `EVO-0037-B` implementation commit `d4b8cb7`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_learning tests.test_learning_feedback tests.test_server_websocket tests.test_event_bus -v`: OK, 26 tests on `EVO-0037-C` implementation state.
+- `git diff --check`: OK on `EVO-0037-C` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1941 tests plus UI bundle build and validation smoke check on `EVO-0037-C` implementation state.
+- Pending current `EVO-0037-C` commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
-- `EVO-0037-C` should add thin API routes for recording and listing feedback, plus WebSocket emission after persistence.
+- `EVO-0037-D` should add deterministic feedback summaries/recommendations and bounded analytics/reporting surfaces as needed.
 - Direct CV document attribution now exists on `learning_feedback.cv_document_id`; applications still do not directly own a `cv_document_id`.
 - Outcome inference from silence needs an explicit age/cutoff policy before it can be automated.

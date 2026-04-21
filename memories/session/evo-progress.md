@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0037-feedback-learning
-- Current implementation item: EVO-0037-C
+- Current implementation item: EVO-0037-D
 - Current evolution item: EVO-0037
 - Current phase: 9
 
@@ -358,10 +358,18 @@
 - Kept API routes, WebSocket emission, summaries/recommendations, email/platform response detection, and silence inference out of `EVO-0037-B`.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0037-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1937 tests plus UI bundle build and validation smoke check on `EVO-0037-B` implementation state.
+- EVO-0037-B implementation commit `d4b8cb7` pushed on `feature/evo-0037-feedback-learning`.
+- GitHub Actions CI run `24741982692`: success on EVO-0037-B implementation commit `d4b8cb7`.
+- Implemented `EVO-0037-C` with thin `GET /api/v1/learning/feedback` and `POST /api/v1/learning/feedback` routes.
+- The POST route records explicit application outcome feedback, resolves application/CV attribution through local persistence, commits the row, then emits `learning.feedback.recorded`.
+- Added server coverage for create/list/error behavior and WebSocket delivery on the `learning` channel.
+- Kept summaries/recommendations, silence inference, email/platform response detection, UI, and Google Sheets projections out of `EVO-0037-C`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_learning tests.test_learning_feedback tests.test_server_websocket tests.test_event_bus -v`: OK, 26 tests on `EVO-0037-C` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1941 tests plus UI bundle build and validation smoke check on `EVO-0037-C` implementation state.
 
 ## What remains
-- Validate, commit, push, and confirm CI for `EVO-0037-B`.
-- Then execute `EVO-0037-C`: thin API routes for recording/listing feedback and WebSocket event emission after persistence.
+- Validate, commit, push, and confirm CI for `EVO-0037-C`.
+- Then execute `EVO-0037-D`: deterministic feedback summaries/recommendations and bounded analytics/reporting surfaces as needed.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -373,12 +381,12 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
-- `learning_feedback` API routes do not exist yet.
+- `learning_feedback` API routes exist for create/list only; no summary/recommendation endpoint exists yet.
 - Application-to-CV-document attribution exists on `learning_feedback.cv_document_id`, but applications still do not directly own a `cv_document_id`.
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0037-C`: add thin API routes for recording/listing feedback and emit `learning.feedback.recorded` only after persistence.
+- Execute `EVO-0037-D`: add deterministic feedback summaries/recommendations and bounded analytics/reporting surfaces as needed.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
