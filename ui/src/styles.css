@@ -1646,6 +1646,7 @@ a {
 .cv-preview-panel,
 .cv-feed-panel,
 .interview-hero,
+.interview-workspace-panel,
 .interview-feed-panel {
   grid-column: span 2;
 }
@@ -1671,6 +1672,7 @@ a {
 .cv-preview-panel,
 .interview-list-panel,
 .interview-detail-panel,
+.interview-workspace-panel,
 .interview-feed-panel {
   display: flex;
   flex-direction: column;
@@ -1812,6 +1814,24 @@ a {
   gap: 0.75rem;
 }
 
+.interview-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.interview-workspace-meta,
+.interview-resource-card__header,
+.interview-feed-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.interview-workspace-meta {
+  flex-wrap: wrap;
+}
+
 .interview-session-card {
   width: 100%;
   display: flex;
@@ -1845,6 +1865,7 @@ a {
 }
 
 .interview-session-card__header div,
+.interview-resource-card__header div,
 .interview-session-card__meta {
   display: flex;
   flex-direction: column;
@@ -1855,6 +1876,13 @@ a {
 .interview-session-card__meta,
 .interview-profile-summary span,
 .interview-profile-summary p,
+.interview-resource-card__header span,
+.interview-resource-card p,
+.interview-kv-list,
+.interview-section-list p,
+.interview-evidence-card span,
+.interview-technique-card span,
+.interview-technique-card p,
 .interview-feed-item span,
 .interview-empty-state p {
   color: var(--text-muted);
@@ -1874,6 +1902,9 @@ a {
 }
 
 .interview-profile-summary,
+.interview-resource-card,
+.interview-evidence-card,
+.interview-technique-card,
 .interview-empty-state {
   display: flex;
   flex-direction: column;
@@ -1884,14 +1915,35 @@ a {
   background: var(--surface);
 }
 
+.interview-resource-card {
+  gap: 0.85rem;
+}
+
+.interview-resource-card--wide {
+  grid-column: span 2;
+}
+
 .interview-empty-state {
   border-style: dashed;
 }
 
 .interview-profile-summary p,
+.interview-resource-card p,
+.interview-section-list p,
+.interview-technique-card p,
 .interview-empty-state p {
   margin: 0;
   line-height: 1.6;
+}
+
+.interview-kv-list,
+.interview-section-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border-radius: 0.9rem;
+  background: var(--panel-soft);
 }
 
 .interview-warning-list {
@@ -1901,9 +1953,13 @@ a {
 }
 
 .interview-feed-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  align-items: center;
+}
+
+.interview-technique-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
 }
 
 .cv-keyword-section {
@@ -2047,6 +2103,8 @@ a {
   .applications-metric-grid,
   .interview-stats-grid,
   .interview-detail-grid,
+  .interview-workspace-grid,
+  .interview-technique-grid,
   .cv-generation-form,
   .cv-keyword-section,
   .machine-coverage,
@@ -2065,6 +2123,8 @@ a {
   .cv-preview-panel,
   .cv-feed-panel,
   .interview-hero,
+  .interview-workspace-panel,
+  .interview-resource-card--wide,
   .interview-feed-panel,
   .profile-field--wide,
   .profile-section--wide {
@@ -2128,6 +2188,8 @@ a {
   .interview-stats-grid,
   .interview-detail-grid,
   .interview-session-card__meta,
+  .interview-workspace-grid,
+  .interview-technique-grid,
   .cv-stats-grid,
   .cv-metadata-grid,
   .cv-document-detail,

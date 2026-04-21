@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0036-interview-coaching-page
-- Current implementation item: EVO-0036-A
+- Current implementation item: EVO-0036-C
 - Current evolution item: EVO-0036
 - Current phase: 8
 
@@ -327,10 +327,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-B implementation state
 - EVO-0036-B implementation commit `b0143a6` pushed on `feature/evo-0036-interview-coaching-page`
 - GitHub Actions CI run `24721001487`: success on EVO-0036-B implementation commit `b0143a6`
+- EVO-0036-B tracking close commit `6c44f54` pushed on `feature/evo-0036-interview-coaching-page`
+- GitHub Actions CI run `24721969476`: success on EVO-0036-B tracking close commit `6c44f54`
+- Executed `EVO-0036-C`: selected sessions now load existing endpoints for session detail, company brief, salary preparation, deterministic techniques, and read-only simulation feedback.
+- Added resource-level unavailable states for partial endpoint failures and explicit local-only evidence flags.
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-C implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 25 tests on EVO-0036-C implementation state
+- `git diff --check`: OK on EVO-0036-C implementation state; CRLF warnings only for edited text files
 
 ## What remains
-- Complete EVO-0036-B tracking close commit, push, and CI confirmation.
-- Then execute `EVO-0036-C`: selected-session detail, company brief, salary preparation, and techniques consumption.
+- Complete `EVO-0036-C`: full validation, commit, push, CI confirmation, then tracking close.
+- Then execute `EVO-0036-D`: simulation start/respond/feedback controls with deterministic/local-evidence copy.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -344,7 +351,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Complete EVO-0036-B tracking close commit, push, and CI confirmation.
+- Complete `EVO-0036-C`: full validation, commit, push, CI confirmation, then tracking close.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -443,3 +450,7 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-B implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-B implementation state
 - GitHub Actions CI run `24721001487`: success on EVO-0036-B implementation commit `b0143a6`
+- GitHub Actions CI run `24721969476`: success on EVO-0036-B tracking close commit `6c44f54`
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-C implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 25 tests on EVO-0036-C implementation state
+- `git diff --check`: OK on EVO-0036-C implementation state; CRLF warnings only for edited text files

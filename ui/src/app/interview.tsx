@@ -1,7 +1,16 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
 
-import { apiClient } from "./api";
+import { ApiClientError, apiClient } from "./api";
 import { useShellContext } from "./App";
+
+type EvidencePayload = {
+  level?: string;
+  warnings?: string[];
+  sources?: string[];
+  llm_used?: boolean;
+  external_research_used?: boolean;
+  market_benchmark_used?: boolean;
+};
 
 type InterviewSession = {
   id: number;
@@ -23,12 +32,128 @@ type InterviewSession = {
   updated_at: string | null;
 };
 
+type InterviewResponse = {
+  id: number;
+  interview_session_id: number;
+  question_order: number;
+  question_text: string;
+  answer_text: string;
+  feedback: Record<string, unknown>;
+  score: number;
+  created_at: string | null;
+};
+
+type InterviewSessionDetail = InterviewSession & {
+  responses: InterviewResponse[];
+};
+
 type UpcomingInterviewsPayload = {
   data: InterviewSession[];
   total: number;
   limit: number;
   offset: number;
 };
+
+type CompanyBrief = {
+  interview_session_id: number;
+  company: Record<string, unknown>;
+  role: Record<string, unknown>;
+  application: Record<string, unknown>;
+  summary: string;
+  culture_notes: string[];
+  positioning: {
+    primary_angle?: string | null;
+    secondary_angle?: string | null;
+    matched_skills?: string[];
+    keywords?: string[];
+  };
+  likely_questions: Array<{
+    category: string;
+    question: string;
+    preparation_hint: string;
+  }>;
+  preparation_checklist: string[];
+  evidence: EvidencePayload;
+  llm_used: boolean;
+};
+
+type SalaryPreparation = {
+  interview_session_id: number;
+  company: Record<string, unknown>;
+  role: Record<string, unknown>;
+  application: Record<string, unknown>;
+  constraints: {
+    currency: string;
+    opening_range: {
+      raw: string | null;
+      min: number | null;
+      max: number | null;
+      source: string | null;
+    };
+    profile_range: {
+      min: number | null;
+      max: number | null;
+      source: string | null;
+    };
+    negotiation_floor: number | null;
+    preferred_ceiling: number | null;
+    external_benchmark: null;
+  };
+  strategy: {
+    alignment: string;
+    recommended_stance: string;
+    benchmark_policy: string;
+    floor: string;
+    preferred_ceiling: string;
+  };
+  talking_points: string[];
+  risks: Array<{
+    risk: string;
+    mitigation: string;
+  }>;
+  scripts: Record<string, string>;
+  questions_to_ask: string[];
+  evidence: EvidencePayload;
+  llm_used: boolean;
+};
+
+type InterviewTechnique = {
+  id: string;
+  title: string;
+  category: string;
+  goal: string;
+  when_to_use: string[];
+  steps: string[];
+  usage_guidance: string[];
+  example_prompts: string[];
+  common_pitfalls: string[];
+};
+
+type TechniquesPayload = {
+  data: InterviewTechnique[];
+  total: number;
+};
+
+type SimulationFeedback = {
+  interview_session_id: number;
+  overall_score: number;
+  answered: number;
+  total_questions: number;
+  strengths: string[];
+  improvements: string[];
+  question_feedback: Array<{
+    question_order: number;
+    question: string;
+    score: number;
+    feedback: Record<string, unknown>;
+  }>;
+  context_warnings: string[];
+  llm_used: boolean;
+};
+
+type ResourceState<T> =
+  | { status: "ready"; data: T }
+  | { status: "error"; message: string };
 
 type PageState =
   | { status: "loading" }
@@ -38,6 +163,20 @@ type PageState =
       sessions: InterviewSession[];
       total: number;
       fetchedAt: string;
+    };
+
+type WorkspaceState =
+  | { status: "idle" }
+  | { status: "loading"; sessionId: number }
+  | {
+      status: "ready";
+      sessionId: number;
+      fetchedAt: string;
+      detail: ResourceState<InterviewSessionDetail>;
+      companyBrief: ResourceState<CompanyBrief>;
+      salaryPrep: ResourceState<SalaryPreparation>;
+      techniques: ResourceState<InterviewTechnique[]>;
+      feedback: ResourceState<SimulationFeedback>;
     };
 
 const INTERVIEW_FETCH_LIMIT = 50;
@@ -69,6 +208,13 @@ function formatScore(value: number | null): string {
   return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(value)} / 100`;
 }
 
+function formatMoney(value: number | null, currency: string): string {
+  if (value === null || Number.isNaN(value)) {
+    return "unknown";
+  }
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value)} ${currency}`;
+}
+
 function humanize(value: string): string {
   return value
     .split("_")
@@ -87,6 +233,19 @@ function nestedRecord(source: Record<string, unknown>, key: string): Record<stri
 function nestedString(source: Record<string, unknown>, key: string): string | null {
   const value = source[key];
   return typeof value === "string" && value.trim() ? value : null;
+}
+
+function valueLabel(value: unknown): string {
+  if (typeof value === "string" && value.trim()) {
+    return value;
+  }
+  if (typeof value === "number") {
+    return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(value);
+  }
+  if (typeof value === "boolean") {
+    return value ? "yes" : "no";
+  }
+  return "n/a";
 }
 
 function sessionCompanyName(session: InterviewSession): string {
@@ -108,6 +267,14 @@ function contextWarnings(session: InterviewSession): string[] {
   return Array.isArray(warnings) ? warnings.map(String).filter(Boolean) : [];
 }
 
+function evidenceWarnings(evidence: EvidencePayload | undefined): string[] {
+  return Array.isArray(evidence?.warnings) ? evidence.warnings.map(String).filter(Boolean) : [];
+}
+
+function evidenceSources(evidence: EvidencePayload | undefined): string[] {
+  return Array.isArray(evidence?.sources) ? evidence.sources.map(String).filter(Boolean) : [];
+}
+
 function toneForSession(session: InterviewSession): "live" | "muted" | "warn" {
   if (contextWarnings(session).length > 0) {
     return "warn";
@@ -118,6 +285,40 @@ function toneForSession(session: InterviewSession): "live" | "muted" | "warn" {
   return "muted";
 }
 
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiClientError && error.status === 409) {
+    return "Not available yet for this session state.";
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return fallback;
+}
+
+function fromSettled<T>(
+  settled: PromiseSettledResult<T>,
+  fallback: string,
+): ResourceState<T> {
+  if (settled.status === "fulfilled") {
+    return { status: "ready", data: settled.value };
+  }
+  return {
+    status: "error",
+    message: errorMessage(settled.reason, fallback),
+  };
+}
+
+function renderPills(values: string[], emptyLabel = "none stored", tone: "live" | "muted" | "warn" = "muted") {
+  if (values.length === 0) {
+    return <span className="status-badge status-badge--muted">{emptyLabel}</span>;
+  }
+  return values.map((value) => (
+    <span className={`status-badge status-badge--${tone}`} key={value}>
+      {humanize(value)}
+    </span>
+  ));
+}
+
 async function loadUpcomingInterviews(): Promise<UpcomingInterviewsPayload> {
   const query = new URLSearchParams({
     limit: String(INTERVIEW_FETCH_LIMIT),
@@ -126,11 +327,335 @@ async function loadUpcomingInterviews(): Promise<UpcomingInterviewsPayload> {
   return apiClient.get<UpcomingInterviewsPayload>(`/interview/upcoming?${query.toString()}`);
 }
 
+async function loadWorkspace(sessionId: number) {
+  const [detail, companyBrief, salaryPrep, techniques, feedback] = await Promise.allSettled([
+    apiClient.get<InterviewSessionDetail>(`/interview/${sessionId}`),
+    apiClient.get<CompanyBrief>(`/interview/${sessionId}/company-brief`),
+    apiClient.post<Record<string, never>, SalaryPreparation>(`/interview/${sessionId}/salary-prep`, {}),
+    apiClient.get<TechniquesPayload>("/interview/techniques"),
+    apiClient.get<SimulationFeedback>(`/interview/${sessionId}/simulate/feedback`),
+  ]);
+
+  return {
+    detail: fromSettled(detail, "Session detail unavailable."),
+    companyBrief: fromSettled(companyBrief, "Company brief unavailable."),
+    salaryPrep: fromSettled(salaryPrep, "Salary preparation unavailable."),
+    techniques: fromSettled(
+      techniques.status === "fulfilled"
+        ? { status: "fulfilled", value: techniques.value.data }
+        : techniques,
+      "Interview techniques unavailable.",
+    ),
+    feedback: fromSettled(feedback, "Simulation feedback unavailable."),
+  };
+}
+
+function ResourceError({ message }: { message: string }) {
+  return (
+    <div className="interview-empty-state">
+      <strong>Resource unavailable</strong>
+      <p>{message}</p>
+    </div>
+  );
+}
+
+function EvidenceBlock({ evidence }: { evidence: EvidencePayload }) {
+  const warnings = evidenceWarnings(evidence);
+  const sources = evidenceSources(evidence);
+  return (
+    <div className="interview-evidence-card">
+      <div>
+        <span>Evidence</span>
+        <strong>{evidence.level ?? "stored_local_fields"}</strong>
+      </div>
+      <div className="interview-warning-list">
+        {renderPills(sources, "no source listed", "live")}
+        {renderPills(warnings, "no warning", warnings.length > 0 ? "warn" : "live")}
+        <span className="status-badge status-badge--muted">
+          llm {evidence.llm_used ? "used" : "not used"}
+        </span>
+        <span className="status-badge status-badge--muted">
+          external research {evidence.external_research_used ? "used" : "not used"}
+        </span>
+        {typeof evidence.market_benchmark_used === "boolean" ? (
+          <span className="status-badge status-badge--muted">
+            market benchmark {evidence.market_benchmark_used ? "used" : "not used"}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Workspace({ state }: { state: WorkspaceState }) {
+  if (state.status === "idle") {
+    return (
+      <div className="interview-empty-state">
+        <strong>No local interview context selected</strong>
+        <p>The richer workspace activates once a local upcoming session exists.</p>
+      </div>
+    );
+  }
+
+  if (state.status === "loading") {
+    return (
+      <div className="interview-empty-state">
+        <strong>Loading session workspace</strong>
+        <p>Reading detail, company brief, salary prep, techniques, and feedback for session #{state.sessionId}.</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="interview-workspace-meta">
+        <span className="status-badge status-badge--muted">session #{state.sessionId}</span>
+        <span className="status-badge status-badge--muted">{formatTimestamp(state.fetchedAt)}</span>
+      </div>
+      <div className="interview-workspace-grid">
+        <SessionDetailCard resource={state.detail} />
+        <CompanyBriefCard resource={state.companyBrief} />
+        <SalaryPrepCard resource={state.salaryPrep} />
+        <TechniquesCard resource={state.techniques} />
+        <FeedbackCard resource={state.feedback} />
+      </div>
+    </>
+  );
+}
+
+function SessionDetailCard({ resource }: { resource: ResourceState<InterviewSessionDetail> }) {
+  if (resource.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <h4>Session detail</h4>
+        <ResourceError message={resource.message} />
+      </article>
+    );
+  }
+
+  const detail = resource.data;
+  return (
+    <article className="interview-resource-card">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Session detail</span>
+          <h4>{sessionOpeningTitle(detail)}</h4>
+        </div>
+        <span className={`status-badge status-badge--${toneForSession(detail)}`}>
+          {humanize(detail.status)}
+        </span>
+      </div>
+      <div className="interview-detail-grid">
+        <div className="metric-chip">
+          <span>Questions</span>
+          <strong>{detail.question_count}</strong>
+        </div>
+        <div className="metric-chip">
+          <span>Answers</span>
+          <strong>{detail.responses.length}</strong>
+        </div>
+        <div className="metric-chip">
+          <span>Score</span>
+          <strong>{formatScore(detail.overall_score)}</strong>
+        </div>
+      </div>
+      <div className="interview-kv-list">
+        <span>Scheduled: {formatTimestamp(detail.scheduled_at)}</span>
+        <span>Started: {formatTimestamp(detail.started_at)}</span>
+        <span>Completed: {formatTimestamp(detail.completed_at)}</span>
+        <span>Interviewer: {detail.interviewer_persona ?? "not assigned"}</span>
+      </div>
+      <div className="interview-warning-list">
+        {renderPills(contextWarnings(detail), "no stored context warning", "warn")}
+      </div>
+    </article>
+  );
+}
+
+function CompanyBriefCard({ resource }: { resource: ResourceState<CompanyBrief> }) {
+  if (resource.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <h4>Company brief</h4>
+        <ResourceError message={resource.message} />
+      </article>
+    );
+  }
+
+  const brief = resource.data;
+  const companyName = valueLabel(brief.company.name);
+  return (
+    <article className="interview-resource-card">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Company brief</span>
+          <h4>{companyName}</h4>
+        </div>
+        <span className="status-badge status-badge--muted">local evidence</span>
+      </div>
+      <p>{brief.summary}</p>
+      <div className="interview-kv-list">
+        <span>Role: {valueLabel(brief.role.title)}</span>
+        <span>Sector: {valueLabel(brief.company.sector)}</span>
+        <span>Domain: {valueLabel(brief.company.domain)}</span>
+        <span>Primary angle: {brief.positioning.primary_angle ?? "n/a"}</span>
+      </div>
+      <div className="interview-section-list">
+        <strong>Likely questions</strong>
+        {brief.likely_questions.slice(0, 4).map((item) => (
+          <p key={`${item.category}-${item.question}`}>
+            <span>{humanize(item.category)}:</span> {item.question}
+          </p>
+        ))}
+      </div>
+      <div className="interview-warning-list">
+        {renderPills(brief.positioning.matched_skills ?? [], "no matched skill", "live")}
+      </div>
+      <EvidenceBlock evidence={brief.evidence} />
+    </article>
+  );
+}
+
+function SalaryPrepCard({ resource }: { resource: ResourceState<SalaryPreparation> }) {
+  if (resource.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <h4>Salary preparation</h4>
+        <ResourceError message={resource.message} />
+      </article>
+    );
+  }
+
+  const prep = resource.data;
+  const currency = prep.constraints.currency;
+  return (
+    <article className="interview-resource-card">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Salary preparation</span>
+          <h4>{humanize(prep.strategy.alignment)}</h4>
+        </div>
+        <span className="status-badge status-badge--muted">no benchmark</span>
+      </div>
+      <p>{prep.strategy.recommended_stance}</p>
+      <div className="interview-detail-grid">
+        <div className="metric-chip">
+          <span>Opening min</span>
+          <strong>{formatMoney(prep.constraints.opening_range.min, currency)}</strong>
+        </div>
+        <div className="metric-chip">
+          <span>Opening max</span>
+          <strong>{formatMoney(prep.constraints.opening_range.max, currency)}</strong>
+        </div>
+        <div className="metric-chip">
+          <span>Profile floor</span>
+          <strong>{formatMoney(prep.constraints.negotiation_floor, currency)}</strong>
+        </div>
+      </div>
+      <div className="interview-section-list">
+        <strong>Recommended first response</strong>
+        <p>{prep.scripts.recommended_first_response ?? prep.scripts.range_request}</p>
+      </div>
+      <div className="interview-section-list">
+        <strong>Talking points</strong>
+        {prep.talking_points.slice(0, 5).map((item) => (
+          <p key={item}>{item}</p>
+        ))}
+      </div>
+      <EvidenceBlock evidence={prep.evidence} />
+    </article>
+  );
+}
+
+function TechniquesCard({ resource }: { resource: ResourceState<InterviewTechnique[]> }) {
+  if (resource.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <h4>Techniques</h4>
+        <ResourceError message={resource.message} />
+      </article>
+    );
+  }
+
+  return (
+    <article className="interview-resource-card interview-resource-card--wide">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Technique library</span>
+          <h4>{resource.data.length} deterministic techniques</h4>
+        </div>
+        <span className="status-badge status-badge--muted">static library</span>
+      </div>
+      <div className="interview-technique-grid">
+        {resource.data.map((technique) => (
+          <div className="interview-technique-card" key={technique.id}>
+            <span>{humanize(technique.category)}</span>
+            <strong>{technique.title}</strong>
+            <p>{technique.goal}</p>
+            <div className="interview-warning-list">
+              {renderPills(technique.when_to_use.slice(0, 3), "no trigger", "muted")}
+            </div>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function FeedbackCard({ resource }: { resource: ResourceState<SimulationFeedback> }) {
+  if (resource.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <div className="interview-resource-card__header">
+          <div>
+            <span>Simulation feedback</span>
+            <h4>Not available</h4>
+          </div>
+          <span className="status-badge status-badge--muted">read-only</span>
+        </div>
+        <ResourceError message={resource.message} />
+      </article>
+    );
+  }
+
+  const feedback = resource.data;
+  return (
+    <article className="interview-resource-card">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Simulation feedback</span>
+          <h4>{formatScore(feedback.overall_score)}</h4>
+        </div>
+        <span className="status-badge status-badge--muted">
+          {feedback.answered}/{feedback.total_questions} answered
+        </span>
+      </div>
+      <div className="interview-section-list">
+        <strong>Strengths</strong>
+        {feedback.strengths.length > 0 ? feedback.strengths.map((item) => <p key={item}>{item}</p>) : <p>None yet.</p>}
+      </div>
+      <div className="interview-section-list">
+        <strong>Improvements</strong>
+        {feedback.improvements.map((item) => (
+          <p key={item}>{item}</p>
+        ))}
+      </div>
+      <div className="interview-warning-list">
+        {renderPills(feedback.context_warnings, "no feedback context warning", "warn")}
+        <span className="status-badge status-badge--muted">
+          llm {feedback.llm_used ? "used" : "not used"}
+        </span>
+      </div>
+    </article>
+  );
+}
+
 export function InterviewPrepPage() {
   const shell = useShellContext();
   const deferredMessages = useDeferredValue(shell.liveMessages);
   const [pageState, setPageState] = useState<PageState>({ status: "loading" });
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  const [workspaceState, setWorkspaceState] = useState<WorkspaceState>({ status: "idle" });
 
   useEffect(() => {
     let active = true;
@@ -181,6 +706,49 @@ export function InterviewPrepPage() {
       setSelectedSessionId(pageState.sessions[0].id);
     }
   }, [pageState, selectedSessionId]);
+
+  useEffect(() => {
+    if (selectedSessionId === null) {
+      setWorkspaceState({ status: "idle" });
+      return;
+    }
+
+    let active = true;
+    setWorkspaceState({ status: "loading", sessionId: selectedSessionId });
+
+    loadWorkspace(selectedSessionId)
+      .then((workspace) => {
+        if (!active) {
+          return;
+        }
+        startTransition(() => {
+          setWorkspaceState({
+            status: "ready",
+            sessionId: selectedSessionId,
+            fetchedAt: refreshStamp(),
+            ...workspace,
+          });
+        });
+      })
+      .catch(() => {
+        if (active) {
+          setWorkspaceState({
+            status: "ready",
+            sessionId: selectedSessionId,
+            fetchedAt: refreshStamp(),
+            detail: { status: "error", message: "Session detail unavailable." },
+            companyBrief: { status: "error", message: "Company brief unavailable." },
+            salaryPrep: { status: "error", message: "Salary preparation unavailable." },
+            techniques: { status: "error", message: "Interview techniques unavailable." },
+            feedback: { status: "error", message: "Simulation feedback unavailable." },
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedSessionId]);
 
   const selectedSession = useMemo(() => {
     if (pageState.status !== "ready" || selectedSessionId === null) {
@@ -243,8 +811,8 @@ export function InterviewPrepPage() {
             <span className="status-badge status-badge--muted">{formatTimestamp(pageState.fetchedAt)}</span>
           </div>
           <p>
-            This page only uses stored local interview sessions. Company briefs, salary prep, and
-            simulation controls are intentionally deferred to the next slices.
+            This page only uses stored local interview sessions and local evidence endpoints. It
+            does not perform live research, external salary benchmarking, or hidden LLM calls.
           </p>
           <div className="interview-stats-grid">
             <div className="metric-chip">
@@ -349,8 +917,8 @@ export function InterviewPrepPage() {
                 <span>Scope lock</span>
                 <strong>No live research, no external salary benchmark, no hidden LLM call.</strong>
                 <p>
-                  This slice proves route wiring and queue visibility. Rich company brief, salary
-                  preparation, and simulation controls remain tracked follow-up work in this item.
+                  The selected workspace below reads only existing session detail, company brief,
+                  salary preparation, techniques, and feedback endpoints.
                 </p>
               </div>
               <div className="interview-warning-list">
@@ -371,6 +939,17 @@ export function InterviewPrepPage() {
               <p>The richer workspace activates once a local upcoming session exists.</p>
             </div>
           )}
+        </article>
+
+        <article className="dashboard-panel interview-workspace-panel">
+          <div className="dashboard-panel__header">
+            <div>
+              <p className="eyebrow">Preparation workspace</p>
+              <h3>Evidence, salary, techniques, and feedback</h3>
+            </div>
+            <span className="status-badge status-badge--muted">read-only slice</span>
+          </div>
+          <Workspace state={workspaceState} />
         </article>
 
         <article className="dashboard-panel interview-feed-panel">
