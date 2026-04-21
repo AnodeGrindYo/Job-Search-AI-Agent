@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0035-company-research-techniques
+- Current branch: feature/evo-0036-interview-coaching-page
 - Current implementation item: EVO-0036-A
 - Current evolution item: EVO-0036
 - Current phase: 8
@@ -308,9 +308,19 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0035-D implementation state
 - EVO-0035-D implementation commit `72051da` pushed on `feature/evo-0035-company-research-techniques`
 - GitHub Actions CI run `24703208797`: success on EVO-0035-D implementation commit `72051da`
+- EVO-0035 tracking close commit `0914c07` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24703870766`: success on EVO-0035 tracking close commit `0914c07`
+- Started `EVO-0036-A` on `feature/evo-0036-interview-coaching-page`
+- Created the dedicated `EVO-0036` tracker and locked scope to a frontend Interview Prep page backed only by existing interview endpoints.
+- Confirmed no `/interview` navigation entry, lazy route, page module, or SPA fallback test exists yet.
+- Confirmed existing contracts for upcoming sessions, schedule, detail, company brief, techniques, salary prep, simulation start/respond, and feedback.
+- Explicitly excluded new backend endpoints, schema changes, workflow integration, Google Sheets changes, live research, hidden network calls, LLM realism claims, and external salary benchmarks.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-A tracking state
 
 ## What remains
-- Execute `EVO-0036-A`: start the Interview Prep UI tracker and inspect the new backend contracts.
+- Complete `EVO-0036-A`: commit, push, confirm CI.
+- Then execute `EVO-0036-B`: route wiring, page scaffold, `interview` channel subscription, upcoming sessions load, and SPA route test.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -324,7 +334,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0036-A`: start the Interview Prep UI tracker and inspect the new backend contracts.
+- Complete `EVO-0036-A`: commit, push, confirm CI.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -413,3 +423,6 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_qualification tests.test_server_profile -v`: OK, 66 tests on EVO-0035-D implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0035-D implementation state
 - GitHub Actions CI run `24703208797`: success on EVO-0035-D implementation commit `72051da`
+- GitHub Actions CI run `24703870766`: success on EVO-0035 tracking close commit `0914c07`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-A tracking state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-A tracking state
