@@ -1,7 +1,7 @@
 # EVO-0036 - Interview coaching UI page
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 8
 - Branch: feature/evo-0036-interview-coaching-page
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/08_prompt_catalog.md
@@ -60,8 +60,8 @@
 - [x] SPA route fallback coverage includes `/interview`.
 - [x] Frontend bundle build passes on the current repository state.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before the item is reported as complete.
-- [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
+- [x] Work is committed and pushed before the item is reported as complete.
+- [x] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
 
 ## Prompt slices
 - A: inspect Interview Prep UI/API seams, create dedicated tracking, lock bounded UI scope, update master/session tracking, validate, commit, push, and confirm CI.
@@ -106,6 +106,13 @@
 - Added simulation controls to the selected-session workspace using only `POST /api/v1/interview/{id}/simulate`, `POST /api/v1/interview/{id}/simulate/respond`, and `GET /api/v1/interview/{id}/simulate/feedback`.
 - Added local answer draft state, deterministic/local-evidence scope copy, start and submit busy states, action success/error messages, current question display, last-answer score display, and refreshed feedback after each simulation action.
 - Kept the slice frontend-only: no backend endpoints, schema changes, workflow integration, Google Sheets projection, live research, hidden network calls, or LLM calls.
+- Commit `eeae471` pushed on `feature/evo-0036-interview-coaching-page`.
+- GitHub Actions CI run `24734103506`: success on `EVO-0036-D`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-21 18:42
+- Executed `EVO-0036-E` on `feature/evo-0036-interview-coaching-page`.
+- Closed `EVO-0036` after final local validation, pushed implementation state, and confirmed GitHub Actions success for the branch HEAD.
+- Left `EVO-0037-A` as the next executable prompt.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-A` tracking state.
@@ -127,6 +134,8 @@
 - `git diff --check`: OK on `EVO-0036-D` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on `EVO-0036-D` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-D` implementation state.
+- GitHub Actions CI run `24734103506`: success on `EVO-0036-D` implementation commit `eeae471`.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-E` tracking-close state.
 
 ## Follow-up notes
-- `EVO-0036-E` should run final validation, close `EVO-0036`, push, confirm CI, and leave `EVO-0037-A` as the next executable prompt.
+- `EVO-0037-A` should start the bounded feedback-learning item on a dedicated feature branch.

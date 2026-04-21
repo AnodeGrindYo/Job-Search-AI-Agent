@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0036-interview-coaching-page
-- Current implementation item: EVO-0036-E
-- Current evolution item: EVO-0036
-- Current phase: 8
+- Current implementation item: EVO-0037-A
+- Current evolution item: EVO-0037
+- Current phase: 9
 
 ## What is done
 - Persistent execution system added to the repository
@@ -343,10 +343,13 @@
 - `git diff --check`: OK on EVO-0036-D implementation state; CRLF warnings only for edited text files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on EVO-0036-D implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-D implementation state
+- EVO-0036-D implementation commit `eeae471` pushed on `feature/evo-0036-interview-coaching-page`
+- GitHub Actions CI run `24734103506`: success on EVO-0036-D implementation commit `eeae471`
+- EVO-0036 closed locally in tracking after final validation; next executable prompt is `EVO-0037-A`
 
 ## What remains
-- Complete `EVO-0036-D`: commit, push, and CI confirmation.
-- Then execute `EVO-0036-E`: close tracking, push, and confirm CI.
+- Push the EVO-0036 tracking-close commit and confirm GitHub Actions CI for that final branch HEAD.
+- Then start `EVO-0037-A` on a dedicated feature branch.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -360,7 +363,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Complete `EVO-0036-D`: commit, push, and CI confirmation.
+- Execute `EVO-0037-A`: inspect feedback-learning scope, create dedicated tracking, lock bounded data model/API scope, validate, commit, push, and confirm CI.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -470,3 +473,5 @@
 - `git diff --check`: OK on EVO-0036-D implementation state; CRLF warnings only for edited text files
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on EVO-0036-D implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-D implementation state
+- GitHub Actions CI run `24734103506`: success on EVO-0036-D implementation commit `eeae471`
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-E tracking-close state

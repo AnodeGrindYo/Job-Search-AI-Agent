@@ -2,13 +2,13 @@
 
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
-- Phase active : 8
-- Dernier item complete : EVO-0035
-- Item en cours : EVO-0036
-- Prochain prompt executable : EVO-0036-E
+- Phase active : 9
+- Dernier item complete : EVO-0036
+- Item en cours : EVO-0037
+- Prochain prompt executable : EVO-0037-A
 - Branche : feature/evo-0036-interview-coaching-page
-- Tests : targeted simulation/UI tests, repo-local UI build, and full repository validation OK on EVO-0036-D implementation state
-- Validation : EVO-0036-D implementation validated locally; commit, push, and CI confirmation pending
+- Tests : final EVO-0036 validation OK locally and GitHub Actions CI green on branch HEAD
+- Validation : EVO-0036 complete; next executable slice is EVO-0037-A on a dedicated feature branch
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -87,7 +87,7 @@
 | EVO-0033 | Page UI CV Builder | 7 | DONE | feature/evo-0033-cv-builder-page | 704b721, 3191b4b, c834c30 |
 | EVO-0034 | Moteur de simulation d'entretien | 8 | DONE | feature/evo-0034-interview-simulation | 85b30c9, 5df8d42, aaac70b |
 | EVO-0035 | Recherche entreprise et techniques | 8 | DONE | feature/evo-0035-company-research-techniques | 4436ab7, 6e19104, 5dff1aa, a1260c0, 3a7332d, 72051da, 0914c07 |
-| EVO-0036 | Page UI Coaching entretien | 8 | IN PROGRESS | feature/evo-0036-interview-coaching-page | 99307c1, b0143a6, 6c44f54, 79d9e29 |
+| EVO-0036 | Page UI Coaching entretien | 8 | DONE | feature/evo-0036-interview-coaching-page | 99307c1, b0143a6, 6c44f54, 79d9e29, a53eb21, eeae471 |
 | EVO-0037 | Apprentissage par retour d'experience | 9 | PLANNED | - | - |
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | PLANNED | - | - |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | PLANNED | - | - |
