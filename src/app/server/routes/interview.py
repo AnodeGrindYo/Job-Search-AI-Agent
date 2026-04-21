@@ -28,6 +28,7 @@ from app.interview_simulation import (
 from app.interview_coach import (
     InterviewTechniqueMissing,
     build_company_brief,
+    build_salary_preparation,
     get_technique,
     list_techniques,
 )
@@ -159,6 +160,18 @@ def get_company_brief(
     except InterviewSessionMissing as exc:
         return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
     return {"data": brief}
+
+
+@router.post("/interview/{interview_session_id}/salary-prep", response_model=None)
+def post_salary_preparation(
+    interview_session_id: int = Path(..., ge=1),
+    db=Depends(get_db),
+) -> dict[str, Any] | JSONResponse:
+    try:
+        preparation = build_salary_preparation(db, interview_session_id)
+    except InterviewSessionMissing as exc:
+        return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
+    return {"data": preparation}
 
 
 @router.post("/interview/{interview_session_id}/simulate", response_model=None)

@@ -16,6 +16,7 @@ from app.db.persistence import (
     create_company_intelligence,
     create_job_opening,
 )
+from app.qualification.profile import upsert_profile
 from app.server import create_app
 
 
@@ -40,6 +41,10 @@ class ServerInterviewTests(unittest.TestCase):
             raw_location="Toulouse",
             normalized_location="Toulouse",
             remote_type="hybrid",
+            contract_type="CDI",
+            salary_raw="60000-75000 EUR",
+            salary_min=60000.0,
+            salary_max=75000.0,
             posting_url="https://example.test/jobs/python",
             description_text="Python FastAPI SQLite backend automation.",
             description_source="test",
@@ -68,6 +73,13 @@ class ServerInterviewTests(unittest.TestCase):
             summary="Builds local-first automation platforms.",
             target_roles=["Backend Engineer"],
             core_skills=["Python", "FastAPI", "SQLite"],
+        )
+        upsert_profile(
+            self.conn,
+            min_salary=65000.0,
+            max_salary=85000.0,
+            salary_currency="EUR",
+            remote_level="partial",
         )
         self.conn.commit()
 
@@ -154,6 +166,32 @@ class ServerInterviewTests(unittest.TestCase):
 
     def test_company_brief_missing_session_returns_404(self) -> None:
         response = self.client.get("/api/v1/interview/9999/company-brief")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+
+    def test_salary_preparation_endpoint_returns_local_evidence(self) -> None:
+        schedule_response = self.client.post(
+            "/api/v1/interview/schedule",
+            json={"application_id": self.application.id},
+        )
+        session_id = schedule_response.json()["data"]["id"]
+
+        response = self.client.post(f"/api/v1/interview/{session_id}/salary-prep")
+
+        self.assertEqual(response.status_code, 200)
+        preparation = response.json()["data"]
+        self.assertEqual(preparation["interview_session_id"], session_id)
+        self.assertEqual(preparation["strategy"]["alignment"], "ranges_overlap")
+        self.assertEqual(preparation["constraints"]["opening_range"]["min"], 60000.0)
+        self.assertEqual(preparation["constraints"]["profile_range"]["min"], 65000.0)
+        self.assertIn("recommended_first_response", preparation["scripts"])
+        self.assertFalse(preparation["llm_used"])
+        self.assertFalse(preparation["evidence"]["external_research_used"])
+        self.assertFalse(preparation["evidence"]["market_benchmark_used"])
+
+    def test_salary_preparation_missing_session_returns_404(self) -> None:
+        response = self.client.post("/api/v1/interview/9999/salary-prep")
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
