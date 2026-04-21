@@ -471,6 +471,12 @@ a {
   gap: 1rem;
 }
 
+.interview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
+  gap: 1rem;
+}
+
 .sources-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
@@ -1624,6 +1630,12 @@ a {
   gap: 1rem;
 }
 
+.interview-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .cv-builder-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
@@ -1632,23 +1644,34 @@ a {
 
 .cv-hero,
 .cv-preview-panel,
-.cv-feed-panel {
+.cv-feed-panel,
+.interview-hero,
+.interview-feed-panel {
   grid-column: span 2;
 }
 
 .cv-stats-grid,
 .cv-metadata-grid,
-.cv-document-detail {
+.cv-document-detail,
+.interview-stats-grid,
+.interview-detail-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.8rem;
+}
+
+.interview-stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .cv-profile-summary,
 .cv-keyword-section,
 .cv-generation-panel,
 .cv-gallery-panel,
-.cv-preview-panel {
+.cv-preview-panel,
+.interview-list-panel,
+.interview-detail-panel,
+.interview-feed-panel {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -1782,6 +1805,107 @@ a {
   color: var(--text-muted);
 }
 
+.interview-session-list,
+.interview-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.interview-session-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.interview-session-card:hover,
+.interview-session-card--selected {
+  transform: translateY(-1px);
+  border-color: var(--panel-border-strong);
+  background: var(--accent-soft);
+}
+
+.interview-session-card__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.interview-session-card__header div,
+.interview-session-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.interview-session-card__header span,
+.interview-session-card__meta,
+.interview-profile-summary span,
+.interview-profile-summary p,
+.interview-feed-item span,
+.interview-empty-state p {
+  color: var(--text-muted);
+}
+
+.interview-session-card__meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.interview-session-card__meta span,
+.interview-feed-item {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.75rem;
+  background: var(--panel-soft);
+  font-size: 0.84rem;
+}
+
+.interview-profile-summary,
+.interview-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.interview-empty-state {
+  border-style: dashed;
+}
+
+.interview-profile-summary p,
+.interview-empty-state p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.interview-warning-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.interview-feed-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .cv-keyword-section {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1900,6 +2024,7 @@ a {
   .analytics-wide-grid,
   .openings-grid,
   .applications-grid,
+  .interview-grid,
   .cv-builder-grid,
   .companies-section-grid,
   .sources-section-grid,
@@ -1920,6 +2045,8 @@ a {
   .sources-metric-grid,
   .openings-metric-grid,
   .applications-metric-grid,
+  .interview-stats-grid,
+  .interview-detail-grid,
   .cv-generation-form,
   .cv-keyword-section,
   .machine-coverage,
@@ -1937,6 +2064,8 @@ a {
   .cv-hero,
   .cv-preview-panel,
   .cv-feed-panel,
+  .interview-hero,
+  .interview-feed-panel,
   .profile-field--wide,
   .profile-section--wide {
     grid-column: auto;
@@ -1975,6 +2104,7 @@ a {
   .analytics-wide-grid,
   .openings-grid,
   .applications-grid,
+  .interview-grid,
   .cv-builder-grid,
   .companies-section-grid,
   .sources-section-grid,
@@ -1995,6 +2125,9 @@ a {
   .sources-metric-grid,
   .openings-metric-grid,
   .applications-metric-grid,
+  .interview-stats-grid,
+  .interview-detail-grid,
+  .interview-session-card__meta,
   .cv-stats-grid,
   .cv-metadata-grid,
   .cv-document-detail,

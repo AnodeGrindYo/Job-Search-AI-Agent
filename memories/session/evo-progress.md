@@ -317,10 +317,18 @@
 - Explicitly excluded new backend endpoints, schema changes, workflow integration, Google Sheets changes, live research, hidden network calls, LLM realism claims, and external salary benchmarks.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-A tracking state
+- EVO-0036-A tracking commit `99307c1` pushed on `feature/evo-0036-interview-coaching-page`
+- GitHub Actions CI run `24719368658`: success on EVO-0036-A tracking commit `99307c1`
+- Executed `EVO-0036-B`: wired `/interview` navigation and lazy route, added `interview` to shell WebSocket subscriptions, added bounded Interview Prep page loading `GET /api/v1/interview/upcoming`, and added `/interview` SPA fallback coverage.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK, 2 tests on EVO-0036-B implementation state
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-B implementation state
+- `git diff --check`: OK on EVO-0036-B implementation state; CRLF warnings only for edited text files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-B implementation state
 
 ## What remains
-- Complete `EVO-0036-A`: commit, push, confirm CI.
-- Then execute `EVO-0036-B`: route wiring, page scaffold, `interview` channel subscription, upcoming sessions load, and SPA route test.
+- Complete `EVO-0036-B`: commit, push, confirm CI, then record commit/CI in tracking.
+- Then execute `EVO-0036-C`: selected-session detail, company brief, salary preparation, and techniques consumption.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -334,7 +342,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Complete `EVO-0036-A`: commit, push, confirm CI.
+- Complete `EVO-0036-B`: commit, push, confirm CI, then record commit/CI in tracking.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -426,3 +434,9 @@
 - GitHub Actions CI run `24703870766`: success on EVO-0035 tracking close commit `0914c07`
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-A tracking state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-A tracking state
+- GitHub Actions CI run `24719368658`: success on EVO-0036-A tracking commit `99307c1`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK, 2 tests on EVO-0036-B implementation state
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-B implementation state
+- `git diff --check`: OK on EVO-0036-B implementation state; CRLF warnings only for edited text files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on EVO-0036-B implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-B implementation state

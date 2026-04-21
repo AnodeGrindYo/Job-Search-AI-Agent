@@ -51,15 +51,15 @@
 
 ## Acceptance criteria
 - [x] `EVO-0036-A` creates the item tracker, records inspected UI/API contracts, locks exclusions, updates master/session tracking, validates, commits, pushes, and confirms CI.
-- [ ] A `/interview` navigation entry and lazy route exist in the React shell.
-- [ ] The page subscribes to the existing `interview` WebSocket channel without removing existing subscriptions.
-- [ ] The page loads upcoming sessions and handles empty/error/loading states truthfully.
+- [x] A `/interview` navigation entry and lazy route exist in the React shell.
+- [x] The page subscribes to the existing `interview` WebSocket channel without removing existing subscriptions.
+- [x] The page loads upcoming sessions and handles empty/error/loading states truthfully.
 - [ ] Selecting a session exposes session detail, company brief, salary preparation, techniques, simulation state, and feedback using existing endpoints.
 - [ ] Simulation controls can start a simulation and submit answers through existing API contracts.
-- [ ] The UI displays evidence warnings and local-only/no-external-research indicators where returned by the backend.
-- [ ] SPA route fallback coverage includes `/interview`.
-- [ ] Frontend bundle build passes on the current repository state.
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [x] The UI displays evidence warnings and local-only/no-external-research indicators where returned by the backend.
+- [x] SPA route fallback coverage includes `/interview`.
+- [x] Frontend bundle build passes on the current repository state.
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before the item is reported as complete.
 - [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
 
@@ -78,14 +78,27 @@
 - Confirmed no `/interview` navigation entry, lazy route, page module, or SPA fallback test exists yet.
 - Locked `EVO-0036` to frontend consumption of existing interview contracts only.
 - Explicitly excluded new backend endpoints, schema changes, workflow integration, Google Sheets changes, live research, hidden network calls, LLM realism claims, and external salary benchmarks.
+- Commit `99307c1` pushed on `feature/evo-0036-interview-coaching-page`.
+- GitHub Actions CI run `24719368658`: success on `EVO-0036-A`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-21 13:31
+- Executed `EVO-0036-B` on `feature/evo-0036-interview-coaching-page`.
+- Added `/interview` navigation and lazy route wiring.
+- Added `interview` to the shell WebSocket subscription list without removing existing channels.
+- Added `ui/src/app/interview.tsx` as a bounded Interview Prep page that loads `GET /api/v1/interview/upcoming`, displays loading/error/empty states, selects local sessions, and surfaces local-only/no-hidden-research constraints.
+- Added `/interview` SPA fallback coverage in `tests/test_server_ui.py`.
+- Kept the slice frontend-only: no backend endpoints, schema changes, LLM calls, external research, Google Sheets projection, or workflow integration.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-A` tracking state.
 - `git diff --check`: OK on `EVO-0036-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-A` tracking state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui -v`: OK, 2 tests on `EVO-0036-B` implementation state.
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on `EVO-0036-B` implementation state.
+- `git diff --check`: OK on `EVO-0036-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-B` implementation state.
 
 ## Follow-up notes
-- `EVO-0036-B` should start with route wiring and page scaffold only before the richer session workspace.
-- The shell should add `interview` to subscribed channels when the route is wired.
-- The UI must surface backend evidence warnings instead of hiding partial company/opening/salary context.
-- Simulation copy must state that current feedback is deterministic and based on stored local evidence.
+- `EVO-0036-C` should implement selected-session detail, company brief, salary preparation, and techniques consumption.
+- `EVO-0036-D` should implement simulation start/respond/feedback controls and keep copy deterministic/local-evidence based.

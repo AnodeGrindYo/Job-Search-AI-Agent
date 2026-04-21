@@ -24,6 +24,9 @@ const ApplicationsPage = lazy(() =>
 const CVBuilderPage = lazy(() =>
   import("./cv").then((module) => ({ default: module.CVBuilderPage })),
 );
+const InterviewPrepPage = lazy(() =>
+  import("./interview").then((module) => ({ default: module.InterviewPrepPage })),
+);
 const AnalyticsPage = lazy(() =>
   import("./analytics").then((module) => ({ default: module.AnalyticsPage })),
 );
@@ -68,6 +71,8 @@ function buildRouteElement(item: (typeof navigationItems)[number]) {
       return withRouteSuspense(<ApplicationsPage />);
     case "/cv":
       return withRouteSuspense(<CVBuilderPage />);
+    case "/interview":
+      return withRouteSuspense(<InterviewPrepPage />);
     case "/analytics":
       return withRouteSuspense(<AnalyticsPage />);
     case "/profile":
