@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0036-interview-coaching-page
-- Current implementation item: EVO-0037-A
+- Current branch: feature/evo-0037-feedback-learning
+- Current implementation item: EVO-0037-B
 - Current evolution item: EVO-0037
 - Current phase: 9
 
@@ -346,10 +346,16 @@
 - EVO-0036-D implementation commit `eeae471` pushed on `feature/evo-0036-interview-coaching-page`
 - GitHub Actions CI run `24734103506`: success on EVO-0036-D implementation commit `eeae471`
 - EVO-0036 closed locally in tracking after final validation; next executable prompt is `EVO-0037-A`
+- EVO-0036 tracking close commit `e381279` was pushed and GitHub Actions CI run `24735238475` confirmed green on final branch HEAD.
+- Started `EVO-0037-A` on `feature/evo-0037-feedback-learning`.
+- Created the dedicated `EVO-0037` tracker and locked scope to explicit local application-outcome feedback, future `learning_feedback` persistence, deterministic summaries, and tests.
+- Confirmed no `learning_feedback` schema, persistence layer, API route, or UI reporting surface exists yet.
+- Confirmed existing application fields and CV document metadata provide initial correlation inputs, while direct `cv_document_id` attribution is not yet present on applications.
+- Explicitly excluded email/platform response detection, auto-apply/form filling/follow-up sending, Google Sheets override behavior, source-discovery feedback reuse as application learning, and unverified learning-quality claims.
 
 ## What remains
-- Push the EVO-0036 tracking-close commit and confirm GitHub Actions CI for that final branch HEAD.
-- Then start `EVO-0037-A` on a dedicated feature branch.
+- Validate, commit, push, and confirm CI for `EVO-0037-A`.
+- Then execute `EVO-0037-B`: additive `learning_feedback` schema and persistence helpers with focused `unittest` coverage.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -361,9 +367,12 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
+- `learning_feedback` persistence does not exist yet.
+- Application-to-CV-document attribution is currently indirect through application/opening/version fields unless a later slice adds an explicit migration.
+- No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0037-A`: inspect feedback-learning scope, create dedicated tracking, lock bounded data model/API scope, validate, commit, push, and confirm CI.
+- Execute `EVO-0037-B`: add additive `learning_feedback` schema and persistence helpers with focused `unittest` coverage.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
