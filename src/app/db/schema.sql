@@ -419,3 +419,46 @@ CREATE TABLE IF NOT EXISTS simulation_responses (
 
 CREATE INDEX IF NOT EXISTS idx_simulation_responses_session_id
 ON simulation_responses(interview_session_id);
+
+CREATE TABLE IF NOT EXISTS learning_feedback (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER NOT NULL,
+    company_id INTEGER NOT NULL,
+    job_opening_id INTEGER,
+    cv_document_id INTEGER,
+    outcome TEXT NOT NULL CHECK (outcome IN ('reply', 'silence', 'refusal', 'interview', 'offer', 'withdrawn', 'unknown')),
+    outcome_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'derived', 'imported')),
+    channel TEXT,
+    template TEXT,
+    cv_version TEXT,
+    message_version TEXT,
+    contact_used TEXT,
+    score REAL CHECK (score IS NULL OR (score >= 0 AND score <= 100)),
+    notes TEXT,
+    evidence_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(application_id) REFERENCES applications(id) ON DELETE CASCADE,
+    FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
+    FOREIGN KEY(job_opening_id) REFERENCES job_openings(id) ON DELETE SET NULL,
+    FOREIGN KEY(cv_document_id) REFERENCES cv_documents(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_application_id
+ON learning_feedback(application_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_company_id
+ON learning_feedback(company_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_job_opening_id
+ON learning_feedback(job_opening_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_cv_document_id
+ON learning_feedback(cv_document_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_outcome
+ON learning_feedback(outcome);
+
+CREATE INDEX IF NOT EXISTS idx_learning_feedback_outcome_at
+ON learning_feedback(outcome_at);

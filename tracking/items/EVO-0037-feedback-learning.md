@@ -9,10 +9,10 @@
 
 ## Current inspected baseline
 - The roadmap expects application-result learning around collected outcomes: reply, silence, refusal, interview, and offer.
-- Target architecture names `learning_feedback` as the future persistence table for feedback loop data.
+- Target architecture names `learning_feedback` as the persistence table for feedback loop data.
 - The WebSocket event catalog already contains `learning.feedback.recorded`.
 - `ui/src/app/realtime.ts` already accepts a `learning` channel, but no UI currently consumes application learning events.
-- The current SQLite schema has no `learning_feedback` table.
+- The SQLite schema has a `learning_feedback` table as of `EVO-0037-B`.
 - `applications` stores useful correlation fields: `company_id`, `job_opening_id`, `application_target_id`, `application_type`, `cv_version`, `message_version`, `contact_used`, `status`, `result`, `applied_at`, and `next_followup_at`.
 - `cv_documents` stores generated CV metadata, ATS score, keyword evidence, generation notes, and snapshots, but applications do not yet hold a direct `cv_document_id`.
 - Existing analytics use application status/result counts, not feedback-learning recommendations.
@@ -20,7 +20,7 @@
 
 ## Scope
 - Add a local-first feedback learning foundation based on explicit application outcome feedback.
-- Persist structured feedback in a future `learning_feedback` table with stable IDs and timestamps.
+- Persist structured feedback in `learning_feedback` with stable IDs and timestamps.
 - Correlate feedback to local application data, opening/company evidence, CV/version metadata, message version, contact/channel, and template identifiers when available.
 - Support bounded outcome categories such as reply, silence, refusal, interview, offer, withdrawn, and unknown.
 - Keep deterministic summaries and recommendations inspectable from stored local evidence.
@@ -39,8 +39,8 @@
 
 ## Acceptance criteria
 - [x] `EVO-0037-A` creates the item tracker, records the inspected baseline, locks exclusions, and updates master/session tracking.
-- [ ] `learning_feedback` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
-- [ ] Feedback persistence can record an explicit outcome for an existing application without treating Google Sheets as source of truth.
+- [x] `learning_feedback` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
+- [x] Feedback persistence can record an explicit outcome for an existing application without treating Google Sheets as source of truth.
 - [ ] Thin API routes can create and list feedback records with clear expected errors.
 - [ ] Deterministic summary/recommendation logic reports only evidence-backed aggregate signals.
 - [ ] Existing application, CV, analytics, WebSocket, and UI validations remain green.
@@ -64,10 +64,25 @@
 - Locked initial implementation to explicit locally recorded application outcomes and deterministic summaries.
 - Explicitly excluded email/platform response detection, auto-apply/form filling/follow-up sending, Google Sheets override behavior, source-discovery feedback reuse as application learning, and unverified learning-quality claims.
 
+### Session 2026-04-21 20:00
+- Executed `EVO-0037-B` on `feature/evo-0037-feedback-learning`.
+- Added additive schema version 15 with a local-first `learning_feedback` table.
+- Included nullable `cv_document_id` attribution directly in feedback records, plus fallback application fields: `cv_version`, `message_version`, and `contact_used`.
+- Added persistence helpers for creating, fetching, and listing explicit application outcome feedback.
+- Added validation for bounded outcomes, bounded feedback sources, score range, missing applications, missing CV documents, mismatched application overrides, and mismatched CV document/application opening attribution.
+- Kept API routes, WebSocket emission, summaries/recommendations, email/platform response detection, and silence inference out of this slice.
+
 ## Verification notes
-- Pending current `EVO-0037-A` validation, commit, push, and GitHub Actions confirmation.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0037-A` tracking state.
+- `git diff --check`: OK on `EVO-0037-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0037-A` tracking state.
+- GitHub Actions CI run `24736848156`: success on `EVO-0037-A` tracking commit `da199e4`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0037-B` implementation state.
+- `git diff --check`: OK on `EVO-0037-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1937 tests plus UI bundle build and validation smoke check on `EVO-0037-B` implementation state.
+- Pending current `EVO-0037-B` commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
-- `EVO-0037-B` should start with additive schema versioning and persistence only.
-- If later slices need direct CV document attribution, add it as an explicit migration or correlation rule instead of silently overloading `cv_version`.
+- `EVO-0037-C` should add thin API routes for recording and listing feedback, plus WebSocket emission after persistence.
+- Direct CV document attribution now exists on `learning_feedback.cv_document_id`; applications still do not directly own a `cv_document_id`.
 - Outcome inference from silence needs an explicit age/cutoff policy before it can be automated.

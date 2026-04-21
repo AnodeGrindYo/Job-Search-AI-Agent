@@ -5,10 +5,10 @@
 - Phase active : 9
 - Dernier item complete : EVO-0036
 - Item en cours : EVO-0037
-- Prochain prompt executable : EVO-0037-B
+- Prochain prompt executable : EVO-0037-C
 - Branche : feature/evo-0037-feedback-learning
-- Tests : EVO-0037-A tracking validation pending on current branch
-- Validation : EVO-0037-A scope locked; implementation starts with additive learning_feedback persistence in EVO-0037-B
+- Tests : EVO-0037-B local validation OK; commit/push/CI pending
+- Validation : EVO-0037-B adds learning_feedback schema/persistence; next slice is thin API/WebSocket surface
 - Systeme d'execution : en place
 
 ## Documents de conception

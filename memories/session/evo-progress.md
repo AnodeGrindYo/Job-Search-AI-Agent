@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0037-feedback-learning
-- Current implementation item: EVO-0037-B
+- Current implementation item: EVO-0037-C
 - Current evolution item: EVO-0037
 - Current phase: 9
 
@@ -352,10 +352,16 @@
 - Confirmed no `learning_feedback` schema, persistence layer, API route, or UI reporting surface exists yet.
 - Confirmed existing application fields and CV document metadata provide initial correlation inputs, while direct `cv_document_id` attribution is not yet present on applications.
 - Explicitly excluded email/platform response detection, auto-apply/form filling/follow-up sending, Google Sheets override behavior, source-discovery feedback reuse as application learning, and unverified learning-quality claims.
+- Implemented `EVO-0037-B` with additive schema version 15 and `learning_feedback` persistence.
+- Added nullable `cv_document_id` attribution directly on feedback records while keeping application fallback fields for `cv_version`, `message_version`, and `contact_used`.
+- Added persistence validation for bounded outcomes/sources, score range, missing application/CV document, and mismatched CV document/application opening attribution.
+- Kept API routes, WebSocket emission, summaries/recommendations, email/platform response detection, and silence inference out of `EVO-0037-B`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0037-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1937 tests plus UI bundle build and validation smoke check on `EVO-0037-B` implementation state.
 
 ## What remains
-- Validate, commit, push, and confirm CI for `EVO-0037-A`.
-- Then execute `EVO-0037-B`: additive `learning_feedback` schema and persistence helpers with focused `unittest` coverage.
+- Validate, commit, push, and confirm CI for `EVO-0037-B`.
+- Then execute `EVO-0037-C`: thin API routes for recording/listing feedback and WebSocket event emission after persistence.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -367,12 +373,12 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
-- `learning_feedback` persistence does not exist yet.
-- Application-to-CV-document attribution is currently indirect through application/opening/version fields unless a later slice adds an explicit migration.
+- `learning_feedback` API routes do not exist yet.
+- Application-to-CV-document attribution exists on `learning_feedback.cv_document_id`, but applications still do not directly own a `cv_document_id`.
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0037-B`: add additive `learning_feedback` schema and persistence helpers with focused `unittest` coverage.
+- Execute `EVO-0037-C`: add thin API routes for recording/listing feedback and emit `learning.feedback.recorded` only after persistence.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
