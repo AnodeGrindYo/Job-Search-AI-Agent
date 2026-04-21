@@ -151,6 +151,28 @@ type SimulationFeedback = {
   llm_used: boolean;
 };
 
+type SimulationStartPayload = InterviewSession & {
+  first_question: string | null;
+  current_question: Record<string, unknown> | null;
+  tips: string[];
+};
+
+type SimulationRespondPayload = {
+  session: InterviewSession;
+  response: InterviewResponse;
+  completed: boolean;
+  next_question: Record<string, unknown> | null;
+  answered: number;
+  total_questions: number;
+};
+
+type SimulationActionState = {
+  status: "idle" | "starting" | "submitting";
+  answerText: string;
+  message: string | null;
+  error: string | null;
+};
+
 type ResourceState<T> =
   | { status: "ready"; data: T }
   | { status: "error"; message: string };
@@ -275,6 +297,27 @@ function evidenceSources(evidence: EvidencePayload | undefined): string[] {
   return Array.isArray(evidence?.sources) ? evidence.sources.map(String).filter(Boolean) : [];
 }
 
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+}
+
+function questionField(question: Record<string, unknown>, key: string): string | null {
+  const value = question[key];
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+function questionOrder(question: Record<string, unknown>, fallback: number): number {
+  const value = question.order;
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function currentQuestion(detail: InterviewSessionDetail): Record<string, unknown> | null {
+  if (detail.questions.length === 0 || detail.responses.length >= detail.questions.length) {
+    return null;
+  }
+  return detail.questions[detail.responses.length] ?? null;
+}
+
 function toneForSession(session: InterviewSession): "live" | "muted" | "warn" {
   if (contextWarnings(session).length > 0) {
     return "warn";
@@ -350,6 +393,17 @@ async function loadWorkspace(sessionId: number) {
   };
 }
 
+async function startSimulation(sessionId: number): Promise<SimulationStartPayload> {
+  return apiClient.post<Record<string, never>, SimulationStartPayload>(`/interview/${sessionId}/simulate`, {});
+}
+
+async function submitSimulationAnswer(sessionId: number, answerText: string): Promise<SimulationRespondPayload> {
+  return apiClient.post<{ answer_text: string }, SimulationRespondPayload>(
+    `/interview/${sessionId}/simulate/respond`,
+    { answer_text: answerText },
+  );
+}
+
 function ResourceError({ message }: { message: string }) {
   return (
     <div className="interview-empty-state">
@@ -387,7 +441,19 @@ function EvidenceBlock({ evidence }: { evidence: EvidencePayload }) {
   );
 }
 
-function Workspace({ state }: { state: WorkspaceState }) {
+function Workspace({
+  state,
+  simulationActions,
+  onAnswerChange,
+  onStartSimulation,
+  onSubmitAnswer,
+}: {
+  state: WorkspaceState;
+  simulationActions: SimulationActionState;
+  onAnswerChange: (value: string) => void;
+  onStartSimulation: () => void;
+  onSubmitAnswer: () => void;
+}) {
   if (state.status === "idle") {
     return (
       <div className="interview-empty-state">
@@ -417,7 +483,14 @@ function Workspace({ state }: { state: WorkspaceState }) {
         <CompanyBriefCard resource={state.companyBrief} />
         <SalaryPrepCard resource={state.salaryPrep} />
         <TechniquesCard resource={state.techniques} />
-        <FeedbackCard resource={state.feedback} />
+        <SimulationCard
+          detail={state.detail}
+          feedback={state.feedback}
+          actionState={simulationActions}
+          onAnswerChange={onAnswerChange}
+          onStartSimulation={onStartSimulation}
+          onSubmitAnswer={onSubmitAnswer}
+        />
       </div>
     </>
   );
@@ -602,30 +675,20 @@ function TechniquesCard({ resource }: { resource: ResourceState<InterviewTechniq
   );
 }
 
-function FeedbackCard({ resource }: { resource: ResourceState<SimulationFeedback> }) {
+function FeedbackSummary({ resource }: { resource: ResourceState<SimulationFeedback> }) {
   if (resource.status === "error") {
     return (
-      <article className="interview-resource-card">
-        <div className="interview-resource-card__header">
-          <div>
-            <span>Simulation feedback</span>
-            <h4>Not available</h4>
-          </div>
-          <span className="status-badge status-badge--muted">read-only</span>
-        </div>
+      <div className="interview-simulation-feedback">
         <ResourceError message={resource.message} />
-      </article>
+      </div>
     );
   }
 
   const feedback = resource.data;
   return (
-    <article className="interview-resource-card">
-      <div className="interview-resource-card__header">
-        <div>
-          <span>Simulation feedback</span>
-          <h4>{formatScore(feedback.overall_score)}</h4>
-        </div>
+    <div className="interview-simulation-feedback">
+      <div className="interview-simulation-feedback__header">
+        <strong>{formatScore(feedback.overall_score)}</strong>
         <span className="status-badge status-badge--muted">
           {feedback.answered}/{feedback.total_questions} answered
         </span>
@@ -646,6 +709,164 @@ function FeedbackCard({ resource }: { resource: ResourceState<SimulationFeedback
           llm {feedback.llm_used ? "used" : "not used"}
         </span>
       </div>
+    </div>
+  );
+}
+
+function SimulationCard({
+  detail,
+  feedback,
+  actionState,
+  onAnswerChange,
+  onStartSimulation,
+  onSubmitAnswer,
+}: {
+  detail: ResourceState<InterviewSessionDetail>;
+  feedback: ResourceState<SimulationFeedback>;
+  actionState: SimulationActionState;
+  onAnswerChange: (value: string) => void;
+  onStartSimulation: () => void;
+  onSubmitAnswer: () => void;
+}) {
+  if (detail.status === "error") {
+    return (
+      <article className="interview-resource-card">
+        <h4>Simulation</h4>
+        <ResourceError message={detail.message} />
+      </article>
+    );
+  }
+
+  const session = detail.data;
+  const started = session.questions.length > 0;
+  const answered = session.responses.length;
+  const total = session.questions.length || session.question_count;
+  const completed = started && total > 0 && answered >= total;
+  const question = currentQuestion(session);
+  const order = question ? questionOrder(question, answered) : answered;
+  const category = question ? questionField(question, "category") : null;
+  const text = question ? questionField(question, "text") : null;
+  const keywords = question ? stringArray(question.keywords) : [];
+  const lastResponse =
+    session.responses.length > 0 ? session.responses[session.responses.length - 1] : null;
+  const busy = actionState.status === "starting" || actionState.status === "submitting";
+  const canSubmit = started && !completed && actionState.answerText.trim().length > 0 && !busy;
+
+  return (
+    <article className="interview-resource-card interview-resource-card--wide">
+      <div className="interview-resource-card__header">
+        <div>
+          <span>Simulation</span>
+          <h4>{started ? "Deterministic practice session" : "Start local simulation"}</h4>
+        </div>
+        <span className={`status-badge status-badge--${completed ? "live" : started ? "warn" : "muted"}`}>
+          {completed ? "completed" : started ? "in progress" : "not started"}
+        </span>
+      </div>
+
+      <div className="interview-simulation-notice">
+        <strong>Scope lock</strong>
+        <p>
+          Answers are scored by deterministic local rules from stored evidence. No live research,
+          external benchmark, or hidden LLM call is triggered by these controls.
+        </p>
+      </div>
+
+      {actionState.error ? (
+        <div className="interview-action-message interview-action-message--error">{actionState.error}</div>
+      ) : null}
+      {actionState.message ? (
+        <div className="interview-action-message">{actionState.message}</div>
+      ) : null}
+
+      {!started ? (
+        <div className="interview-simulation-start">
+          <p>
+            Start the simulation to generate local questions from the session context snapshot and
+            unlock answer submission.
+          </p>
+          <button className="primary-action" type="button" disabled={busy} onClick={onStartSimulation}>
+            {actionState.status === "starting" ? "Starting..." : "Start simulation"}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="interview-detail-grid">
+            <div className="metric-chip">
+              <span>Answered</span>
+              <strong>{answered}</strong>
+            </div>
+            <div className="metric-chip">
+              <span>Total</span>
+              <strong>{total}</strong>
+            </div>
+            <div className="metric-chip">
+              <span>Current score</span>
+              <strong>{formatScore(session.overall_score)}</strong>
+            </div>
+          </div>
+
+          {lastResponse ? (
+            <div className="interview-simulation-last">
+              <span>Last answer score</span>
+              <strong>{formatScore(lastResponse.score)}</strong>
+              <div className="interview-warning-list">
+                {renderPills(stringArray(lastResponse.feedback.matched_keywords), "no matched keyword", "live")}
+              </div>
+            </div>
+          ) : null}
+
+          {completed ? (
+            <div className="interview-empty-state">
+              <strong>All simulation questions answered</strong>
+              <p>Feedback below is computed from the stored local responses.</p>
+            </div>
+          ) : (
+            <form
+              className="interview-answer-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (canSubmit) {
+                  onSubmitAnswer();
+                }
+              }}
+            >
+              <div className="interview-current-question">
+                <span>
+                  Question {order + 1}
+                  {category ? ` - ${humanize(category)}` : ""}
+                </span>
+                <strong>{text ?? "Question unavailable from local session state."}</strong>
+                <div className="interview-warning-list">
+                  {renderPills(keywords, "no stored keyword", "muted")}
+                </div>
+              </div>
+              <label className="interview-answer-field">
+                <span>Local answer draft</span>
+                <textarea
+                  value={actionState.answerText}
+                  onChange={(event) => onAnswerChange(event.target.value)}
+                  placeholder="Answer with context, action, result, and local evidence from the role or company."
+                  rows={6}
+                />
+              </label>
+              <div className="interview-simulation-actions">
+                <button className="primary-action" type="submit" disabled={!canSubmit}>
+                  {actionState.status === "submitting" ? "Submitting..." : "Submit answer"}
+                </button>
+                <span className="status-badge status-badge--muted">
+                  {actionState.answerText.trim().length} chars
+                </span>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+
+      <div className="interview-section-list">
+        <strong>Feedback</strong>
+        <FeedbackSummary resource={feedback} />
+      </div>
     </article>
   );
 }
@@ -656,6 +877,12 @@ export function InterviewPrepPage() {
   const [pageState, setPageState] = useState<PageState>({ status: "loading" });
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>({ status: "idle" });
+  const [simulationActions, setSimulationActions] = useState<SimulationActionState>({
+    status: "idle",
+    answerText: "",
+    message: null,
+    error: null,
+  });
 
   useEffect(() => {
     let active = true;
@@ -710,11 +937,23 @@ export function InterviewPrepPage() {
   useEffect(() => {
     if (selectedSessionId === null) {
       setWorkspaceState({ status: "idle" });
+      setSimulationActions({
+        status: "idle",
+        answerText: "",
+        message: null,
+        error: null,
+      });
       return;
     }
 
     let active = true;
     setWorkspaceState({ status: "loading", sessionId: selectedSessionId });
+    setSimulationActions({
+      status: "idle",
+      answerText: "",
+      message: null,
+      error: null,
+    });
 
     loadWorkspace(selectedSessionId)
       .then((workspace) => {
@@ -749,6 +988,81 @@ export function InterviewPrepPage() {
       active = false;
     };
   }, [selectedSessionId]);
+
+  const refreshWorkspace = async (sessionId: number, message: string) => {
+    const workspace = await loadWorkspace(sessionId);
+    startTransition(() => {
+      setWorkspaceState({
+        status: "ready",
+        sessionId,
+        fetchedAt: refreshStamp(),
+        ...workspace,
+      });
+      setSimulationActions(() => ({
+        status: "idle",
+        answerText: "",
+        message,
+        error: null,
+      }));
+    });
+  };
+
+  const handleStartSimulation = async () => {
+    if (selectedSessionId === null) {
+      return;
+    }
+    const sessionId = selectedSessionId;
+    setSimulationActions((current) => ({
+      ...current,
+      status: "starting",
+      message: null,
+      error: null,
+    }));
+    try {
+      const started = await startSimulation(sessionId);
+      await refreshWorkspace(
+        sessionId,
+        started.first_question
+          ? "Simulation started from stored local evidence."
+          : "Simulation started; no first question was returned.",
+      );
+    } catch (error) {
+      setSimulationActions((current) => ({
+        ...current,
+        status: "idle",
+        error: errorMessage(error, "Simulation start failed."),
+      }));
+    }
+  };
+
+  const handleSubmitAnswer = async () => {
+    if (selectedSessionId === null || simulationActions.answerText.trim().length === 0) {
+      return;
+    }
+    const sessionId = selectedSessionId;
+    const answerText = simulationActions.answerText.trim();
+    setSimulationActions((current) => ({
+      ...current,
+      status: "submitting",
+      message: null,
+      error: null,
+    }));
+    try {
+      const result = await submitSimulationAnswer(sessionId, answerText);
+      await refreshWorkspace(
+        sessionId,
+        result.completed
+          ? "Answer stored. Simulation completed and feedback is ready."
+          : `Answer stored. Question ${result.answered + 1} is ready.`,
+      );
+    } catch (error) {
+      setSimulationActions((current) => ({
+        ...current,
+        status: "idle",
+        error: errorMessage(error, "Answer submission failed."),
+      }));
+    }
+  };
 
   const selectedSession = useMemo(() => {
     if (pageState.status !== "ready" || selectedSessionId === null) {
@@ -945,11 +1259,23 @@ export function InterviewPrepPage() {
           <div className="dashboard-panel__header">
             <div>
               <p className="eyebrow">Preparation workspace</p>
-              <h3>Evidence, salary, techniques, and feedback</h3>
+              <h3>Evidence, salary, techniques, simulation, and feedback</h3>
             </div>
-            <span className="status-badge status-badge--muted">read-only slice</span>
+            <span className="status-badge status-badge--muted">existing endpoints</span>
           </div>
-          <Workspace state={workspaceState} />
+          <Workspace
+            state={workspaceState}
+            simulationActions={simulationActions}
+            onAnswerChange={(value) =>
+              setSimulationActions((current) => ({
+                ...current,
+                answerText: value,
+                error: null,
+              }))
+            }
+            onStartSimulation={handleStartSimulation}
+            onSubmitAnswer={handleSubmitAnswer}
+          />
         </article>
 
         <article className="dashboard-panel interview-feed-panel">

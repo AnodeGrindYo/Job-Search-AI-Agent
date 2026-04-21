@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0036-interview-coaching-page
-- Current implementation item: EVO-0036-D
+- Current implementation item: EVO-0036-E
 - Current evolution item: EVO-0036
 - Current phase: 8
 
@@ -338,10 +338,15 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-C implementation state
 - EVO-0036-C implementation commit `79d9e29` pushed on `feature/evo-0036-interview-coaching-page`
 - GitHub Actions CI run `24725206375`: success on EVO-0036-C implementation commit `79d9e29`
+- Executed `EVO-0036-D`: selected-session workspace now starts deterministic local simulations, submits answer drafts through the existing response endpoint, refreshes session detail/feedback after actions, and keeps explicit no-live-research/no-hidden-LLM copy.
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-D implementation state
+- `git diff --check`: OK on EVO-0036-D implementation state; CRLF warnings only for edited text files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on EVO-0036-D implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-D implementation state
 
 ## What remains
-- Execute `EVO-0036-D`: simulation start/respond/feedback controls with deterministic/local-evidence copy.
-- Then execute `EVO-0036-E`: final validation, close tracking, push, and confirm CI.
+- Complete `EVO-0036-D`: commit, push, and CI confirmation.
+- Then execute `EVO-0036-E`: close tracking, push, and confirm CI.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -355,7 +360,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0036-D`: simulation start/respond/feedback controls with deterministic/local-evidence copy.
+- Complete `EVO-0036-D`: commit, push, and CI confirmation.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -461,3 +466,7 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 81 tests on EVO-0036-C implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-C implementation state
 - GitHub Actions CI run `24725206375`: success on EVO-0036-C implementation commit `79d9e29`
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on EVO-0036-D implementation state
+- `git diff --check`: OK on EVO-0036-D implementation state; CRLF warnings only for edited text files
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on EVO-0036-D implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0036-D implementation state

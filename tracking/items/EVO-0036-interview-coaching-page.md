@@ -55,7 +55,7 @@
 - [x] The page subscribes to the existing `interview` WebSocket channel without removing existing subscriptions.
 - [x] The page loads upcoming sessions and handles empty/error/loading states truthfully.
 - [x] Selecting a session exposes session detail, company brief, salary preparation, techniques, simulation state, and feedback using existing endpoints.
-- [ ] Simulation controls can start a simulation and submit answers through existing API contracts.
+- [x] Simulation controls can start a simulation and submit answers through existing API contracts.
 - [x] The UI displays evidence warnings and local-only/no-external-research indicators where returned by the backend.
 - [x] SPA route fallback coverage includes `/interview`.
 - [x] Frontend bundle build passes on the current repository state.
@@ -101,6 +101,12 @@
 - Commit `79d9e29` pushed on `feature/evo-0036-interview-coaching-page`.
 - GitHub Actions CI run `24725206375`: success on `EVO-0036-C`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-21 17:50
+- Executed `EVO-0036-D` on `feature/evo-0036-interview-coaching-page`.
+- Added simulation controls to the selected-session workspace using only `POST /api/v1/interview/{id}/simulate`, `POST /api/v1/interview/{id}/simulate/respond`, and `GET /api/v1/interview/{id}/simulate/feedback`.
+- Added local answer draft state, deterministic/local-evidence scope copy, start and submit busy states, action success/error messages, current question display, last-answer score display, and refreshed feedback after each simulation action.
+- Kept the slice frontend-only: no backend endpoints, schema changes, workflow integration, Google Sheets projection, live research, hidden network calls, or LLM calls.
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-A` tracking state.
 - `git diff --check`: OK on `EVO-0036-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -117,7 +123,10 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 81 tests on `EVO-0036-C` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-C` implementation state.
 - GitHub Actions CI run `24725206375`: success on `EVO-0036-C` implementation commit `79d9e29`.
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on `EVO-0036-D` implementation state.
+- `git diff --check`: OK on `EVO-0036-D` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_simulation -v`: OK, 17 tests on `EVO-0036-D` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-D` implementation state.
 
 ## Follow-up notes
-- `EVO-0036-D` should implement simulation start/respond/feedback controls and keep copy deterministic/local-evidence based.
-- The feedback card is read-only in `EVO-0036-C`; controls remain explicitly deferred.
+- `EVO-0036-E` should run final validation, close `EVO-0036`, push, confirm CI, and leave `EVO-0037-A` as the next executable prompt.

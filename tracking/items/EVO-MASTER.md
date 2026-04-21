@@ -5,10 +5,10 @@
 - Phase active : 8
 - Dernier item complete : EVO-0035
 - Item en cours : EVO-0036
-- Prochain prompt executable : EVO-0036-D
+- Prochain prompt executable : EVO-0036-E
 - Branche : feature/evo-0036-interview-coaching-page
-- Tests : targeted interview/UI tests, repo-local UI build, and full repository validation OK on EVO-0036-C implementation state
-- Validation : EVO-0036-C implementation commit `79d9e29` validated locally and CI green on GitHub Actions run `24725206375`; next executable slice is EVO-0036-D
+- Tests : targeted simulation/UI tests, repo-local UI build, and full repository validation OK on EVO-0036-D implementation state
+- Validation : EVO-0036-D implementation validated locally; commit, push, and CI confirmation pending
 - Systeme d'execution : en place
 
 ## Documents de conception

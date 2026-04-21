@@ -1883,6 +1883,11 @@ a {
 .interview-evidence-card span,
 .interview-technique-card span,
 .interview-technique-card p,
+.interview-simulation-notice p,
+.interview-simulation-start p,
+.interview-current-question span,
+.interview-answer-field span,
+.interview-simulation-last span,
 .interview-feed-item span,
 .interview-empty-state p {
   color: var(--text-muted);
@@ -1950,6 +1955,73 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.interview-simulation-notice,
+.interview-simulation-start,
+.interview-current-question,
+.interview-answer-form,
+.interview-simulation-last,
+.interview-simulation-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.95rem;
+  background: var(--panel-soft);
+}
+
+.interview-simulation-start {
+  align-items: flex-start;
+}
+
+.interview-action-message {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--success) 35%, var(--panel-border));
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--success) 9%, transparent);
+  color: var(--page-foreground-strong);
+  font-weight: 700;
+}
+
+.interview-action-message--error {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--panel-border));
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.interview-answer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.interview-answer-field textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 9rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.9rem;
+  padding: 0.85rem;
+  background: var(--field-background);
+  color: var(--page-foreground-strong);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.interview-answer-field textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.interview-simulation-actions,
+.interview-simulation-feedback__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .interview-feed-item {
