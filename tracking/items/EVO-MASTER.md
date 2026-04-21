@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 8
-- Dernier item complete : EVO-0034
-- Item en cours : EVO-0035
-- Prochain prompt executable : EVO-0035-D
+- Dernier item complete : EVO-0035
+- Item en cours : EVO-0036
+- Prochain prompt executable : EVO-0036-A
 - Branche : feature/evo-0035-company-research-techniques
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0035-C implementation state
-- Validation : EVO-0035-C implementation commit `a1260c0` validated locally and CI green on GitHub Actions run `24677665790`
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` OK on EVO-0035-D implementation state
+- Validation : EVO-0035-D implementation commit `72051da` validated locally and CI green on GitHub Actions run `24703208797`
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -86,7 +86,7 @@
 | EVO-0032 | Rendu PDF professionnel | 7 | DONE | feature/evo-0032-pdf-rendering | 46981ab, 82a3657 |
 | EVO-0033 | Page UI CV Builder | 7 | DONE | feature/evo-0033-cv-builder-page | 704b721, 3191b4b, c834c30 |
 | EVO-0034 | Moteur de simulation d'entretien | 8 | DONE | feature/evo-0034-interview-simulation | 85b30c9, 5df8d42, aaac70b |
-| EVO-0035 | Recherche entreprise et techniques | 8 | IN PROGRESS | feature/evo-0035-company-research-techniques | 4436ab7, 6e19104, 5dff1aa, a1260c0 |
+| EVO-0035 | Recherche entreprise et techniques | 8 | DONE | feature/evo-0035-company-research-techniques | 4436ab7, 6e19104, 5dff1aa, a1260c0, 3a7332d, 72051da |
 | EVO-0036 | Page UI Coaching entretien | 8 | PLANNED | - | - |
 | EVO-0037 | Apprentissage par retour d'experience | 9 | PLANNED | - | - |
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | PLANNED | - | - |

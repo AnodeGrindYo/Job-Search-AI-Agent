@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0035-company-research-techniques
-- Current implementation item: EVO-0035-D
-- Current evolution item: EVO-0035
+- Current implementation item: EVO-0036-A
+- Current evolution item: EVO-0036
 - Current phase: 8
 
 ## What is done
@@ -297,9 +297,20 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-C implementation state
 - EVO-0035-C implementation commit `a1260c0` pushed on `feature/evo-0035-company-research-techniques`
 - GitHub Actions CI run `24677665790`: success on EVO-0035-C implementation commit `a1260c0`
+- EVO-0035-C tracking close commit `3a7332d` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24678720592`: success on EVO-0035-C tracking close commit `3a7332d`
+- Implemented `EVO-0035-D` as a bounded salary preparation backend slice.
+- Added `app.interview_coach.salary_preparation.build_salary_preparation` using only stored local interview, company, opening salary, application, CV profile, and user profile salary evidence.
+- Added `POST /api/v1/interview/{id}/salary-prep` with `INTERVIEW_SESSION_NOT_FOUND` handling.
+- Added `tests.test_interview_salary_preparation` and extended `tests.test_server_interview` for salary prep success, partial evidence, missing session, and API behavior.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_server_interview -v`: OK, 15 tests on EVO-0035-D implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_qualification tests.test_server_profile -v`: OK, 66 tests on EVO-0035-D implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0035-D implementation state
+- EVO-0035-D implementation commit `72051da` pushed on `feature/evo-0035-company-research-techniques`
+- GitHub Actions CI run `24703208797`: success on EVO-0035-D implementation commit `72051da`
 
 ## What remains
-- Execute `EVO-0035-D`: implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`
+- Execute `EVO-0036-A`: start the Interview Prep UI tracker and inspect the new backend contracts.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -313,7 +324,7 @@
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
 
 ## Next prompt
-- Execute `EVO-0035-D`: implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`
+- Execute `EVO-0036-A`: start the Interview Prep UI tracker and inspect the new backend contracts.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
@@ -397,3 +408,8 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 61 tests on EVO-0035-C implementation state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on EVO-0035-C implementation state
 - GitHub Actions CI run `24677665790`: success on EVO-0035-C implementation commit `a1260c0`
+- GitHub Actions CI run `24678720592`: success on EVO-0035-C tracking close commit `3a7332d`
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_server_interview -v`: OK, 15 tests on EVO-0035-D implementation state
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_qualification tests.test_server_profile -v`: OK, 66 tests on EVO-0035-D implementation state
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI build and smoke check on EVO-0035-D implementation state
+- GitHub Actions CI run `24703208797`: success on EVO-0035-D implementation commit `72051da`

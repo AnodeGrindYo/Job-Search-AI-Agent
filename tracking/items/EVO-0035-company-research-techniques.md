@@ -1,7 +1,7 @@
 # EVO-0035 - Company research and interview techniques
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 8
 - Branch: feature/evo-0035-company-research-techniques
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -11,8 +11,8 @@
 - `EVO-0034` added the bounded interview simulation backend on `src/app/interview_simulation.py`.
 - Existing interview API routes are in `src/app/server/routes/interview.py`.
 - Existing interview routes cover upcoming sessions, scheduling, session detail, simulation start, simulation response submission, and simulation feedback.
-- No `company-brief`, `techniques`, `techniques/{id}`, or `salary-prep` route exists yet.
-- No dedicated `src/app/interview_coach/` package exists yet; the first simulation foundation lives in a flat module.
+- `company-brief`, `techniques`, `techniques/{id}`, and `salary-prep` routes now exist.
+- Dedicated `src/app/interview_coach/` services now cover company briefs, techniques, and salary preparation.
 - `interview_sessions` stores a local context snapshot and questions, which can be reused as evidence for company briefs and salary preparation.
 - Opening descriptions remain best-available stored local evidence, not guaranteed exhaustive source detail.
 
@@ -40,8 +40,8 @@
 - [x] `GET /api/v1/interview/{id}/company-brief` returns a deterministic evidence-based brief or a clear expected error.
 - [x] A deterministic techniques library exists with stable IDs, categories, usage guidance, and example prompts.
 - [x] `GET /api/v1/interview/techniques` and `GET /api/v1/interview/techniques/{id}` are covered by `unittest`.
-- [ ] Salary preparation returns constraints, talking points, risks, scripts, and warnings from stored local evidence only.
-- [ ] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
+- [x] Salary preparation returns constraints, talking points, risks, scripts, and warnings from stored local evidence only.
+- [x] `POST /api/v1/interview/{id}/salary-prep` is covered by `unittest`.
 - [x] Existing interview simulation, CV, applications, workflow, and UI validations remain green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [x] Work is committed and pushed before any slice is reported complete.
@@ -77,6 +77,15 @@
 - Added `unittest` coverage for library order, detail shape, category filtering, defensive copies, API success, API filtering, API detail, and API 404 behavior.
 - Kept salary preparation, persistence, workflow integration, UI changes, live research, hidden network calls, and model calls out of this slice.
 
+### Session 2026-04-21 06:10
+- Implemented `EVO-0035-D` as a bounded salary preparation backend slice.
+- Added `app.interview_coach.salary_preparation.build_salary_preparation` to return local-only compensation constraints, talking points, risks, scripts, questions, evidence sources, and context warnings.
+- Added `POST /api/v1/interview/{id}/salary-prep` as a thin route returning preparation data or `INTERVIEW_SESSION_NOT_FOUND`.
+- Used stored local evidence only: interview session, company, opening salary fields, application, CV profile, and user profile salary constraints.
+- Explicitly returned `external_research_used: false`, `market_benchmark_used: false`, and `external_benchmark: null`.
+- Added `unittest` coverage for complete salary evidence, partial/missing salary evidence, missing sessions, API success, and API 404 behavior.
+- Kept UI, workflow integration, schema changes, persistence changes, Google Sheets changes, live research, hidden network calls, and model calls out of this slice.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0035-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0035-A` tracking state.
@@ -96,9 +105,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on `EVO-0035-C` implementation state.
 - Implementation commit `a1260c0` pushed on `feature/evo-0035-company-research-techniques`.
 - GitHub Actions CI run `24677665790`: success on `EVO-0035-C` implementation commit `a1260c0`.
+- Tracking close commit `3a7332d` pushed on `feature/evo-0035-company-research-techniques`.
+- GitHub Actions CI run `24678720592`: success on `EVO-0035-C` tracking close commit `3a7332d`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_server_interview -v`: OK, 15 tests on `EVO-0035-D` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_interview_salary_preparation tests.test_interview_techniques tests.test_interview_company_brief tests.test_interview_simulation tests.test_server_interview tests.test_db_schema tests.test_qualification tests.test_server_profile -v`: OK, 66 tests on `EVO-0035-D` implementation state.
+- `git diff --check`: OK on `EVO-0035-D` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0035-D` implementation state.
+- Implementation commit `72051da` pushed on `feature/evo-0035-company-research-techniques`.
+- GitHub Actions CI run `24703208797`: success on `EVO-0035-D` implementation commit `72051da`.
+- GitHub Actions CI annotation remains: Node.js 20 actions deprecation for `actions/checkout@v4` and `actions/setup-python@v5`; this is workflow maintenance, not an implementation failure.
 
 ## Follow-up notes
-- `EVO-0035-D` should implement only salary preparation and `POST /api/v1/interview/{id}/salary-prep`.
 - Company briefs must expose evidence level and context warnings, especially when opening descriptions are partial.
 - Salary preparation must not present market benchmarks as verified external truth without a dedicated salary dataset/source.
-- `EVO-0036` should consume these backend contracts from the Interview Prep UI.
+- `EVO-0036-A` should consume these backend contracts from the Interview Prep UI.
