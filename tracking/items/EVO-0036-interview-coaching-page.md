@@ -88,6 +88,8 @@
 - Added `ui/src/app/interview.tsx` as a bounded Interview Prep page that loads `GET /api/v1/interview/upcoming`, displays loading/error/empty states, selects local sessions, and surfaces local-only/no-hidden-research constraints.
 - Added `/interview` SPA fallback coverage in `tests/test_server_ui.py`.
 - Kept the slice frontend-only: no backend endpoints, schema changes, LLM calls, external research, Google Sheets projection, or workflow integration.
+- Commit `b0143a6` pushed on `feature/evo-0036-interview-coaching-page`.
+- GitHub Actions CI run `24721001487`: success on `EVO-0036-B`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-A` tracking state.
@@ -98,6 +100,7 @@
 - `git diff --check`: OK on `EVO-0036-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-B` implementation state.
+- GitHub Actions CI run `24721001487`: success on `EVO-0036-B` implementation commit `b0143a6`.
 
 ## Follow-up notes
 - `EVO-0036-C` should implement selected-session detail, company brief, salary preparation, and techniques consumption.
