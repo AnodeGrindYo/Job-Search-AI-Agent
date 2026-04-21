@@ -97,6 +97,9 @@
 - Added resource-level error states so an unavailable brief, salary prep, techniques list, or feedback endpoint does not collapse the whole Interview Prep page.
 - Surfaced evidence sources, warnings, LLM usage, external research usage, and market benchmark usage where returned by the backend.
 - Kept the slice frontend-only: no backend endpoints, schema changes, simulation response controls, workflow integration, Google Sheets projection, live research, hidden network calls, or LLM calls.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on the `EVO-0036-C` implementation state.
+- Commit `79d9e29` pushed on `feature/evo-0036-interview-coaching-page`.
+- GitHub Actions CI run `24725206375`: success on `EVO-0036-C`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui -v`: OK, 58 tests on `EVO-0036-A` tracking state.
@@ -111,6 +114,9 @@
 - `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp\nodeenv\Scripts` prepended to `PATH`: OK on `EVO-0036-C` implementation state.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 25 tests on `EVO-0036-C` implementation state.
 - `git diff --check`: OK on `EVO-0036-C` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_server_ui tests.test_server_interview tests.test_interview_company_brief tests.test_interview_salary_preparation tests.test_interview_techniques -v`: OK, 81 tests on `EVO-0036-C` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1929 tests plus UI bundle build and validation smoke check on `EVO-0036-C` implementation state.
+- GitHub Actions CI run `24725206375`: success on `EVO-0036-C` implementation commit `79d9e29`.
 
 ## Follow-up notes
 - `EVO-0036-D` should implement simulation start/respond/feedback controls and keep copy deterministic/local-evidence based.
