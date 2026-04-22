@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: -
+- Current branch: feature/evo-0039-platform-adaptation
 - Current implementation item: EVO-0039-A
 - Current evolution item: EVO-0039
 - Current phase: 9
@@ -447,9 +447,17 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-F` tracking-close state.
 - `git diff --check`: OK on `EVO-0038-F` tracking-close state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-F` tracking-close state.
+- Started `EVO-0039-A` on `feature/evo-0039-platform-adaptation`.
+- Created `tracking/items/EVO-0039-platform-adaptation.md`.
+- Locked `EVO-0039` to deterministic local-first platform/readiness profiling before any generated parser code, live adaptation automation, hidden network calls, or automatic source registry mutation.
+- Current inspected baseline: discovery, candidate review, source yield tracking, discovery monitoring, parser registry, and crawl summaries exist; no `src/app/self_learner/`, no `platform_adapter`, no `knowledge_entries`, and no per-platform parser quality monitor exist yet.
+- `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0039-A` tracking state.
 
 ## What remains
-- Execute `EVO-0039-A`.
+- Commit, push, and confirm CI for `EVO-0039-A`.
+- Then execute `EVO-0039-B`: implement deterministic read-only platform adaptation/readiness profiling.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -466,7 +474,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0039-A`.
+- Finish `EVO-0039-A`: commit, push, and confirm CI.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

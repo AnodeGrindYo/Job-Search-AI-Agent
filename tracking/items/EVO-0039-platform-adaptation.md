@@ -1,0 +1,72 @@
+# EVO-0039 - Platform adaptation and parsing quality
+
+## Metadata
+- Status: IN PROGRESS
+- Phase: 9
+- Branch: feature/evo-0039-platform-adaptation
+- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
+- Depends on: EVO-0029, EVO-0037, EVO-0038
+
+## Current inspected baseline
+- The roadmap expects automatic adaptation to newly discovered job boards, automatic learning of site parsing, continuous crawler knowledge enrichment, and per-site parsing quality monitoring.
+- The target architecture names `src/app/self_learner/platform_adapter.py` and `knowledge_entries`, but neither `src/app/self_learner/` nor a `knowledge_entries` table exists in the current repository.
+- The existing source system already includes active discovery, registry expansion, source candidates, dedupe/review state, discovery audit logs, deterministic priority scoring, source yield tracking, and discovery monitoring snapshots.
+- `sources_registry` stores source metadata, `parser_name`, crawl planning overrides, persisted yield counts, `yield_score`, and `last_yield_computed_at`.
+- The curated source registry currently has 59 source definitions: 52 `pending`, 7 `seed`; source types are 51 `job_board` and 8 `careers_site`.
+- All curated definitions carry a `parser_name` metadata value, but the runtime parser registry currently resolves concrete deterministic parsers for 9 definitions only: AIJobs, Remote Rocketship, and We Work Remotely families.
+- `is_llm_parseable_source()` currently returns true for `company_careers`, while current curated careers sources use `careers_site`; this mismatch must be treated explicitly before making LLM parsing claims for careers sites.
+- `crawl run` already persists parsed openings and recomputes source yields after successful persistence.
+- Existing monitoring focuses on discovery session quality, not parser/readiness quality per platform.
+
+## Scope
+- Add an inspectable, local-first foundation for platform adaptation and parsing quality monitoring.
+- Derive platform/readiness profiles from existing persisted source, parser, crawl, discovery, and yield signals before any generated parser or live adaptation automation.
+- Make parser support status explicit: deterministic parser available, LLM extraction eligible, metadata-only, or unsupported.
+- Produce deterministic quality/recommendation outputs that can guide later parser work without mutating registry state automatically.
+- Keep generic crawling, site-specific parsing, LLM extraction, persistence, quality scoring, and source promotion separated.
+- Preserve Crawl4AI-first direction and current broad-inclusion source strategy.
+
+## Scope arbitration
+- Do not generate or execute parser code from model output in the first slices.
+- Do not claim automatic platform adaptation until deterministic tests cover the adaptation decision contract.
+- Do not introduce hidden network calls, live crawling, or browser automation in tests.
+- Do not auto-promote source candidates or rewrite source registry entries from monitoring recommendations.
+- Do not treat `parser_name` metadata as proof that a runtime parser exists.
+- Do not treat `yield_score` alone as parser quality; zero yield can mean no jobs, parser failure, source attribution issues, or crawl-page mismatch.
+- Do not create `knowledge_entries` until a bounded schema slice defines ownership, retention, and validation rules.
+- Do not conflate `EVO-0039` parser/platform adaptation with `EVO-0038` form filling.
+
+## Acceptance criteria
+- [x] `EVO-0039-A` creates the item tracker, records the inspected baseline, locks exclusions, updates master/session tracking, validates, commits, pushes, and confirms CI.
+- [ ] A deterministic platform adaptation/readiness module summarizes parser support and quality signals from current local data.
+- [ ] The output separates evidence from recommendation and includes stable status codes for unsupported, metadata-only, deterministic-parser, and LLM-eligible platforms.
+- [ ] Focused `unittest` coverage exists for parser-support classification and quality recommendation derivation.
+- [ ] Any API/CLI exposure, if added, is read-only and backed by existing persistence.
+- [ ] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
+- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [ ] Work is committed and pushed before any implementation slice is reported complete.
+- [ ] GitHub Actions CI is green for the branch HEAD before the item is marked `DONE`.
+
+## Prompt slices
+- A: inspect platform adaptation scope, create dedicated tracking, lock exclusions and implementation slices, update master/session tracking, validate, commit, push, and confirm CI.
+- B: implement a deterministic read-only platform adaptation/readiness module from existing source, parser, discovery, crawl, and yield signals.
+- C: add focused read-only CLI or API exposure if the module contract is stable, otherwise explicitly defer exposure.
+- D: run final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
+
+## Work log
+### Session 2026-04-22 20:00
+- Started `EVO-0039-A` on `feature/evo-0039-platform-adaptation`.
+- Inspected durable repository instructions, architecture/development/testing/git docs, execution system, prompt catalog, roadmap/API/target architecture docs, master tracker, session memory, existing source discovery, registry expansion, source quality tracking, discovery monitoring, parser registry, crawl runner, source persistence, and prior `EVO-0029` tracking.
+- Confirmed no `src/app/self_learner/`, no `platform_adapter` module, no `knowledge_entries` table, and no per-platform parser quality monitor exist yet.
+- Confirmed current adaptation inputs already exist in local persistence and code: `sources_registry`, `source_candidates`, `execution_logs`, parser registry, crawl summaries, and `yield_score`.
+- Locked first implementation slice to deterministic read-only platform/readiness profiling; no live crawl, generated parser code, automatic registry mutation, hidden network calls, or form-filling behavior.
+
+## Verification notes
+- `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0039-A` tracking state.
+- Pending `EVO-0039-A` commit, push, and GitHub Actions confirmation.
+
+## Follow-up notes
+- Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.
+- Careers-site LLM extraction eligibility needs an explicit contract because current seeded `careers_site` values do not match the existing `company_careers` LLM parseable source type.
