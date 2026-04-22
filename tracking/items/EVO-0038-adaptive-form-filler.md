@@ -1,7 +1,7 @@
 # EVO-0038 - Adaptive form filler
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 9
 - Branch: feature/evo-0038-adaptive-form-filler
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -47,8 +47,8 @@
 - [x] Browser-based filling remains either explicitly implemented in a bounded later slice or explicitly left incomplete with no success claims.
 - [x] Existing application, CV, learning, workflow, WebSocket, and UI validations remain green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before any implementation slice is reported complete.
-- [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
+- [x] Work is committed and pushed before any implementation slice is reported complete.
+- [x] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
 
 ## Prompt slices
 - A: inspect adaptive form filler scope, create dedicated tracking, lock exclusions and implementation slices, update master/session tracking, validate, commit, push, and confirm CI.
@@ -110,6 +110,13 @@
 - Commit `ad8fb53` pushed on `feature/evo-0038-adaptive-form-filler`.
 - GitHub Actions CI run `24790058275`: success on `EVO-0038-E`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-22 18:15
+- Executed `EVO-0038-F` on `feature/evo-0038-adaptive-form-filler`.
+- Reconfirmed the non-submitting fill-plan tracking commit `0ccddf7` was pushed.
+- GitHub Actions CI run `24792015096`: success on branch HEAD `0ccddf7`; annotation only for future Node.js 20 action deprecation.
+- Closed `EVO-0038` with browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission explicitly deferred to later bounded items.
+- Left `EVO-0039-A` as the next executable prompt.
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
 - `git diff --check`: OK on `EVO-0038-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -135,6 +142,10 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 78 tests on `EVO-0038-E` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-E` implementation/tracking state.
 - GitHub Actions CI run `24790058275`: success on `EVO-0038-E` implementation commit `ad8fb53`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-F` tracking-close state.
+- `git diff --check`: OK on `EVO-0038-F` tracking-close state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-F` tracking-close state.
+- GitHub Actions CI run `24792015096`: success on `EVO-0038-F` pre-close branch HEAD `0ccddf7`.
 
 ## Follow-up notes
 - Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.

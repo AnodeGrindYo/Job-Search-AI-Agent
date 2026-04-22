@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 9
-- Dernier item complete : EVO-0037
-- Item en cours : EVO-0038
-- Prochain prompt executable : EVO-0038-F
-- Branche : feature/evo-0038-adaptive-form-filler
-- Tests : EVO-0038-E local validation and CI OK
-- Validation : form_templates persistence, deterministic analyzer/mapper, thin forms API, and non-submitting fill-plan implemented; browser execution explicitly deferred
+- Dernier item complete : EVO-0038
+- Item en cours : EVO-0039
+- Prochain prompt executable : EVO-0039-A
+- Branche : -
+- Tests : EVO-0038-F local validation and CI OK
+- Validation : EVO-0038 closed with form_templates persistence, deterministic analyzer/mapper, thin forms API, and non-submitting fill-plan; browser execution explicitly deferred
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -89,7 +89,7 @@
 | EVO-0035 | Recherche entreprise et techniques | 8 | DONE | feature/evo-0035-company-research-techniques | 4436ab7, 6e19104, 5dff1aa, a1260c0, 3a7332d, 72051da, 0914c07 |
 | EVO-0036 | Page UI Coaching entretien | 8 | DONE | feature/evo-0036-interview-coaching-page | 99307c1, b0143a6, 6c44f54, 79d9e29, a53eb21, eeae471, e381279 |
 | EVO-0037 | Apprentissage par retour d'experience | 9 | DONE | feature/evo-0037-feedback-learning | da199e4, d4b8cb7, 1a00723, e186d0f |
-| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | IN PROGRESS | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, pending |
+| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | DONE | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, 0ccddf7 |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | PLANNED | - | - |
 | EVO-0040 | Application Android native | 10 | PLANNED | - | - |
 | EVO-0041 | Application iPhone native | 10 | PLANNED | - | - |
