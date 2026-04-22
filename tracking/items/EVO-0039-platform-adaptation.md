@@ -44,7 +44,7 @@
 - [ ] Any API/CLI exposure, if added, is read-only and backed by existing persistence.
 - [x] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before any implementation slice is reported complete.
+- [x] Work is committed and pushed before any implementation slice is reported complete.
 - [ ] GitHub Actions CI is green for the branch HEAD before the item is marked `DONE`.
 
 ## Prompt slices
@@ -71,6 +71,8 @@
 - The profiler separates local evidence from recommendations and uses existing source registry, parser registry, persisted openings, source yield columns, and source candidate discovery signals.
 - Preserved the `careers_site` / `company_careers` mismatch explicitly: `careers_site` remains metadata-only unless mapped to an executable parser or a supported LLM source-type contract.
 - Added focused `unittest` coverage for parser-support classification, recommendation derivation, low-yield handling, discovery signal aggregation, serialization shape, and read-only behavior.
+- Commit `0a076f6` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24803877936`: success on `EVO-0039-B`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -83,6 +85,8 @@
 - `git diff --check`: OK on `EVO-0039-B` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_platform_adaptation tests.test_source_quality_tracking tests.test_source_registry tests.test_master_tracker -v`: OK, 94 tests on `EVO-0039-B` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1975 tests plus UI bundle build and validation smoke check on `EVO-0039-B` implementation/tracking state.
+- EVO-0039-B implementation commit `0a076f6` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24803877936`: success on EVO-0039-B implementation commit `0a076f6`.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.
