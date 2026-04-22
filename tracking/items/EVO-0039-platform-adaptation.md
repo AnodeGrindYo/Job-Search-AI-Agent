@@ -38,12 +38,12 @@
 
 ## Acceptance criteria
 - [x] `EVO-0039-A` creates the item tracker, records the inspected baseline, locks exclusions, updates master/session tracking, validates, commits, pushes, and confirms CI.
-- [ ] A deterministic platform adaptation/readiness module summarizes parser support and quality signals from current local data.
-- [ ] The output separates evidence from recommendation and includes stable status codes for unsupported, metadata-only, deterministic-parser, and LLM-eligible platforms.
-- [ ] Focused `unittest` coverage exists for parser-support classification and quality recommendation derivation.
+- [x] A deterministic platform adaptation/readiness module summarizes parser support and quality signals from current local data.
+- [x] The output separates evidence from recommendation and includes stable status codes for unsupported, metadata-only, deterministic-parser, and LLM-eligible platforms.
+- [x] Focused `unittest` coverage exists for parser-support classification and quality recommendation derivation.
 - [ ] Any API/CLI exposure, if added, is read-only and backed by existing persistence.
-- [ ] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [x] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before any implementation slice is reported complete.
 - [ ] GitHub Actions CI is green for the branch HEAD before the item is marked `DONE`.
 
@@ -62,13 +62,29 @@
 - Locked first implementation slice to deterministic read-only platform/readiness profiling; no live crawl, generated parser code, automatic registry mutation, hidden network calls, or form-filling behavior.
 - Commit `dd4ab70` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24797004638`: success on `EVO-0039-A`; annotation only for future Node.js 20 action deprecation.
+- Commit `b7fa47b` pushed on `feature/evo-0039-platform-adaptation` to record the `EVO-0039-A` CI result.
+- GitHub Actions CI run `24800243850`: success on `b7fa47b`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-22 21:00
+- Implemented `EVO-0039-B` with a deterministic read-only platform/readiness profiler in `src/app/sources/platform_adaptation.py`.
+- Added stable parser support statuses: `deterministic_parser`, `llm_eligible`, `metadata_only`, and `unsupported`.
+- The profiler separates local evidence from recommendations and uses existing source registry, parser registry, persisted openings, source yield columns, and source candidate discovery signals.
+- Preserved the `careers_site` / `company_careers` mismatch explicitly: `careers_site` remains metadata-only unless mapped to an executable parser or a supported LLM source-type contract.
+- Added focused `unittest` coverage for parser-support classification, recommendation derivation, low-yield handling, discovery signal aggregation, serialization shape, and read-only behavior.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0039-A` tracking state.
 - GitHub Actions CI run `24797004638`: success on `EVO-0039-A` tracking commit `dd4ab70`.
+- GitHub Actions CI run `24800243850`: success on `EVO-0039-A` CI tracking commit `b7fa47b`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_platform_adaptation -v`: OK, 5 tests on `EVO-0039-B` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_platform_adaptation tests.test_source_quality_tracking tests.test_source_registry -v`: OK, 38 tests on `EVO-0039-B` implementation state.
+- `git diff --check`: OK on `EVO-0039-B` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_platform_adaptation tests.test_source_quality_tracking tests.test_source_registry tests.test_master_tracker -v`: OK, 94 tests on `EVO-0039-B` implementation/tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1975 tests plus UI bundle build and validation smoke check on `EVO-0039-B` implementation/tracking state.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.
 - Careers-site LLM extraction eligibility needs an explicit contract because current seeded `careers_site` values do not match the existing `company_careers` LLM parseable source type.
+- `EVO-0039-C` should decide whether to expose the snapshot through a thin read-only CLI/API route or explicitly defer exposure.
