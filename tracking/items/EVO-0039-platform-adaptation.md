@@ -60,12 +60,14 @@
 - Confirmed no `src/app/self_learner/`, no `platform_adapter` module, no `knowledge_entries` table, and no per-platform parser quality monitor exist yet.
 - Confirmed current adaptation inputs already exist in local persistence and code: `sources_registry`, `source_candidates`, `execution_logs`, parser registry, crawl summaries, and `yield_score`.
 - Locked first implementation slice to deterministic read-only platform/readiness profiling; no live crawl, generated parser code, automatic registry mutation, hidden network calls, or form-filling behavior.
+- Commit `dd4ab70` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24797004638`: success on `EVO-0039-A`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0039-A` tracking state.
-- Pending `EVO-0039-A` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24797004638`: success on `EVO-0039-A` tracking commit `dd4ab70`.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.

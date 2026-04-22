@@ -454,9 +454,11 @@
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0039-A` tracking state.
+- EVO-0039-A tracking commit `dd4ab70` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24797004638`: success on EVO-0039-A branch HEAD `dd4ab70`.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0039-A`.
+- Commit and push the `EVO-0039-A` CI tracking update, then confirm CI.
 - Then execute `EVO-0039-B`: implement deterministic read-only platform adaptation/readiness profiling.
 
 ## Blockers
@@ -474,7 +476,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Finish `EVO-0039-A`: commit, push, and confirm CI.
+- Finish `EVO-0039-A`: commit and push CI tracking update, then confirm CI.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
