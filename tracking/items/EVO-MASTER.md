@@ -5,10 +5,10 @@
 - Phase active : 9
 - Dernier item complete : EVO-0037
 - Item en cours : EVO-0038
-- Prochain prompt executable : EVO-0038-A
-- Branche : feature/evo-0037-feedback-learning
-- Tests : EVO-0037 final local validation OK; commit/push/CI pending
-- Validation : EVO-0037 feedback learning loop closed; next item is adaptive form filler
+- Prochain prompt executable : EVO-0038-B
+- Branche : feature/evo-0038-adaptive-form-filler
+- Tests : EVO-0038-A local validation OK; commit/push/CI pending
+- Validation : EVO-0038 adaptive form filler tracking started; implementation not started
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -89,7 +89,7 @@
 | EVO-0035 | Recherche entreprise et techniques | 8 | DONE | feature/evo-0035-company-research-techniques | 4436ab7, 6e19104, 5dff1aa, a1260c0, 3a7332d, 72051da, 0914c07 |
 | EVO-0036 | Page UI Coaching entretien | 8 | DONE | feature/evo-0036-interview-coaching-page | 99307c1, b0143a6, 6c44f54, 79d9e29, a53eb21, eeae471, e381279 |
 | EVO-0037 | Apprentissage par retour d'experience | 9 | DONE | feature/evo-0037-feedback-learning | da199e4, d4b8cb7, 1a00723, e186d0f |
-| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | PLANNED | - | - |
+| EVO-0038 | Remplisseur de formulaires adaptatif | 9 | IN PROGRESS | feature/evo-0038-adaptive-form-filler | pending |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | PLANNED | - | - |
 | EVO-0040 | Application Android native | 10 | PLANNED | - | - |
 | EVO-0041 | Application iPhone native | 10 | PLANNED | - | - |

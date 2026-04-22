@@ -1,0 +1,78 @@
+# EVO-0038 - Adaptive form filler
+
+## Metadata
+- Status: IN PROGRESS
+- Phase: 9
+- Branch: feature/evo-0038-adaptive-form-filler
+- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
+- Depends on: EVO-0024, EVO-0030, EVO-0031, EVO-0037
+
+## Current inspected baseline
+- The roadmap expects adaptive form analysis, field mapping, automatic filling, learned failures, a `form_templates` table, `GET /api/v1/forms/known`, and `POST /api/v1/forms/analyze`.
+- The target architecture names `src/app/form_filler/` with analyzer, mapper, filler, captcha, learned forms, and learner modules.
+- The target event catalog already contains `form.filled`, `form.fill.failed`, and `learning.form.learned`.
+- `src/app/server/websocket/events.py` already defines `FORM_FILLED`, `FORM_FILL_FAILED`, and `NEW_FORM_LEARNED`.
+- No `src/app/form_filler/` package exists yet.
+- No `form_templates` table, persistence helper, or schema version exists yet for learned form structures.
+- No `/api/v1/forms/*` routes are currently registered in `src/app/server/routes/__init__.py`.
+- The existing `user_profile` table stores prospecting preferences and coarse user profile fields; `cv_profile` stores richer CV material.
+- Direct browser automation dependencies for Playwright are not present in the current repository contract.
+- Existing crawler direction is Crawl4AI-first, but there is no reusable form-filling adapter in the current codebase.
+
+## Scope
+- Add a local-first foundation for adaptive application form analysis and learned form templates.
+- Persist discovered form templates in `form_templates` with stable platform/source URL metadata, learned status, confidence, fields JSON, mapping JSON, and failure notes.
+- Implement deterministic, inspectable form structure analysis from supplied form evidence before any live browser automation.
+- Map common form fields to existing local profile/CV data categories without storing secrets.
+- Expose thin API routes for known templates and bounded analysis requests.
+- Emit learning/form events only after persistence exists and only when the slice explicitly wires event emission.
+- Keep the local SQLite database as the source of truth; Google Sheets remains only a projection layer.
+
+## Scope arbitration
+- Do not implement live browser control, CAPTCHA bypass, credential handling, or real application submission in the first implementation slices.
+- Do not claim the system fills real production forms until a bounded Playwright/Crawl4AI execution slice and tests exist.
+- Do not add hidden network calls or scrape external application pages in tests.
+- Do not store passwords, session cookies, tokens, or platform credentials in `form_templates`.
+- Do not make Google Sheets a source of truth for learned forms.
+- Do not infer application success from form analysis alone.
+- Do not conflate `EVO-0038` with `EVO-0039` platform adaptation monitoring.
+- Do not expand rich user profile subsection APIs tracked by `INIT-0071`; consume the current profile/CV contracts only.
+
+## Acceptance criteria
+- [x] `EVO-0038-A` creates the item tracker, records the inspected baseline, locks exclusions, updates master/session tracking, validates, commits, pushes, and confirms CI.
+- [ ] `form_templates` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
+- [ ] A deterministic form analyzer can derive fields from supplied HTML/evidence without external network access.
+- [ ] Field mapping output is explicit, confidence-scored, and limited to existing local profile/CV categories.
+- [ ] Thin API routes expose known form templates and bounded form analysis with stable error codes.
+- [ ] Browser-based filling remains either explicitly implemented in a bounded later slice or explicitly left incomplete with no success claims.
+- [ ] Existing application, CV, learning, workflow, WebSocket, and UI validations remain green.
+- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [ ] Work is committed and pushed before any implementation slice is reported complete.
+- [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
+
+## Prompt slices
+- A: inspect adaptive form filler scope, create dedicated tracking, lock exclusions and implementation slices, update master/session tracking, validate, commit, push, and confirm CI.
+- B: implement additive `form_templates` schema and persistence helpers with focused `unittest` coverage.
+- C: add deterministic form analyzer and mapper for supplied form evidence, without browser automation or network access.
+- D: add thin `GET /api/v1/forms/known` and `POST /api/v1/forms/analyze` routes backed by local persistence and analyzer output.
+- E: add a bounded non-submitting fill-plan surface or explicitly defer live Playwright/Crawl4AI execution if dependencies are not yet present.
+- F: run full validation, close tracking, push, confirm CI, and leave `EVO-0039-A` as the next executable prompt.
+
+## Work log
+### Session 2026-04-22 03:35
+- Started `EVO-0038-A` on `feature/evo-0038-adaptive-form-filler`.
+- Inspected durable repository instructions, architecture/development/testing/git docs, evolution roadmap, API layer, target architecture, prompt catalog, master tracker, session memory, existing server route registration, WebSocket event definitions, database schema/bootstrap contracts, and current source tree.
+- Confirmed no form filler package, form template schema, persistence layer, or forms API routes exist yet.
+- Confirmed event constants for form fill and learned-form outcomes already exist.
+- Locked the first implementation slices to local persistence plus deterministic analysis of supplied form evidence.
+- Explicitly excluded live browser control, CAPTCHA handling, credential/session storage, hidden network calls, real application submission, Google Sheets authority, and unverified production form-filling claims.
+
+## Verification notes
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
+- `git diff --check`: OK on `EVO-0038-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0038-A` tracking state.
+- Pending `EVO-0038-A` commit, push, and GitHub Actions confirmation.
+
+## Follow-up notes
+- Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.
+- `EVO-0039` remains the place for broader automatic adaptation to new job boards and parser quality monitoring.

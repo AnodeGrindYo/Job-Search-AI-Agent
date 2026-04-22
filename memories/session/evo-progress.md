@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0037-feedback-learning
-- Current implementation item: EVO-0038-A
+- Current branch: feature/evo-0038-adaptive-form-filler
+- Current implementation item: EVO-0038-B
 - Current evolution item: EVO-0038
 - Current phase: 9
 
@@ -384,10 +384,20 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_learning_feedback_summary tests.test_server_learning -v`: OK, 65 tests on `EVO-0037-E` closure tracking state.
 - `git diff --check`: OK on `EVO-0037-E` closure tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-E` closure tracking state.
+- EVO-0037-E closure commit `b0770ec` was pushed on `feature/evo-0037-feedback-learning`.
+- GitHub Actions CI run `24769225361`: success on final EVO-0037 HEAD `b0770ec`.
+- Started `EVO-0038-A` on `feature/evo-0038-adaptive-form-filler`.
+- Created the dedicated `EVO-0038` tracker and locked scope to local-first form template persistence, deterministic analysis of supplied form evidence, and bounded forms API slices.
+- Confirmed no `src/app/form_filler/` package, `form_templates` table, persistence helper, or `/api/v1/forms/*` route exists yet.
+- Confirmed form-related event constants already exist for `form.filled`, `form.fill.failed`, and `learning.form.learned`.
+- Explicitly excluded live browser control, CAPTCHA handling, credential/session storage, hidden network calls, real application submission, Google Sheets authority, and unverified production form-filling claims from the first slices.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
+- `git diff --check`: OK on `EVO-0038-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0038-A` tracking state.
 
 ## What remains
-- Commit, push, and confirm CI for current `EVO-0037` closure tracking.
-- Then execute `EVO-0038-A`: start the adaptive form filler item with bounded tracking.
+- Commit, push, and confirm CI for `EVO-0038-A` tracking start.
+- Then execute `EVO-0038-B`: implement additive `form_templates` schema and persistence helpers with focused `unittest` coverage.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -404,7 +414,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0038-A`: inspect adaptive form filler scope, create/confirm bounded tracking, and lock exclusions before implementation.
+- Execute `EVO-0038-B`: implement additive `form_templates` schema and persistence helpers with focused `unittest` coverage.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
