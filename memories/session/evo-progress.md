@@ -439,9 +439,10 @@
 - `git diff --check`: OK on `EVO-0038-E` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 78 tests on `EVO-0038-E` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-E` implementation/tracking state.
+- EVO-0038-E implementation commit `ad8fb53` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24790058275`: success on EVO-0038-E branch HEAD `ad8fb53`.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0038-E` implementation.
 - Then execute `EVO-0038-F`: run full validation, close tracking, push, confirm CI, and leave `EVO-0039-A` as the next executable prompt.
 
 ## Blockers

@@ -107,6 +107,8 @@
 - Returned per-field statuses for ready, manual, missing profile data, missing CV document, and unsupported mappings.
 - Returned explicit no-network, no-browser, and no-submission flags.
 - Explicitly deferred browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission.
+- Commit `ad8fb53` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24790058275`: success on `EVO-0038-E`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
@@ -132,7 +134,7 @@
 - `git diff --check`: OK on `EVO-0038-E` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 78 tests on `EVO-0038-E` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-E` implementation/tracking state.
-- Pending `EVO-0038-E` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24790058275`: success on `EVO-0038-E` implementation commit `ad8fb53`.
 
 ## Follow-up notes
 - Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.
