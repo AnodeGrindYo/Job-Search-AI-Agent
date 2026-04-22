@@ -5,10 +5,10 @@
 - Phase active : 9
 - Dernier item complete : EVO-0036
 - Item en cours : EVO-0037
-- Prochain prompt executable : EVO-0037-D
+- Prochain prompt executable : EVO-0037-E
 - Branche : feature/evo-0037-feedback-learning
-- Tests : EVO-0037-C local validation OK; commit/push/CI pending
-- Validation : EVO-0037-C adds feedback API/WebSocket surface; next slice is deterministic summaries
+- Tests : EVO-0037-D local validation OK; commit/push/CI pending
+- Validation : EVO-0037-D adds deterministic learning summaries; next slice is final closure tracking
 - Systeme d'execution : en place
 
 ## Documents de conception

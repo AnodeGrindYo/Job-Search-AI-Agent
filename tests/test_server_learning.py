@@ -187,6 +187,52 @@ class ServerLearningFeedbackTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "INVALID_LEARNING_FEEDBACK_FILTER")
 
+    def test_learning_feedback_summary_reports_deterministic_signals(self) -> None:
+        for outcome in ("reply", "interview", "silence"):
+            response = self.client.post(
+                "/api/v1/learning/feedback",
+                json={
+                    "application_id": self.application.id,
+                    "cv_document_id": self.cv_document.id,
+                    "outcome": outcome,
+                    "source": "manual",
+                    "channel": "email",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+
+        response = self.client.get(
+            "/api/v1/learning/feedback/summary",
+            params={
+                "company_id": self.company.id,
+                "min_feedback": 3,
+                "min_group_size": 2,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["total_feedback"], 3)
+        self.assertEqual(payload["filters_applied"], {"company_id": self.company.id})
+        self.assertEqual(payload["outcomes"]["reply"], 1)
+        self.assertEqual(payload["outcomes"]["interview"], 1)
+        self.assertEqual(payload["outcomes"]["silence"], 1)
+        self.assertEqual(payload["rates"]["response_rate"], 0.6667)
+        self.assertTrue(payload["limits"]["uses_explicit_feedback_only"])
+        self.assertTrue(payload["limits"]["silence_is_not_inferred"])
+
+    def test_invalid_summary_filter_returns_stable_error(self) -> None:
+        response = self.client.get(
+            "/api/v1/learning/feedback/summary",
+            params={"source": "email_auto"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["code"],
+            "INVALID_LEARNING_FEEDBACK_SUMMARY_FILTER",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

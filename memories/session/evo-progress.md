@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0037-feedback-learning
-- Current implementation item: EVO-0037-D
+- Current implementation item: EVO-0037-E
 - Current evolution item: EVO-0037
 - Current phase: 9
 
@@ -366,10 +366,21 @@
 - Kept summaries/recommendations, silence inference, email/platform response detection, UI, and Google Sheets projections out of `EVO-0037-C`.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_learning tests.test_learning_feedback tests.test_server_websocket tests.test_event_bus -v`: OK, 26 tests on `EVO-0037-C` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1941 tests plus UI bundle build and validation smoke check on `EVO-0037-C` implementation state.
+- EVO-0037-C implementation commit `1a00723` pushed on `feature/evo-0037-feedback-learning`.
+- GitHub Actions CI run `24743950958`: success on EVO-0037-C implementation commit `1a00723`.
+- Implemented `EVO-0037-D` with deterministic learning feedback summaries and cautious recommendations.
+- Added `GET /api/v1/learning/feedback/summary` backed by `app.reporting.learning_feedback.build_learning_feedback_summary`.
+- Summary output uses only explicit local feedback records and reports that silence is not inferred.
+- Added coverage for empty summaries, aggregate outcomes/rates, sampled dimensions, cautious recommendations, summary filtering, and stable API errors.
+- Kept UI, Google Sheets projections, email/platform response detection, and automatic silence inference out of `EVO-0037-D`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback_summary tests.test_server_learning tests.test_learning_feedback -v`: OK, 17 tests on `EVO-0037-D` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback_summary tests.test_server_learning tests.test_learning_feedback tests.test_master_tracker -v`: OK, 73 tests on `EVO-0037-D` implementation/tracking state.
+- `git diff --check`: OK on `EVO-0037-D` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-D` implementation/tracking state.
 
 ## What remains
-- Validate, commit, push, and confirm CI for `EVO-0037-C`.
-- Then execute `EVO-0037-D`: deterministic feedback summaries/recommendations and bounded analytics/reporting surfaces as needed.
+- Commit, push, and confirm CI for `EVO-0037-D`.
+- Then execute `EVO-0037-E`: final closure validation/tracking and leave `EVO-0038-A` as the next executable prompt.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -381,12 +392,12 @@
 - Backend bulk promotion still does not honor `domain` and `promoted` filters server-side
 - Rich prospecting profile subsections still do not exist as backend-backed persistence and API routes
 - Opening-description persistence remains a best-available baseline, not a guaranteed full detail-fetch architecture, for ATS-oriented CV tailoring
-- `learning_feedback` API routes exist for create/list only; no summary/recommendation endpoint exists yet.
+- `learning_feedback` API routes exist for create/list and deterministic summary/recommendation output.
 - Application-to-CV-document attribution exists on `learning_feedback.cv_document_id`, but applications still do not directly own a `cv_document_id`.
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0037-D`: add deterministic feedback summaries/recommendations and bounded analytics/reporting surfaces as needed.
+- Execute `EVO-0037-E`: final validation/tracking close and leave `EVO-0038-A` as the next executable prompt.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

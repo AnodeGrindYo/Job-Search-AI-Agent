@@ -20,6 +20,7 @@ from app.db.persistence import (
     create_learning_feedback,
     list_learning_feedback,
 )
+from app.reporting.learning_feedback import build_learning_feedback_summary
 from app.server.dependencies import get_db, get_event_bus
 from app.server.services import EventBus
 from app.server.websocket import EventType
@@ -28,6 +29,9 @@ from app.server.websocket import EventType
 router = APIRouter(tags=["learning"])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+DEFAULT_MIN_FEEDBACK = 5
+DEFAULT_MIN_GROUP_SIZE = 3
+DEFAULT_DIMENSION_LIMIT = 5
 
 
 class LearningFeedbackCreatePayload(BaseModel):
@@ -54,6 +58,39 @@ def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
 
 def _serialize_feedback(feedback: LearningFeedbackRecord) -> dict[str, Any]:
     return asdict(feedback)
+
+
+@router.get("/learning/feedback/summary", response_model=None)
+def get_learning_feedback_summary(
+    application_id: int | None = Query(default=None, ge=1),
+    company_id: int | None = Query(default=None, ge=1),
+    opening_id: int | None = Query(default=None, ge=1),
+    cv_document_id: int | None = Query(default=None, ge=1),
+    source: str | None = Query(default=None, min_length=1),
+    min_feedback: int = Query(default=DEFAULT_MIN_FEEDBACK, ge=1, le=1000),
+    min_group_size: int = Query(default=DEFAULT_MIN_GROUP_SIZE, ge=1, le=1000),
+    dimension_limit: int = Query(default=DEFAULT_DIMENSION_LIMIT, ge=1, le=50),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any] | JSONResponse:
+    try:
+        summary = build_learning_feedback_summary(
+            connection,
+            application_id=application_id,
+            company_id=company_id,
+            job_opening_id=opening_id,
+            cv_document_id=cv_document_id,
+            source=source,
+            min_feedback=min_feedback,
+            min_group_size=min_group_size,
+            dimension_limit=dimension_limit,
+        )
+    except LearningFeedbackValidationError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_LEARNING_FEEDBACK_SUMMARY_FILTER",
+        )
+    return {"data": summary}
 
 
 @router.get("/learning/feedback", response_model=None)
