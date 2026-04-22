@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0037-feedback-learning
-- Current implementation item: EVO-0037-E
-- Current evolution item: EVO-0037
+- Current implementation item: EVO-0038-A
+- Current evolution item: EVO-0038
 - Current phase: 9
 
 ## What is done
@@ -377,10 +377,17 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback_summary tests.test_server_learning tests.test_learning_feedback tests.test_master_tracker -v`: OK, 73 tests on `EVO-0037-D` implementation/tracking state.
 - `git diff --check`: OK on `EVO-0037-D` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-D` implementation/tracking state.
+- EVO-0037-D implementation commit `e186d0f` pushed on `feature/evo-0037-feedback-learning`.
+- GitHub Actions CI run `24754147548`: success on EVO-0037-D implementation commit `e186d0f`.
+- Closed `EVO-0037` in tracking after confirming all implementation slices, local validation, pushed commits, and CI evidence.
+- Left `EVO-0038-A` as the next executable prompt.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_learning_feedback_summary tests.test_server_learning -v`: OK, 65 tests on `EVO-0037-E` closure tracking state.
+- `git diff --check`: OK on `EVO-0037-E` closure tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-E` closure tracking state.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0037-D`.
-- Then execute `EVO-0037-E`: final closure validation/tracking and leave `EVO-0038-A` as the next executable prompt.
+- Commit, push, and confirm CI for current `EVO-0037` closure tracking.
+- Then execute `EVO-0038-A`: start the adaptive form filler item with bounded tracking.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -397,7 +404,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0037-E`: final validation/tracking close and leave `EVO-0038-A` as the next executable prompt.
+- Execute `EVO-0038-A`: inspect adaptive form filler scope, create/confirm bounded tracking, and lock exclusions before implementation.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

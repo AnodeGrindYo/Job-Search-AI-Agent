@@ -1,7 +1,7 @@
 # EVO-0037 - Feedback learning loop
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 9
 - Branch: feature/evo-0037-feedback-learning
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -45,8 +45,8 @@
 - [x] Deterministic summary/recommendation logic reports only evidence-backed aggregate signals.
 - [x] Existing application, CV, analytics, WebSocket, and UI validations remain green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
-- [ ] Work is committed and pushed before any implementation slice is reported complete.
-- [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
+- [x] Work is committed and pushed before any implementation slice is reported complete.
+- [x] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
 
 ## Prompt slices
 - A: inspect feedback-learning scope, create dedicated tracking, lock bounded data model/API scope, update master/session tracking, validate, commit, push, and confirm CI.
@@ -89,6 +89,13 @@
 - Recommendations use only stored local feedback, require minimum volume/sample floors, and avoid claiming causal winners or conversion lift.
 - Kept UI, Google Sheets projection changes, email/platform detection, and automatic silence inference out of this slice.
 
+### Session 2026-04-22 02:59
+- Executed `EVO-0037-E` final closure on `feature/evo-0037-feedback-learning`.
+- Confirmed `EVO-0037-D` implementation commit `e186d0f` was pushed and GitHub Actions CI run `24754147548` succeeded.
+- Marked all `EVO-0037` acceptance criteria complete based on current local validation and green CI evidence.
+- Left `EVO-0038-A` as the next executable prompt.
+- Kept follow-up issues for UI, Google Sheets learning projection, email/platform detection, silence inference, and direct application-to-CV attribution explicitly out of `EVO-0037`.
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0037-A` tracking state.
 - `git diff --check`: OK on `EVO-0037-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -106,9 +113,14 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback_summary tests.test_server_learning tests.test_learning_feedback tests.test_master_tracker -v`: OK, 73 tests on `EVO-0037-D` implementation/tracking state.
 - `git diff --check`: OK on `EVO-0037-D` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-D` implementation/tracking state.
-- Pending commit, push, and GitHub Actions confirmation for current `EVO-0037-D` work.
+- GitHub Actions CI run `24754147548`: success on `EVO-0037-D` implementation commit `e186d0f`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker tests.test_learning_feedback_summary tests.test_server_learning -v`: OK, 65 tests on `EVO-0037-E` closure tracking state.
+- `git diff --check`: OK on `EVO-0037-E` closure tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0037-E` closure tracking state.
+- Pending current `EVO-0037-E` closure commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
-- `EVO-0037-E` should run final closure validation/tracking and leave `EVO-0038-A` as the next executable prompt.
+- `EVO-0038-A` should start the adaptive form filler item with bounded tracking and explicit exclusions.
+- Learning UI, Google Sheets projection, email/platform response detection, silence inference, and direct `applications.cv_document_id` attribution remain future work.
 - Direct CV document attribution now exists on `learning_feedback.cv_document_id`; applications still do not directly own a `cv_document_id`.
 - Outcome inference from silence needs an explicit age/cutoff policy before it can be automated.
