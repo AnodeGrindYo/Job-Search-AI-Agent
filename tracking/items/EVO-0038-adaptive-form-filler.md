@@ -43,10 +43,10 @@
 - [x] `form_templates` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
 - [x] A deterministic form analyzer can derive fields from supplied HTML/evidence without external network access.
 - [x] Field mapping output is explicit, confidence-scored, and limited to existing local profile/CV categories.
-- [ ] Thin API routes expose known form templates and bounded form analysis with stable error codes.
+- [x] Thin API routes expose known form templates and bounded form analysis with stable error codes.
 - [ ] Browser-based filling remains either explicitly implemented in a bounded later slice or explicitly left incomplete with no success claims.
-- [ ] Existing application, CV, learning, workflow, WebSocket, and UI validations remain green.
-- [ ] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
+- [x] Existing application, CV, learning, workflow, WebSocket, and UI validations remain green.
+- [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before any implementation slice is reported complete.
 - [ ] GitHub Actions CI is green for the final branch HEAD before the item is marked `DONE`.
 
@@ -86,6 +86,16 @@
 - Added field extraction for labels, required state, input/select/textarea types, select options, grouped radio/checkbox options, source locators, field confidence, stable signatures, and warnings.
 - Added deterministic mapping limited to current local contracts: `cv_profile`, `cv_document`, `user_profile`, and explicit `manual` fallbacks.
 - Kept first name, last name, email, phone, address, LinkedIn, cover-letter body, secrets, CAPTCHA, tokens, cookies, credentials, browser control, network access, and real submission out of this slice.
+- Commit `9373c15` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24782363005`: success on `EVO-0038-C`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-22 15:12
+- Executed `EVO-0038-D` on `feature/evo-0038-adaptive-form-filler`.
+- Added `GET /api/v1/forms/known` for learned templates from local SQLite persistence.
+- Added `POST /api/v1/forms/analyze` for bounded supplied-HTML analysis with optional draft persistence.
+- Returned explicit analysis payloads with fields, mappings, warnings, confidence, stable signature, template metadata, and flags confirming no network or browser execution.
+- Added stable business error code `FORM_ANALYSIS_INVALID_EVIDENCE` for unsupported supplied evidence.
+- Kept unknown-form listing, fill-plan execution, browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission out of this slice.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
@@ -102,7 +112,11 @@
 - `git diff --check`: OK on `EVO-0038-C` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py test`: OK, 1960 tests on `EVO-0038-C` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1960 tests plus UI bundle build and validation smoke check on `EVO-0038-C` implementation/tracking state.
-- Pending `EVO-0038-C` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24782363005`: success on `EVO-0038-C` implementation commit `9373c15`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 73 tests on `EVO-0038-D` implementation/tracking state.
+- `git diff --check`: OK on `EVO-0038-D` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1965 tests plus UI bundle build and validation smoke check on `EVO-0038-D` implementation/tracking state.
+- Pending `EVO-0038-D` commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
 - Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.

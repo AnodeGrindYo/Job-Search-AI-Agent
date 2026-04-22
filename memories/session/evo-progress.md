@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0038-adaptive-form-filler
-- Current implementation item: EVO-0038-D
+- Current implementation item: EVO-0038-E
 - Current evolution item: EVO-0038
 - Current phase: 9
 
@@ -416,10 +416,21 @@
 - `git diff --check`: OK on `EVO-0038-C` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py test`: OK, 1960 tests on `EVO-0038-C` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1960 tests plus UI bundle build and validation smoke check on `EVO-0038-C` implementation/tracking state.
+- EVO-0038-C implementation commit `9373c15` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24782363005`: success on EVO-0038-C branch HEAD `9373c15`.
+- Implemented `EVO-0038-D` with thin forms API routes.
+- Added `GET /api/v1/forms/known` backed by local `form_templates` persistence and returning learned templates only.
+- Added `POST /api/v1/forms/analyze` backed by supplied-HTML analysis, deterministic mapping, optional draft persistence, stable signatures, and explicit no-network/no-browser flags.
+- Added stable business error code `FORM_ANALYSIS_INVALID_EVIDENCE` for unsupported supplied evidence.
+- Kept unknown-form listing, fill-plan execution, browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission out of `EVO-0038-D`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates -v`: OK, 17 tests on `EVO-0038-D` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 73 tests on `EVO-0038-D` implementation/tracking state.
+- `git diff --check`: OK on `EVO-0038-D` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1965 tests plus UI bundle build and validation smoke check on `EVO-0038-D` implementation/tracking state.
 
 ## What remains
-- Finish full validation, commit, push, and confirm CI for `EVO-0038-C` implementation.
-- Then execute `EVO-0038-D`: add thin `GET /api/v1/forms/known` and `POST /api/v1/forms/analyze` routes backed by local persistence and analyzer output.
+- Finish full validation, commit, push, and confirm CI for `EVO-0038-D` implementation.
+- Then execute `EVO-0038-E`: add a bounded non-submitting fill-plan surface or explicitly defer live Playwright/Crawl4AI execution if dependencies are not yet present.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -436,7 +447,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0038-D`: add thin `GET /api/v1/forms/known` and `POST /api/v1/forms/analyze` routes backed by local persistence and analyzer output.
+- Execute `EVO-0038-E`: add a bounded non-submitting fill-plan surface or explicitly defer live Playwright/Crawl4AI execution if dependencies are not yet present.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
