@@ -44,7 +44,7 @@
 - [x] A deterministic form analyzer can derive fields from supplied HTML/evidence without external network access.
 - [x] Field mapping output is explicit, confidence-scored, and limited to existing local profile/CV categories.
 - [x] Thin API routes expose known form templates and bounded form analysis with stable error codes.
-- [ ] Browser-based filling remains either explicitly implemented in a bounded later slice or explicitly left incomplete with no success claims.
+- [x] Browser-based filling remains either explicitly implemented in a bounded later slice or explicitly left incomplete with no success claims.
 - [x] Existing application, CV, learning, workflow, WebSocket, and UI validations remain green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [ ] Work is committed and pushed before any implementation slice is reported complete.
@@ -96,6 +96,17 @@
 - Returned explicit analysis payloads with fields, mappings, warnings, confidence, stable signature, template metadata, and flags confirming no network or browser execution.
 - Added stable business error code `FORM_ANALYSIS_INVALID_EVIDENCE` for unsupported supplied evidence.
 - Kept unknown-form listing, fill-plan execution, browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission out of this slice.
+- Commit `bc56900` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24786146163`: success on `EVO-0038-D`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-22 16:32
+- Executed `EVO-0038-E` on `feature/evo-0038-adaptive-form-filler`.
+- Added a deterministic non-submitting fill-plan builder for analyzed form fields and mappings.
+- Added `POST /api/v1/forms/fill-plan` for templates by ID/signature or supplied HTML evidence.
+- Resolved fill-plan values only from current local `cv_profile`, `user_profile`, and optional `cv_documents` records.
+- Returned per-field statuses for ready, manual, missing profile data, missing CV document, and unsupported mappings.
+- Returned explicit no-network, no-browser, and no-submission flags.
+- Explicitly deferred browser automation, CAPTCHA handling, credential/session storage, event emission, and real submission.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
@@ -116,7 +127,12 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 73 tests on `EVO-0038-D` implementation/tracking state.
 - `git diff --check`: OK on `EVO-0038-D` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1965 tests plus UI bundle build and validation smoke check on `EVO-0038-D` implementation/tracking state.
-- Pending `EVO-0038-D` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24786146163`: success on `EVO-0038-D` implementation commit `bc56900`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates -v`: OK, 22 tests on `EVO-0038-E` implementation state.
+- `git diff --check`: OK on `EVO-0038-E` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_server_forms tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 78 tests on `EVO-0038-E` implementation/tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1970 tests plus UI bundle build and validation smoke check on `EVO-0038-E` implementation/tracking state.
+- Pending `EVO-0038-E` commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
 - Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.
