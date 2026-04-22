@@ -462,3 +462,27 @@ ON learning_feedback(outcome);
 
 CREATE INDEX IF NOT EXISTS idx_learning_feedback_outcome_at
 ON learning_feedback(outcome_at);
+
+CREATE TABLE IF NOT EXISTS form_templates (
+    id INTEGER PRIMARY KEY,
+    platform TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    form_signature TEXT NOT NULL UNIQUE,
+    form_name TEXT,
+    learned INTEGER NOT NULL DEFAULT 0 CHECK (learned IN (0, 1)),
+    confidence_score REAL NOT NULL DEFAULT 0 CHECK (confidence_score >= 0 AND confidence_score <= 1),
+    fields_json TEXT NOT NULL DEFAULT '[]',
+    mapping_json TEXT,
+    failure_notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_form_templates_platform
+ON form_templates(platform);
+
+CREATE INDEX IF NOT EXISTS idx_form_templates_learned
+ON form_templates(learned);
+
+CREATE INDEX IF NOT EXISTS idx_form_templates_source_url
+ON form_templates(source_url);

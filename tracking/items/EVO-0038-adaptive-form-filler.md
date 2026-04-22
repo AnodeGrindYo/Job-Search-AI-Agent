@@ -40,7 +40,7 @@
 
 ## Acceptance criteria
 - [x] `EVO-0038-A` creates the item tracker, records the inspected baseline, locks exclusions, updates master/session tracking, validates, commits, pushes, and confirms CI.
-- [ ] `form_templates` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
+- [x] `form_templates` persistence exists with additive schema migration, bootstrap validation, dataclass helpers, and `unittest` coverage.
 - [ ] A deterministic form analyzer can derive fields from supplied HTML/evidence without external network access.
 - [ ] Field mapping output is explicit, confidence-scored, and limited to existing local profile/CV categories.
 - [ ] Thin API routes expose known form templates and bounded form analysis with stable error codes.
@@ -66,12 +66,28 @@
 - Confirmed event constants for form fill and learned-form outcomes already exist.
 - Locked the first implementation slices to local persistence plus deterministic analysis of supplied form evidence.
 - Explicitly excluded live browser control, CAPTCHA handling, credential/session storage, hidden network calls, real application submission, Google Sheets authority, and unverified production form-filling claims.
+- Commit `0e2b97f` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24772071058`: success on `EVO-0038-A`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-22 12:14
+- Executed `EVO-0038-B` on `feature/evo-0038-adaptive-form-filler`.
+- Added additive schema version 16 with the local-first `form_templates` table.
+- Added required bootstrap schema validation for `form_templates`.
+- Added `app.db.persistence.form_templates` with dataclass helpers for create, fetch by ID, fetch by signature, list, and bounded update.
+- Stored platform, source URL, stable form signature, learned state, confidence score, fields JSON, mapping JSON, and failure notes.
+- Added persistence validation for non-empty metadata, confidence range, JSON payload shape, unique form signatures, and secret-like fields/mappings.
+- Kept form analysis, mapping generation, API routes, browser automation, CAPTCHA handling, credential/session storage, and real application submission out of this slice.
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
 - `git diff --check`: OK on `EVO-0038-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0038-A` tracking state.
-- Pending `EVO-0038-A` commit, push, and GitHub Actions confirmation.
+- GitHub Actions CI run `24772071058`: success on `EVO-0038-A` tracking commit `0e2b97f`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_templates tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0038-B` implementation state.
+- `git diff --check`: OK on `EVO-0038-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py test`: OK, 1954 tests on `EVO-0038-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1954 tests plus UI bundle build and validation smoke check on `EVO-0038-B` implementation state.
+- Pending `EVO-0038-B` commit, push, and GitHub Actions confirmation.
 
 ## Follow-up notes
 - Later slices should decide whether live execution uses Playwright, Crawl4AI form capabilities, or a narrower fill-plan-only surface first.

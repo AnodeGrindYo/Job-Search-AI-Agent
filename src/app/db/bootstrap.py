@@ -59,7 +59,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -349,6 +349,18 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "score",
         "notes",
         "evidence_json",
+    ),
+    "form_templates": (
+        "id",
+        "platform",
+        "source_url",
+        "form_signature",
+        "form_name",
+        "learned",
+        "confidence_score",
+        "fields_json",
+        "mapping_json",
+        "failure_notes",
     ),
 }
 

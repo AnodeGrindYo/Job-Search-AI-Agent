@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0038-adaptive-form-filler
-- Current implementation item: EVO-0038-B
+- Current implementation item: EVO-0038-C
 - Current evolution item: EVO-0038
 - Current phase: 9
 
@@ -394,10 +394,21 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0038-A` tracking state.
 - `git diff --check`: OK on `EVO-0038-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1946 tests plus UI bundle build and validation smoke check on `EVO-0038-A` tracking state.
+- EVO-0038-A tracking commit `0e2b97f` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24772071058`: success on EVO-0038-A branch HEAD `0e2b97f`.
+- Implemented `EVO-0038-B` with additive schema version 16 and local-first `form_templates` persistence.
+- Added `app.db.persistence.form_templates` with create/fetch/list/update dataclass helpers.
+- Stored platform, source URL, stable form signature, learned state, confidence score, fields JSON, mapping JSON, and failure notes.
+- Added validation for non-empty metadata, confidence range, JSON shape, unique form signatures, and secret-like fields/mappings.
+- Kept form analysis, mapping generation, API routes, browser automation, CAPTCHA handling, credential/session storage, and real application submission out of `EVO-0038-B`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_templates tests.test_db_schema tests.test_workflow_run_ledger -v`: OK, 48 tests on `EVO-0038-B` implementation state.
+- `git diff --check`: OK on `EVO-0038-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py test`: OK, 1954 tests on `EVO-0038-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1954 tests plus UI bundle build and validation smoke check on `EVO-0038-B` implementation state.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0038-A` tracking start.
-- Then execute `EVO-0038-B`: implement additive `form_templates` schema and persistence helpers with focused `unittest` coverage.
+- Commit, push, and confirm CI for `EVO-0038-B` implementation.
+- Then execute `EVO-0038-C`: add deterministic form analyzer and mapper for supplied form evidence, without browser automation or network access.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -414,7 +425,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0038-B`: implement additive `form_templates` schema and persistence helpers with focused `unittest` coverage.
+- Execute `EVO-0038-C`: add deterministic form analyzer and mapper for supplied form evidence, without browser automation or network access.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
