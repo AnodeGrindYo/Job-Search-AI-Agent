@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0038-adaptive-form-filler
-- Current implementation item: EVO-0038-C
+- Current implementation item: EVO-0038-D
 - Current evolution item: EVO-0038
 - Current phase: 9
 
@@ -405,10 +405,21 @@
 - `git diff --check`: OK on `EVO-0038-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe dev.py test`: OK, 1954 tests on `EVO-0038-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1954 tests plus UI bundle build and validation smoke check on `EVO-0038-B` implementation state.
+- EVO-0038-B implementation commit `75e5eb5` pushed on `feature/evo-0038-adaptive-form-filler`.
+- GitHub Actions CI run `24778173013`: success on EVO-0038-B branch HEAD `75e5eb5`.
+- Implemented `EVO-0038-C` with `src/app/form_filler/` deterministic supplied-HTML analysis and mapping.
+- Added form field extraction for labels, required state, input/select/textarea types, select options, grouped radio/checkbox options, source locators, field confidence, stable signatures, and warnings.
+- Added deterministic mappings limited to current local contracts: `cv_profile`, `cv_document`, `user_profile`, and explicit manual fallbacks.
+- Kept identity fields without current persisted contracts, cover-letter body, secrets, CAPTCHA, tokens, cookies, credentials, browser control, network access, API routes, and real submission out of `EVO-0038-C`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_analysis tests.test_form_templates -v`: OK, 12 tests on `EVO-0038-C` implementation state.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_analysis tests.test_form_templates tests.test_master_tracker -v`: OK, 68 tests on `EVO-0038-C` implementation/tracking state.
+- `git diff --check`: OK on `EVO-0038-C` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe dev.py test`: OK, 1960 tests on `EVO-0038-C` implementation/tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1960 tests plus UI bundle build and validation smoke check on `EVO-0038-C` implementation/tracking state.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0038-B` implementation.
-- Then execute `EVO-0038-C`: add deterministic form analyzer and mapper for supplied form evidence, without browser automation or network access.
+- Finish full validation, commit, push, and confirm CI for `EVO-0038-C` implementation.
+- Then execute `EVO-0038-D`: add thin `GET /api/v1/forms/known` and `POST /api/v1/forms/analyze` routes backed by local persistence and analyzer output.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -425,7 +436,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0038-C`: add deterministic form analyzer and mapper for supplied form evidence, without browser automation or network access.
+- Execute `EVO-0038-D`: add thin `GET /api/v1/forms/known` and `POST /api/v1/forms/analyze` routes backed by local persistence and analyzer output.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
