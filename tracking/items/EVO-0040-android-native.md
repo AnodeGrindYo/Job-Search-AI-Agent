@@ -1,7 +1,7 @@
 # EVO-0040 - Android native application
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 10
 - Branch: feature/evo-0040-android-native
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -40,8 +40,8 @@
 - [x] `mobile/android-notifications-contract.json` records the bounded Android notification planning contract for `EVO-0040-D`.
 - [x] Slice D explicitly avoids Android production push, FCM configuration, device token storage, background execution, and notification payload PII.
 - [x] Existing repository validation remains green on the `EVO-0040-D` notification contract state.
-- [ ] Work is committed and pushed before the slice is reported complete.
-- [ ] GitHub Actions CI is green for the branch HEAD before closing `EVO-0040`.
+- [x] Work is committed and pushed before the slice is reported complete.
+- [x] GitHub Actions CI is green for the branch HEAD before closing `EVO-0040`.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock Android-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -90,6 +90,9 @@
 - Extended `tests.test_mobile_scaffold_contract` to validate the notification contract, event source, candidate events, payload policy, and non-claims.
 - Targeted local validation is green on the initial `EVO-0040-D` notification contract state.
 - Full repository validation is green on the `EVO-0040-D` notification contract state.
+- Commit `2a836cc` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24834907110`: success on `2a836cc`; annotation only for future Node.js 20 action deprecation.
+- `EVO-0040` is complete as a contract-only Android native baseline; runnable Android toolchain generation remains future work.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0040-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -115,6 +118,8 @@
 - `git diff --check`: OK on `EVO-0040-D` notification contract state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 71 tests on `EVO-0040-D` notification contract state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on `EVO-0040-D` notification contract state.
+- EVO-0040-D implementation commit `2a836cc` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24834907110`: success on EVO-0040-D implementation commit `2a836cc`.
 
 ## Follow-up notes
 - `EVO-0040-B` keeps mobile validation independent through `tests.test_mobile_scaffold_contract`; `dev.py validate` includes it through repository-wide `unittest` discovery.

@@ -2,8 +2,8 @@
 
 ## Current state
 - Current branch: feature/evo-0040-android-native
-- Current implementation item: EVO-0040-D
-- Current evolution item: EVO-0040
+- Current implementation item: EVO-0041-A
+- Current evolution item: EVO-0041
 - Current phase: 10
 
 ## What is done
@@ -522,9 +522,12 @@
 - `git diff --check`: OK on EVO-0040-D notification contract state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 71 tests on EVO-0040-D notification contract state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on EVO-0040-D notification contract state.
+- EVO-0040-D implementation commit `2a836cc` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24834907110`: success on EVO-0040-D implementation commit `2a836cc`; annotation only for future Node.js 20 action deprecation.
+- Completed `EVO-0040` as a contract-only Android native baseline: scaffold, shell, and notification planning are bounded and validated, with no runnable Android app or production push claim.
 
 ## What remains
-- Execute `EVO-0040-D` next.
+- Execute `EVO-0041-A` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -541,7 +544,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0040-D`.
+- Execute `EVO-0041-A`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

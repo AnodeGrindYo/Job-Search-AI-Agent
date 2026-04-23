@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 45 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0039
-- Item en cours : EVO-0040
-- Prochain prompt executable : EVO-0040-D
+- Dernier item complete : EVO-0040
+- Item en cours : EVO-0041
+- Prochain prompt executable : EVO-0041-A
 - Branche : feature/evo-0040-android-native
-- Tests : EVO-0040-D local validation OK; commit, push, and CI pending
-- Validation : EVO-0040-D Android notification planning contract validated locally
+- Tests : EVO-0040-D local validation and CI OK
+- Validation : EVO-0040 Android native contract baseline complete; next item is EVO-0041-A
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -91,7 +91,7 @@
 | EVO-0037 | Apprentissage par retour d'experience | 9 | DONE | feature/evo-0037-feedback-learning | da199e4, d4b8cb7, 1a00723, e186d0f |
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | DONE | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, 0ccddf7, 12967ae |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
-| EVO-0040 | Application Android native | 10 | IN PROGRESS | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec |
+| EVO-0040 | Application Android native | 10 | DONE | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec, 2a836cc |
 | EVO-0041 | Application iPhone native | 10 | PLANNED | - | - |
 | EVO-0042 | Onboarding universel | 10 | PLANNED | - | - |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
