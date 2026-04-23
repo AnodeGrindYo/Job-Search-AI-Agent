@@ -531,9 +531,15 @@
 - `EVO-0041-A` local tracking validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 - EVO-0041-A tracking commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24837488753`: success on EVO-0041-A tracking commit `c00411d`; annotation only for future Node.js 20 action deprecation.
+- Started `EVO-0041-B` on `feature/evo-0041-iphone-native`.
+- Added `mobile/iphone-scaffold-contract.json` as a contract-only iPhone baseline with no generated React Native project, no `ios/` tree, no CocoaPods file, no Xcode project, and no APNs claim.
+- Extended `tests.test_mobile_scaffold_contract` to validate iPhone platform scope, API-client-only behavior, existing `/api/v1` and `/ws` reuse, first-screen coverage, and absence of generated mobile artifacts.
+- `git diff --check`: OK on `EVO-0041-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on `EVO-0041-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and smoke validation on `EVO-0041-B` implementation state.
 
 ## What remains
-- Execute `EVO-0041-B` next.
+- Commit, push, and confirm CI for `EVO-0041-B`.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -550,7 +556,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0041-B`.
+- Push `EVO-0041-B`, wait for CI, then close it and move to `EVO-0041-C`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

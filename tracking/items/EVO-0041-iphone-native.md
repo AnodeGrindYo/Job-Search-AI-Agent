@@ -29,6 +29,9 @@
 - [x] Existing repository validation remains green on the `EVO-0041-A` tracking state.
 - [x] Work is committed and pushed before the slice is reported complete.
 - [x] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0041-B`.
+- [x] Slice B adds a declarative iPhone scaffold contract at `mobile/iphone-scaffold-contract.json` only, with no generated React Native project, `ios/` tree, CocoaPods file, Xcode project, Expo config, or mobile lockfile.
+- [x] Slice B keeps iPhone as a client of the existing FastAPI REST and WebSocket contracts and does not claim mobile source-of-truth, business scoring, APNs integration, or App Store readiness.
+- [x] Slice B adds `unittest` coverage for the iPhone scaffold contract and keeps repository validation green on the current state.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock iPhone-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -47,12 +50,23 @@
 - Commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24837488753`: success on `c00411d`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-23 15:55
+- Started `EVO-0041-B` on `feature/evo-0041-iphone-native`.
+- Added the contract-only iPhone scaffold manifest at `mobile/iphone-scaffold-contract.json`.
+- Reused the Android baseline shape where mobile behavior is shared, while keeping iPhone-specific exclusions explicit: no Android scope, no PWA scope, no CocoaPods file, no Xcode project, and no APNs implementation claim.
+- Bound the initial iPhone shell scope to the existing Dashboard, Applications, CV, Interview, and Profile surfaces backed by the current `/api/v1/*` and `/ws` contracts only.
+- Extended `tests.test_mobile_scaffold_contract` with iPhone scaffold assertions covering platform scope, API-client-only behavior, screen/API binding, live update transport reuse, and absence of generated mobile artifacts.
+- Local validation is green on the `EVO-0041-B` implementation state; CI is still pending on the future pushed commit.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0041-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on `EVO-0041-A` tracking state.
 - EVO-0041-A tracking commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24837488753`: success on EVO-0041-A tracking commit `c00411d`.
+- `git diff --check`: OK on `EVO-0041-B` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on `EVO-0041-B` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and validation smoke check on `EVO-0041-B` implementation state.
 
 ## Follow-up notes
 - `EVO-0041-B` can add a declarative iPhone scaffold contract only; it must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.

@@ -7,8 +7,8 @@
 - Item en cours : EVO-0041
 - Prochain prompt executable : EVO-0041-B
 - Branche : feature/evo-0041-iphone-native
-- Tests : EVO-0041-A local validation and CI OK
-- Validation : EVO-0041-A iPhone native tracking complete; next slice is EVO-0041-B
+- Tests : EVO-0041-B local validation OK; CI pending on pushed branch HEAD
+- Validation : EVO-0041-B adds the bounded iPhone scaffold contract and currently passes local validation
 - Systeme d'execution : en place
 
 ## Documents de conception
