@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0041-iphone-native
-- Current implementation item: EVO-0041-A
+- Current implementation item: EVO-0041-B
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -529,9 +529,11 @@
 - Created the dedicated `EVO-0041` tracker and locked slice A to iPhone native scope tracking only, without adding React Native dependencies, generated iOS project files, CocoaPods files, Expo config, APNs integration, App Store metadata, or mobile lockfiles.
 - Recorded that iPhone must consume the existing FastAPI REST and WebSocket contracts instead of becoming a new source of truth.
 - `EVO-0041-A` local tracking validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
+- EVO-0041-A tracking commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24837488753`: success on EVO-0041-A tracking commit `c00411d`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Validate and close `EVO-0041-A`, then execute `EVO-0041-B` next.
+- Execute `EVO-0041-B` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -548,7 +550,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0041-A`.
+- Execute `EVO-0041-B`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

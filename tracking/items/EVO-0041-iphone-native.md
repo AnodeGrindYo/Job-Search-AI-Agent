@@ -27,8 +27,8 @@
 - [x] `memories/session/evo-progress.md` records `EVO-0041-A` as the current slice and `EVO-0041-B` as the next implementation slice after validation.
 - [x] Slice A adds no React Native dependency, generated native project, iOS directory, CocoaPods file, Expo config, mobile lockfile, APNs integration, or App Store publishing artifact.
 - [x] Existing repository validation remains green on the `EVO-0041-A` tracking state.
-- [ ] Work is committed and pushed before the slice is reported complete.
-- [ ] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0041-B`.
+- [x] Work is committed and pushed before the slice is reported complete.
+- [x] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0041-B`.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock iPhone-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -44,11 +44,15 @@
 - Locked slice A to tracking and scope definition only; no React Native dependencies, generated native files, CocoaPods files, APNs integration, App Store metadata, or lockfiles are added in this slice.
 - Recorded that iPhone must remain an API client and must not become a persistence, scoring, Google Sheets sync, or model execution source of truth.
 - Local validation is green on the `EVO-0041-A` tracking state.
+- Commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24837488753`: success on `c00411d`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0041-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on `EVO-0041-A` tracking state.
+- EVO-0041-A tracking commit `c00411d` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24837488753`: success on EVO-0041-A tracking commit `c00411d`.
 
 ## Follow-up notes
 - `EVO-0041-B` can add a declarative iPhone scaffold contract only; it must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.
