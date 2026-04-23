@@ -43,6 +43,8 @@
 - Recorded that Android must consume the existing FastAPI REST and WebSocket contracts instead of becoming a new source of truth.
 - Commit `add3d23` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24815346433`: success on `add3d23`; annotation only for future Node.js 20 action deprecation.
+- Commit `bf93359` pushed on `feature/evo-0040-android-native` to record the `EVO-0040-A` CI result.
+- GitHub Actions CI run `24816105640`: success on `bf93359`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0040-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -50,6 +52,8 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0040-A` tracking state.
 - EVO-0040-A tracking commit `add3d23` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24815346433`: success on EVO-0040-A tracking commit `add3d23`.
+- EVO-0040-A CI tracking commit `bf93359` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24816105640`: success on EVO-0040-A CI tracking commit `bf93359`.
 
 ## Follow-up notes
 - `EVO-0040-B` should decide the minimal repo-native mobile validation command before adding any mobile scaffold.
