@@ -89,7 +89,8 @@
 - Executed `EVO-0039-D` by closing the platform adaptation tracking after confirming all implementation slices, pushed commits, local validation, and GitHub Actions CI evidence.
 - Marked `EVO-0039` done with explicit remaining exclusions: no generated parser execution, no automatic registry mutation, no live adaptation automation, and no `knowledge_entries` schema yet.
 - Left `EVO-0040-A` as the next executable prompt.
-- Final closure validation is green locally; closure commit and GitHub Actions CI confirmation are pending.
+- Commit `67858cb` pushed on `feature/evo-0039-platform-adaptation` to close `EVO-0039-D`.
+- GitHub Actions CI run `24813362424`: success on closure commit `67858cb`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -115,6 +116,8 @@
 - `git diff --check`: OK on `EVO-0039-D` closure state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-D` closure state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0039-D` closure state.
+- EVO-0039-D closure commit `67858cb` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24813362424`: success on EVO-0039-D closure commit `67858cb`.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.

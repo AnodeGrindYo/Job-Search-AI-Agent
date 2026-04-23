@@ -481,9 +481,10 @@
 - GitHub Actions CI run `24811288957`: success on EVO-0039-C CI tracking commit `a1ca691`; annotation only for future Node.js 20 action deprecation.
 - Executed `EVO-0039-D` by closing platform adaptation tracking locally and leaving `EVO-0040-A` as the next executable prompt.
 - `EVO-0039-D` local closure validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
+- EVO-0039-D closure commit `67858cb` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24813362424`: success on EVO-0039-D closure commit `67858cb`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Commit and push the `EVO-0039-D` closure tracking update, then confirm CI.
 - Execute `EVO-0040-A` next.
 
 ## Blockers
