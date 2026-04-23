@@ -2,9 +2,9 @@
 
 ## Current state
 - Current branch: feature/evo-0039-platform-adaptation
-- Current implementation item: EVO-0039-D
-- Current evolution item: EVO-0039
-- Current phase: 9
+- Current implementation item: EVO-0040-A
+- Current evolution item: EVO-0040
+- Current phase: 10
 
 ## What is done
 - Persistent execution system added to the repository
@@ -477,10 +477,14 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on EVO-0039-C implementation/tracking state.
 - EVO-0039-C implementation commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24810486919`: success on EVO-0039-C implementation commit `7bbf088`; annotation only for future Node.js 20 action deprecation.
+- EVO-0039-C CI tracking commit `a1ca691` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24811288957`: success on EVO-0039-C CI tracking commit `a1ca691`; annotation only for future Node.js 20 action deprecation.
+- Executed `EVO-0039-D` by closing platform adaptation tracking locally and leaving `EVO-0040-A` as the next executable prompt.
+- `EVO-0039-D` local closure validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 
 ## What remains
-- Commit and push the `EVO-0039-C` CI tracking update, then confirm CI for that tracking commit.
-- Execute `EVO-0039-D`: final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
+- Commit and push the `EVO-0039-D` closure tracking update, then confirm CI.
+- Execute `EVO-0040-A` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -497,7 +501,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0039-D`: final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
+- Execute `EVO-0040-A`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

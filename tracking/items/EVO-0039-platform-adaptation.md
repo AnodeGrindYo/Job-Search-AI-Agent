@@ -1,7 +1,7 @@
 # EVO-0039 - Platform adaptation and parsing quality
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 9
 - Branch: feature/evo-0039-platform-adaptation
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -45,7 +45,7 @@
 - [x] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [x] Work is committed and pushed before any implementation slice is reported complete.
-- [ ] GitHub Actions CI is green for the branch HEAD before the item is marked `DONE`.
+- [x] GitHub Actions CI is green for the branch HEAD before the item is marked `DONE`.
 
 ## Prompt slices
 - A: inspect platform adaptation scope, create dedicated tracking, lock exclusions and implementation slices, update master/session tracking, validate, commit, push, and confirm CI.
@@ -82,6 +82,14 @@
 - Did not add API routes in this slice; CLI exposure is sufficient for the current inspectability contract.
 - Commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24810486919`: success on `EVO-0039-C`; annotation only for future Node.js 20 action deprecation.
+- Commit `a1ca691` pushed on `feature/evo-0039-platform-adaptation` to record the `EVO-0039-C` CI result.
+- GitHub Actions CI run `24811288957`: success on `a1ca691`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-23 03:00
+- Executed `EVO-0039-D` by closing the platform adaptation tracking after confirming all implementation slices, pushed commits, local validation, and GitHub Actions CI evidence.
+- Marked `EVO-0039` done with explicit remaining exclusions: no generated parser execution, no automatic registry mutation, no live adaptation automation, and no `knowledge_entries` schema yet.
+- Left `EVO-0040-A` as the next executable prompt.
+- Final closure validation is green locally; closure commit and GitHub Actions CI confirmation are pending.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -102,8 +110,13 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0039-C` implementation/tracking state.
 - EVO-0039-C implementation commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24810486919`: success on EVO-0039-C implementation commit `7bbf088`.
+- EVO-0039-C CI tracking commit `a1ca691` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24811288957`: success on EVO-0039-C CI tracking commit `a1ca691`.
+- `git diff --check`: OK on `EVO-0039-D` closure state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-D` closure state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0039-D` closure state.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.
 - Careers-site LLM extraction eligibility needs an explicit contract because current seeded `careers_site` values do not match the existing `company_careers` LLM parseable source type.
-- `EVO-0039-C` should decide whether to expose the snapshot through a thin read-only CLI/API route or explicitly defer exposure.
+- `EVO-0040-A` is the next executable evolution prompt.
