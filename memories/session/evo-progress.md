@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0041-iphone-native
-- Current implementation item: EVO-0041-C
+- Current implementation item: EVO-0041-D
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -548,9 +548,11 @@
 - `git diff --check`: OK on `EVO-0041-C` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 81 tests on `EVO-0041-C` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and smoke validation on `EVO-0041-C` implementation state.
+- EVO-0041-C implementation commit `2806275` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24857582714`: success on EVO-0041-C implementation commit `2806275`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0041-C`.
+- Execute `EVO-0041-D` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -567,7 +569,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Push `EVO-0041-C`, wait for CI, then close it and move to `EVO-0041-D`.
+- Execute `EVO-0041-D`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

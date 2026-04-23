@@ -70,6 +70,8 @@
 - Reused the existing FastAPI REST and WebSocket contracts only, with no mobile source-of-truth, no mobile scoring, no direct Sheets sync, and no APNs enablement claim.
 - Extended `tests.test_mobile_scaffold_contract` with iPhone shell assertions covering runtime claims, navigation, backend path reuse, and forbidden capabilities.
 - Local validation is green on the `EVO-0041-C` implementation state; CI is still pending on the future pushed commit.
+- Commit `2806275` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24857582714`: success on `2806275`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -88,6 +90,8 @@
 - `git diff --check`: OK on `EVO-0041-C` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 81 tests on `EVO-0041-C` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and validation smoke check on `EVO-0041-C` implementation state.
+- EVO-0041-C implementation commit `2806275` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24857582714`: success on EVO-0041-C implementation commit `2806275`.
 
 ## Follow-up notes
 - `EVO-0041-D` can add bounded APNs planning only; it must not claim a runnable iOS app, APNs integration, token registration, or Apple provisioning until a validated mobile toolchain and explicit backend push contract exist.
