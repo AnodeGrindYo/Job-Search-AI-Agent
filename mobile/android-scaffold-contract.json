@@ -1,0 +1,92 @@
+{
+  "contract_version": 1,
+  "tracking_item": "EVO-0040",
+  "slice": "EVO-0040-B",
+  "status": "contract_only",
+  "platform": {
+    "primary": "android",
+    "excluded_for_this_slice": [
+      "ios",
+      "web_pwa"
+    ]
+  },
+  "runtime_direction": {
+    "framework": "react_native",
+    "toolchain_status": "not_installed",
+    "package_json": "not_present_in_slice_b",
+    "generated_native_project": "not_present_in_slice_b"
+  },
+  "backend_contract": {
+    "source_of_truth": "fastapi_backend_local_sqlite",
+    "mobile_source_of_truth": false,
+    "rest_base_path": "/api/v1",
+    "websocket_path": "/ws",
+    "transport": [
+      "rest",
+      "websocket"
+    ]
+  },
+  "initial_screens": [
+    {
+      "id": "dashboard",
+      "title": "Dashboard",
+      "intent": "show live prospecting and workflow state",
+      "api_paths": [
+        "GET /api/v1/dashboard"
+      ]
+    },
+    {
+      "id": "applications",
+      "title": "Applications",
+      "intent": "inspect and update application pipeline state through existing API contracts",
+      "api_paths": [
+        "GET /api/v1/applications",
+        "PATCH /api/v1/applications/{application_id}"
+      ]
+    },
+    {
+      "id": "cv_documents",
+      "title": "CV",
+      "intent": "list generated CV documents and open existing PDF rendering endpoint",
+      "api_paths": [
+        "GET /api/v1/cv/documents",
+        "GET /api/v1/cv/documents/{cv_document_id}/pdf"
+      ]
+    },
+    {
+      "id": "interview_prep",
+      "title": "Interview",
+      "intent": "show interview preparation surfaces backed by existing interview APIs",
+      "api_paths": [
+        "GET /api/v1/interview/upcoming",
+        "GET /api/v1/interview/techniques"
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Profile",
+      "intent": "read and edit the existing prospecting profile contract",
+      "api_paths": [
+        "GET /api/v1/profile",
+        "PUT /api/v1/profile"
+      ]
+    }
+  ],
+  "live_updates": {
+    "path": "/ws",
+    "event_source": "fastapi_event_bus",
+    "mobile_push_status": "planned_not_implemented"
+  },
+  "validation": {
+    "repo_command": "python dev.py validate",
+    "targeted_command": "python -m unittest tests.test_mobile_scaffold_contract -v",
+    "node_requirement": "none_for_slice_b"
+  },
+  "non_claims": [
+    "The Android app is not runnable in slice B.",
+    "React Native dependencies are not installed in slice B.",
+    "No Google Play publishing support exists in slice B.",
+    "Android push notifications are planned but not implemented in slice B.",
+    "The mobile client does not own persistence or business scoring."
+  ]
+}

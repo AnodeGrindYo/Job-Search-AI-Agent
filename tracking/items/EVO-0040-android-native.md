@@ -27,6 +27,10 @@
 - [x] Existing repository validation remains green.
 - [x] Work is committed and pushed before the slice is reported complete.
 - [x] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-B`.
+- [x] `mobile/android-scaffold-contract.json` records the bounded Android-native scaffold contract for `EVO-0040-B`.
+- [x] The mobile scaffold contract is validated by `unittest` without relying on global Node.js.
+- [x] Slice B adds no React Native dependency, generated native project, Android Gradle file, Expo config, or mobile lockfile.
+- [ ] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-C`.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock Android-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -46,6 +50,15 @@
 - Commit `bf93359` pushed on `feature/evo-0040-android-native` to record the `EVO-0040-A` CI result.
 - GitHub Actions CI run `24816105640`: success on `bf93359`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-23 07:00
+- Started `EVO-0040-B` on `feature/evo-0040-android-native`.
+- Added a contract-only mobile scaffold manifest under `mobile/android-scaffold-contract.json`.
+- Kept slice B independent of a mobile Node toolchain: no `mobile/package.json`, lockfile, Expo config, React Native dependency, Android Gradle file, or generated native project is added.
+- Locked the first Android client contract to existing FastAPI REST and WebSocket surfaces, with the mobile client explicitly not owning persistence or scoring.
+- Added `tests.test_mobile_scaffold_contract` to validate the Android-only scope, backend client role, initial screens, WebSocket live update path, and absence of generated mobile artifacts.
+- Local validation is green on the `EVO-0040-B` scaffold contract state.
+- Commit, push, and GitHub Actions CI confirmation are still pending for `EVO-0040-B`.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0040-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0040-A` tracking state.
@@ -54,8 +67,12 @@
 - GitHub Actions CI run `24815346433`: success on EVO-0040-A tracking commit `add3d23`.
 - EVO-0040-A CI tracking commit `bf93359` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24816105640`: success on EVO-0040-A CI tracking commit `bf93359`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract -v`: OK, 6 tests on the initial `EVO-0040-B` scaffold contract state.
+- `git diff --check`: OK on `EVO-0040-B` scaffold contract state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 62 tests on `EVO-0040-B` scaffold contract state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1983 tests plus UI bundle build and validation smoke check on `EVO-0040-B` scaffold contract state.
 
 ## Follow-up notes
-- `EVO-0040-B` should decide the minimal repo-native mobile validation command before adding any mobile scaffold.
-- If `ui/package.json` remains the only frontend toolchain bootstrap path, `EVO-0040-B` must either extend `dev.py install/validate` deliberately or keep mobile validation independent and documented.
+- `EVO-0040-B` keeps mobile validation independent through `tests.test_mobile_scaffold_contract`; `dev.py validate` includes it through repository-wide `unittest` discovery.
+- `EVO-0040-C` can add the first Android shell implementation only after the branch HEAD is validated and CI green for this scaffold contract.
 - Push notifications must stay planned until there is an explicit backend/mobile contract; do not imply production Android push support from stubs alone.

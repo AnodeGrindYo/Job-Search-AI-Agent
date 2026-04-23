@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0040-android-native
-- Current implementation item: EVO-0040-A
+- Current implementation item: EVO-0040-B
 - Current evolution item: EVO-0040
 - Current phase: 10
 
@@ -492,9 +492,15 @@
 - GitHub Actions CI run `24815346433`: success on EVO-0040-A tracking commit `add3d23`; annotation only for future Node.js 20 action deprecation.
 - EVO-0040-A CI tracking commit `bf93359` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24816105640`: success on EVO-0040-A CI tracking commit `bf93359`; annotation only for future Node.js 20 action deprecation.
+- Started `EVO-0040-B` on `feature/evo-0040-android-native`.
+- Added the contract-only Android scaffold manifest at `mobile/android-scaffold-contract.json`.
+- Kept `EVO-0040-B` free of mobile Node dependencies and generated native artifacts: no `mobile/package.json`, mobile lockfile, Expo config, Android Gradle file, or generated React Native project.
+- Added `tests.test_mobile_scaffold_contract` to validate Android-only scope, existing FastAPI REST/WebSocket client contracts, first-screen scope, and absence of generated native artifacts.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract -v`: OK, 6 tests on the initial scaffold contract state.
+- `EVO-0040-B` local validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 
 ## What remains
-- Execute `EVO-0040-B` next.
+- Complete `EVO-0040-B` commit, push, and GitHub Actions CI confirmation.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -511,7 +517,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0040-B`.
+- Complete `EVO-0040-B` validation and closure.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
