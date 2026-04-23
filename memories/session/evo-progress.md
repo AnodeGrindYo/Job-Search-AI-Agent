@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0039-platform-adaptation
+- Current branch: feature/evo-0040-android-native
 - Current implementation item: EVO-0040-A
 - Current evolution item: EVO-0040
 - Current phase: 10
@@ -483,9 +483,15 @@
 - `EVO-0039-D` local closure validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 - EVO-0039-D closure commit `67858cb` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24813362424`: success on EVO-0039-D closure commit `67858cb`; annotation only for future Node.js 20 action deprecation.
+- EVO-0039-D CI tracking commit `4cb7b55` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24814125681`: success on EVO-0039-D CI tracking commit `4cb7b55`; annotation only for future Node.js 20 action deprecation.
+- Started `EVO-0040-A` on `feature/evo-0040-android-native`.
+- Created the dedicated `EVO-0040` tracker and locked slice A to Android native scope tracking only, without adding React Native dependencies, generated native project files, or mobile lockfiles yet.
+- `EVO-0040-A` local tracking validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 
 ## What remains
-- Execute `EVO-0040-A` next.
+- Commit, push, and confirm CI for `EVO-0040-A`.
+- Execute `EVO-0040-B` next after `EVO-0040-A` is closed.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -502,7 +508,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0040-A`.
+- Execute `EVO-0040-B` after `EVO-0040-A` validation, commit, push, and CI confirmation.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
