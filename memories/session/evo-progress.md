@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0040-android-native
-- Current implementation item: EVO-0040-B
+- Current implementation item: EVO-0040-C
 - Current evolution item: EVO-0040
 - Current phase: 10
 
@@ -498,9 +498,11 @@
 - Added `tests.test_mobile_scaffold_contract` to validate Android-only scope, existing FastAPI REST/WebSocket client contracts, first-screen scope, and absence of generated native artifacts.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract -v`: OK, 6 tests on the initial scaffold contract state.
 - `EVO-0040-B` local validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
+- EVO-0040-B implementation commit `fcf2de8` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24818518519`: success on EVO-0040-B implementation commit `fcf2de8`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Complete `EVO-0040-B` commit, push, and GitHub Actions CI confirmation.
+- Execute `EVO-0040-C` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -517,7 +519,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Complete `EVO-0040-B` validation and closure.
+- Execute `EVO-0040-C`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
