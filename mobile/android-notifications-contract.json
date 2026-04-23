@@ -1,0 +1,136 @@
+{
+  "contract_version": 1,
+  "tracking_item": "EVO-0040",
+  "slice": "EVO-0040-D",
+  "status": "planning_stub_only",
+  "runtime_claims": {
+    "android_push_enabled": false,
+    "fcm_configured": false,
+    "backend_push_gateway": false,
+    "device_token_registration": false,
+    "background_handler": false,
+    "notification_permission_flow": false,
+    "production_ready": false
+  },
+  "event_source": {
+    "transport": "websocket",
+    "path": "/ws",
+    "source": "fastapi_event_bus",
+    "fallback_polling": "not_implemented"
+  },
+  "planned_android_surface": {
+    "provider": "fcm_planned",
+    "notification_permission": "POST_NOTIFICATIONS_planned_for_android_13_plus",
+    "channels": [
+      {
+        "id": "application_updates",
+        "importance": "high",
+        "purpose": "application response and interview events"
+      },
+      {
+        "id": "workflow_updates",
+        "importance": "default",
+        "purpose": "workflow completion and failure events"
+      },
+      {
+        "id": "document_updates",
+        "importance": "default",
+        "purpose": "CV and document readiness events"
+      }
+    ]
+  },
+  "event_candidates": [
+    {
+      "event_type": "application.response",
+      "channel": "application_updates",
+      "priority": "high",
+      "template_key": "application_response_received",
+      "entity_ref": "application_id"
+    },
+    {
+      "event_type": "interview.scheduled",
+      "channel": "application_updates",
+      "priority": "high",
+      "template_key": "interview_scheduled",
+      "entity_ref": "interview_id"
+    },
+    {
+      "event_type": "interview.feedback.ready",
+      "channel": "application_updates",
+      "priority": "default",
+      "template_key": "interview_feedback_ready",
+      "entity_ref": "interview_id"
+    },
+    {
+      "event_type": "application.sent",
+      "channel": "application_updates",
+      "priority": "default",
+      "template_key": "application_sent",
+      "entity_ref": "application_id"
+    },
+    {
+      "event_type": "cv.generated",
+      "channel": "document_updates",
+      "priority": "default",
+      "template_key": "cv_generated",
+      "entity_ref": "cv_document_id"
+    },
+    {
+      "event_type": "step.failed",
+      "channel": "workflow_updates",
+      "priority": "high",
+      "template_key": "workflow_step_failed",
+      "entity_ref": "workflow_run_id"
+    },
+    {
+      "event_type": "cycle.completed",
+      "channel": "workflow_updates",
+      "priority": "default",
+      "template_key": "workflow_cycle_completed",
+      "entity_ref": "workflow_run_id"
+    }
+  ],
+  "payload_policy": {
+    "strategy": "opaque_reference_only",
+    "allowed_fields": [
+      "event_type",
+      "timestamp",
+      "entity_type",
+      "entity_id",
+      "template_key"
+    ],
+    "forbidden_fields": [
+      "candidate_email",
+      "candidate_phone",
+      "cv_content",
+      "letter_body",
+      "profile_notes",
+      "raw_llm_output",
+      "google_sheets_row"
+    ],
+    "requires_backend_resolution": true
+  },
+  "implementation_prerequisites": [
+    "validated_mobile_toolchain",
+    "generated_android_project",
+    "backend_push_contract",
+    "secret_management_for_fcm",
+    "device_token_storage_policy",
+    "user_permission_flow",
+    "notification_opt_out_policy"
+  ],
+  "forbidden_capabilities": [
+    "production_android_push",
+    "firebase_dependency",
+    "device_token_persistence",
+    "background_execution",
+    "direct_google_sheets_sync",
+    "mobile_source_of_truth",
+    "pii_in_notification_payloads"
+  ],
+  "validation": {
+    "repo_command": "python dev.py validate",
+    "targeted_command": "python -m unittest tests.test_mobile_scaffold_contract -v",
+    "node_requirement": "none_for_slice_d"
+  }
+}

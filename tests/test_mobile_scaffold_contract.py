@@ -9,6 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 MOBILE_DIR = REPO_ROOT / "mobile"
 CONTRACT_PATH = MOBILE_DIR / "android-scaffold-contract.json"
 SHELL_PATH = MOBILE_DIR / "android-shell.json"
+NOTIFICATIONS_PATH = MOBILE_DIR / "android-notifications-contract.json"
 
 
 class MobileScaffoldContractTests(unittest.TestCase):
@@ -18,6 +19,10 @@ class MobileScaffoldContractTests(unittest.TestCase):
 
     def _load_shell(self) -> dict:
         with SHELL_PATH.open("r", encoding="utf-8") as file:
+            return json.load(file)
+
+    def _load_notifications(self) -> dict:
+        with NOTIFICATIONS_PATH.open("r", encoding="utf-8") as file:
             return json.load(file)
 
     def test_contract_file_exists_and_targets_evo_0040_b(self) -> None:
@@ -158,6 +163,84 @@ class MobileScaffoldContractTests(unittest.TestCase):
         self.assertIn("android_push_notifications", forbidden_capabilities)
         self.assertIn("unvalidated_background_worker_control", forbidden_capabilities)
         self.assertEqual(shell["validation"]["node_requirement"], "none_for_slice_c")
+
+    def test_android_notifications_contract_declares_evo_0040_d_without_push_claims(self) -> None:
+        self.assertTrue(NOTIFICATIONS_PATH.exists())
+        notifications = self._load_notifications()
+        runtime_claims = notifications["runtime_claims"]
+
+        self.assertEqual(notifications["tracking_item"], "EVO-0040")
+        self.assertEqual(notifications["slice"], "EVO-0040-D")
+        self.assertEqual(notifications["status"], "planning_stub_only")
+        self.assertFalse(runtime_claims["android_push_enabled"])
+        self.assertFalse(runtime_claims["fcm_configured"])
+        self.assertFalse(runtime_claims["backend_push_gateway"])
+        self.assertFalse(runtime_claims["device_token_registration"])
+        self.assertFalse(runtime_claims["background_handler"])
+        self.assertFalse(runtime_claims["notification_permission_flow"])
+        self.assertFalse(runtime_claims["production_ready"])
+
+    def test_android_notifications_reuse_existing_websocket_event_source(self) -> None:
+        shell = self._load_shell()
+        notifications = self._load_notifications()
+        event_source = notifications["event_source"]
+
+        self.assertEqual(event_source["transport"], "websocket")
+        self.assertEqual(event_source["path"], shell["api_client"]["websocket_path"])
+        self.assertEqual(event_source["source"], "fastapi_event_bus")
+        self.assertEqual(event_source["fallback_polling"], "not_implemented")
+
+    def test_android_notifications_event_candidates_are_bounded_to_known_events(self) -> None:
+        notifications = self._load_notifications()
+        known_event_types = {
+            "application.response",
+            "interview.scheduled",
+            "interview.feedback.ready",
+            "application.sent",
+            "cv.generated",
+            "step.failed",
+            "cycle.completed",
+        }
+        channel_ids = {
+            channel["id"] for channel in notifications["planned_android_surface"]["channels"]
+        }
+
+        self.assertTrue(notifications["event_candidates"])
+        for event_candidate in notifications["event_candidates"]:
+            self.assertIn(event_candidate["event_type"], known_event_types)
+            self.assertIn(event_candidate["channel"], channel_ids)
+            self.assertIn(event_candidate["priority"], {"default", "high"})
+            self.assertTrue(event_candidate["template_key"])
+            self.assertTrue(event_candidate["entity_ref"].endswith("_id"))
+
+    def test_android_notifications_payload_policy_avoids_sensitive_data(self) -> None:
+        notifications = self._load_notifications()
+        payload_policy = notifications["payload_policy"]
+
+        self.assertEqual(payload_policy["strategy"], "opaque_reference_only")
+        self.assertTrue(payload_policy["requires_backend_resolution"])
+        self.assertIn("entity_id", payload_policy["allowed_fields"])
+        self.assertIn("template_key", payload_policy["allowed_fields"])
+        self.assertIn("candidate_email", payload_policy["forbidden_fields"])
+        self.assertIn("candidate_phone", payload_policy["forbidden_fields"])
+        self.assertIn("cv_content", payload_policy["forbidden_fields"])
+        self.assertIn("letter_body", payload_policy["forbidden_fields"])
+        self.assertIn("raw_llm_output", payload_policy["forbidden_fields"])
+
+    def test_android_notifications_forbid_production_push_dependencies_and_token_storage(self) -> None:
+        notifications = self._load_notifications()
+        forbidden_capabilities = set(notifications["forbidden_capabilities"])
+        prerequisites = set(notifications["implementation_prerequisites"])
+
+        self.assertIn("production_android_push", forbidden_capabilities)
+        self.assertIn("firebase_dependency", forbidden_capabilities)
+        self.assertIn("device_token_persistence", forbidden_capabilities)
+        self.assertIn("background_execution", forbidden_capabilities)
+        self.assertIn("pii_in_notification_payloads", forbidden_capabilities)
+        self.assertIn("validated_mobile_toolchain", prerequisites)
+        self.assertIn("backend_push_contract", prerequisites)
+        self.assertIn("device_token_storage_policy", prerequisites)
+        self.assertEqual(notifications["validation"]["node_requirement"], "none_for_slice_d")
 
 
 if __name__ == "__main__":

@@ -511,6 +511,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1987 tests plus UI bundle build and validation smoke check on EVO-0040-C shell contract state.
 - EVO-0040-C implementation commit `8987326` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24831932277`: success on EVO-0040-C implementation commit `8987326`; annotation only for future Node.js 20 action deprecation.
+- EVO-0040-C CI tracking commit `0fd7eec` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24833026269`: success on EVO-0040-C CI tracking commit `0fd7eec`; annotation only for future Node.js 20 action deprecation.
+- Started `EVO-0040-D` on `feature/evo-0040-android-native`.
+- Added the planning-only Android notification contract at `mobile/android-notifications-contract.json`.
+- Bound notification candidates to the existing `/ws` FastAPI event stream only, with FCM, backend push gateway, device token registration, Android background handling, and production push explicitly not implemented.
+- Locked notification payloads to opaque backend references only; PII, CV content, letter bodies, raw LLM output, and Google Sheets rows are explicitly forbidden from payloads.
+- Extended `tests.test_mobile_scaffold_contract` to validate the notification contract.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract -v`: OK, 15 tests on the initial EVO-0040-D notification contract state.
+- `git diff --check`: OK on EVO-0040-D notification contract state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 71 tests on EVO-0040-D notification contract state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on EVO-0040-D notification contract state.
 
 ## What remains
 - Execute `EVO-0040-D` next.
