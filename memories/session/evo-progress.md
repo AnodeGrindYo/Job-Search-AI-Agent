@@ -488,10 +488,12 @@
 - Started `EVO-0040-A` on `feature/evo-0040-android-native`.
 - Created the dedicated `EVO-0040` tracker and locked slice A to Android native scope tracking only, without adding React Native dependencies, generated native project files, or mobile lockfiles yet.
 - `EVO-0040-A` local tracking validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
+- EVO-0040-A tracking commit `add3d23` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24815346433`: success on EVO-0040-A tracking commit `add3d23`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0040-A`.
-- Execute `EVO-0040-B` next after `EVO-0040-A` is closed.
+- Commit and push the `EVO-0040-A` CI tracking update, then confirm CI.
+- Execute `EVO-0040-B` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -508,7 +510,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0040-B` after `EVO-0040-A` validation, commit, push, and CI confirmation.
+- Execute `EVO-0040-B`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

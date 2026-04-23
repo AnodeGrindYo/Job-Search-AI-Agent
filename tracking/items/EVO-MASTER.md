@@ -7,8 +7,8 @@
 - Item en cours : EVO-0040
 - Prochain prompt executable : EVO-0040-A
 - Branche : feature/evo-0040-android-native
-- Tests : EVO-0040-A local tracking validation OK; commit/push/CI pending
-- Validation : EVO-0040-A Android native scope tracking ready to commit
+- Tests : EVO-0040-A local validation and CI OK; CI tracking update pending
+- Validation : EVO-0040-A Android native scope tracking complete; next slice is EVO-0040-B
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -91,7 +91,7 @@
 | EVO-0037 | Apprentissage par retour d'experience | 9 | DONE | feature/evo-0037-feedback-learning | da199e4, d4b8cb7, 1a00723, e186d0f |
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | DONE | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, 0ccddf7, 12967ae |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
-| EVO-0040 | Application Android native | 10 | IN PROGRESS | feature/evo-0040-android-native | pending |
+| EVO-0040 | Application Android native | 10 | IN PROGRESS | feature/evo-0040-android-native | add3d23, pending |
 | EVO-0041 | Application iPhone native | 10 | PLANNED | - | - |
 | EVO-0042 | Onboarding universel | 10 | PLANNED | - | - |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |

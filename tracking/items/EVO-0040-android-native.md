@@ -25,8 +25,8 @@
 - [x] `EVO-MASTER.md` marks `EVO-0040` as the active item on `feature/evo-0040-android-native`.
 - [x] `memories/session/evo-progress.md` records `EVO-0040-A` as the current slice and `EVO-0040-B` as the next implementation slice after validation.
 - [x] Existing repository validation remains green.
-- [ ] Work is committed and pushed before the slice is reported complete.
-- [ ] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-B`.
+- [x] Work is committed and pushed before the slice is reported complete.
+- [x] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-B`.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock Android-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -41,11 +41,15 @@
 - Confirmed no `mobile/` directory exists yet and no mobile validation command is currently defined in the repo workflow.
 - Locked slice A to tracking and scope definition only; no React Native dependencies, generated native files, or lockfiles are added in this slice.
 - Recorded that Android must consume the existing FastAPI REST and WebSocket contracts instead of becoming a new source of truth.
+- Commit `add3d23` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24815346433`: success on `add3d23`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0040-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0040-A` tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0040-A` tracking state.
+- EVO-0040-A tracking commit `add3d23` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24815346433`: success on EVO-0040-A tracking commit `add3d23`.
 
 ## Follow-up notes
 - `EVO-0040-B` should decide the minimal repo-native mobile validation command before adding any mobile scaffold.
