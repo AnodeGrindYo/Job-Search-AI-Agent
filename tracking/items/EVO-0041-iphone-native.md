@@ -57,6 +57,8 @@
 - Bound the initial iPhone shell scope to the existing Dashboard, Applications, CV, Interview, and Profile surfaces backed by the current `/api/v1/*` and `/ws` contracts only.
 - Extended `tests.test_mobile_scaffold_contract` with iPhone scaffold assertions covering platform scope, API-client-only behavior, screen/API binding, live update transport reuse, and absence of generated mobile artifacts.
 - Local validation is green on the `EVO-0041-B` implementation state; CI is still pending on the future pushed commit.
+- Commit `d6603fb` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24853859233`: success on `d6603fb`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -67,8 +69,13 @@
 - `git diff --check`: OK on `EVO-0041-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on `EVO-0041-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and validation smoke check on `EVO-0041-B` implementation state.
+- EVO-0041-B implementation commit `d6603fb` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24853859233`: success on EVO-0041-B implementation commit `d6603fb`.
+- `git diff --check`: OK on final `EVO-0041-B` tracking-close state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on final `EVO-0041-B` tracking-close state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and validation smoke check on final `EVO-0041-B` tracking-close state.
 
 ## Follow-up notes
-- `EVO-0041-B` can add a declarative iPhone scaffold contract only; it must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.
+- `EVO-0041-C` can add a declarative iPhone shell only; it must stay bounded to the validated scaffold contract and must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.
 - APNs push support remains out of scope until an explicit backend/mobile push contract, token storage policy, permission flow, and Apple provisioning path exist.
 - Shared mobile behavior should reuse the Android contract shape where possible, but iOS-specific navigation, permission, APNs, and App Store concerns must stay explicit.

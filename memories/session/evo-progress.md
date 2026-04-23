@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0041-iphone-native
-- Current implementation item: EVO-0041-B
+- Current implementation item: EVO-0041-C
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -537,9 +537,14 @@
 - `git diff --check`: OK on `EVO-0041-B` implementation state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on `EVO-0041-B` implementation state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and smoke validation on `EVO-0041-B` implementation state.
+- EVO-0041-B implementation commit `d6603fb` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24853859233`: success on EVO-0041-B implementation commit `d6603fb`; annotation only for future Node.js 20 action deprecation.
+- `git diff --check`: OK on final `EVO-0041-B` tracking-close state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on final `EVO-0041-B` tracking-close state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and smoke validation on final `EVO-0041-B` tracking-close state.
 
 ## What remains
-- Commit, push, and confirm CI for `EVO-0041-B`.
+- Execute `EVO-0041-C` next.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -556,7 +561,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Push `EVO-0041-B`, wait for CI, then close it and move to `EVO-0041-C`.
+- Execute `EVO-0041-C`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
