@@ -1,0 +1,56 @@
+# EVO-0041 - iPhone native application
+
+## Metadata
+- Status: IN PROGRESS
+- Phase: 10
+- Branch: feature/evo-0041-iphone-native
+- Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
+
+## Scope
+- Start the iPhone native application track without weakening the local-first backend or CLI workflow.
+- Establish the bounded React Native direction for iPhone as a client of the existing FastAPI REST and WebSocket APIs.
+- Preserve the target architecture distinction between the web app, Android native app, iPhone native app, and CLI.
+- Define the first iOS slices before adding a mobile toolchain, generated iOS project files, CocoaPods files, or App Store publishing artifacts.
+- Keep iPhone work aligned with the already validated Android contract baseline where shared mobile behavior is appropriate.
+
+## Out of scope
+- No Android or Google Play implementation in this item; that belongs to `EVO-0040`.
+- No PWA implementation; native iPhone remains the target for this item.
+- No generated React Native project, `ios/` native project, CocoaPods file, Expo config, lockfile, or third-party dependency changes in slice A.
+- No APNs push notification backend, Apple developer account setup, provisioning profile, device token storage, or App Store publishing in slice A.
+- No multi-user, cloud backend, authentication, subscriptions, or PostgreSQL migration; those belong to later phase 10/11 items.
+- No claim that the iPhone app can run until a validated mobile toolchain exists in the repository workflow.
+
+## Acceptance criteria
+- [x] `EVO-0041` has a dedicated tracker with explicit iPhone scope, exclusions, and validation expectations.
+- [x] `EVO-MASTER.md` marks `EVO-0041` as the active item on `feature/evo-0041-iphone-native`.
+- [x] `memories/session/evo-progress.md` records `EVO-0041-A` as the current slice and `EVO-0041-B` as the next implementation slice after validation.
+- [x] Slice A adds no React Native dependency, generated native project, iOS directory, CocoaPods file, Expo config, mobile lockfile, APNs integration, or App Store publishing artifact.
+- [x] Existing repository validation remains green on the `EVO-0041-A` tracking state.
+- [ ] Work is committed and pushed before the slice is reported complete.
+- [ ] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0041-B`.
+
+## Prompt slices
+- A: inspect the mobile target architecture, create this tracker, lock iPhone-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
+- B: add a bounded iPhone scaffold contract that can be validated repo-locally without relying on global Node, CocoaPods, Xcode, or untracked generated native artifacts.
+- C: define the first iPhone shell screens against existing API contracts only, keeping runtime claims limited to the validated scaffold.
+- D: add bounded APNs notification planning or stubs only after the iPhone scaffold has a validated command path.
+
+## Work log
+### Session 2026-04-23 15:20
+- Started `EVO-0041-A` on `feature/evo-0041-iphone-native`.
+- Confirmed the target docs require native iPhone via React Native and explicitly reject PWA as the mobile product compromise.
+- Confirmed the iPhone app must consume the same FastAPI REST and WebSocket backend contracts as the web app and Android baseline.
+- Locked slice A to tracking and scope definition only; no React Native dependencies, generated native files, CocoaPods files, APNs integration, App Store metadata, or lockfiles are added in this slice.
+- Recorded that iPhone must remain an API client and must not become a persistence, scoring, Google Sheets sync, or model execution source of truth.
+- Local validation is green on the `EVO-0041-A` tracking state.
+
+## Verification notes
+- `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0041-A` tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1992 tests plus UI bundle build and validation smoke check on `EVO-0041-A` tracking state.
+
+## Follow-up notes
+- `EVO-0041-B` can add a declarative iPhone scaffold contract only; it must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.
+- APNs push support remains out of scope until an explicit backend/mobile push contract, token storage policy, permission flow, and Apple provisioning path exist.
+- Shared mobile behavior should reuse the Android contract shape where possible, but iOS-specific navigation, permission, APNs, and App Store concerns must stay explicit.

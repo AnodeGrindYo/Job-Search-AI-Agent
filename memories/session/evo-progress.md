@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0040-android-native
+- Current branch: feature/evo-0041-iphone-native
 - Current implementation item: EVO-0041-A
 - Current evolution item: EVO-0041
 - Current phase: 10
@@ -525,9 +525,13 @@
 - EVO-0040-D implementation commit `2a836cc` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24834907110`: success on EVO-0040-D implementation commit `2a836cc`; annotation only for future Node.js 20 action deprecation.
 - Completed `EVO-0040` as a contract-only Android native baseline: scaffold, shell, and notification planning are bounded and validated, with no runnable Android app or production push claim.
+- Started `EVO-0041-A` on `feature/evo-0041-iphone-native`.
+- Created the dedicated `EVO-0041` tracker and locked slice A to iPhone native scope tracking only, without adding React Native dependencies, generated iOS project files, CocoaPods files, Expo config, APNs integration, App Store metadata, or mobile lockfiles.
+- Recorded that iPhone must consume the existing FastAPI REST and WebSocket contracts instead of becoming a new source of truth.
+- `EVO-0041-A` local tracking validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 
 ## What remains
-- Execute `EVO-0041-A` next.
+- Validate and close `EVO-0041-A`, then execute `EVO-0041-B` next.
 
 ## Blockers
 - No functional blocker on current repository state
