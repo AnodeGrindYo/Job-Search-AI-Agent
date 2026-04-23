@@ -11,6 +11,7 @@ CONTRACT_PATH = MOBILE_DIR / "android-scaffold-contract.json"
 SHELL_PATH = MOBILE_DIR / "android-shell.json"
 NOTIFICATIONS_PATH = MOBILE_DIR / "android-notifications-contract.json"
 IPHONE_CONTRACT_PATH = MOBILE_DIR / "iphone-scaffold-contract.json"
+IPHONE_SHELL_PATH = MOBILE_DIR / "iphone-shell.json"
 
 
 class MobileScaffoldContractTests(unittest.TestCase):
@@ -28,6 +29,10 @@ class MobileScaffoldContractTests(unittest.TestCase):
 
     def _load_iphone_contract(self) -> dict:
         with IPHONE_CONTRACT_PATH.open("r", encoding="utf-8") as file:
+            return json.load(file)
+
+    def _load_iphone_shell(self) -> dict:
+        with IPHONE_SHELL_PATH.open("r", encoding="utf-8") as file:
             return json.load(file)
 
     def test_contract_file_exists_and_targets_evo_0040_b(self) -> None:
@@ -330,6 +335,69 @@ class MobileScaffoldContractTests(unittest.TestCase):
             "not_present_in_slice_b",
         )
         self.assertEqual(contract["validation"]["node_requirement"], "none_for_slice_b")
+
+    def test_iphone_shell_file_declares_evo_0041_c_without_runtime_claims(self) -> None:
+        self.assertTrue(IPHONE_SHELL_PATH.exists())
+        shell = self._load_iphone_shell()
+
+        self.assertEqual(shell["tracking_item"], "EVO-0041")
+        self.assertEqual(shell["slice"], "EVO-0041-C")
+        self.assertEqual(shell["status"], "declarative_shell_only")
+        self.assertFalse(shell["runtime_claims"]["runnable_app"])
+        self.assertFalse(shell["runtime_claims"]["react_native_dependencies_installed"])
+        self.assertFalse(shell["runtime_claims"]["native_project_generated"])
+        self.assertFalse(shell["runtime_claims"]["apns_enabled"])
+
+    def test_iphone_shell_navigation_matches_scaffold_screen_scope(self) -> None:
+        contract = self._load_iphone_contract()
+        shell = self._load_iphone_shell()
+
+        contract_screen_ids = [screen["id"] for screen in contract["initial_screens"]]
+        shell_screen_ids = [screen["id"] for screen in shell["screens"]]
+
+        self.assertEqual(shell["navigation"]["platform"], "iphone")
+        self.assertEqual(shell["navigation"]["mode"], "tab_bar")
+        self.assertEqual(shell["navigation"]["primary_routes"], contract_screen_ids)
+        self.assertEqual(shell_screen_ids, contract_screen_ids)
+
+    def test_iphone_shell_reuses_existing_backend_paths_only(self) -> None:
+        contract = self._load_iphone_contract()
+        shell = self._load_iphone_shell()
+        contract_paths_by_screen = {
+            screen["id"]: screen["api_paths"] for screen in contract["initial_screens"]
+        }
+
+        self.assertEqual(
+            shell["api_client"]["source_of_truth"],
+            contract["backend_contract"]["source_of_truth"],
+        )
+        self.assertFalse(shell["api_client"]["mobile_source_of_truth"])
+        self.assertEqual(
+            shell["api_client"]["rest_base_path"],
+            contract["backend_contract"]["rest_base_path"],
+        )
+        self.assertEqual(
+            shell["api_client"]["websocket_path"],
+            contract["backend_contract"]["websocket_path"],
+        )
+        self.assertEqual(
+            sorted(shell["api_client"]["transport"]),
+            sorted(contract["backend_contract"]["transport"]),
+        )
+
+        for screen in shell["screens"]:
+            self.assertEqual(screen["api_paths"], contract_paths_by_screen[screen["id"]])
+
+    def test_iphone_shell_forbids_source_of_truth_scoring_sync_and_apns_claims(self) -> None:
+        shell = self._load_iphone_shell()
+        forbidden_capabilities = set(shell["forbidden_capabilities"])
+
+        self.assertIn("mobile_persistence_source_of_truth", forbidden_capabilities)
+        self.assertIn("mobile_business_scoring", forbidden_capabilities)
+        self.assertIn("direct_google_sheets_sync", forbidden_capabilities)
+        self.assertIn("apns_push_notifications", forbidden_capabilities)
+        self.assertIn("unvalidated_background_worker_control", forbidden_capabilities)
+        self.assertEqual(shell["validation"]["node_requirement"], "none_for_slice_c")
 
 
 if __name__ == "__main__":

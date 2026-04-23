@@ -32,6 +32,9 @@
 - [x] Slice B adds a declarative iPhone scaffold contract at `mobile/iphone-scaffold-contract.json` only, with no generated React Native project, `ios/` tree, CocoaPods file, Xcode project, Expo config, or mobile lockfile.
 - [x] Slice B keeps iPhone as a client of the existing FastAPI REST and WebSocket contracts and does not claim mobile source-of-truth, business scoring, APNs integration, or App Store readiness.
 - [x] Slice B adds `unittest` coverage for the iPhone scaffold contract and keeps repository validation green on the current state.
+- [x] Slice C adds a declarative iPhone shell at `mobile/iphone-shell.json` only, with no generated React Native project, `ios/` tree, CocoaPods file, Xcode project, Expo config, or mobile lockfile.
+- [x] Slice C keeps runtime claims limited to the validated scaffold: no runnable iPhone app, no installed React Native dependencies, no generated native project, and no APNs enablement claim.
+- [x] Slice C adds `unittest` coverage for iPhone shell navigation, backend contract reuse, and forbidden mobile capabilities while keeping repository validation green on the current state.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock iPhone-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -60,6 +63,14 @@
 - Commit `d6603fb` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24853859233`: success on `d6603fb`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-23 20:05
+- Started `EVO-0041-C` on `feature/evo-0041-iphone-native`.
+- Added the declarative iPhone shell manifest at `mobile/iphone-shell.json`.
+- Bound iPhone shell navigation to the validated scaffold route set only: Dashboard, Applications, CV, Interview, and Profile.
+- Reused the existing FastAPI REST and WebSocket contracts only, with no mobile source-of-truth, no mobile scoring, no direct Sheets sync, and no APNs enablement claim.
+- Extended `tests.test_mobile_scaffold_contract` with iPhone shell assertions covering runtime claims, navigation, backend path reuse, and forbidden capabilities.
+- Local validation is green on the `EVO-0041-C` implementation state; CI is still pending on the future pushed commit.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0041-A` tracking state.
@@ -74,8 +85,11 @@
 - `git diff --check`: OK on final `EVO-0041-B` tracking-close state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on final `EVO-0041-B` tracking-close state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and validation smoke check on final `EVO-0041-B` tracking-close state.
+- `git diff --check`: OK on `EVO-0041-C` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 81 tests on `EVO-0041-C` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and validation smoke check on `EVO-0041-C` implementation state.
 
 ## Follow-up notes
-- `EVO-0041-C` can add a declarative iPhone shell only; it must stay bounded to the validated scaffold contract and must not claim a runnable iOS app until a real mobile toolchain exists in the repo workflow.
+- `EVO-0041-D` can add bounded APNs planning only; it must not claim a runnable iOS app, APNs integration, token registration, or Apple provisioning until a validated mobile toolchain and explicit backend push contract exist.
 - APNs push support remains out of scope until an explicit backend/mobile push contract, token storage policy, permission flow, and Apple provisioning path exist.
 - Shared mobile behavior should reuse the Android contract shape where possible, but iOS-specific navigation, permission, APNs, and App Store concerns must stay explicit.

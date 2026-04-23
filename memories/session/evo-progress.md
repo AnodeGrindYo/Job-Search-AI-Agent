@@ -542,9 +542,15 @@
 - `git diff --check`: OK on final `EVO-0041-B` tracking-close state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 77 tests on final `EVO-0041-B` tracking-close state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1998 tests plus UI bundle build and smoke validation on final `EVO-0041-B` tracking-close state.
+- Started `EVO-0041-C` on `feature/evo-0041-iphone-native`.
+- Added `mobile/iphone-shell.json` as a declarative iPhone shell baseline with no runnable app claim, no installed React Native dependencies, no generated native project, and no APNs enablement.
+- Extended `tests.test_mobile_scaffold_contract` to validate iPhone shell runtime claims, tab bar navigation, existing `/api/v1` and `/ws` reuse, and forbidden mobile capabilities.
+- `git diff --check`: OK on `EVO-0041-C` implementation state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 81 tests on `EVO-0041-C` implementation state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and smoke validation on `EVO-0041-C` implementation state.
 
 ## What remains
-- Execute `EVO-0041-C` next.
+- Commit, push, and confirm CI for `EVO-0041-C`.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -561,7 +567,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0041-C`.
+- Push `EVO-0041-C`, wait for CI, then close it and move to `EVO-0041-D`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
