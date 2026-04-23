@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/evo-0039-platform-adaptation
-- Current implementation item: EVO-0039-C
+- Current implementation item: EVO-0039-D
 - Current evolution item: EVO-0039
 - Current phase: 9
 
@@ -468,10 +468,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1975 tests plus UI bundle build and validation smoke check on EVO-0039-B implementation/tracking state.
 - EVO-0039-B implementation commit `0a076f6` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24803877936`: success on EVO-0039-B implementation commit `0a076f6`; annotation only for future Node.js 20 action deprecation.
+- Implemented `EVO-0039-C` as a focused read-only CLI exposure through `sources readiness`.
+- The command emits deterministic JSON with `payload_kind=source_platform_readiness_snapshot`, normalized selection filters, aggregate parser-support/recommendation counts, and optional per-source profiles.
+- Added targeted CLI coverage for summary-only output, evidence/recommendation separation, normalized filters, and read-only behavior.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli.CliTests.test_cli_sources_readiness_outputs_filtered_read_only_summary tests.test_cli.CliTests.test_cli_sources_readiness_profiles_separate_evidence_and_recommendation -v`: OK, 2 tests on EVO-0039-C implementation state.
+- `git diff --check`: OK on EVO-0039-C implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_platform_adaptation tests.test_master_tracker -v`: OK, 82 tests on EVO-0039-C implementation/tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on EVO-0039-C implementation/tracking state.
 
 ## What remains
-- Commit and push the `EVO-0039-B` CI tracking update, then confirm CI for that tracking commit.
-- Execute `EVO-0039-C`: decide read-only CLI/API exposure or explicitly defer it.
+- Run focused/broad validation for `EVO-0039-C`, then commit, push, and confirm CI.
+- Execute `EVO-0039-D`: final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -488,7 +495,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0039-C`: decide read-only CLI/API exposure or explicitly defer it.
+- Finish `EVO-0039-C`: full validation, commit, push, and confirm CI.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

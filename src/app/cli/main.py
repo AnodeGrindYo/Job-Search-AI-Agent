@@ -20,6 +20,7 @@ from app.sources import (
     SourceCrawlPlanningOverride,
     SourceRegistryRepository,
     SourceSelection,
+    build_platform_readiness_snapshot,
     inspect_source,
     prepare_crawl_run_input,
     select_crawl_targets,
@@ -377,6 +378,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional root URL for lookup-key inspection when needed.",
     )
     sources_inspect.set_defaults(handler=handle_sources_inspect)
+
+    sources_readiness = sources_subparsers.add_parser(
+        "readiness",
+        help="Show read-only parser support and platform readiness signals.",
+    )
+    sources_readiness.add_argument(
+        "--source-type",
+        default=None,
+        help="Filter readiness profiles by source type.",
+    )
+    sources_readiness.add_argument(
+        "--status",
+        default=None,
+        help="Filter readiness profiles by source status.",
+    )
+    sources_readiness.add_argument(
+        "--access-mode",
+        default=None,
+        help="Filter readiness profiles by source access mode.",
+    )
+    sources_readiness.add_argument(
+        "--summary-only",
+        action="store_true",
+        default=False,
+        help="Only print aggregate readiness counts, without per-source profiles.",
+    )
+    sources_readiness.set_defaults(handler=handle_sources_readiness)
 
     sources_planning_override = sources_subparsers.add_parser(
         "planning-override",
@@ -1623,6 +1651,51 @@ def handle_sources_inspect(args: argparse.Namespace) -> int:
         return 1
 
     print(json.dumps(serialize_registered_source(source), indent=2, sort_keys=True))
+    return 0
+
+
+def _normalize_optional_cli_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip()
+    return normalized or None
+
+
+def _source_readiness_selection(args: argparse.Namespace) -> dict[str, str]:
+    selection: dict[str, str] = {}
+    for field_name in ("source_type", "status", "access_mode"):
+        normalized = _normalize_optional_cli_text(getattr(args, field_name))
+        if normalized is not None:
+            selection[field_name] = normalized
+    return selection
+
+
+def handle_sources_readiness(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+    selection = _source_readiness_selection(args)
+
+    try:
+        snapshot = build_platform_readiness_snapshot(
+            connection,
+            source_type=selection.get("source_type"),
+            status=selection.get("status"),
+            access_mode=selection.get("access_mode"),
+        )
+    finally:
+        connection.close()
+
+    output = {
+        "payload_kind": "source_platform_readiness_snapshot",
+        "read_only": True,
+        "selection": selection,
+        "summary": snapshot["summary"],
+    }
+    if not args.summary_only:
+        output["profiles"] = snapshot["profiles"]
+
+    print(json.dumps(output, indent=2, sort_keys=True))
     return 0
 
 

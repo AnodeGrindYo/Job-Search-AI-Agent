@@ -431,6 +431,130 @@ class CliTests(unittest.TestCase):
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 
+    def test_cli_sources_readiness_outputs_filtered_read_only_summary(self) -> None:
+        root_dir = make_root("cli-sources-readiness-summary")
+        seed_buffer = io.StringIO()
+        readiness_buffer = io.StringIO()
+
+        try:
+            with redirect_stdout(seed_buffer):
+                seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
+
+            before = {
+                table: fetch_table_count(root_dir, table)
+                for table in (
+                    "sources_registry",
+                    "source_candidates",
+                    "job_openings",
+                    "execution_logs",
+                )
+            }
+
+            with redirect_stdout(readiness_buffer):
+                readiness_exit_code = main(
+                    [
+                        "--root-dir",
+                        str(root_dir),
+                        "sources",
+                        "readiness",
+                        "--source-type",
+                        " job_board ",
+                        "--status",
+                        " pending ",
+                        "--access-mode",
+                        " html ",
+                        "--summary-only",
+                    ]
+                )
+
+            payload = json.loads(readiness_buffer.getvalue())
+            expected_count = sum(
+                1
+                for definition in CURATED_SOURCE_DEFINITIONS
+                if definition.source_type == "job_board"
+                and definition.status == "pending"
+                and definition.access_mode == "html"
+            )
+
+            self.assertEqual(seed_exit_code, 0)
+            self.assertEqual(readiness_exit_code, 0)
+            self.assertEqual(
+                payload["payload_kind"],
+                "source_platform_readiness_snapshot",
+            )
+            self.assertTrue(payload["read_only"])
+            self.assertEqual(
+                payload["selection"],
+                {
+                    "access_mode": "html",
+                    "source_type": "job_board",
+                    "status": "pending",
+                },
+            )
+            self.assertNotIn("profiles", payload)
+            self.assertEqual(payload["summary"]["total_sources"], expected_count)
+            self.assertIn(
+                "deterministic_parser",
+                payload["summary"]["parser_support_counts"],
+            )
+            self.assertIn(
+                "metadata_only",
+                payload["summary"]["parser_support_counts"],
+            )
+            after = {table: fetch_table_count(root_dir, table) for table in before}
+            self.assertEqual(after, before)
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_cli_sources_readiness_profiles_separate_evidence_and_recommendation(
+        self,
+    ) -> None:
+        root_dir = make_root("cli-sources-readiness-profiles")
+        seed_buffer = io.StringIO()
+        readiness_buffer = io.StringIO()
+
+        try:
+            with redirect_stdout(seed_buffer):
+                seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
+
+            with redirect_stdout(readiness_buffer):
+                readiness_exit_code = main(
+                    [
+                        "--root-dir",
+                        str(root_dir),
+                        "sources",
+                        "readiness",
+                        "--source-type",
+                        "careers_site",
+                    ]
+                )
+
+            payload = json.loads(readiness_buffer.getvalue())
+            profiles_by_name = {
+                profile["evidence"]["source_name"]: profile
+                for profile in payload["profiles"]
+            }
+            apside = profiles_by_name["Apside"]
+
+            self.assertEqual(seed_exit_code, 0)
+            self.assertEqual(readiness_exit_code, 0)
+            self.assertTrue(payload["read_only"])
+            self.assertEqual(payload["selection"], {"source_type": "careers_site"})
+            self.assertEqual(
+                apside["evidence"]["parser_support_status"],
+                "metadata_only",
+            )
+            self.assertIn(
+                "careers_site_not_llm_parseable_by_current_contract",
+                apside["evidence"]["evidence_notes"],
+            )
+            self.assertEqual(
+                apside["recommendation"]["status_code"],
+                "implement_parser_contract",
+            )
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
     def test_cli_sources_planning_override_set_updates_listing_output(self) -> None:
         root_dir = make_root("cli-sources-planning-override-set")
         seed_buffer = io.StringIO()

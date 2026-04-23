@@ -41,7 +41,7 @@
 - [x] A deterministic platform adaptation/readiness module summarizes parser support and quality signals from current local data.
 - [x] The output separates evidence from recommendation and includes stable status codes for unsupported, metadata-only, deterministic-parser, and LLM-eligible platforms.
 - [x] Focused `unittest` coverage exists for parser-support classification and quality recommendation derivation.
-- [ ] Any API/CLI exposure, if added, is read-only and backed by existing persistence.
+- [x] Any API/CLI exposure, if added, is read-only and backed by existing persistence.
 - [x] Existing discovery, crawl, source, parser, workflow, API, and UI validation remains green.
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state.
 - [x] Work is committed and pushed before any implementation slice is reported complete.
@@ -74,6 +74,13 @@
 - Commit `0a076f6` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24803877936`: success on `EVO-0039-B`; annotation only for future Node.js 20 action deprecation.
 
+### Session 2026-04-23 00:00
+- Implemented `EVO-0039-C` as a focused read-only CLI exposure: `sources readiness`.
+- The CLI command prints a deterministic JSON `source_platform_readiness_snapshot` payload from existing local persistence only.
+- Added `--source-type`, `--status`, `--access-mode`, and `--summary-only` filters.
+- Preserved the same evidence/recommendation separation exposed by `src/app/sources/platform_adaptation.py`.
+- Did not add API routes in this slice; CLI exposure is sufficient for the current inspectability contract.
+
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK, 56 tests on `EVO-0039-A` tracking state.
@@ -87,6 +94,10 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1975 tests plus UI bundle build and validation smoke check on `EVO-0039-B` implementation/tracking state.
 - EVO-0039-B implementation commit `0a076f6` pushed on `feature/evo-0039-platform-adaptation`.
 - GitHub Actions CI run `24803877936`: success on EVO-0039-B implementation commit `0a076f6`.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli.CliTests.test_cli_sources_readiness_outputs_filtered_read_only_summary tests.test_cli.CliTests.test_cli_sources_readiness_profiles_separate_evidence_and_recommendation -v`: OK, 2 tests on `EVO-0039-C` implementation state.
+- `git diff --check`: OK on `EVO-0039-C` implementation/tracking state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_platform_adaptation tests.test_master_tracker -v`: OK, 82 tests on `EVO-0039-C` implementation/tracking state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0039-C` implementation/tracking state.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.

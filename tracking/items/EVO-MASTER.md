@@ -5,10 +5,10 @@
 - Phase active : 9
 - Dernier item complete : EVO-0038
 - Item en cours : EVO-0039
-- Prochain prompt executable : EVO-0039-C
+- Prochain prompt executable : EVO-0039-D
 - Branche : feature/evo-0039-platform-adaptation
-- Tests : EVO-0039-B targeted tests, full validation, push, and implementation CI OK
-- Validation : EVO-0039-B read-only platform readiness profiling complete; next slice is EVO-0039-C
+- Tests : EVO-0039-C targeted tests and full validation OK; commit/push/CI pending
+- Validation : EVO-0039-C read-only CLI exposure implemented locally
 - Systeme d'execution : en place
 
 ## Documents de conception
