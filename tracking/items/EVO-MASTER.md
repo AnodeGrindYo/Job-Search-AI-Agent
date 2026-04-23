@@ -7,8 +7,8 @@
 - Item en cours : EVO-0040
 - Prochain prompt executable : EVO-0040-C
 - Branche : feature/evo-0040-android-native
-- Tests : EVO-0040-B local validation and CI OK
-- Validation : EVO-0040-B Android scaffold contract complete; next slice is EVO-0040-C
+- Tests : EVO-0040-C local validation OK; commit, push, and CI pending
+- Validation : EVO-0040-C Android shell contract implementation validated locally
 - Systeme d'execution : en place
 
 ## Documents de conception

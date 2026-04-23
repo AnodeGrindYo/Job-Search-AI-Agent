@@ -1,0 +1,139 @@
+{
+  "contract_version": 1,
+  "tracking_item": "EVO-0040",
+  "slice": "EVO-0040-C",
+  "status": "declarative_shell_only",
+  "runtime_claims": {
+    "runnable_app": false,
+    "react_native_dependencies_installed": false,
+    "native_project_generated": false,
+    "android_push_enabled": false
+  },
+  "navigation": {
+    "platform": "android",
+    "mode": "bottom_tabs",
+    "primary_routes": [
+      "dashboard",
+      "applications",
+      "cv_documents",
+      "interview_prep",
+      "profile"
+    ]
+  },
+  "api_client": {
+    "source_of_truth": "fastapi_backend_local_sqlite",
+    "mobile_source_of_truth": false,
+    "rest_base_path": "/api/v1",
+    "websocket_path": "/ws",
+    "transport": [
+      "rest",
+      "websocket"
+    ]
+  },
+  "screens": [
+    {
+      "id": "dashboard",
+      "route": "Dashboard",
+      "title": "Dashboard",
+      "purpose": "show live prospecting and workflow state",
+      "api_paths": [
+        "GET /api/v1/dashboard"
+      ],
+      "sections": [
+        "stats_summary",
+        "workflow_state",
+        "recent_activity"
+      ],
+      "live_events": [
+        "cycle.started",
+        "step.completed",
+        "opening.found",
+        "application.sent"
+      ],
+      "empty_state": "No prospecting activity has been recorded yet."
+    },
+    {
+      "id": "applications",
+      "route": "Applications",
+      "title": "Applications",
+      "purpose": "inspect and update application pipeline state through existing API contracts",
+      "api_paths": [
+        "GET /api/v1/applications",
+        "PATCH /api/v1/applications/{application_id}"
+      ],
+      "sections": [
+        "application_list",
+        "status_summary",
+        "next_follow_up"
+      ],
+      "allowed_mutations": [
+        "status_patch"
+      ],
+      "empty_state": "No application is available in the backend projection."
+    },
+    {
+      "id": "cv_documents",
+      "route": "CVDocuments",
+      "title": "CV",
+      "purpose": "list generated CV documents and open existing PDF rendering endpoint",
+      "api_paths": [
+        "GET /api/v1/cv/documents",
+        "GET /api/v1/cv/documents/{cv_document_id}/pdf"
+      ],
+      "sections": [
+        "cv_document_list",
+        "ats_score_summary",
+        "pdf_open_action"
+      ],
+      "empty_state": "No generated CV document is available yet."
+    },
+    {
+      "id": "interview_prep",
+      "route": "InterviewPrep",
+      "title": "Interview",
+      "purpose": "show interview preparation surfaces backed by existing interview APIs",
+      "api_paths": [
+        "GET /api/v1/interview/upcoming",
+        "GET /api/v1/interview/techniques"
+      ],
+      "sections": [
+        "upcoming_interviews",
+        "technique_library"
+      ],
+      "empty_state": "No upcoming interview is known by the backend."
+    },
+    {
+      "id": "profile",
+      "route": "Profile",
+      "title": "Profile",
+      "purpose": "read and edit the existing prospecting profile contract",
+      "api_paths": [
+        "GET /api/v1/profile",
+        "PUT /api/v1/profile"
+      ],
+      "sections": [
+        "geography",
+        "skills",
+        "process_preferences",
+        "blacklists"
+      ],
+      "allowed_mutations": [
+        "profile_put"
+      ],
+      "empty_state": "The backend has not returned a prospecting profile yet."
+    }
+  ],
+  "forbidden_capabilities": [
+    "mobile_persistence_source_of_truth",
+    "mobile_business_scoring",
+    "direct_google_sheets_sync",
+    "android_push_notifications",
+    "local_model_execution_on_mobile",
+    "unvalidated_background_worker_control"
+  ],
+  "validation": {
+    "repo_command": "python dev.py validate",
+    "targeted_command": "python -m unittest tests.test_mobile_scaffold_contract -v",
+    "node_requirement": "none_for_slice_c"
+  }
+}

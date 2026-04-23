@@ -500,6 +500,15 @@
 - `EVO-0040-B` local validation is green: `git diff --check`, `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`, and `.\.venv\Scripts\python.exe dev.py validate`.
 - EVO-0040-B implementation commit `fcf2de8` pushed on `feature/evo-0040-android-native`.
 - GitHub Actions CI run `24818518519`: success on EVO-0040-B implementation commit `fcf2de8`; annotation only for future Node.js 20 action deprecation.
+- Started `EVO-0040-C` on `feature/evo-0040-android-native`.
+- Added the declarative Android shell manifest at `mobile/android-shell.json`.
+- Bound the first shell screens to the validated existing FastAPI REST and WebSocket contracts only: Dashboard, Applications, CV, Interview, and Profile.
+- Kept `EVO-0040-C` free of mobile Node dependencies and generated native artifacts: no `mobile/package.json`, mobile lockfile, Expo config, React Native dependency, Android Gradle file, generated React Native project, mobile persistence, mobile scoring, direct Sheets sync, or Android push support.
+- Extended `tests.test_mobile_scaffold_contract` to validate the shell contract.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract -v`: OK, 10 tests on the initial EVO-0040-C shell contract state.
+- `git diff --check`: OK on EVO-0040-C shell contract state; CRLF warnings only for edited text files.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 66 tests on EVO-0040-C shell contract state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 1987 tests plus UI bundle build and validation smoke check on EVO-0040-C shell contract state.
 
 ## What remains
 - Execute `EVO-0040-C` next.
