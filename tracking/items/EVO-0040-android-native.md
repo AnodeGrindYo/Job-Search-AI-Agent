@@ -35,8 +35,8 @@
 - [x] The Android shell screens are validated against the existing scaffold API paths.
 - [x] Slice C adds no React Native dependency, generated native project, Android Gradle file, Expo config, mobile lockfile, mobile persistence, mobile scoring, direct Sheets sync, or Android push claim.
 - [x] Existing repository validation remains green on the `EVO-0040-C` implementation state.
-- [ ] Work is committed and pushed before the slice is reported complete.
-- [ ] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-D`.
+- [x] Work is committed and pushed before the slice is reported complete.
+- [x] GitHub Actions CI is green for the branch HEAD before moving to `EVO-0040-D`.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock Android-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -74,6 +74,8 @@
 - Extended `tests.test_mobile_scaffold_contract` to validate the shell screen scope, Android bottom-tab navigation contract, existing backend path reuse, and explicit non-claims.
 - Targeted local validation is green on the `EVO-0040-C` shell contract state.
 - Full repository validation is green on the `EVO-0040-C` shell contract state.
+- Commit `8987326` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24831932277`: success on `8987326`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0040-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -93,9 +95,12 @@
 - `git diff --check`: OK on `EVO-0040-C` shell contract state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 66 tests on `EVO-0040-C` shell contract state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1987 tests plus UI bundle build and validation smoke check on `EVO-0040-C` shell contract state.
+- EVO-0040-C implementation commit `8987326` pushed on `feature/evo-0040-android-native`.
+- GitHub Actions CI run `24831932277`: success on EVO-0040-C implementation commit `8987326`.
 
 ## Follow-up notes
 - `EVO-0040-B` keeps mobile validation independent through `tests.test_mobile_scaffold_contract`; `dev.py validate` includes it through repository-wide `unittest` discovery.
 - `EVO-0040-C` can add the first Android shell implementation against the validated contract, without claiming a runnable native app until a real mobile toolchain exists.
 - `EVO-0040-C` currently provides a declarative shell contract only; a runnable React Native app still requires a later validated mobile toolchain slice.
+- `EVO-0040-D` can add bounded Android notification planning or stubs only; production push support remains out of scope until an explicit backend/mobile push contract exists.
 - Push notifications must stay planned until there is an explicit backend/mobile contract; do not imply production Android push support from stubs alone.
