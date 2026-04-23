@@ -475,9 +475,11 @@
 - `git diff --check`: OK on EVO-0039-C implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_platform_adaptation tests.test_master_tracker -v`: OK, 82 tests on EVO-0039-C implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on EVO-0039-C implementation/tracking state.
+- EVO-0039-C implementation commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24810486919`: success on EVO-0039-C implementation commit `7bbf088`; annotation only for future Node.js 20 action deprecation.
 
 ## What remains
-- Run focused/broad validation for `EVO-0039-C`, then commit, push, and confirm CI.
+- Commit and push the `EVO-0039-C` CI tracking update, then confirm CI for that tracking commit.
 - Execute `EVO-0039-D`: final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
 
 ## Blockers
@@ -495,7 +497,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Finish `EVO-0039-C`: full validation, commit, push, and confirm CI.
+- Execute `EVO-0039-D`: final validation, close tracking, push, confirm CI, and leave `EVO-0040-A` as the next executable prompt.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

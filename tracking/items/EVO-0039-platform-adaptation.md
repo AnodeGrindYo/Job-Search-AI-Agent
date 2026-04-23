@@ -80,6 +80,8 @@
 - Added `--source-type`, `--status`, `--access-mode`, and `--summary-only` filters.
 - Preserved the same evidence/recommendation separation exposed by `src/app/sources/platform_adaptation.py`.
 - Did not add API routes in this slice; CLI exposure is sufficient for the current inspectability contract.
+- Commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24810486919`: success on `EVO-0039-C`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0039-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -98,6 +100,8 @@
 - `git diff --check`: OK on `EVO-0039-C` implementation/tracking state; CRLF warnings only for edited text files.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_cli tests.test_platform_adaptation tests.test_master_tracker -v`: OK, 82 tests on `EVO-0039-C` implementation/tracking state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 1977 tests plus UI bundle build and validation smoke check on `EVO-0039-C` implementation/tracking state.
+- EVO-0039-C implementation commit `7bbf088` pushed on `feature/evo-0039-platform-adaptation`.
+- GitHub Actions CI run `24810486919`: success on EVO-0039-C implementation commit `7bbf088`.
 
 ## Follow-up notes
 - Later slices should decide whether durable crawler knowledge belongs in a new `knowledge_entries` table or in existing source planning/quality records.
