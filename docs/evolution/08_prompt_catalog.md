@@ -16,12 +16,15 @@ du tracking.
 - `INIT-0067` : ne pas pretendre qu'une lettre complete est persistee et reeditable tant qu'un item dedie n'a pas ajoute un stockage de corps complet au-dela de `message_version`.
 - `INIT-0068` : ne pas pretendre que `POST /api/v1/candidates/bulk-promote` respecte deja les filtres `domain` et `promoted` tant qu'un item backend dedie ne les a pas implementes.
 - `INIT-0071` : ne pas pretendre qu'un profil de prospection riche est deja persiste par sous-sections ou expose par des sous-routes backend tant qu'un item dedie n'a pas ajoute ces contrats.
+- `INIT-0072` : ne pas pretendre que l'application iPhone execute Ollama localement, que mobile devient une source de verite, ou qu'un vrai controle distant write-capable existe deja sans contrat explicite de pairing et de securite.
 - Avant `EVO-0024`, `EVO-0025` et `EVO-0031`, traiter le gap de persistance de description d'offre si le scope depend d'un contenu d'annonce complet.
 - Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, traiter le gap `pause/resume`.
 - Avant `EVO-0025`, traiter le gap de persistance de lettre si le scope pretend stocker ou reediter une lettre complete.
 - Avant `EVO-0027`, traiter le gap d'endpoint follow-up si le scope depend d'une planification de relance par candidature.
 - Avant tout scope qui pretend qu'une promotion en lot alignee sur les filtres Sources est appliquee cote serveur, traiter le gap `INIT-0068`.
 - Avant tout scope qui pretend editer un profil de prospection riche par sous-sections backend, traiter le gap `INIT-0071`.
+- Avant tout scope qui pretend piloter le poste desktop depuis mobile en ecriture, traiter d'abord le pairing, l'authentification, l'autorisation, l'audit, l'ack de commande, et la politique de retry.
+- Avant tout scope qui pretend recommander des modeles Ollama, expliciter la provenance des benchmarks, le profil materiel local, et l'hypothese d'execution hote desktop par defaut.
 
 ## Prompt 0 - Reprise
 
@@ -291,7 +294,7 @@ Travaille uniquement sur `EVO-0038-A`, puis `EVO-0038-B`, puis `EVO-0038-C`. Sco
 Travaille uniquement sur `EVO-0039-A`, puis `EVO-0039-B`, puis `EVO-0039-C`. Scope : adaptation a de nouvelles plateformes et monitoring de qualite.
 ```
 
-### EVO-0040 a EVO-0045
+### EVO-0040 a EVO-0049
 
 #### EVO-0040
 
@@ -327,4 +330,28 @@ Travaille uniquement sur `EVO-0044-A`, puis `EVO-0044-B`, puis `EVO-0044-C`. Sco
 
 ```markdown
 Travaille uniquement sur `EVO-0045-A`, puis `EVO-0045-B`, puis `EVO-0045-C`. Scope : quotas, compteurs d'usage, dashboard admin minimal, validation finale.
+```
+
+#### EVO-0046
+
+```markdown
+Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`. Scope : renforcer l'UI desktop existante en control room dense, ajouter les nouveaux points d'entree modeles/appareils, et prevoir un chemin de lancement local plus simple. Ne change pas la source de verite, ne transforme pas mobile en hote, et n'invente pas de nouvelles donnees backend qui n'existent pas encore.
+```
+
+#### EVO-0047
+
+```markdown
+Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`. Scope : centre de modeles Ollama cote hote desktop, inventaire local, catalogue distant, benchmarks avec provenance, profil materiel local, recommandation, et orchestration de download/install. Ne pretends pas qu'iPhone execute Ollama localement, ne caches pas la fraicheur des benchmarks, et n'ajoutes pas de logique metier opaque non testee.
+```
+
+#### EVO-0048
+
+```markdown
+Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`. Scope : definir et brancher les ecrans Android/iPhone de monitoring et de controle borne du poste desktop, avec contrats REST/WebSocket explicites, etats offline/ack/retry, et vues coherentes avec l'UI desktop existante. Garde la premiere tranche read-first tant que `EVO-0049` n'a pas ferme la securite des commandes distantes.
+```
+
+#### EVO-0049
+
+```markdown
+Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, et validation des commandes distantes sensibles. Ne te contente pas d'un token brut en local storage; toute commande write-capable mobile -> desktop doit devenir tracable, rejectable, et testable.
 ```

@@ -417,7 +417,7 @@
 
 ---
 
-## Phase 10 — Applications natives et multi-utilisateur
+## Phase 10 — Applications natives, control room, et multi-device
 
 ### EVO-0040 : Application Android native
 
@@ -453,6 +453,44 @@
 - Isolation des données par utilisateur
 - Rate limiting par utilisateur
 - Backend déployable en cloud (Docker)
+
+### EVO-0046 : Poste de commandement desktop
+
+**Scope** :
+- Renforcer l'UI desktop existante en vrai control room dense et orienté opérations
+- Revoir le shell desktop : raccourcis clavier, panneaux redimensionnables, vues split-pane, feed live unifié, actions contextuelles plus rapides
+- Ajouter des points d'entrée explicites pour le centre de modèles et les appareils distants
+- Ajouter un chemin de lancement local plus simple pour ouvrir rapidement l'UI desktop et l'API hôte sans une longue séquence manuelle
+- Garder SQLite comme source de vérité, l'UI comme couche de projection + contrôle
+
+### EVO-0047 : Centre de modèles Ollama
+
+**Scope** :
+- Inventaire local des modèles installés et chargés
+- Récupération d'un catalogue distant de modèles compatibles avec provenance explicite
+- Ingestion de benchmarks avec source, date, métriques et granularité explicites
+- Profil matériel local de l'hôte (CPU, RAM, VRAM, stockage disponible, OS)
+- Classement des modèles selon performance, compatibilité matérielle, usage, et coût local
+- Orchestration d'installation/téléchargement pilotée depuis le backend hôte
+- Politique de sélection de modèle par tâche sans prétendre qu'iPhone exécute Ollama localement
+
+### EVO-0048 : Contrôle mobile du poste local
+
+**Scope** :
+- Définir les écrans Android/iPhone pour monitorer le poste hôte desktop
+- Dashboard mobile, activité live, candidatures, CV, coaching entretien, centre de modèles distant, télécommande workflow
+- Contrat de commandes bornées entre mobile et backend desktop via API/WebSocket
+- Politique de lecture temps réel, files de commandes, ack, retry, et états offline
+- Première tranche centrée sur monitoring + contrôles bornés, sans prétendre qu'un pairing sécurisé complet existe déjà
+
+### EVO-0049 : Pairing appareil et sécurité des commandes distantes
+
+**Scope** :
+- Appairage appareil mobile ↔ poste desktop
+- Authentification, autorisation, rotation/révocation, et audit des commandes distantes
+- Politique de commandes sensibles, idempotence, replay protection, et traçabilité
+- Validation des contraintes réseau local / accès distant / notifications
+- Déverrouiller ensuite seulement les commandes écriture sensibles depuis mobile
 
 ---
 
@@ -490,9 +528,9 @@
 | 7 — Moteur de CV | EVO-0030 à 0033 | CV sur mesure par offre |
 | 8 — Coaching entretien | EVO-0034 à 0036 | Simulation + préparation IA |
 | 9 — Auto-apprentissage | EVO-0037 à 0039 | Système qui apprend de lui-même |
-| 10 — Natif + multi-user | EVO-0040 à 0043 | Apps Android/iPhone + cloud |
+| 10 — Natif + control room | EVO-0040 à 0043, EVO-0046 à 0049 | Apps Android/iPhone + desktop host + pilotage multi-device |
 | 11 — Monétisation | EVO-0044 à 0045 | Freemium + Stripe |
-| **TOTAL** | **45 items** | **Plateforme d'emploi complète** |
+| **TOTAL** | **49 items** | **Plateforme d'emploi complète** |
 
 ---
 

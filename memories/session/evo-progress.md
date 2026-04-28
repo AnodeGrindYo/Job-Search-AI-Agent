@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/evo-0041-iphone-native
-- Current implementation item: EVO-0041-D
+- Current branch: feature/init-0072-desktop-mobile-model-planning
+- Current implementation item: INIT-0072
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -550,12 +550,17 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and smoke validation on `EVO-0041-C` implementation state.
 - EVO-0041-C implementation commit `2806275` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24857582714`: success on EVO-0041-C implementation commit `2806275`; annotation only for future Node.js 20 action deprecation.
+- Inspected the real desktop UI baseline before resuming mobile work: routes already exist for dashboard, machine, sources, companies, openings, applications, CV, interview, analytics, profile, and settings.
+- Recorded the current honest local desktop launch path: `python dev.py install`, `python dev.py bootstrap`, then `fastjobcrawler serve`.
+- Added durable planning for desktop control-room strengthening, Ollama model-center work, mobile-to-PC control surfaces, and device-pairing/security under planned items `EVO-0046` to `EVO-0049`.
+- Locked the product baseline on desktop-hosted Ollama plus mobile remote control; no iPhone-local Ollama claim and no mobile source-of-truth drift.
 
 ## What remains
-- Execute `EVO-0041-D` next.
+- Commit, push, and confirm CI for `INIT-0072`, then resume `EVO-0041-D` as the next product slice.
 
 ## Blockers
 - No functional blocker on current repository state
+- The desktop UI still lacks a repo-native one-shot launcher helper; the honest path remains install + bootstrap + serve.
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 - Opening-description persistence now exists only as a best-available baseline, not as a guaranteed full detail-fetch architecture
 - True pause/resume control is still absent from the workflow API
@@ -569,7 +574,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0041-D`.
+- Push `INIT-0072`, wait for CI, then resume `EVO-0041-D`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

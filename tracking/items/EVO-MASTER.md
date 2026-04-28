@@ -1,14 +1,14 @@
 # EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 45 (12 phases, 0 -> 11)
+- Items totaux : 49 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : EVO-0040
 - Item en cours : EVO-0041
 - Prochain prompt executable : EVO-0041-D
-- Branche : feature/evo-0041-iphone-native
-- Tests : EVO-0041-C local validation and CI OK
-- Validation : EVO-0041-C iPhone shell contract complete; next slice is EVO-0041-D
+- Branche : feature/init-0072-desktop-mobile-model-planning
+- Tests : INIT-0072 local validation OK on current branch; CI pending. EVO-0041-C final validation and CI already OK
+- Validation : desktop/mobile/models planning refresh is locally validated on the current branch; next product slice remains EVO-0041-D
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -32,6 +32,8 @@
 - Executer `EVO-0024` avant la chaine candidature autonome.
 - Executer `EVO-0030`, `EVO-0031`, `EVO-0032` avant `EVO-0025` et `EVO-0026`.
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
+- Garder `EVO-0047` aligne sur un hote desktop Ollama par defaut ; ne pas elargir implicitement le scope iPhone vers une execution locale de modeles.
+- Garder `EVO-0048` read-first tant que `EVO-0049` n'a pas ferme le pairing, l'auth, l'audit, et la securite des commandes distantes.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -40,6 +42,8 @@
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
 - `INIT-0071` : le profil de prospection ne dispose toujours pas de sous-sections backend riches ni de sous-routes dediees (`/profile/geography`, `/profile/skills`, `/profile/process-preferences`, etc.). Ce point doit etre traite avant tout scope qui pretendra qu'un profil de prospection riche est persiste et edite section par section.
+- `INIT-0072` : l'UI desktop existe deja, mais il n'existe pas encore de lanceur repo-native one-shot pour ouvrir rapidement l'hote local desktop + API.
+- `INIT-0072` : aucun contrat ne permet encore de pretendre qu'un iPhone execute Ollama localement ou qu'un mobile emet des commandes ecriture distantes de maniere securisee.
 - `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
@@ -92,9 +96,13 @@
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | DONE | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, 0ccddf7, 12967ae |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
 | EVO-0040 | Application Android native | 10 | DONE | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec, 2a836cc |
-| EVO-0041 | Application iPhone native | 10 | IN PROGRESS | feature/evo-0041-iphone-native | c00411d, d6603fb, 2806275 |
+| EVO-0041 | Application iPhone native | 10 | IN PROGRESS | feature/evo-0041-iphone-native | c00411d, d6603fb, 2806275, eb6914b |
 | EVO-0042 | Onboarding universel | 10 | PLANNED | - | - |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
+| EVO-0046 | Poste de commandement desktop | 10 | PLANNED | - | - |
+| EVO-0047 | Centre de modeles Ollama | 10 | PLANNED | - | - |
+| EVO-0048 | Controle mobile du poste local | 10 | PLANNED | - | - |
+| EVO-0049 | Pairing appareil et securite des commandes | 10 | PLANNED | - | - |
 | EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
 | EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |
 
@@ -108,3 +116,4 @@
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
 | INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |
 | INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | 6057376 |
+| INIT-0072 | Desktop/mobile/models planning baseline | support | IN PROGRESS | feature/init-0072-desktop-mobile-model-planning | - |
