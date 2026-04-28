@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0073-desktop-launch-and-planning-items
-- Current implementation item: INIT-0073 complete
+- Current branch: fix/init-0074-ui-asset-mime
+- Current implementation item: INIT-0074 complete
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -556,9 +556,15 @@
 - Locked the product baseline on desktop-hosted Ollama plus mobile remote control; no iPhone-local Ollama claim and no mobile source-of-truth drift.
 - `INIT-0072` implementation commit `3700a99` pushed on `feature/init-0072-desktop-mobile-model-planning`.
 - GitHub Actions CI run `25073698457`: success on `INIT-0072` branch HEAD `3700a99`.
+- Added `python dev.py serve` as the repo-native one-command launcher for the local desktop UI/API host.
+- Created detailed tracking items for `EVO-0046` to `EVO-0049` and tightened their phase-10 prompts.
+- `INIT-0073` implementation commit `b5249b3` pushed on `feature/init-0073-desktop-launch-and-planning-items`.
+- GitHub Actions CI run `25076399897`: success on `INIT-0073` branch HEAD `b5249b3`.
+- Diagnosed the blank local desktop UI as a delivery bug, not a missing page implementation: the built JavaScript bundle was served as `text/plain` on Windows while CSS still loaded.
+- Fixed local UI asset MIME delivery in `src/app/server/ui.py`, added targeted server coverage, restarted the host, and confirmed the React shell renders again on `http://127.0.0.1:8420/`.
 
 ## What remains
-- Push `INIT-0073`, confirm CI on the branch HEAD, then resume `EVO-0041-D`.
+- Push `INIT-0074`, confirm CI on the branch HEAD, then resume `EVO-0041-D`.
 
 ## Blockers
 - No functional blocker on current repository state

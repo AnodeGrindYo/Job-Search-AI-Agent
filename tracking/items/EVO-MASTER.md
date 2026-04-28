@@ -6,9 +6,9 @@
 - Dernier item complete : EVO-0040
 - Item en cours : EVO-0041
 - Prochain prompt executable : EVO-0041-D
-- Branche : feature/init-0073-desktop-launch-and-planning-items
-- Tests : INIT-0073 local validation and branch CI are expected on the current branch; EVO-0041-C final validation and CI already OK
-- Validation : desktop launcher shortcut plus detailed phase-10 tracking are complete on the current branch; next product slice remains EVO-0041-D
+- Branche : fix/init-0074-ui-asset-mime
+- Tests : INIT-0074 local validation and branch CI are expected on the current branch; EVO-0041-C final validation and CI already OK
+- Validation : local desktop UI asset MIME delivery is fixed on the current branch; next product slice remains EVO-0041-D
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -117,3 +117,4 @@
 | INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | 6057376 |
 | INIT-0072 | Desktop/mobile/models planning baseline | support | DONE | feature/init-0072-desktop-mobile-model-planning | 3700a99 |
 | INIT-0073 | Desktop serve shortcut + phase-10 detailed trackers | support | DONE | feature/init-0073-desktop-launch-and-planning-items | - |
+| INIT-0074 | UI asset MIME fix for local desktop host | support | DONE | fix/init-0074-ui-asset-mime | - |

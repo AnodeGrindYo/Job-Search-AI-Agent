@@ -41,6 +41,9 @@ class ServerUiTests(unittest.TestCase):
             self.assertIn("ui-shell", interview_route_response.text)
             self.assertEqual(asset_response.status_code, 200)
             self.assertIn("console.log('ui');", asset_response.text)
+            self.assertTrue(
+                asset_response.headers["content-type"].startswith("application/javascript")
+            )
             self.assertEqual(api_response.status_code, 200)
             self.assertEqual(api_response.json(), {"status": "ok"})
             self.assertEqual(missing_api_response.status_code, 404)
