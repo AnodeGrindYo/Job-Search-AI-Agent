@@ -68,6 +68,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     validate_parser.set_defaults(handler=handle_validate)
 
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Build the local desktop UI if needed, bootstrap runtime state, and start the local host UI/API.",
+    )
+    serve_parser.add_argument(
+        "--root-dir",
+        type=Path,
+        default=None,
+        help="Override the root directory used for runtime paths.",
+    )
+    serve_parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Host interface to bind the server to.",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=8420,
+        help="Port to bind the server to.",
+    )
+    serve_parser.set_defaults(handler=handle_serve)
+
     return parser
 
 
@@ -322,6 +345,21 @@ def handle_validate(args: argparse.Namespace) -> int:
 
     print("Validation smoke check completed.")
     return 0
+
+
+def handle_serve(args: argparse.Namespace) -> int:
+    ui_build_exit_code = run_ui_build()
+    if ui_build_exit_code != 0:
+        return ui_build_exit_code
+
+    target_root = args.root_dir.resolve() if args.root_dir is not None else REPO_ROOT
+    runtime_config = load_config(target_root)
+    bootstrap_from_config(runtime_config)
+
+    from app.cli.serve import handle_serve as cli_handle_serve
+
+    args.root_dir = target_root
+    return cli_handle_serve(args)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

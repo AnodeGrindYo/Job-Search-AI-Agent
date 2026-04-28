@@ -34,6 +34,7 @@
 - All core operations are exposed via CLI commands and validated with repository-native scripts:
   - `python dev.py install`
   - `python dev.py bootstrap`
+  - `python dev.py serve`
   - `python dev.py test`
   - `python dev.py validate`
   - `python .\launch_tests.py`

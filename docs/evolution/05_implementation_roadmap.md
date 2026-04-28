@@ -565,7 +565,7 @@ Phase 1 (EVO-0003..0008) ← API read-only, testable immédiatement
                 ├─── Phase 9 (EVO-0037..0039) ← Auto-apprentissage
                 │
                 ▼
-         Phase 10 (EVO-0040..0043) ← Apps natives + multi-utilisateur
+         Phase 10 (EVO-0040..0043, EVO-0046..0049) ← Apps natives + control room + multi-device
                 │
                 ▼
          Phase 11 (EVO-0044..0045) ← Monétisation

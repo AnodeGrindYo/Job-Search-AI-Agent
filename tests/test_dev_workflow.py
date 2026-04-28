@@ -140,6 +140,47 @@ class DevWorkflowTests(unittest.TestCase):
         finally:
             shutil.rmtree(smoke_root, ignore_errors=True)
 
+    def test_serve_command_builds_ui_bootstraps_runtime_and_delegates(self) -> None:
+        root_dir = make_root('dev-serve')
+
+        try:
+            with patch('dev.run_ui_build', return_value=0) as run_ui_build:
+                with patch('dev.load_config', return_value=object()) as load_config:
+                    with patch('dev.bootstrap_from_config') as bootstrap:
+                        with patch('app.cli.serve.handle_serve', return_value=0) as serve:
+                            exit_code = dev.main(
+                                [
+                                    'serve',
+                                    '--root-dir',
+                                    str(root_dir),
+                                    '--host',
+                                    '0.0.0.0',
+                                    '--port',
+                                    '9000',
+                                ]
+                            )
+
+            self.assertEqual(exit_code, 0)
+            run_ui_build.assert_called_once_with()
+            load_config.assert_called_once_with(root_dir)
+            bootstrap.assert_called_once_with(load_config.return_value)
+            serve.assert_called_once()
+            args = serve.call_args.args[0]
+            self.assertEqual(args.root_dir, root_dir)
+            self.assertEqual(args.host, '0.0.0.0')
+            self.assertEqual(args.port, 9000)
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+    def test_serve_command_stops_on_ui_build_failure(self) -> None:
+        with patch('dev.run_ui_build', return_value=9) as run_ui_build:
+            with patch('dev.load_config') as load_config:
+                exit_code = dev.main(['serve'])
+
+        self.assertEqual(exit_code, 9)
+        run_ui_build.assert_called_once_with()
+        load_config.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

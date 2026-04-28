@@ -335,23 +335,23 @@ Travaille uniquement sur `EVO-0045-A`, puis `EVO-0045-B`, puis `EVO-0045-C`. Sco
 #### EVO-0046
 
 ```markdown
-Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`. Scope : renforcer l'UI desktop existante en control room dense, ajouter les nouveaux points d'entree modeles/appareils, et prevoir un chemin de lancement local plus simple. Ne change pas la source de verite, ne transforme pas mobile en hote, et n'invente pas de nouvelles donnees backend qui n'existent pas encore.
+Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`. Scope : renforcer l'UI desktop existante en vrai poste de commandement, ajouter les routes et panneaux explicites pour `Models Lab` et `Devices`, et rendre le lancement local repo-native plus direct. Reste borne a l'existant backend, garde SQLite comme source de verite, ne transforme pas mobile en hote, et n'invente aucun endpoint ou dataset qui n'existe pas encore.
 ```
 
 #### EVO-0047
 
 ```markdown
-Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`. Scope : centre de modeles Ollama cote hote desktop, inventaire local, catalogue distant, benchmarks avec provenance, profil materiel local, recommandation, et orchestration de download/install. Ne pretends pas qu'iPhone execute Ollama localement, ne caches pas la fraicheur des benchmarks, et n'ajoutes pas de logique metier opaque non testee.
+Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`. Scope : centre de modeles Ollama cote hote desktop avec inventaire local, catalogue distant, benchmarks dates et sourcés, profil materiel local, scoring transparent, recommandation par tache, et orchestration de download/install. Ne pretends pas qu'iPhone execute Ollama localement, n'effaces jamais la provenance/la fraicheur des benchmarks, et n'enterres pas la politique de selection dans des prompts opaques.
 ```
 
 #### EVO-0048
 
 ```markdown
-Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`. Scope : definir et brancher les ecrans Android/iPhone de monitoring et de controle borne du poste desktop, avec contrats REST/WebSocket explicites, etats offline/ack/retry, et vues coherentes avec l'UI desktop existante. Garde la premiere tranche read-first tant que `EVO-0049` n'a pas ferme la securite des commandes distantes.
+Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`. Scope : definir et brancher les ecrans Android/iPhone de monitoring et de controle borne du poste desktop, avec contrats REST/WebSocket explicites, surfaces `Remote Control`, `Model Center`, `Activity`, et vues coherentes avec l'UI desktop existante. Garde la premiere tranche read-first, borne les commandes write-capable a de simples contrats non actifs, et ne fais aucune promesse de securite avant `EVO-0049`.
 ```
 
 #### EVO-0049
 
 ```markdown
-Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, et validation des commandes distantes sensibles. Ne te contente pas d'un token brut en local storage; toute commande write-capable mobile -> desktop doit devenir tracable, rejectable, et testable.
+Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, ack/retry, et validation des commandes distantes sensibles. Ne te contente pas d'un token brut en local storage; toute commande write-capable mobile -> desktop doit devenir tracable, rejectable, revocable, et testable bout en bout.
 ```

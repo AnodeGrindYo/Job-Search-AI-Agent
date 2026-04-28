@@ -6,9 +6,9 @@
 - Dernier item complete : EVO-0040
 - Item en cours : EVO-0041
 - Prochain prompt executable : EVO-0041-D
-- Branche : feature/init-0072-desktop-mobile-model-planning
-- Tests : INIT-0072 local validation and CI are OK on the current branch. EVO-0041-C final validation and CI already OK
-- Validation : desktop/mobile/models planning refresh is complete and validated; next product slice remains EVO-0041-D
+- Branche : feature/init-0073-desktop-launch-and-planning-items
+- Tests : INIT-0073 local validation and branch CI are expected on the current branch; EVO-0041-C final validation and CI already OK
+- Validation : desktop launcher shortcut plus detailed phase-10 tracking are complete on the current branch; next product slice remains EVO-0041-D
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -42,7 +42,6 @@
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
 - `INIT-0071` : le profil de prospection ne dispose toujours pas de sous-sections backend riches ni de sous-routes dediees (`/profile/geography`, `/profile/skills`, `/profile/process-preferences`, etc.). Ce point doit etre traite avant tout scope qui pretendra qu'un profil de prospection riche est persiste et edite section par section.
-- `INIT-0072` : l'UI desktop existe deja, mais il n'existe pas encore de lanceur repo-native one-shot pour ouvrir rapidement l'hote local desktop + API.
 - `INIT-0072` : aucun contrat ne permet encore de pretendre qu'un iPhone execute Ollama localement ou qu'un mobile emet des commandes ecriture distantes de maniere securisee.
 - `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
@@ -117,3 +116,4 @@
 | INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |
 | INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | 6057376 |
 | INIT-0072 | Desktop/mobile/models planning baseline | support | DONE | feature/init-0072-desktop-mobile-model-planning | 3700a99 |
+| INIT-0073 | Desktop serve shortcut + phase-10 detailed trackers | support | DONE | feature/init-0073-desktop-launch-and-planning-items | - |

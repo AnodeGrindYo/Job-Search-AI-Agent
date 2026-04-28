@@ -54,6 +54,7 @@ Run these commands from the repository root after activating `.venv`:
 ```bash
 python dev.py install
 python dev.py bootstrap
+python dev.py serve
 python dev.py test
 python dev.py validate
 ```
@@ -63,6 +64,7 @@ Command meaning:
 * `python dev.py install` runs the editable install path with repo-local temp directories so `pip` does not depend on the host default `TEMP`/`TMP` location. If the current environment does not have `pip` yet, the command bootstraps it with `ensurepip` first.
   If `ui/package.json` exists, the command also provisions a repo-local Node toolchain under `.tmp/nodeenv` and installs the frontend dependencies.
 * `python dev.py bootstrap` creates the local runtime directory and SQLite database under `var/`.
+* `python dev.py serve` builds the local desktop UI bundle, bootstraps the local runtime state, and starts the local FastAPI host serving both the API and the built desktop UI. After the initial `python dev.py install`, this is the shortest repo-native path to open the local desktop interface.
 * `python dev.py test` runs the current automated test suite with `unittest`.
 * `python dev.py validate` runs the current repository validation workflow. It currently runs `python dev.py test`, builds the React UI bundle when `ui/package.json` exists, and runs a bootstrap smoke check rooted under `.tmp/validate-bootstrap`. Use this before claiming a change is ready.
 

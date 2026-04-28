@@ -32,6 +32,7 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 
 * Install the editable environment with `python dev.py install`.
 * Bootstrap the local runtime state with `python dev.py bootstrap`.
+* Start the local desktop host UI/API with `python dev.py serve`.
 * Run tests with `python dev.py test`.
 * Run the current repository validation with `python dev.py validate`.
 * Use `python dev.py validate` before claiming a change is ready.
@@ -44,6 +45,7 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 ```powershell
 python dev.py install
 python dev.py bootstrap
+python dev.py serve
 python dev.py test
 python dev.py validate
 ```

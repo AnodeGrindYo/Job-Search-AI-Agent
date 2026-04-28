@@ -1,8 +1,8 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0072-desktop-mobile-model-planning
-- Current implementation item: INIT-0072 complete
+- Current branch: feature/init-0073-desktop-launch-and-planning-items
+- Current implementation item: INIT-0073 complete
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -558,11 +558,10 @@
 - GitHub Actions CI run `25073698457`: success on `INIT-0072` branch HEAD `3700a99`.
 
 ## What remains
-- Resume `EVO-0041-D` as the next product slice.
+- Push `INIT-0073`, confirm CI on the branch HEAD, then resume `EVO-0041-D`.
 
 ## Blockers
 - No functional blocker on current repository state
-- The desktop UI still lacks a repo-native one-shot launcher helper; the honest path remains install + bootstrap + serve.
 - Local machine has no global Node runtime; EVO-0014 will bootstrap a repo-local Node toolchain under `.tmp/nodeenv`
 - Opening-description persistence now exists only as a best-available baseline, not as a guaranteed full detail-fetch architecture
 - True pause/resume control is still absent from the workflow API
