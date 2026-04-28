@@ -1,7 +1,7 @@
 # INIT-0072 - Desktop control room, multi-device, and Ollama runtime planning
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: support
 - Branch: feature/init-0072-desktop-mobile-model-planning
 - Related docs: docs/evolution/03_ui_specification.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/08_prompt_catalog.md, ui/src/app/router.tsx, src/app/server/routes/settings.py, docs/development.md
@@ -55,8 +55,8 @@
 - [x] `docs/evolution/08_prompt_catalog.md` includes bounded prompts and global guardrails for the new work
 - [x] `memories/session/evo-progress.md` records the planning refresh and the next executable product slice honestly
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed before status changes to `DONE`
-- [ ] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
+- [x] Work committed and pushed before status changes to `DONE`
+- [x] GitHub Actions CI green for the final branch HEAD before status changes to `DONE`
 
 ## Work log
 - Started `INIT-0072` on a dedicated support branch before resuming `EVO-0041-D`
@@ -64,10 +64,13 @@
 - Locked the future product baseline on desktop-hosted Ollama plus mobile remote control, not mobile source-of-truth behavior
 - Added new planned items `EVO-0046` to `EVO-0049` to the roadmap and prompt catalog
 - Recorded the missing one-shot local launch ergonomics as future planned work rather than pretending it already exists
+- Pushed implementation commit `3700a99` on `feature/init-0072-desktop-mobile-model-planning`
+- Confirmed GitHub Actions CI run `25073698457` green on branch HEAD `3700a99`
 
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_master_tracker -v`: OK on the current repository state
 - `.\.venv\Scripts\python.exe dev.py validate`: OK on the current repository state
+- GitHub Actions CI run `25073698457`: success on branch HEAD `3700a99`
 
 ## Follow-up notes
 - If the user wants the one-shot desktop launcher before the broader control-room work, open a dedicated bounded support item for:

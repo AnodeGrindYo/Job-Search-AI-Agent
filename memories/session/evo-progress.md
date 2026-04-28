@@ -2,7 +2,7 @@
 
 ## Current state
 - Current branch: feature/init-0072-desktop-mobile-model-planning
-- Current implementation item: INIT-0072
+- Current implementation item: INIT-0072 complete
 - Current evolution item: EVO-0041
 - Current phase: 10
 
@@ -554,9 +554,11 @@
 - Recorded the current honest local desktop launch path: `python dev.py install`, `python dev.py bootstrap`, then `fastjobcrawler serve`.
 - Added durable planning for desktop control-room strengthening, Ollama model-center work, mobile-to-PC control surfaces, and device-pairing/security under planned items `EVO-0046` to `EVO-0049`.
 - Locked the product baseline on desktop-hosted Ollama plus mobile remote control; no iPhone-local Ollama claim and no mobile source-of-truth drift.
+- `INIT-0072` implementation commit `3700a99` pushed on `feature/init-0072-desktop-mobile-model-planning`.
+- GitHub Actions CI run `25073698457`: success on `INIT-0072` branch HEAD `3700a99`.
 
 ## What remains
-- Commit, push, and confirm CI for `INIT-0072`, then resume `EVO-0041-D` as the next product slice.
+- Resume `EVO-0041-D` as the next product slice.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -574,7 +576,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Push `INIT-0072`, wait for CI, then resume `EVO-0041-D`.
+- Execute `EVO-0041-D`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK

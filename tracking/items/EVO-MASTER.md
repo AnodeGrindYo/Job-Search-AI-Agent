@@ -7,8 +7,8 @@
 - Item en cours : EVO-0041
 - Prochain prompt executable : EVO-0041-D
 - Branche : feature/init-0072-desktop-mobile-model-planning
-- Tests : INIT-0072 local validation OK on current branch; CI pending. EVO-0041-C final validation and CI already OK
-- Validation : desktop/mobile/models planning refresh is locally validated on the current branch; next product slice remains EVO-0041-D
+- Tests : INIT-0072 local validation and CI are OK on the current branch. EVO-0041-C final validation and CI already OK
+- Validation : desktop/mobile/models planning refresh is complete and validated; next product slice remains EVO-0041-D
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -116,4 +116,4 @@
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
 | INIT-0070 | Opening description persistence baseline | support | DONE | feature/init-0070-opening-description-persistence | 9634836, 0fae5dc |
 | INIT-0071 | Prospecting profile rich API gap | support | DONE | feature/init-0071-prospecting-profile-api-gap | 6057376 |
-| INIT-0072 | Desktop/mobile/models planning baseline | support | IN PROGRESS | feature/init-0072-desktop-mobile-model-planning | - |
+| INIT-0072 | Desktop/mobile/models planning baseline | support | DONE | feature/init-0072-desktop-mobile-model-planning | 3700a99 |
