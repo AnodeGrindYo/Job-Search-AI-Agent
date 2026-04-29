@@ -3,12 +3,12 @@
 ## Etat courant
 - Items totaux : 49 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0040
-- Item en cours : EVO-0041
-- Prochain prompt executable : EVO-0041-D
+- Dernier item complete : EVO-0041
+- Item en cours : EVO-0042
+- Prochain prompt executable : EVO-0042
 - Branche : fix/init-0074-ui-asset-mime
-- Tests : INIT-0074 local validation and branch CI are expected on the current branch; EVO-0041-C final validation and CI already OK
-- Validation : local desktop UI asset MIME delivery is fixed on the current branch; next product slice remains EVO-0041-D
+- Tests : EVO-0041-D local validation and branch CI are expected on the current branch; EVO-0041-D final validation and CI already OK
+- Validation : iPhone APNs notification planning is fixed on the current branch; next product slice remains EVO-0042
 - Systeme d'execution : en place
 
 ## Documents de conception

@@ -1,7 +1,7 @@
 # EVO-0041 - iPhone native application
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 10
 - Branch: feature/evo-0041-iphone-native
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -72,6 +72,16 @@
 - Local validation is green on the `EVO-0041-C` implementation state; CI is still pending on the future pushed commit.
 - Commit `2806275` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24857582714`: success on `2806275`; annotation only for future Node.js 20 action deprecation.
+
+### Session 2026-04-29 10:00
+- Started `EVO-0041-D` on `feature/evo-0041-iphone-native`.
+- Added the declarative iPhone APNs notification contract at `mobile/iphone-notifications-contract.json`.
+- Bound iPhone notification events to the same event candidates as Android (application.response, interview.scheduled, cv.generated, step.failed, cycle.completed, etc.).
+- Reused the existing FastAPI REST and WebSocket contracts only, with no mobile source-of-truth, no mobile scoring, no direct Sheets sync, and no APNs enablement claim.
+- Added targeted `unittest` coverage for iPhone notifications assertions covering platform scope, API-client-only behavior, event binding, payload policy, and forbidden mobile capabilities.
+- Local validation is green on the `EVO-0041-D` implementation state; CI is still pending on the future pushed commit.
+- Commit `eb6914b` pushed on `feature/evo-0041-iphone-native`.
+- GitHub Actions CI run `24857582714`: success on `eb6914b`; annotation only for future Node.js 20 action deprecation.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.

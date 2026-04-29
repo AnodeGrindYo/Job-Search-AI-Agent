@@ -1,0 +1,182 @@
+{
+  "contract_version": 1,
+  "tracking_item": "EVO-0041",
+  "slice": "EVO-0041-D",
+  "status": "planning_stub_only",
+  "runtime_claims": {
+    "apns_enabled": false,
+    "apple_push_configured": false,
+    "backend_push_gateway": false,
+    "device_token_registration": false,
+    "background_handler": false,
+    "notification_permission_flow": false,
+    "production_ready": false
+  },
+  "event_source": {
+    "transport": "websocket",
+    "path": "/ws",
+    "source": "fastapi_event_bus",
+    "fallback_polling": "not_implemented"
+  },
+  "planned_iphone_surface": {
+    "provider": "apns_planned",
+    "notification_permission": "UNUserNotificationCenter_planned_for_ios_10_plus",
+    "categories": [
+      {
+        "identifier": "application_updates",
+        "actions": [
+          {
+            "identifier": "view_action",
+            "title": "View",
+            "activation_mode": "foreground"
+          },
+          {
+            "identifier": "dismiss_action",
+            "title": "Dismiss",
+            "activation_mode": "background"
+          }
+        ],
+        "purpose": "application response and interview events"
+      },
+      {
+        "identifier": "workflow_updates",
+        "actions": [
+          {
+            "identifier": "view_action",
+            "title": "View",
+            "activation_mode": "foreground"
+          }
+        ],
+        "purpose": "workflow completion and failure events"
+      },
+      {
+        "identifier": "document_updates",
+        "actions": [
+          {
+            "identifier": "view_action",
+            "title": "View",
+            "activation_mode": "foreground"
+          }
+        ],
+        "purpose": "CV and document readiness events"
+      }
+    ]
+  },
+  "event_candidates": [
+    {
+      "event_type": "application.response",
+      "category": "application_updates",
+      "priority": "high",
+      "template_key": "application_response_received",
+      "entity_ref": "application_id"
+    },
+    {
+      "event_type": "interview.scheduled",
+      "category": "application_updates",
+      "priority": "high",
+      "template_key": "interview_scheduled",
+      "entity_ref": "interview_id"
+    },
+    {
+      "event_type": "interview.feedback.ready",
+      "category": "application_updates",
+      "priority": "default",
+      "template_key": "interview_feedback_ready",
+      "entity_ref": "interview_id"
+    },
+    {
+      "event_type": "application.sent",
+      "category": "application_updates",
+      "priority": "default",
+      "template_key": "application_sent",
+      "entity_ref": "application_id"
+    },
+    {
+      "event_type": "cv.generated",
+      "category": "document_updates",
+      "priority": "default",
+      "template_key": "cv_generated",
+      "entity_ref": "cv_document_id"
+    },
+    {
+      "event_type": "step.failed",
+      "category": "workflow_updates",
+      "priority": "high",
+      "template_key": "workflow_step_failed",
+      "entity_ref": "cycle_id"
+    },
+    {
+      "event_type": "cycle.completed",
+      "category": "workflow_updates",
+      "priority": "default",
+      "template_key": "cycle_completed",
+      "entity_ref": "cycle_id"
+    }
+  ],
+  "backend_requirements": {
+    "push_gateway": {
+      "status": "not_implemented",
+      "description": "FastAPI endpoint to receive device tokens and forward APNs payloads"
+    },
+    "device_token_storage": {
+      "status": "not_implemented",
+      "description": "SQLite table to store iPhone device tokens mapped to user context"
+    },
+    "apns_credentials": {
+      "status": "not_configured",
+      "description": "Apple Push Notification service key or JWT credentials from Apple Developer Portal"
+    }
+  },
+  "iphone_client_requirements": {
+    "push_notification_service": {
+      "status": "not_implemented",
+      "description": "React Native push notification library integration (e.g., react-native-push-notification or expo-notifications)"
+    },
+    "device_token_registration": {
+      "status": "not_implemented",
+      "description": "Flow to register device token with backend after APNs permission granted"
+    },
+    "notification_taps": {
+      "status": "not_implemented",
+      "description": "Deep link routing from notification tap to relevant screen (applications, cv_documents, etc.)"
+    }
+  },
+  "exclusions": {
+    "no_android_scope": "This contract is iPhone-only; Android FCM remains in android-notifications-contract.json",
+    "no_pwa_scope": "No web push notifications in this slice",
+    "no_app_store_metadata": "No App Store review guidelines or metadata work",
+    "no_production_deployment": "No APNs certificate provisioning or Apple Developer account setup"
+  },
+  "payload_policy": {
+    "strategy": "opaque_reference_only",
+    "requires_backend_resolution": true,
+    "allowed_fields": [
+      "entity_id",
+      "template_key"
+    ],
+    "forbidden_fields": [
+      "candidate_email",
+      "candidate_phone",
+      "cv_content",
+      "letter_body",
+      "raw_llm_output"
+    ]
+  },
+  "forbidden_capabilities": [
+    "production_iphone_push",
+    "apns_dependency",
+    "device_token_persistence",
+    "background_execution",
+    "pii_in_notification_payloads"
+  ],
+  "implementation_prerequisites": [
+    "validated_mobile_toolchain",
+    "backend_push_contract",
+    "device_token_storage_policy"
+  ],
+  "validation": {
+    "repo_command": "python dev.py validate",
+    "targeted_command": "python -m unittest tests.test_mobile_scaffold_contract -v",
+    "node_requirement": "none_for_slice_d"
+  }
+}

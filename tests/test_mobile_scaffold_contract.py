@@ -12,6 +12,7 @@ SHELL_PATH = MOBILE_DIR / "android-shell.json"
 NOTIFICATIONS_PATH = MOBILE_DIR / "android-notifications-contract.json"
 IPHONE_CONTRACT_PATH = MOBILE_DIR / "iphone-scaffold-contract.json"
 IPHONE_SHELL_PATH = MOBILE_DIR / "iphone-shell.json"
+IPHONE_NOTIFICATIONS_PATH = MOBILE_DIR / "iphone-notifications-contract.json"
 
 
 class MobileScaffoldContractTests(unittest.TestCase):
@@ -398,6 +399,89 @@ class MobileScaffoldContractTests(unittest.TestCase):
         self.assertIn("apns_push_notifications", forbidden_capabilities)
         self.assertIn("unvalidated_background_worker_control", forbidden_capabilities)
         self.assertEqual(shell["validation"]["node_requirement"], "none_for_slice_c")
+
+
+    def test_iphone_notifications_contract_declares_evo_0041_d_without_push_claims(self) -> None:
+        self.assertTrue(IPHONE_NOTIFICATIONS_PATH.exists())
+        notifications = self._load_iphone_notifications()
+        runtime_claims = notifications["runtime_claims"]
+
+        self.assertEqual(notifications["tracking_item"], "EVO-0041")
+        self.assertEqual(notifications["slice"], "EVO-0041-D")
+        self.assertEqual(notifications["status"], "planning_stub_only")
+        self.assertFalse(runtime_claims["apns_enabled"])
+        self.assertFalse(runtime_claims["apple_push_configured"])
+        self.assertFalse(runtime_claims["backend_push_gateway"])
+        self.assertFalse(runtime_claims["device_token_registration"])
+        self.assertFalse(runtime_claims["background_handler"])
+        self.assertFalse(runtime_claims["notification_permission_flow"])
+        self.assertFalse(runtime_claims["production_ready"])
+
+    def test_iphone_notifications_reuse_existing_websocket_event_source(self) -> None:
+        shell = self._load_iphone_shell()
+        notifications = self._load_iphone_notifications()
+        event_source = notifications["event_source"]
+
+        self.assertEqual(event_source["transport"], "websocket")
+        self.assertEqual(event_source["path"], shell["api_client"]["websocket_path"])
+        self.assertEqual(event_source["source"], "fastapi_event_bus")
+        self.assertEqual(event_source["fallback_polling"], "not_implemented")
+
+    def test_iphone_notifications_event_candidates_are_bounded_to_known_events(self) -> None:
+        notifications = self._load_iphone_notifications()
+        known_event_types = {
+            "application.response",
+            "interview.scheduled",
+            "interview.feedback.ready",
+            "application.sent",
+            "cv.generated",
+            "step.failed",
+            "cycle.completed",
+        }
+        category_identifiers = {
+            category["identifier"] for category in notifications["planned_iphone_surface"]["categories"]
+        }
+
+        self.assertTrue(notifications["event_candidates"])
+        for event_candidate in notifications["event_candidates"]:
+            self.assertIn(event_candidate["event_type"], known_event_types)
+            self.assertIn(event_candidate["category"], category_identifiers)
+            self.assertIn(event_candidate["priority"], {"default", "high"})
+            self.assertTrue(event_candidate["template_key"])
+            self.assertTrue(event_candidate["entity_ref"].endswith("_id"))
+
+    def test_iphone_notifications_payload_policy_avoids_sensitive_data(self) -> None:
+        notifications = self._load_iphone_notifications()
+        payload_policy = notifications["payload_policy"]
+
+        self.assertEqual(payload_policy["strategy"], "opaque_reference_only")
+        self.assertTrue(payload_policy["requires_backend_resolution"])
+        self.assertIn("entity_id", payload_policy["allowed_fields"])
+        self.assertIn("template_key", payload_policy["allowed_fields"])
+        self.assertIn("candidate_email", payload_policy["forbidden_fields"])
+        self.assertIn("candidate_phone", payload_policy["forbidden_fields"])
+        self.assertIn("cv_content", payload_policy["forbidden_fields"])
+        self.assertIn("letter_body", payload_policy["forbidden_fields"])
+        self.assertIn("raw_llm_output", payload_policy["forbidden_fields"])
+
+    def test_iphone_notifications_forbid_production_push_dependencies_and_token_storage(self) -> None:
+        notifications = self._load_iphone_notifications()
+        forbidden_capabilities = set(notifications["forbidden_capabilities"])
+        prerequisites = set(notifications["implementation_prerequisites"])
+
+        self.assertIn("production_iphone_push", forbidden_capabilities)
+        self.assertIn("apns_dependency", forbidden_capabilities)
+        self.assertIn("device_token_persistence", forbidden_capabilities)
+        self.assertIn("background_execution", forbidden_capabilities)
+        self.assertIn("pii_in_notification_payloads", forbidden_capabilities)
+        self.assertIn("validated_mobile_toolchain", prerequisites)
+        self.assertIn("backend_push_contract", prerequisites)
+        self.assertIn("device_token_storage_policy", prerequisites)
+        self.assertEqual(notifications["validation"]["node_requirement"], "none_for_slice_d")
+
+    def _load_iphone_notifications(self) -> dict:
+        with IPHONE_NOTIFICATIONS_PATH.open("r", encoding="utf-8") as file:
+            return json.load(file)
 
 
 if __name__ == "__main__":
