@@ -35,6 +35,9 @@
 - [x] Slice C adds a declarative iPhone shell at `mobile/iphone-shell.json` only, with no generated React Native project, `ios/` tree, CocoaPods file, Xcode project, Expo config, or mobile lockfile.
 - [x] Slice C keeps runtime claims limited to the validated scaffold: no runnable iPhone app, no installed React Native dependencies, no generated native project, and no APNs enablement claim.
 - [x] Slice C adds `unittest` coverage for iPhone shell navigation, backend contract reuse, and forbidden mobile capabilities while keeping repository validation green on the current state.
+- [x] Slice D adds a declarative iPhone APNs notification planning contract only, with no APNs enablement, no backend push gateway, no token storage, no permission flow, and no production readiness claim.
+- [x] Slice D notification candidates are bounded to existing backend WebSocket event types and use opaque-reference payload policy only.
+- [x] Slice D keeps repository validation green on the current state.
 
 ## Prompt slices
 - A: inspect the mobile target architecture, create this tracker, lock iPhone-only scope and exclusions, update master/session tracking, validate, commit, push, and confirm CI.
@@ -80,8 +83,14 @@
 - Reused the existing FastAPI REST and WebSocket contracts only, with no mobile source-of-truth, no mobile scoring, no direct Sheets sync, and no APNs enablement claim.
 - Added targeted `unittest` coverage for iPhone notifications assertions covering platform scope, API-client-only behavior, event binding, payload policy, and forbidden mobile capabilities.
 - Local validation is green on the `EVO-0041-D` implementation state; CI is still pending on the future pushed commit.
-- Commit `eb6914b` pushed on `feature/evo-0041-iphone-native`.
-- GitHub Actions CI run `24857582714`: success on `eb6914b`; annotation only for future Node.js 20 action deprecation.
+- Commit `11d442d` was created on `fix/init-0074-ui-asset-mime` before EVO-0042 resumed; `EVO-0041-D` follow-up fixes continue on `feature/init-0042-universal-onboarding`.
+- GitHub Actions CI for `11d442d` was not confirmed in-session.
+
+### Session 2026-04-30
+- Reviewed the interrupted `EVO-0041-D` commit from the current EVO-0042 branch base.
+- Fixed tracking drift where `EVO-MASTER.md` still listed `EVO-0041` as `IN PROGRESS`.
+- Tightened the iPhone notification contract to match backend event identifiers and Android notification policy shape: workflow events use `workflow_run_id`, opaque payloads include event metadata only, and Google Sheets/profile notes remain forbidden payload content.
+- Updated tests so notification event candidates are checked against `app.server.websocket.events.EventType` instead of a hardcoded local list.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -102,6 +111,7 @@
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 2002 tests plus UI bundle build and validation smoke check on `EVO-0041-C` implementation state.
 - EVO-0041-C implementation commit `2806275` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24857582714`: success on EVO-0041-C implementation commit `2806275`.
+- `EVO-0041-D` original commit `11d442d` added the iPhone APNs planning contract, but its tracking references were corrected in the later EVO-0042 branch follow-up.
 
 ## Follow-up notes
 - `EVO-0041-D` can add bounded APNs planning only; it must not claim a runnable iOS app, APNs integration, token registration, or Apple provisioning until a validated mobile toolchain and explicit backend push contract exist.

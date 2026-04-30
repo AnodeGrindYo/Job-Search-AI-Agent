@@ -103,14 +103,14 @@
       "category": "workflow_updates",
       "priority": "high",
       "template_key": "workflow_step_failed",
-      "entity_ref": "cycle_id"
+      "entity_ref": "workflow_run_id"
     },
     {
       "event_type": "cycle.completed",
       "category": "workflow_updates",
       "priority": "default",
-      "template_key": "cycle_completed",
-      "entity_ref": "cycle_id"
+      "template_key": "workflow_cycle_completed",
+      "entity_ref": "workflow_run_id"
     }
   ],
   "backend_requirements": {
@@ -130,7 +130,7 @@
   "iphone_client_requirements": {
     "push_notification_service": {
       "status": "not_implemented",
-      "description": "React Native push notification library integration (e.g., react-native-push-notification or expo-notifications)"
+      "description": "React Native push notification integration to be selected in a future implementation slice"
     },
     "device_token_registration": {
       "status": "not_implemented",
@@ -151,6 +151,9 @@
     "strategy": "opaque_reference_only",
     "requires_backend_resolution": true,
     "allowed_fields": [
+      "event_type",
+      "timestamp",
+      "entity_type",
       "entity_id",
       "template_key"
     ],
@@ -159,7 +162,9 @@
       "candidate_phone",
       "cv_content",
       "letter_body",
-      "raw_llm_output"
+      "profile_notes",
+      "raw_llm_output",
+      "google_sheets_row"
     ]
   },
   "forbidden_capabilities": [
@@ -167,12 +172,18 @@
     "apns_dependency",
     "device_token_persistence",
     "background_execution",
+    "direct_google_sheets_sync",
+    "mobile_source_of_truth",
     "pii_in_notification_payloads"
   ],
   "implementation_prerequisites": [
     "validated_mobile_toolchain",
+    "generated_iphone_project",
     "backend_push_contract",
-    "device_token_storage_policy"
+    "secret_management_for_apns",
+    "device_token_storage_policy",
+    "user_permission_flow",
+    "notification_opt_out_policy"
   ],
   "validation": {
     "repo_command": "python dev.py validate",

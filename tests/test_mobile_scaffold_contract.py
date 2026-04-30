@@ -4,6 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
+from app.server.websocket.events import EventType
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MOBILE_DIR = REPO_ROOT / "mobile"
@@ -203,15 +205,7 @@ class MobileScaffoldContractTests(unittest.TestCase):
 
     def test_android_notifications_event_candidates_are_bounded_to_known_events(self) -> None:
         notifications = self._load_notifications()
-        known_event_types = {
-            "application.response",
-            "interview.scheduled",
-            "interview.feedback.ready",
-            "application.sent",
-            "cv.generated",
-            "step.failed",
-            "cycle.completed",
-        }
+        known_event_types = {event_type.value for event_type in EventType}
         channel_ids = {
             channel["id"] for channel in notifications["planned_android_surface"]["channels"]
         }
@@ -429,15 +423,7 @@ class MobileScaffoldContractTests(unittest.TestCase):
 
     def test_iphone_notifications_event_candidates_are_bounded_to_known_events(self) -> None:
         notifications = self._load_iphone_notifications()
-        known_event_types = {
-            "application.response",
-            "interview.scheduled",
-            "interview.feedback.ready",
-            "application.sent",
-            "cv.generated",
-            "step.failed",
-            "cycle.completed",
-        }
+        known_event_types = {event_type.value for event_type in EventType}
         category_identifiers = {
             category["identifier"] for category in notifications["planned_iphone_surface"]["categories"]
         }
@@ -456,13 +442,18 @@ class MobileScaffoldContractTests(unittest.TestCase):
 
         self.assertEqual(payload_policy["strategy"], "opaque_reference_only")
         self.assertTrue(payload_policy["requires_backend_resolution"])
+        self.assertIn("event_type", payload_policy["allowed_fields"])
+        self.assertIn("timestamp", payload_policy["allowed_fields"])
+        self.assertIn("entity_type", payload_policy["allowed_fields"])
         self.assertIn("entity_id", payload_policy["allowed_fields"])
         self.assertIn("template_key", payload_policy["allowed_fields"])
         self.assertIn("candidate_email", payload_policy["forbidden_fields"])
         self.assertIn("candidate_phone", payload_policy["forbidden_fields"])
         self.assertIn("cv_content", payload_policy["forbidden_fields"])
         self.assertIn("letter_body", payload_policy["forbidden_fields"])
+        self.assertIn("profile_notes", payload_policy["forbidden_fields"])
         self.assertIn("raw_llm_output", payload_policy["forbidden_fields"])
+        self.assertIn("google_sheets_row", payload_policy["forbidden_fields"])
 
     def test_iphone_notifications_forbid_production_push_dependencies_and_token_storage(self) -> None:
         notifications = self._load_iphone_notifications()
@@ -473,10 +464,16 @@ class MobileScaffoldContractTests(unittest.TestCase):
         self.assertIn("apns_dependency", forbidden_capabilities)
         self.assertIn("device_token_persistence", forbidden_capabilities)
         self.assertIn("background_execution", forbidden_capabilities)
+        self.assertIn("direct_google_sheets_sync", forbidden_capabilities)
+        self.assertIn("mobile_source_of_truth", forbidden_capabilities)
         self.assertIn("pii_in_notification_payloads", forbidden_capabilities)
         self.assertIn("validated_mobile_toolchain", prerequisites)
+        self.assertIn("generated_iphone_project", prerequisites)
         self.assertIn("backend_push_contract", prerequisites)
+        self.assertIn("secret_management_for_apns", prerequisites)
         self.assertIn("device_token_storage_policy", prerequisites)
+        self.assertIn("user_permission_flow", prerequisites)
+        self.assertIn("notification_opt_out_policy", prerequisites)
         self.assertEqual(notifications["validation"]["node_requirement"], "none_for_slice_d")
 
     def _load_iphone_notifications(self) -> dict:
