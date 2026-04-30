@@ -91,6 +91,7 @@
 - Fixed tracking drift where `EVO-MASTER.md` still listed `EVO-0041` as `IN PROGRESS`.
 - Tightened the iPhone notification contract to match backend event identifiers and Android notification policy shape: workflow events use `workflow_run_id`, opaque payloads include event metadata only, and Google Sheets/profile notes remain forbidden payload content.
 - Updated tests so notification event candidates are checked against `app.server.websocket.events.EventType` instead of a hardcoded local list.
+- Follow-up commit: `7f5e2d9`.
 
 ## Verification notes
 - `git diff --check`: OK on `EVO-0041-A` tracking state; CRLF warnings only for edited Markdown files.
@@ -112,6 +113,8 @@
 - EVO-0041-C implementation commit `2806275` pushed on `feature/evo-0041-iphone-native`.
 - GitHub Actions CI run `24857582714`: success on EVO-0041-C implementation commit `2806275`.
 - `EVO-0041-D` original commit `11d442d` added the iPhone APNs planning contract, but its tracking references were corrected in the later EVO-0042 branch follow-up.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_mobile_scaffold_contract tests.test_master_tracker -v`: OK, 86 tests on the `EVO-0041-D` follow-up state.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 2023 tests plus UI bundle build and validation smoke check on the `EVO-0041-D` follow-up state.
 
 ## Follow-up notes
 - `EVO-0041-D` can add bounded APNs planning only; it must not claim a runnable iOS app, APNs integration, token registration, or Apple provisioning until a validated mobile toolchain and explicit backend push contract exist.

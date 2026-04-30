@@ -95,7 +95,7 @@
 | EVO-0038 | Remplisseur de formulaires adaptatif | 9 | DONE | feature/evo-0038-adaptive-form-filler | 0e2b97f, 75e5eb5, 9373c15, bc56900, ad8fb53, 0ccddf7, 12967ae |
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
 | EVO-0040 | Application Android native | 10 | DONE | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec, 2a836cc |
-| EVO-0041 | Application iPhone native | 10 | DONE | feature/evo-0041-iphone-native + feature/init-0042-universal-onboarding | c00411d, d6603fb, 2806275, 11d442d, pending |
+| EVO-0041 | Application iPhone native | 10 | DONE | feature/evo-0041-iphone-native + feature/init-0042-universal-onboarding | c00411d, d6603fb, 2806275, 11d442d, 7f5e2d9 |
 | EVO-0042 | Onboarding universel | 10 | IN PROGRESS | feature/init-0042-universal-onboarding | 6db67c8 |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
 | EVO-0046 | Poste de commandement desktop | 10 | PLANNED | - | - |
