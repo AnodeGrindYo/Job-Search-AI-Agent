@@ -51,6 +51,7 @@
 - Added a backend onboarding API foundation under `/api/v1/onboarding/*`.
 - Stored raw onboarding answers and progress in `cv_profile.guided_answers["onboarding"]`, while persisting only compatible qualification fields into `user_profile`.
 - Added `unittest` coverage for JSON parsing, injected LLM reformulation, real API routing, backend persistence, progress tracking, and FR/EN/ES API language flow.
+- Backend foundation commit: `6db67c8`.
 - Frontend `/onboarding` remains pending as the next bounded slice.
 
 ## Verification notes

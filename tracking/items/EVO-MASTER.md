@@ -96,7 +96,7 @@
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
 | EVO-0040 | Application Android native | 10 | DONE | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec, 2a836cc |
 | EVO-0041 | Application iPhone native | 10 | IN PROGRESS | feature/evo-0041-iphone-native | c00411d, d6603fb, 2806275, eb6914b |
-| EVO-0042 | Onboarding universel | 10 | IN PROGRESS | feature/init-0042-universal-onboarding | pending |
+| EVO-0042 | Onboarding universel | 10 | IN PROGRESS | feature/init-0042-universal-onboarding | 6db67c8 |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
 | EVO-0046 | Poste de commandement desktop | 10 | PLANNED | - | - |
 | EVO-0047 | Centre de modeles Ollama | 10 | PLANNED | - | - |
