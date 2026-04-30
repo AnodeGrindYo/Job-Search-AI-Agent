@@ -5,10 +5,10 @@
 - Phase active : 10
 - Dernier item complete : EVO-0041
 - Item en cours : EVO-0042
-- Prochain prompt executable : EVO-0042
-- Branche : fix/init-0074-ui-asset-mime
-- Tests : EVO-0041-D local validation and branch CI are expected on the current branch; EVO-0041-D final validation and CI already OK
-- Validation : iPhone APNs notification planning is fixed on the current branch; next product slice remains EVO-0042
+- Prochain prompt executable : EVO-0042-B-ui
+- Branche : feature/init-0042-universal-onboarding
+- Tests : `.\.venv\Scripts\python.exe dev.py test` OK on EVO-0042 backend foundation
+- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK; UI slice remains pending
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -96,7 +96,7 @@
 | EVO-0039 | Adaptation automatique nouvelles plateformes | 9 | DONE | feature/evo-0039-platform-adaptation | dd4ab70, b7fa47b, 0a076f6, 441d93b, 7bbf088, a1ca691, 67858cb, 4cb7b55 |
 | EVO-0040 | Application Android native | 10 | DONE | feature/evo-0040-android-native | add3d23, bf93359, f1b7fd4, fcf2de8, 8987326, 0fd7eec, 2a836cc |
 | EVO-0041 | Application iPhone native | 10 | IN PROGRESS | feature/evo-0041-iphone-native | c00411d, d6603fb, 2806275, eb6914b |
-| EVO-0042 | Onboarding universel | 10 | PLANNED | - | - |
+| EVO-0042 | Onboarding universel | 10 | IN PROGRESS | feature/init-0042-universal-onboarding | pending |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
 | EVO-0046 | Poste de commandement desktop | 10 | PLANNED | - | - |
 | EVO-0047 | Centre de modeles Ollama | 10 | PLANNED | - | - |

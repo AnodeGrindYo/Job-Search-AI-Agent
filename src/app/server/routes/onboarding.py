@@ -1,0 +1,308 @@
+"""Onboarding API routes."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import asdict
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.cv_profile import CVProfileRecord, get_cv_profile, upsert_cv_profile
+from app.llm.onboarding_reformulator import (
+    SUPPORTED_LANGUAGES,
+    build_accumulated_profile,
+    reformulate_step,
+)
+from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
+from app.server.dependencies import get_db
+
+router = APIRouter(tags=["onboarding"])
+
+ONBOARDING_TOTAL_STEPS = 5
+ONBOARDING_GUIDED_KEY = "onboarding"
+
+
+class OnboardingStepRequest(BaseModel):
+    language: str = Field(default="fr", pattern="^(fr|en|es)$")
+    answers: dict[str, str] = Field(default_factory=dict)
+    complete: bool = False
+
+
+class OnboardingStepResponse(BaseModel):
+    step: int
+    language: str
+    structured: dict[str, Any]
+    completed_steps: list[int]
+    current_step: int
+    profile_complete: bool
+
+
+class OnboardingProgressResponse(BaseModel):
+    completed_steps: list[int]
+    current_step: int
+    profile_complete: bool
+    language: str | None = None
+    profile: dict[str, Any]
+
+
+class OnboardingCompleteRequest(BaseModel):
+    language: str = Field(default="fr", pattern="^(fr|en|es)$")
+
+
+class OnboardingCompleteResponse(BaseModel):
+    profile: dict[str, Any]
+    message: str
+
+
+def _default_cv_profile() -> CVProfileRecord:
+    return CVProfileRecord()
+
+
+def _default_user_profile() -> UserProfileRecord:
+    return UserProfileRecord()
+
+
+def _profile_to_dict(profile: UserProfileRecord | None) -> dict[str, Any]:
+    return asdict(profile or _default_user_profile())
+
+
+def _cv_profile_to_dict(profile: CVProfileRecord | None) -> dict[str, Any]:
+    return asdict(profile or _default_cv_profile())
+
+
+def _onboarding_state(profile: CVProfileRecord | None) -> dict[str, Any]:
+    guided_answers = dict((profile or _default_cv_profile()).guided_answers)
+    state = guided_answers.get(ONBOARDING_GUIDED_KEY)
+    return dict(state) if isinstance(state, dict) else {}
+
+
+def _completed_steps(state: dict[str, Any]) -> list[int]:
+    raw_steps = state.get("completed_steps", [])
+    if not isinstance(raw_steps, list):
+        return []
+    steps = []
+    for item in raw_steps:
+        try:
+            step = int(item)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= step <= ONBOARDING_TOTAL_STEPS and step not in steps:
+            steps.append(step)
+    return sorted(steps)
+
+
+def _current_step(completed_steps: list[int]) -> int:
+    return next(
+        (
+            step
+            for step in range(1, ONBOARDING_TOTAL_STEPS + 1)
+            if step not in completed_steps
+        ),
+        ONBOARDING_TOTAL_STEPS + 1,
+    )
+
+
+def _profile_complete(completed_steps: list[int]) -> bool:
+    return len(set(completed_steps)) == ONBOARDING_TOTAL_STEPS
+
+
+def _list_strings(value: Any) -> list[str] | None:
+    if not isinstance(value, list):
+        return None
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _list_dicts(value: Any, *, fallback_key: str = "raw_text") -> list[dict[str, Any]] | None:
+    if not isinstance(value, list):
+        return None
+    records: list[dict[str, Any]] = []
+    for item in value:
+        if isinstance(item, dict):
+            records.append(dict(item))
+        elif str(item).strip():
+            records.append({fallback_key: str(item).strip()})
+    return records
+
+
+def _number(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.replace(" ", "").replace(",", "."))
+        except ValueError:
+            return None
+    return None
+
+
+def _text(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _persist_structured_profile(
+    connection: sqlite3.Connection,
+    structured: dict[str, Any],
+) -> None:
+    upsert_profile(
+        connection,
+        onsite_zones=_list_strings(structured.get("onsite_zones")),
+        remote_level=_text(structured.get("remote_level")),
+        min_salary=_number(structured.get("min_salary")),
+        max_salary=_number(structured.get("max_salary")),
+        salary_currency=_text(structured.get("salary_currency")),
+        skills_required=_list_strings(structured.get("skills_required")),
+        skills_nice_to_have=_list_strings(structured.get("skills_nice_to_have")),
+        blacklisted_companies=_list_strings(structured.get("blacklisted_companies")),
+        blacklisted_sectors=_list_strings(structured.get("blacklisted_sectors")),
+        blacklisted_keywords=_list_strings(structured.get("blacklisted_keywords")),
+        portfolio_url=_text(structured.get("portfolio_url")),
+    )
+
+    upsert_cv_profile(
+        connection,
+        headline=_text(structured.get("headline")),
+        summary=_text(structured.get("summary")),
+        target_roles=_list_strings(structured.get("target_roles")),
+        core_skills=_list_strings(structured.get("core_skills")),
+        experiences=_list_dicts(structured.get("experiences")),
+        education_entries=_list_dicts(structured.get("education_entries")),
+        languages=_list_dicts(structured.get("languages"), fallback_key="language"),
+        certifications=_list_dicts(structured.get("certifications"), fallback_key="name"),
+        projects=_list_dicts(structured.get("projects"), fallback_key="name"),
+    )
+
+
+def _persist_onboarding_state(
+    connection: sqlite3.Connection,
+    *,
+    existing_cv_profile: CVProfileRecord | None,
+    step: int,
+    language: str,
+    answers: dict[str, str],
+    structured: dict[str, Any],
+    complete: bool,
+) -> list[int]:
+    current = get_cv_profile(connection) or existing_cv_profile or _default_cv_profile()
+    guided_answers = dict(current.guided_answers)
+    state = _onboarding_state(current)
+    completed = _completed_steps(state)
+    if complete and step not in completed:
+        completed.append(step)
+        completed.sort()
+
+    step_results = dict(state.get("step_results") or {})
+    step_results[str(step)] = structured
+    raw_answers = dict(state.get("raw_answers") or {})
+    raw_answers[str(step)] = answers
+    guided_answers[ONBOARDING_GUIDED_KEY] = {
+        "language": language,
+        "completed_steps": completed,
+        "step_results": step_results,
+        "raw_answers": raw_answers,
+    }
+    upsert_cv_profile(connection, guided_answers=guided_answers)
+    return completed
+
+
+def _combined_profile(
+    profile: UserProfileRecord | None,
+    cv_profile: CVProfileRecord | None,
+) -> dict[str, Any]:
+    payload = _profile_to_dict(profile)
+    payload["cv"] = _cv_profile_to_dict(cv_profile)
+    return payload
+
+
+@router.post("/onboarding/step/{step}", response_model=OnboardingStepResponse)
+def post_onboarding_step(
+    step: int,
+    payload: OnboardingStepRequest,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> OnboardingStepResponse:
+    if step < 1 or step > ONBOARDING_TOTAL_STEPS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid onboarding step: {step}",
+        )
+    if payload.language not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Unsupported onboarding language")
+
+    existing_cv_profile = get_cv_profile(connection)
+    state = _onboarding_state(existing_cv_profile)
+    step_results = {
+        key: value
+        for key, value in dict(state.get("step_results") or {}).items()
+        if isinstance(value, dict)
+    }
+    structured = reformulate_step(
+        step,
+        payload.answers,
+        language=payload.language,
+        accumulated=build_accumulated_profile(step_results),
+    )
+    if structured is None:
+        raise HTTPException(status_code=502, detail="Onboarding reformulation failed")
+
+    _persist_structured_profile(connection, structured)
+    completed = _persist_onboarding_state(
+        connection,
+        existing_cv_profile=existing_cv_profile,
+        step=step,
+        language=payload.language,
+        answers=payload.answers,
+        structured=structured,
+        complete=payload.complete,
+    )
+
+    return OnboardingStepResponse(
+        step=step,
+        language=payload.language,
+        structured=structured,
+        completed_steps=completed,
+        current_step=_current_step(completed),
+        profile_complete=_profile_complete(completed),
+    )
+
+
+@router.get("/onboarding/progress", response_model=OnboardingProgressResponse)
+def get_onboarding_progress(
+    connection: sqlite3.Connection = Depends(get_db),
+) -> OnboardingProgressResponse:
+    profile = get_profile(connection)
+    cv_profile = get_cv_profile(connection)
+    state = _onboarding_state(cv_profile)
+    completed = _completed_steps(state)
+    language = state.get("language") if isinstance(state.get("language"), str) else None
+
+    return OnboardingProgressResponse(
+        completed_steps=completed,
+        current_step=_current_step(completed),
+        profile_complete=_profile_complete(completed),
+        language=language,
+        profile=_combined_profile(profile, cv_profile),
+    )
+
+
+@router.put("/onboarding/complete", response_model=OnboardingCompleteResponse)
+def put_onboarding_complete(
+    payload: OnboardingCompleteRequest,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> OnboardingCompleteResponse:
+    del payload
+    profile = get_profile(connection)
+    cv_profile = get_cv_profile(connection)
+    completed = _completed_steps(_onboarding_state(cv_profile))
+    if not _profile_complete(completed):
+        raise HTTPException(status_code=400, detail="Onboarding is not complete")
+
+    return OnboardingCompleteResponse(
+        profile=_combined_profile(profile, cv_profile),
+        message="Onboarding complete.",
+    )
