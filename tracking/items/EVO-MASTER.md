@@ -1,14 +1,14 @@
 # EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 49 (12 phases, 0 -> 11)
+- Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0041
-- Item en cours : EVO-0042
-- Prochain prompt executable : EVO-0042-B-ui
+- Dernier item complete : INIT-0083 (support corrective phase 10)
+- Item en cours : INIT-0084
+- Prochain prompt executable : INIT-0084-A
 - Branche : feature/init-0042-universal-onboarding
-- Tests : `.\.venv\Scripts\python.exe dev.py test` OK on EVO-0042 backend foundation
-- Validation : `.\.venv\Scripts\python.exe dev.py validate` OK; UI slice remains pending
+- Tests : non lances pour ce patch tracking/docs/memory uniquement
+- Validation : targeted documentary validation OK; product tests intentionally not run for tracking/docs/memory-only patch
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -21,6 +21,10 @@
 - [06 Protocole tracking](../../../docs/evolution/06_tracking_protocol.md)
 - [07 Systeme d'execution](../../../docs/evolution/07_execution_system.md)
 - [08 Catalogue de prompts](../../../docs/evolution/08_prompt_catalog.md)
+- [09 Architecture Godot phase 10](../../../docs/evolution/09_phase10_godot_game_architecture.md)
+- [10 Spec ecrans et gameplay phase 10](../../../docs/evolution/10_phase10_screen_gameplay_spec.md)
+- [11 Pipeline assets et import phase 10](../../../docs/evolution/11_phase10_asset_pipeline_and_import.md)
+- [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -34,8 +38,10 @@
 - Traiter `EVO-0022` comme responsive + dark mode, sans faire de la PWA une cible produit principale.
 - Garder `EVO-0047` aligne sur un hote desktop Ollama par defaut ; ne pas elargir implicitement le scope iPhone vers une execution locale de modeles.
 - Garder `EVO-0048` read-first tant que `EVO-0049` n'a pas ferme le pairing, l'auth, l'audit, et la securite des commandes distantes.
-- Apres `EVO-0042`, executer `INIT-0079`, `INIT-0080`, `INIT-0081`, puis `INIT-0082` avant d'ouvrir `EVO-0046` a `EVO-0049`.
-- Pour la suite de la phase 10, la cible produit principale est un client desktop Godot 4 branche au backend Python local ; les surfaces mobile restent des compagnons du poste desktop.
+- `INIT-0079` a `INIT-0082` sont conserves comme historique du premier rebaseline phase 10, mais ils sont supersedes par `INIT-0083` a `INIT-0089` parce qu'ils etaient trop minces pour piloter un vrai jeu desktop.
+- Apres cette integration corrective, executer `INIT-0084`, `INIT-0085`, `INIT-0086`, `INIT-0087`, `INIT-0088`, puis `INIT-0089` avant toute implementation Godot concrete.
+- La chaine principale du produit jeu desktop est `EVO-0050` a `EVO-0065` : Godot 4 desktop game client, backend Python local source de verite, assets/import, validation visuelle/gameplay, puis packaging.
+- Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -45,13 +51,23 @@
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
 - `INIT-0071` : le profil de prospection ne dispose toujours pas de sous-sections backend riches ni de sous-routes dediees (`/profile/geography`, `/profile/skills`, `/profile/process-preferences`, etc.). Ce point doit etre traite avant tout scope qui pretendra qu'un profil de prospection riche est persiste et edite section par section.
 - `INIT-0072` : aucun contrat ne permet encore de pretendre qu'un iPhone execute Ollama localement ou qu'un mobile emet des commandes ecriture distantes de maniere securisee.
-- `INIT-0079` : la stack phase-10 restante n'est pas encore rebasee dans le repo sur Godot 4 + workflow VS Code/Codex/Copilot + Godot editor/CLI tant que ce support item n'est pas execute.
-- `INIT-0080` : le contrat de resolution/redimensionnement/pixel-scaling/assets du client jeu n'est pas encore source de verite tant que ce support item n'est pas execute.
-- `INIT-0081` : les validations visuelles/gameplay repo-natives ne sont pas encore verrouillees tant que ce support item n'est pas execute.
-- `INIT-0082` : un catalogue externe de prompts/assets ne doit pas etre traite comme source de verite tant que son contenu n'a pas ete absorbe dans le repo.
+- `INIT-0079` a `INIT-0082` : premier rebaseline phase 10 deja integre, conserve comme historique mais supersede par le correctif `INIT-0083` a `INIT-0089`.
+- `INIT-0084` : la topologie `game/`, les autoloads Godot, le bridge Python local, et le launcher honnete doivent etre verrouilles avant scaffold.
+- `INIT-0085` : l'inventaire d'ecrans, la navigation, les states visibles et l'ownership scene doivent etre verrouilles avant implementation ecran.
+- `INIT-0086` : les assets doivent suivre naming, slicing, atlas, animation metadata, import Godot, et pas de texte bake sauf exception.
+- `INIT-0087` : la validation doit couvrir captures deterministes, golden images, resize matrix, replays, lisibilite et changements d'etat visibles.
+- `INIT-0088` : art, dev, integration, validation et packaging doivent etre parallelises avec gates et placeholders honnetes.
+- `INIT-0089` : les prompts executables doivent rester repo-native dans `08_prompt_catalog.md` et les items, pas dans un catalogue externe parallele.
 - `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
+- 2026-05-02 corrective phase 10 tracking/docs validation:
+  - expected file presence: OK
+  - item structure headings: OK
+  - stale phase 10 tracker references: OK
+  - cross-reference coherence across roadmap, execution system, prompt catalog, master tracker, and session memory: OK
+  - `git diff --check -- docs/evolution tracking/items memories/session`: OK, CRLF warnings only
+  - Product tests were intentionally not run because this patch only changes tracking, docs, and session memory.
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
@@ -104,10 +120,26 @@
 | EVO-0041 | Application iPhone native | 10 | DONE | feature/evo-0041-iphone-native + feature/init-0042-universal-onboarding | c00411d, d6603fb, 2806275, 11d442d, 7f5e2d9 |
 | EVO-0042 | Onboarding universel | 10 | IN PROGRESS | feature/init-0042-universal-onboarding | 6db67c8 |
 | EVO-0043 | Architecture multi-utilisateur | 10 | PLANNED | - | - |
-| EVO-0046 | Client desktop Godot 4 et fondation du jeu de commandement | 10 | PLANNED | - | - |
-| EVO-0047 | Centre de modeles hote et doctrine de selection | 10 | PLANNED | - | - |
-| EVO-0048 | Surfaces compagnon mobile du poste local | 10 | PLANNED | - | - |
-| EVO-0049 | Pairing appareil et securite des commandes distantes | 10 | PLANNED | - | - |
+| EVO-0046 | Desktop game shell and local host launcher bridge | 10 | PLANNED | - | - |
+| EVO-0047 | Host-side model center as game-adjacent surface | 10 | PLANNED | - | - |
+| EVO-0048 | Mobile companion control surfaces | 10 | PLANNED | - | - |
+| EVO-0049 | Device pairing and remote command security | 10 | PLANNED | - | - |
+| EVO-0050 | Godot project scaffold, backend bridge, and honest local launcher | 10 | PLANNED | - | - |
+| EVO-0051 | Godot UI shell design system and core runtime widgets | 10 | PLANNED | - | - |
+| EVO-0052 | Session state, navigation, and scene orchestration | 10 | PLANNED | - | - |
+| EVO-0053 | QG scene and main command loop | 10 | PLANNED | - | - |
+| EVO-0054 | World map and scanner scene | 10 | PLANNED | - | - |
+| EVO-0055 | Quests, opportunities, and company intelligence scenes | 10 | PLANNED | - | - |
+| EVO-0056 | Forge scene and document build views | 10 | PLANNED | - | - |
+| EVO-0057 | Campaigns scene and orchestration views | 10 | PLANNED | - | - |
+| EVO-0058 | Journal, notifications, and live ops scene | 10 | PLANNED | - | - |
+| EVO-0059 | Interview arena, drills, and boss feedback | 10 | PLANNED | - | - |
+| EVO-0060 | Laboratory, doctrines, and autonomy rules | 10 | PLANNED | - | - |
+| EVO-0061 | Profile build and onboarding bridge | 10 | PLANNED | - | - |
+| EVO-0062 | Agent base and room simulation | 10 | PLANNED | - | - |
+| EVO-0063 | Asset import, runtime binding, and scene composition | 10 | PLANNED | - | - |
+| EVO-0064 | Visual gameplay automation and human-visible regression testing | 10 | PLANNED | - | - |
+| EVO-0065 | Desktop packaging, launcher, and distribution path | 10 | PLANNED | - | - |
 | EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
 | EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |
 
@@ -124,7 +156,14 @@
 | INIT-0072 | Desktop/mobile/models planning baseline | support | DONE | feature/init-0072-desktop-mobile-model-planning | 3700a99 |
 | INIT-0073 | Desktop serve shortcut + phase-10 detailed trackers | support | DONE | feature/init-0073-desktop-launch-and-planning-items | - |
 | INIT-0074 | UI asset MIME fix for local desktop host | support | DONE | fix/init-0074-ui-asset-mime | - |
-| INIT-0079 | Phase-10 Godot stack + VS Code workflow rebaseline | support | PLANNED | - | - |
-| INIT-0080 | Resolution, resizing, pixel scaling, and asset contract | support | PLANNED | - | - |
-| INIT-0081 | Visual/gameplay validation contract for phase 10 | support | PLANNED | - | - |
-| INIT-0082 | Repo-native asset prompt integration for phase 10 | support | PLANNED | - | - |
+| INIT-0079 | Phase-10 Godot stack + VS Code workflow rebaseline | support | SUPERSEDED | - | superseded by INIT-0083 |
+| INIT-0080 | Resolution, resizing, pixel scaling, and asset contract | support | SUPERSEDED | - | superseded by INIT-0086 |
+| INIT-0081 | Visual/gameplay validation contract for phase 10 | support | SUPERSEDED | - | superseded by INIT-0087 |
+| INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
+| INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
+| INIT-0084 | Godot topology and Python backend bridge contract | support | PLANNED | - | - |
+| INIT-0085 | Screen inventory, navigation graph, and state map | support | PLANNED | - | - |
+| INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
+| INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
+| INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
+| INIT-0089 | Prompt catalog repair for the phase 10 game track | support | PLANNED | - | - |

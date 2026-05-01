@@ -182,26 +182,48 @@ L'ordre suivant est impose pour eviter les contradictions entre les docs :
 23. `EVO-0040`
 24. `EVO-0041`
 25. `EVO-0042`
-26. `INIT-0079`
-27. `INIT-0080`
-28. `INIT-0081`
-29. `INIT-0082`
-30. `EVO-0046`
-31. `EVO-0047`
-32. `EVO-0048`
-33. `EVO-0049`
-34. `EVO-0043`
-35. `EVO-0044`
-36. `EVO-0045`
+26. `INIT-0079` a `INIT-0082` comme historique du premier rebaseline mince, maintenant supersede
+27. `INIT-0083`
+28. `INIT-0084`
+29. `INIT-0085`
+30. `INIT-0086`
+31. `INIT-0087`
+32. `INIT-0088`
+33. `INIT-0089`
+34. `EVO-0046`
+35. `EVO-0047`
+36. `EVO-0048`
+37. `EVO-0049`
+38. `EVO-0050`
+39. `EVO-0051`
+40. `EVO-0052`
+41. `EVO-0053`
+42. `EVO-0054`
+43. `EVO-0055`
+44. `EVO-0056`
+45. `EVO-0057`
+46. `EVO-0058`
+47. `EVO-0059`
+48. `EVO-0060`
+49. `EVO-0061`
+50. `EVO-0062`
+51. `EVO-0063`
+52. `EVO-0064`
+53. `EVO-0065`
+54. `EVO-0043`
+55. `EVO-0044`
+56. `EVO-0045`
 
 Motif de correction :
 
 - le CV cible doit exister avant une candidature autonome complete
 - le profil utilisateur doit exister avant la qualification et les candidatures
 - l'auto-apprentissage n'a de sens qu'apres production de resultats
-- la suite de la phase 10 doit verrouiller la stack Godot 4, le contrat
-  assets/redimensionnement, et la validation visuelle/gameplay avant les items
-  `EVO-0046` a `EVO-0049`
+- le premier rebaseline phase 10 (`INIT-0079` a `INIT-0082`) est historique
+  mais insuffisant ; la corrective support chain `INIT-0083` a `INIT-0089`
+  doit verrouiller la topologie Godot, les ecrans, les assets/import, la
+  validation visuelle/gameplay, la parallelisation et les prompts repo-native
+  avant la chaine `EVO-0050` a `EVO-0065`
 
 ## Protocoles de debut et de fin
 
@@ -304,3 +326,71 @@ Chaque item doit suivre cette structure :
 - `EVO-0022` ne doit pas reintroduire une cible PWA comme produit principal.
 - Les noms `user_profile` et `user_profiles` doivent etre normalises avant la phase 6.
 - Les noms `evidence_harvest` et `company_evidence_harvest` doivent etre normalises avant implementation d'API ou de pipeline autour de ces etapes.
+## Phase 10 game-mode execution extension
+
+### Why the default rules are extended
+
+Phase 10 is no longer only backend + web UI + mobile planning. It now includes a true desktop game client with scenes, assets, room composition, interaction feedback, and human-visible validation. That requires stronger execution rules.
+
+The persistent reference docs for this mode are:
+- `docs/evolution/09_phase10_godot_game_architecture.md`
+- `docs/evolution/10_phase10_screen_gameplay_spec.md`
+- `docs/evolution/11_phase10_asset_pipeline_and_import.md`
+- `docs/evolution/12_phase10_visual_gameplay_validation.md`
+
+### Extended slice semantics for game items
+
+The default slice letters remain valid, but for phase 10 game items they mean:
+
+- `A` : contracts, topology, scaffolding, state ownership
+- `B` : bounded runtime implementation or bridge implementation
+- `C` : interaction logic, screen behavior, or scene wiring
+- `D` : import/data/asset/runtime binding when needed
+- `E` : visual validation, gameplay validation, tracking close, and final bounded polish
+
+A phase 10 item may stop at `A/B/C` if `D/E` are honestly not needed yet, but it must say so explicitly.
+
+### Additional anti-drift rules for phase 10
+
+#### G1 - No final-screen claims without runtime ownership
+A screen is not "done" if it only exists as a static mockup. The item must define:
+- which scene owns it,
+- where its state comes from,
+- how it receives updates,
+- how a human-visible interaction changes it.
+
+#### G2 - No asset-driven drift
+Art prompts, generated assets, and import rules must be linked back to tracked items. No important batch may float outside the repo-native planning system without a corresponding tracking reference.
+
+#### G3 - No invisible validation claims
+For phase 10 screens, validation is incomplete if it only proves:
+- import success,
+- no exception,
+- API success.
+
+It must also define what a human can visibly perceive.
+
+#### G4 - Resize is part of correctness
+A phase 10 screen item is not valid if it only works at one lucky desktop size. The item must define its expected behavior for the resize matrix.
+
+#### G5 - Gameplay is not just plumbing
+If an item claims gameplay, it must specify:
+- player-visible inputs,
+- player-visible outputs,
+- visible feedback loops,
+- success and failure cues.
+
+### Validation classes for phase 10
+
+Every phase 10 implementation item should specify which of these apply:
+
+1. **contract tests**
+2. **runtime smoke tests**
+3. **visual capture tests**
+4. **interaction replay tests**
+5. **resize matrix tests**
+6. **human-visible acceptance review**
+
+### Phase 10 persistence and tracking expectations
+
+In addition to the standard four persistent artifacts, phase 10 work should keep the new docs 09 through 12 aligned whenever the architecture, screen inventory, asset pipeline, or visual validation strategy changes materially.

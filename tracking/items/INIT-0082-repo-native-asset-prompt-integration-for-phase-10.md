@@ -1,10 +1,10 @@
 # INIT-0082 - Repo-native asset prompt integration for phase 10
 
 ## Metadata
-- Status: PLANNED
+- Status: SUPERSEDED
 - Phase: support
 - Branch: -
-- Related docs: docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-MASTER.md, tracking/items/EVO-0046-desktop-control-room.md, tracking/items/EVO-0048-mobile-control-surfaces.md, memories/session/evo-progress.md
+- Related docs: docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-MASTER.md, tracking/items/EVO-0046-desktop-game-shell-and-local-host-launcher-bridge.md, tracking/items/EVO-0048-mobile-companion-control-surfaces.md, memories/session/evo-progress.md
 - Depends on: INIT-0079, INIT-0080, INIT-0081
 
 ## Scope
@@ -33,8 +33,11 @@
 ### Session 2026-05-01
 - Tracker initialise pour eviter qu'un zip de prompts/assets vive durablement en dehors du systeme d'execution du repo.
 
+### Session 2026-05-02
+- Superseded by `INIT-0089`, which repairs the prompt catalog for the full corrective phase 10 game track and keeps prompts repo-native.
+
 ## Verification notes
-- Pending.
+- Superseded by the corrective docs/tracking integration, not executed as an implementation item.
 
 ## Follow-up notes
-- Une fois cet item ferme, le prompt Codex de reprise pourra pointer univoquement vers le repo lui-meme au lieu de dependances paralleles floues.
+- Use `INIT-0089` as the active prompt catalog repair item.

@@ -1,10 +1,10 @@
 # INIT-0081 - Visual and gameplay validation contract for phase 10
 
 ## Metadata
-- Status: PLANNED
+- Status: SUPERSEDED
 - Phase: support
 - Branch: -
-- Related docs: docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-0046-desktop-control-room.md, tracking/items/EVO-0047-ollama-model-center.md, tracking/items/EVO-0048-mobile-control-surfaces.md, tracking/items/EVO-0049-device-pairing-security.md
+- Related docs: docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-0046-desktop-game-shell-and-local-host-launcher-bridge.md, tracking/items/EVO-0047-host-side-model-center-as-a-game-adjacent-surface.md, tracking/items/EVO-0048-mobile-companion-control-surfaces.md, tracking/items/EVO-0049-device-pairing-and-remote-command-security.md
 - Depends on: INIT-0079, INIT-0080
 
 ## Scope
@@ -33,8 +33,11 @@
 ### Session 2026-05-01
 - Tracker initialise pour empecher les futurs items phase 10 de se contenter d'assertions techniques non visibles.
 
+### Session 2026-05-02
+- Superseded by `INIT-0087`, which expands the visual/gameplay validation contract into deterministic captures, golden images, resize matrix, replay checks, readability, and human-visible assertions.
+
 ## Verification notes
-- Pending.
+- Superseded by the corrective docs/tracking integration, not executed as an implementation item.
 
 ## Follow-up notes
-- Les slices D/E de `EVO-0046` a `EVO-0049` doivent s'appuyer sur ce contrat une fois qu'il est ferme.
+- Use `INIT-0087` and `EVO-0064` for the executable validation harness path.

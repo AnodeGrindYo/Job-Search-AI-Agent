@@ -30,6 +30,14 @@ du tracking.
 - Avant tout scope qui pretend piloter le poste desktop depuis mobile en ecriture, traiter d'abord le pairing, l'authentification, l'autorisation, l'audit, l'ack de commande, et la politique de retry.
 - Avant tout scope qui pretend recommander des modeles Ollama, expliciter la provenance des benchmarks, le profil materiel local, et l'hypothese d'execution hote desktop par defaut.
 
+- `INIT-0083` : ne pas traiter le premier rebaseline phase 10 comme suffisant ; il est historique et doit etre supersede par la corrective support chain.
+- `INIT-0084` : ne pas creer de scaffold Godot tant que la topologie `game/`, les autoloads, le bridge Python local et le launcher honnete ne sont pas verrouilles.
+- `INIT-0085` : ne pas implementer des ecrans avant que l'inventaire, la navigation, les states et l'ownership scene soient explicites.
+- `INIT-0086` : ne pas lancer de batch d'assets sans contrat de naming, slicing, atlas, animation metadata et import Godot.
+- `INIT-0087` : ne pas revendiquer de validation jeu sans captures deterministes, golden images, resize matrix, replays et assertions visibles par un humain.
+- `INIT-0088` : ne pas bloquer art, dev, integration, tests et packaging les uns sur les autres sans plan de parallelisation et gates.
+- `INIT-0089` : ne pas executer la chaine EVO-0050+ avec des prompts externes non absorbes dans ce catalogue repo-native.
+
 ## Prompt 0 - Reprise
 
 ```markdown
@@ -386,4 +394,185 @@ Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`, pui
 
 ```markdown
 Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`, puis `EVO-0049-D`, puis `EVO-0049-E` en prompts distincts. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, ack/retry, validation de commandes distantes sensibles, et couverture de tests bout en bout coherente avec les surfaces compagnon/mobile et le poste desktop Godot. Ne te contente pas d'un token brut ou d'une confiance implicite reseau local.
+```
+## Phase 10 corrective game-track guardrails
+
+Use these guardrails before any phase 10 corrective or implementation prompt:
+
+- The final desktop product target is a **Godot 4 desktop game client**, not just a denser React page set.
+- The Python backend remains the source of truth.
+- The existing React UI remains a transitional/admin/operator surface during migration.
+- Read `docs/evolution/09_phase10_godot_game_architecture.md`, `docs/evolution/10_phase10_screen_gameplay_spec.md`, `docs/evolution/11_phase10_asset_pipeline_and_import.md`, and `docs/evolution/12_phase10_visual_gameplay_validation.md` when the item touches stack, screens, assets, or validation.
+- Never claim gameplay completion from invisible plumbing only.
+- Never claim a screen item from a static mockup alone.
+- Never claim validation from exception-free execution alone; add human-visible expectations.
+- Keep asset generation, asset import, runtime binding, and screen composition as separate bounded concerns.
+- Keep mobile downstream of desktop authority and pairing/security contracts.
+
+### Corrective support chain prompts
+
+#### INIT-0083
+
+```markdown
+Travaille uniquement sur `INIT-0083-A`, puis `INIT-0083-B`, puis `INIT-0083-C`. Scope : corriger la planification phase 10 deja integree mais trop mince, etablir le supersession map, et mettre a jour `05_implementation_roadmap.md`, `07_execution_system.md`, `08_prompt_catalog.md`, `EVO-MASTER.md`, et `memories/session/evo-progress.md` sans inventer de code produit.
+```
+
+#### INIT-0084
+
+```markdown
+Travaille uniquement sur `INIT-0084-A`, puis `INIT-0084-B`, puis `INIT-0084-C`. Scope : verrouiller la topologie `game/`, les autoloads/services Godot, le bridge HTTP local vers le backend Python, le launcher honest-path, et les points de verite runtime. N'implemente pas encore les ecrans finaux.
+```
+
+#### INIT-0085
+
+```markdown
+Travaille uniquement sur `INIT-0085-A`, puis `INIT-0085-B`, puis `INIT-0085-C`. Scope : ecrans, navigation, state map, composants partages, drill-downs, ownership scene par scene, et hierarchie primaire/secondaire. Ne fais aucun glissement vers des assets ou vers du code scene complet.
+```
+
+#### INIT-0086
+
+```markdown
+Travaille uniquement sur `INIT-0086-A`, puis `INIT-0086-B`, puis `INIT-0086-C`. Scope : pipeline assets, familles, naming, slicing, atlas, animations, import Godot, relation batch art -> runtime. Ne traite pas les ecrans comme de simples posters et ne bake pas de longs textes dans les textures.
+```
+
+#### INIT-0087
+
+```markdown
+Travaille uniquement sur `INIT-0087-A`, puis `INIT-0087-B`, puis `INIT-0087-C`. Scope : validation visuelle/gameplay, captures deterministes, replays, golden images, resize matrix, et assertions centrees sur ce qu'un humain voit reellement. Ne te limite pas aux tests techniques invisibles.
+```
+
+#### INIT-0088
+
+```markdown
+Travaille uniquement sur `INIT-0088-A`, puis `INIT-0088-B`, puis `INIT-0088-C`. Scope : plan d'execution parallele art/dev/runtime/tests, dependances, gating, placeholders honestes, remplacement progressif des assets, et prevention des blocages entre Codex/Copilot et la generation d'assets.
+```
+
+#### INIT-0089
+
+```markdown
+Travaille uniquement sur `INIT-0089-A`, puis `INIT-0089-B`, puis `INIT-0089-C`. Scope : reparer le prompt catalog de la phase 10 pour que chaque item du game track ait des prompts bornes, compatibles avec le systeme d'execution du repo, et relies aux contrats de test visuel/gameplay.
+```
+
+### Refined legacy phase 10 prompts
+
+#### EVO-0046
+
+```markdown
+Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`. Scope : basculer le poste de commandement desktop d'une simple cible React densifiee vers une vraie fondation de shell desktop-game local, clarifier le launcher local, les surfaces encore React pendant migration, et le bridge vers le client Godot. Ne promets pas encore les scenes finales.
+```
+
+#### EVO-0047
+
+```markdown
+Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`. Scope : host-side model center avec inventaire, recommandations transparentes, benchmarks dates et sources, et contrats reutilisables par les surfaces desktop. Ne derive jamais vers une execution iPhone locale de modeles.
+```
+
+#### EVO-0048
+
+```markdown
+Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`. Scope : surfaces mobiles compagnon downstream du desktop, read-first d'abord, sans contourner les contrats de pairing et de securite.
+```
+
+#### EVO-0049
+
+```markdown
+Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`. Scope : pairing, auth, audit, replay protection, revocation, ack/retry, et traçabilite complete des commandes distantes sensibles. Pas de token brut non gouverne.
+```
+
+### Main game-track prompts
+
+#### EVO-0050
+
+```markdown
+Travaille uniquement sur `EVO-0050-A`, puis `EVO-0050-B`, puis `EVO-0050-C`, puis `EVO-0050-E`. Scope : scaffold `game/`, runtime bootstrap, bridge backend, launcher local honnête, scenes shell minimales et validations smoke. Garde la portee bornee : pas encore de gameplay complet d'ecran metier.
+```
+
+#### EVO-0051
+
+```markdown
+Travaille uniquement sur `EVO-0051-A`, puis `EVO-0051-B`, puis `EVO-0051-C`, puis `EVO-0051-E`. Scope : design system Godot, HUD, panels, cards, bars/rings/KPI, theme et widgets coeur. Exige des validations de lisibilite et de resize, pas seulement des nodes qui existent.
+```
+
+#### EVO-0052
+
+```markdown
+Travaille uniquement sur `EVO-0052-A`, puis `EVO-0052-B`, puis `EVO-0052-C`, puis `EVO-0052-E`. Scope : navigation, routing, scene ownership, selected state, alert state, live state, et drill-down coherence. La validation doit prouver qu'un humain comprend ou il est et ce qui a change.
+```
+
+#### EVO-0053
+
+```markdown
+Travaille uniquement sur `EVO-0053-A`, puis `EVO-0053-B`, puis `EVO-0053-C`, puis `EVO-0053-D`, puis `EVO-0053-E`. Scope : scene QG, boucle de commandement principale, panneaux de campagnes, journal vivant, alertes elite/interview, et feedback visuel de vie de salle. Inclure validation visuelle de l'etat urgent, de l'etat actif, et de la lisibilite apres resize.
+```
+
+#### EVO-0054
+
+```markdown
+Travaille uniquement sur `EVO-0054-A`, puis `EVO-0054-B`, puis `EVO-0054-C`, puis `EVO-0054-D`, puis `EVO-0054-E`. Scope : carte monde, scanner, regions, hubs, routes, details regionaux, signaux de couverture et densite. Inclure interactions visibles et captures golden des etats selectionnes/actifs.
+```
+
+#### EVO-0055
+
+```markdown
+Travaille uniquement sur `EVO-0055-A`, puis `EVO-0055-B`, puis `EVO-0055-C`, puis `EVO-0055-D`, puis `EVO-0055-E`. Scope : quetes/opportunites, filtres, cartes de rarete/priorite, details selectionnes, bridge vers dossier entreprise. La validation doit prouver qu'une opportunite selectionnee, urgente ou rare se distingue clairement pour un humain.
+```
+
+#### EVO-0056
+
+```markdown
+Travaille uniquement sur `EVO-0056-A`, puis `EVO-0056-B`, puis `EVO-0056-C`, puis `EVO-0056-D`, puis `EVO-0056-E`. Scope : Forge, variants de build documentaire, ATS visibility, queue/compile, et composition de salle. La validation doit couvrir les etats queued/active/compiled et leurs differences visibles.
+```
+
+#### EVO-0057
+
+```markdown
+Travaille uniquement sur `EVO-0057-A`, puis `EVO-0057-B`, puis `EVO-0057-C`, puis `EVO-0057-D`, puis `EVO-0057-E`. Scope : Campagnes, cartes de campagne, vagues, intensite, personnalisation, activations de sources, et visibilite active/planned/blocked. Inclure replays d'interaction pour lancement de vague et changement d'etat de campagne.
+```
+
+#### EVO-0058
+
+```markdown
+Travaille uniquement sur `EVO-0058-A`, puis `EVO-0058-B`, puis `EVO-0058-C`, puis `EVO-0058-D`, puis `EVO-0058-E`. Scope : Journal, timeline d'evenements, unread/read, severite, signaux et alertes. Inclure captures deterministes montrant l'arrivee d'un nouvel evenement et la difference routine/critique.
+```
+
+#### EVO-0059
+
+```markdown
+Travaille uniquement sur `EVO-0059-A`, puis `EVO-0059-B`, puis `EVO-0059-C`, puis `EVO-0059-D`, puis `EVO-0059-E`. Scope : Arène d'entretien, prompts/reponses, recruteur, prep score, feedback, drills et timer. Inclure validation visible des differences entre bonne, moyenne et mauvaise reponse.
+```
+
+#### EVO-0060
+
+```markdown
+Travaille uniquement sur `EVO-0060-A`, puis `EVO-0060-B`, puis `EVO-0060-C`, puis `EVO-0060-D`, puis `EVO-0060-E`. Scope : Laboratoire, graphes de doctrines, presets, seuils, autonomie, et etats lock/unlock/select/active. La validation doit prouver qu'un humain distingue ces etats sans lire des structures brutes de donnees.
+```
+
+#### EVO-0061
+
+```markdown
+Travaille uniquement sur `EVO-0061-A`, puis `EVO-0061-B`, puis `EVO-0061-C`, puis `EVO-0061-D`, puis `EVO-0061-E`. Scope : Profil/build candidat et pont avec l'onboarding. Inclure classes/specs, contraintes, badges, sliders, et lisibilite character-sheet. La validation doit prouver la comprehension visuelle du build a froid.
+```
+
+#### EVO-0062
+
+```markdown
+Travaille uniquement sur `EVO-0062-A`, puis `EVO-0062-B`, puis `EVO-0062-C`, puis `EVO-0062-D`, puis `EVO-0062-E`. Scope : Base des agents, vue multi-salles, staffing, room activity, et indicateurs localises. La validation doit montrer visiblement quelle salle est active, quelle salle est alertee, et quels agents sont assignes.
+```
+
+#### EVO-0063
+
+```markdown
+Travaille uniquement sur `EVO-0063-A`, puis `EVO-0063-B`, puis `EVO-0063-C`, puis `EVO-0063-D`, puis `EVO-0063-E`. Scope : import Godot, presets, atlas, animations, binding runtime, remplacement progressif des placeholders, et coherence entre batches assets et scenes. Ne te contente pas de copier des fichiers dans `game/assets/` ; prouve l'utilisation runtime.
+```
+
+#### EVO-0064
+
+```markdown
+Travaille uniquement sur `EVO-0064-A`, puis `EVO-0064-B`, puis `EVO-0064-C`, puis `EVO-0064-D`, puis `EVO-0064-E`. Scope : harness de capture deterministe, golden images, replays d'interaction, resize matrix, et assertions centrees sur ce qu'un humain voit. C'est un item central, pas du polish facultatif.
+```
+
+#### EVO-0065
+
+```markdown
+Travaille uniquement sur `EVO-0065-A`, puis `EVO-0065-B`, puis `EVO-0065-C`, puis `EVO-0065-E`. Scope : packaging desktop, launcher, diagnostics de demarrage, distribution locale, et contrat honnete de release. Pas de promesse d'installeur parfait si le chemin n'est pas encore valide.
 ```

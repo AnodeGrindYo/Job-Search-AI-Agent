@@ -1,10 +1,10 @@
 # INIT-0079 - Phase-10 Godot stack and VS Code workflow rebaseline
 
 ## Metadata
-- Status: PLANNED
+- Status: SUPERSEDED
 - Phase: support
 - Branch: -
-- Related docs: AGENTS.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-MASTER.md, tracking/items/EVO-0046-desktop-control-room.md, memories/session/evo-progress.md
+- Related docs: AGENTS.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-MASTER.md, tracking/items/EVO-0046-desktop-game-shell-and-local-host-launcher-bridge.md, memories/session/evo-progress.md
 - Depends on: INIT-0073, EVO-0042
 
 ## Scope
@@ -35,8 +35,11 @@
 ### Session 2026-05-01
 - Tracker initialise pour absorber la rebaseline phase-10 en restant repo-native.
 
+### Session 2026-05-02
+- Superseded by `INIT-0083` because the first phase 10 rebaseline was too thin to drive the full Godot game track.
+
 ## Verification notes
-- Pending.
+- Superseded by the corrective docs/tracking integration, not executed as an implementation item.
 
 ## Follow-up notes
-- `INIT-0080`, `INIT-0081`, et `INIT-0082` doivent partir de ce contrat de stack une fois qu'il est ferme.
+- Use `INIT-0084` to lock the concrete Godot topology and Python backend bridge.

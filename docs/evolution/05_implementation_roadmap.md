@@ -533,9 +533,9 @@
 | 7 — Moteur de CV | EVO-0030 à 0033 | CV sur mesure par offre |
 | 8 — Coaching entretien | EVO-0034 à 0036 | Simulation + préparation IA |
 | 9 — Auto-apprentissage | EVO-0037 à 0039 | Système qui apprend de lui-même |
-| 10 — Jeu desktop + compagnon mobile | EVO-0040 à 0043, EVO-0046 à 0049 | Client Godot desktop + hote Python local + compagnon mobile + pilotage multi-device |
+| 10 — Jeu desktop + compagnon mobile | EVO-0040 à 0043, EVO-0046 à 0049, EVO-0050 à EVO-0065 | Client Godot desktop + hote Python local + assets/import + validation visuelle/gameplay + compagnon mobile |
 | 11 — Monétisation | EVO-0044 à 0045 | Freemium + Stripe |
-| **TOTAL** | **49 items** | **Plateforme d'emploi complète** |
+| **TOTAL** | **65 items** | **Plateforme d'emploi complète + desktop game product track** |
 
 ---
 
@@ -570,7 +570,7 @@ Phase 1 (EVO-0003..0008) ← API read-only, testable immédiatement
                 ├─── Phase 9 (EVO-0037..0039) ← Auto-apprentissage
                 │
                 ▼
-         Phase 10 (EVO-0040..0043, EVO-0046..0049) ← Jeu desktop Godot + hote local + compagnon mobile
+         Phase 10 (EVO-0040..0043, EVO-0046..0049, EVO-0050..0065) ← Jeu desktop Godot + hote local + assets/import + validation + compagnon mobile
                 │
                 ▼
          Phase 11 (EVO-0044..0045) ← Monétisation
@@ -591,3 +591,274 @@ multi-device honnete, et la viabilite economique.
 
 L'ambition finale : une plateforme qui rend le pouvoir aux travailleurs,
 accessible à tous, sur tous les appareils, dans tous les pays.
+---
+
+## Phase 10 corrective expansion - desktop game product track
+
+### Why this corrective expansion exists
+
+The repository already contains phase 10 planning for desktop/mobile/model-center work, but that planning is still too thin to drive a real game-client build safely. The phase 10 product target is now made explicit:
+
+- the final desktop user-facing product becomes a **Godot 4 desktop game client**,
+- the existing Python backend remains the source of truth,
+- the existing React/FastAPI control room remains useful as a transitional/admin/operator surface,
+- phase 10 must track **gameplay, scenes, assets, import, human-visible validation, and packaging** explicitly.
+
+The support items `INIT-0083` to `INIT-0089` are the corrective planning spine for this shift. The main implementation chain continues with `EVO-0050` onward.
+
+Reference docs for this corrective track:
+- `docs/evolution/09_phase10_godot_game_architecture.md`
+- `docs/evolution/10_phase10_screen_gameplay_spec.md`
+- `docs/evolution/11_phase10_asset_pipeline_and_import.md`
+- `docs/evolution/12_phase10_visual_gameplay_validation.md`
+
+### Corrective support items
+
+#### INIT-0083 : Phase 10 corrective expansion and supersession map
+
+**Scope** :
+- record that the previously integrated phase 10 game rebaseline is insufficient on its own,
+- supersede thin planning with a denser repo-native phase 10 execution map,
+- update roadmap, execution system, prompt catalog, master tracker, and session memory,
+- pause any claim that `EVO-0042+` can proceed directly to a final desktop game without the corrective support chain.
+
+#### INIT-0084 : Godot topology and Python bridge contract
+
+**Scope** :
+- define the `game/` project topology,
+- define the Godot autoload/runtime/service split,
+- define the local backend bridge contract and fallback rules,
+- define local launch topology and the honest temporary split between launcher, backend, and game client.
+
+#### INIT-0085 : Screen inventory, navigation graph, and state map
+
+**Scope** :
+- define screen inventory, navigation graph, shared components, and scene ownership,
+- define the state map for shell, selected entities, live feeds, alerts, and drill-down transitions,
+- define which screens are primary versus secondary.
+
+#### INIT-0086 : Asset pipeline, import, slicing, atlas, and animation contract
+
+**Scope** :
+- define families, naming, slicing, atlas grouping, animation metadata, and import rules,
+- define what is a reusable component versus a composite screen asset,
+- define the bridge between generated art batches and Godot runtime integration.
+
+#### INIT-0087 : Visual and gameplay validation harness contract
+
+**Scope** :
+- define deterministic capture harness requirements,
+- define replay-driven interaction validation,
+- define resize matrix validation,
+- define human-visible assertions per screen family.
+
+#### INIT-0088 : Parallel execution plan for art/dev/integration/tests
+
+**Scope** :
+- define how asset generation, code implementation, validation harness work, and scene integration progress in parallel without blocking each other,
+- define gating points and what can move before all final assets exist.
+
+#### INIT-0089 : Prompt catalog repair for the phase 10 game track
+
+**Scope** :
+- repair `08_prompt_catalog` so it can drive the corrective support chain and the new implementation chain,
+- keep prompts bounded by item and slice,
+- integrate asset/runtime/test concerns into repo-native prompts.
+
+### Refined legacy phase 10 items
+
+#### EVO-0046 : Desktop game shell and local host launcher bridge
+
+**Scope** :
+- stop treating the desktop target as only a denser web control room,
+- define the bounded bridge from the existing local host to the future Godot shell,
+- add the honest local-launch contract and operator path,
+- keep existing desktop surfaces truthful during migration.
+
+#### EVO-0047 : Host-side model center as a game-adjacent system surface
+
+**Scope** :
+- keep model management host-side,
+- expose model inventory, rankings, and recommendations through explicit contracts reusable by desktop shell(s),
+- prevent model-center planning from drifting into iPhone-local execution fantasy.
+
+#### EVO-0048 : Mobile companion surfaces after desktop authority is stabilized
+
+**Scope** :
+- keep mobile as companion/control surface only,
+- ensure no mobile source-of-truth drift,
+- explicitly depend on desktop authority, pairing, and security contracts.
+
+#### EVO-0049 : Pairing, security, and remote command governance
+
+**Scope** :
+- pairing, auth, audit, replay protection, revocation, command ack/retry, and traceability,
+- must precede any write-capable mobile command promises.
+
+### Main implementation chain for the desktop game product
+
+#### EVO-0050 : Godot project scaffold, backend bridge, and honest local launcher
+
+**Scope** :
+- create bounded `game/` project foundation,
+- define runtime boot path and API bridge adapters,
+- add honest local launcher contract for backend + game client,
+- no final game screen promises yet.
+
+#### EVO-0051 : Godot UI shell design system and core runtime widgets
+
+**Scope** :
+- shared shell, HUD, panels, cards, badges, progress widgets, themes,
+- reuse/import contracts from the asset pipeline,
+- no screen-specific gameplay logic yet.
+
+#### EVO-0052 : Session state, navigation, and scene orchestration
+
+**Scope** :
+- screen router,
+- scene ownership,
+- selected-state / alert-state / live-state contracts,
+- drill-down navigation and safe return paths.
+
+#### EVO-0053 : QG scene and primary command loop
+
+**Scope** :
+- main QG screen,
+- campaigns-in-progress surface,
+- elite opportunities, live journal strip, interview reminders,
+- visible room life and interaction feedback.
+
+#### EVO-0054 : World map and scanner scene
+
+**Scope** :
+- map scene,
+- overlays, scan state, region details, active routes/hubs,
+- coverage and density feedback.
+
+#### EVO-0055 : Quests, opportunities, and company intelligence scenes
+
+**Scope** :
+- opportunity cards,
+- filters,
+- selected details,
+- company-intel drill-down bridge.
+
+#### EVO-0056 : Forge scene and document build views
+
+**Scope** :
+- build variants,
+- ATS visibility,
+- queue / compile state,
+- forge-room composition.
+
+#### EVO-0057 : Campaigns scene and orchestration views
+
+**Scope** :
+- campaign cards,
+- wave launches,
+- intensity / personalization / resource visibility,
+- active vs planned vs blocked states.
+
+#### EVO-0058 : Journal, notifications, and live-ops scene
+
+**Scope** :
+- event timeline,
+- unread/read states,
+- severity visibility,
+- live event arrival behavior.
+
+#### EVO-0059 : Interview arena, drills, and boss feedback
+
+**Scope** :
+- recruiter presence,
+- prompts / answers / feedback,
+- prep score, weaknesses, drill suggestions,
+- visibly different outcomes.
+
+#### EVO-0060 : Laboratory, doctrines, and autonomy rules
+
+**Scope** :
+- doctrine graph,
+- presets,
+- autonomy thresholds,
+- active/locked/unlocked/selected state feedback.
+
+#### EVO-0061 : Profile build and onboarding bridge
+
+**Scope** :
+- candidate-build sheet,
+- class/spec framing,
+- constraints and targets,
+- bridge from onboarding data to game profile surfaces.
+
+#### EVO-0062 : Agent base and room simulation
+
+**Scope** :
+- multi-room overview,
+- visible staffing and room activity,
+- room-level KPIs and alerts,
+- bounded room-simulation logic.
+
+#### EVO-0063 : Asset import, runtime binding, and scene composition
+
+**Scope** :
+- actual Godot-side asset import presets,
+- atlas grouping,
+- animation binding,
+- replacement of temporary placeholders with validated batch assets.
+
+#### EVO-0064 : Visual gameplay automation and human-visible regression testing
+
+**Scope** :
+- deterministic capture harness,
+- replay-driven interactions,
+- golden-image comparisons,
+- resize matrix,
+- human-visible assertions for key scene families.
+
+#### EVO-0065 : Desktop packaging, launcher, and distribution path
+
+**Scope** :
+- honest local packaging path,
+- bundled launcher expectations,
+- failure modes and diagnostics,
+- release-path contract for a usable desktop product.
+
+### Phase 10 execution order correction
+
+For the desktop game product track, the corrected execution order is:
+
+1. `INIT-0083`
+2. `INIT-0084`
+3. `INIT-0085`
+4. `INIT-0086`
+5. `INIT-0087`
+6. `INIT-0088`
+7. `INIT-0089`
+8. `EVO-0046`
+9. `EVO-0050`
+10. `EVO-0051`
+11. `EVO-0052`
+12. `EVO-0053`
+13. `EVO-0054`
+14. `EVO-0055`
+15. `EVO-0056`
+16. `EVO-0057`
+17. `EVO-0058`
+18. `EVO-0059`
+19. `EVO-0060`
+20. `EVO-0061`
+21. `EVO-0062`
+22. `EVO-0063`
+23. `EVO-0064`
+24. `EVO-0047`
+25. `EVO-0049`
+26. `EVO-0048`
+27. `EVO-0065`
+
+Rationale:
+- screens should not outrun shell/runtime foundations,
+- gameplay must not outrun navigation/state contracts,
+- asset import must not outrun pipeline/import rules,
+- visual/gameplay validation must not be retrofitted only at the end,
+- mobile and pairing remain downstream of desktop authority.

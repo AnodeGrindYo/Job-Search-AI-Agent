@@ -1,10 +1,10 @@
 # INIT-0080 - Resolution, resizing, pixel scaling, and asset contract
 
 ## Metadata
-- Status: PLANNED
+- Status: SUPERSEDED
 - Phase: support
 - Branch: -
-- Related docs: docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-0046-desktop-control-room.md, tracking/items/EVO-0048-mobile-control-surfaces.md
+- Related docs: docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/EVO-0046-desktop-game-shell-and-local-host-launcher-bridge.md, tracking/items/EVO-0048-mobile-companion-control-surfaces.md
 - Depends on: INIT-0079
 
 ## Scope
@@ -33,8 +33,11 @@
 ### Session 2026-05-01
 - Tracker initialise pour eviter que les batches d'assets et l'integration Godot derivent vers des ecrans fixes ou une logique web responsive.
 
+### Session 2026-05-02
+- Superseded by `INIT-0086`, which expands the asset contract into naming, slicing, atlas, animation metadata, and Godot import rules.
+
 ## Verification notes
-- Pending.
+- Superseded by the corrective docs/tracking integration, not executed as an implementation item.
 
 ## Follow-up notes
-- `INIT-0082` doit reutiliser ce contrat pour absorber proprement les prompts d'assets dans le systeme repo-native.
+- Use `INIT-0086` for the concrete asset/import contract and `INIT-0089` for prompt catalog integration.
