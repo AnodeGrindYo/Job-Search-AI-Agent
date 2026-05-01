@@ -52,6 +52,7 @@ Le fichier individuel doit contenir au minimum :
 
 - metadata
 - scope
+- out of scope
 - acceptance criteria
 - prompt slices
 - work log
@@ -77,6 +78,11 @@ Il contient :
 `docs/evolution/08_prompt_catalog.md` contient des prompts copiables. Chaque
 prompt doit rester borne et ne viser qu'un seul item ou une seule tranche.
 
+Si un zip externe de planning, prompts, assets, ou validations est fourni par
+l'utilisateur, il ne devient pas source de verite automatiquement. Son contenu
+doit etre re-exprime dans `docs/evolution/08_prompt_catalog.md`, les trackers
+concernes, et la memoire de session avant implementation.
+
 ## Regles anti-drift
 
 ### R1 - Un seul item actif
@@ -93,8 +99,8 @@ Chaque item est decoupe en tranches :
 
 Tranches additionnelles autorisees :
 
-- `D` : schema DB ou migration
-- `E` : frontend ou integration si l'item touche plusieurs couches
+- `D` : schema DB, migration, ou contrat runtime/assets si l'item touche une stack jeu/native
+- `E` : frontend, integration multi-couches, ou validation visuelle/gameplay si l'item touche une surface jouable
 
 ### R3 - Pas de tranche trop large
 
@@ -115,6 +121,15 @@ On ne passe pas a la tranche suivante si la tranche courante n'a pas :
 - `python dev.py validate`
 - son tracking mis a jour
 
+Pour un item UI, jeu, ou natif, la validation ne peut pas se limiter a de la
+plomberie. Elle doit aussi inclure, quand le scope le justifie :
+
+- tests de scene/import/rendu deterministes
+- tests de resize sur les resolutions desktop canoniques
+- captures ou golden images avec assertions visibles par un humain
+- replays d'interaction ou scenarii bornes quand le gameplay ou les etats UI changent
+- notes de verification qui decrivent ce qu'un humain voit reellement a l'ecran
+
 ### R5 - Le CLI reste stable
 
 Tout item d'evolution est additif tant que possible. Une regression CLI bloque
@@ -127,6 +142,16 @@ Toute modification code, doc, schema ou prompt doit apparaitre dans :
 - un fichier suivi
 - un item de tracking
 - un commit
+
+### R7 - Les prompts futurs restent repo-native
+
+Les catalogues de prompts externes, listes d'assets, et plans de batch peuvent
+servir de matiere d'entree, mais les prompts executables pour Codex/Copilot
+doivent etre rattaches au depot via :
+
+- `docs/evolution/08_prompt_catalog.md`
+- les `Prompt slices` des items concernes
+- `memories/session/evo-progress.md` si cela change le prochain prompt executable
 
 ## Ordre d'execution corrige
 
@@ -157,15 +182,26 @@ L'ordre suivant est impose pour eviter les contradictions entre les docs :
 23. `EVO-0040`
 24. `EVO-0041`
 25. `EVO-0042`
-26. `EVO-0043`
-27. `EVO-0044`
-28. `EVO-0045`
+26. `INIT-0079`
+27. `INIT-0080`
+28. `INIT-0081`
+29. `INIT-0082`
+30. `EVO-0046`
+31. `EVO-0047`
+32. `EVO-0048`
+33. `EVO-0049`
+34. `EVO-0043`
+35. `EVO-0044`
+36. `EVO-0045`
 
 Motif de correction :
 
 - le CV cible doit exister avant une candidature autonome complete
 - le profil utilisateur doit exister avant la qualification et les candidatures
 - l'auto-apprentissage n'a de sens qu'apres production de resultats
+- la suite de la phase 10 doit verrouiller la stack Godot 4, le contrat
+  assets/redimensionnement, et la validation visuelle/gameplay avant les items
+  `EVO-0046` a `EVO-0049`
 
 ## Protocoles de debut et de fin
 

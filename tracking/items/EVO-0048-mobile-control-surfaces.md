@@ -1,43 +1,43 @@
-# EVO-0048 - Mobile control surfaces
+# EVO-0048 - Surfaces compagnon mobile du poste local
 
 ## Metadata
 - Status: PLANNED
 - Phase: 10
 - Branch: -
-- Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/08_prompt_catalog.md, mobile/android-shell.json, mobile/iphone-shell.json
+- Related docs: docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/INIT-0079-phase10-godot-stack-vscode-workflow-rebaseline.md, tracking/items/INIT-0080-resolution-resizing-pixel-scaling-and-asset-contract.md, tracking/items/INIT-0081-visual-gameplay-validation-contract-for-phase-10.md
+- Depends on: INIT-0079, INIT-0080, INIT-0081, EVO-0046
 
 ## Scope
-- Define and later implement the Android/iPhone monitoring and bounded-control surfaces for the desktop host.
-- Cover the screen inventory explicitly: dashboard, applications, CV documents, interview prep, activity/notifications, model center, remote control, and security/pairing entry points.
-- Keep the mobile apps aligned with the desktop host UI and the existing REST/WebSocket contracts.
-- Make offline, acknowledgement, retry, and stale-state behavior explicit rather than implicit.
-- Keep the first executable slice read-first until `EVO-0049` closes the security contract for sensitive remote commands.
+- Definir puis brancher les surfaces Android/iPhone comme compagnon du poste desktop Godot + backend local.
+- Monitoring live, activity, surfaces CV/campagnes/modeles bornees, et controles read-first coherents avec le client desktop principal.
+- Rendre explicites les contrats REST/WebSocket lies a ces surfaces sans pretendre que le pairing securise ou les commandes sensibles sont deja resolus.
+- Garder mobile comme surface de consultation et de pilotage borne, pas comme nouvelle source de verite.
 
 ## Out of scope
-- No local mobile source of truth.
-- No iPhone-local Ollama execution claim.
-- No write-capable remote control beyond explicit low-risk bounded contracts before `EVO-0049`.
-- No bypass of the desktop host for core orchestration or model management.
+- Aucune promesse de gameplay autonome mobile.
+- Aucune commande write-capable sensible avant `EVO-0049`.
+- Aucune logique qui ferait du mobile l'hote des modeles ou du moteur metier.
 
 ## Acceptance criteria
-- [ ] A dedicated tracker exists before execution starts.
-- [ ] Slice A defines the mobile screen inventory and the exact REST/WebSocket contract reuse from the desktop host.
-- [ ] Slice A defines offline, acknowledgement, retry, and stale-data expectations for each control surface.
-- [ ] Slice B keeps the first implementation slice read-first unless `EVO-0049` is already complete.
-- [ ] Slice C validates, tracks, commits, pushes, and confirms CI on the final branch HEAD.
+- [ ] Slice A verrouille la cartographie des surfaces compagnon et leurs contrats read-first.
+- [ ] Slice B implemente un premier ensemble borne de surfaces mobile coherentes avec le desktop host.
+- [ ] Slice C garde les controles mobiles dans un cadre strictement borne et honnetement non-securise tant que `EVO-0049` n'est pas ferme.
+- [ ] Slice D ajoute les validations visibles, captures, resize checks, et replays/flows utiles sur les surfaces mobile concernees.
+- [ ] Slice E valide, tracke, commit, push, et confirme CI.
 
 ## Prompt slices
-- A: inspect the existing Android/iPhone shell contracts and desktop host surfaces, then define the concrete mobile screen map and contract reuse matrix.
-- B: implement only the bounded read-first or low-risk control surfaces allowed by the inspected contracts, without widening security claims.
-- C: run the relevant `unittest` scope plus `python dev.py validate`, update tracking, commit, push, and confirm GitHub Actions.
+- A: inspecter le desktop host/game client et definir les surfaces compagnon read-first ainsi que leurs contrats de donnees.
+- B: implementer uniquement les surfaces compagnon bornees compatibles avec les contrats disponibles.
+- C: exposer des controles bornes et honnetes sans faire semblant qu'un pairing securise complet existe deja.
+- D: ajouter les validations visuelles/gameplay/resize/replay necessaires pour ces surfaces compagnon.
+- E: valider, mettre a jour tracking, commit, push, et confirmer GitHub Actions.
 
 ## Work log
-### Session 2026-04-28 22:00
-- Tracker initialized from `INIT-0073` so mobile-to-desktop control is now a real tracked future item instead of an informal planning note.
+### Session 2026-05-01
+- Tracker reoriente vers un vrai role de compagnon mobile du poste desktop Godot au lieu d'un simple appendice du shell desktop existant.
 
 ## Verification notes
 - Pending.
 
 ## Follow-up notes
-- Keep Android and iPhone screen parity explicit where useful, but document any platform-specific divergence instead of hiding it.
-- If push-driven activity or notification state becomes necessary before remote control, open a bounded support item rather than silently expanding the control surface.
+- Toute commande write-capable sensible doit etre rejetee comme hors-scope avant `EVO-0049`.

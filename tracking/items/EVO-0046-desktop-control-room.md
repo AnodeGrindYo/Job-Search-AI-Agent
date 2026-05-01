@@ -1,43 +1,47 @@
-# EVO-0046 - Desktop control room
+# EVO-0046 - Client desktop Godot 4 et fondation du jeu de commandement
 
 ## Metadata
 - Status: PLANNED
 - Phase: 10
 - Branch: -
-- Related docs: docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, ui/src/app/router.tsx, src/app/server/routes/settings.py
+- Related docs: docs/evolution/03_ui_specification.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/INIT-0079-phase10-godot-stack-vscode-workflow-rebaseline.md, tracking/items/INIT-0080-resolution-resizing-pixel-scaling-and-asset-contract.md, tracking/items/INIT-0081-visual-gameplay-validation-contract-for-phase-10.md
+- Depends on: EVO-0042, INIT-0079, INIT-0080, INIT-0081, INIT-0082
 
 ## Scope
-- Upgrade the existing desktop UI into a denser control room without changing the local-first architecture.
-- Add explicit desktop navigation/contracts for `Models Lab` and `Devices`.
-- Improve operator ergonomics: faster route switching, richer live activity surfaces, denser inspection panels, and clearer action grouping.
-- Treat the desktop host as the main Ollama execution node and the main command surface for the whole system.
-- Keep the desktop shell aligned with the existing FastAPI + React architecture; do not fork a second desktop stack.
+- Fonder un vrai client desktop **Godot 4** repo-native pour FastJobCrawler, oriente jeu de commandement/QG.
+- Garder le backend Python/FastAPI/SQLite local comme moteur metier et source de verite.
+- Verrouiller le workflow reel : VS Code, Codex/Copilot, terminal, Godot editor, Godot CLI/headless quand pertinent.
+- Poser le shell jeu/QG borne, la navigation principale, le bridge local vers le backend, et la premiere scene/surface jouable credible.
+- Respecter le contrat de rendu : `640x360`, `16:9`, redimensionnable, integer scaling quand possible, letterboxing/pillarboxing acceptable.
+- Poser une premiere couche de validation visuelle/gameplay deterministe au lieu d'en rester a un build/import green.
 
 ## Out of scope
-- No new source of truth outside the local database.
-- No hidden mobile-host behavior and no claim that mobile can replace the desktop host.
-- No model-catalog implementation details that belong to `EVO-0047`.
-- No secure remote write-control implementation that belongs to `EVO-0049`.
+- Aucun remplacement du backend source de verite par le client Godot.
+- Aucune promesse que le shell React existant devient le produit final package a la place du client jeu.
+- Aucune extension mobile write-capable avant `EVO-0049`.
+- Aucun dump geant d'assets ou d'ecrans complets si les kits reutilisables ne sont pas deja verrouilles.
 
 ## Acceptance criteria
-- [ ] A dedicated tracker exists before execution starts.
-- [ ] Slice A inventories the real desktop routes/components already present and defines the exact route/entry-point additions for `Models Lab` and `Devices`.
-- [ ] Slice B adds only bounded desktop-shell changes consistent with the current API surface and available backend data.
-- [ ] Slice B keeps the desktop host operator path repo-native and easy to launch locally.
-- [ ] Slice C validates the desktop-shell change on the current repository state, updates tracking, commits, pushes, and confirms CI.
+- [ ] Slice A inventorie honnetement la base actuelle du repo et verrouille la stack Godot 4 + backend local + workflow VS Code/Codex/Copilot.
+- [ ] Slice B cree la fondation repo-native du client desktop Godot sans casser le backend ni la validation existante.
+- [ ] Slice C branche une premiere surface jouable/QG bornee au backend local avec contrats explicites.
+- [ ] Slice D ajoute une validation visuelle/gameplay bornee : imports/scenes, resize, captures deterministes, et au moins un scenario d'interaction visible par un humain.
+- [ ] Slice E valide, met a jour le tracking, commit, push, et confirme CI sur le scope borne implemente.
 
 ## Prompt slices
-- A: inspect the current desktop shell, route map, layout conventions, and available backend surfaces; create or refine the exact desktop route contract for `Models Lab` and `Devices`, plus the operator launch expectations.
-- B: implement only the bounded shell/control-room changes supported by the inspected backend surfaces, keeping the UI dense and operational rather than marketing-style.
-- C: run the relevant `unittest` scope plus `python dev.py validate`, update tracking, commit, push, and confirm GitHub Actions.
+- A: inspecter la base actuelle, verrouiller la stack Godot 4, le bridge backend, le workflow editor/CLI, et le contrat de rendu/redimensionnement.
+- B: scaffold repo-native du client desktop Godot et des points d'entree/tooling minimaux sans pretendre qu'un produit complet existe deja.
+- C: implementer une premiere scene/QG/shell borne coherente avec le backend local et les surfaces de donnees reelles disponibles.
+- D: ajouter les tests/imports/captures/replays/resizes necessaires pour prouver ce qu'un humain voit reellement sur cette premiere surface.
+- E: executer les validations pertinentes, mettre a jour tracking et memoire, commit, push, et confirmer GitHub Actions.
 
 ## Work log
-### Session 2026-04-28 22:00
-- Tracker initialized from `INIT-0073` so this item now exists as a concrete future execution target instead of a single line in the master tracker.
+### Session 2026-05-01
+- Tracker reoriente depuis une logique de control room React dense vers une vraie fondation de client desktop Godot 4, tout en gardant le backend local comme source de verite.
 
 ## Verification notes
 - Pending.
 
 ## Follow-up notes
-- `EVO-0046` should treat `python dev.py serve` as the expected repo-native launch path once `INIT-0073` lands.
-- Keep route additions honest: if a backend surface does not exist yet, expose a bounded placeholder contract rather than fake live data.
+- Les prompts/batches d'assets doivent etre absorbes via `INIT-0082` et relies aux slices de cet item au lieu de vivre durablement en dehors du repo.
+- Les premieres scenes doivent rester structurellement reutilisables et testables, pas seulement belles en capture.

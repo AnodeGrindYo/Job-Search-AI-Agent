@@ -1,43 +1,43 @@
-# EVO-0047 - Ollama model center
+# EVO-0047 - Centre de modeles hote et doctrine de selection
 
 ## Metadata
 - Status: PLANNED
 - Phase: 10
 - Branch: -
-- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/08_prompt_catalog.md, src/app/server/routes/settings.py
+- Related docs: docs/evolution/02_target_architecture.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md, tracking/items/INIT-0079-phase10-godot-stack-vscode-workflow-rebaseline.md, tracking/items/INIT-0081-visual-gameplay-validation-contract-for-phase-10.md
+- Depends on: INIT-0079, INIT-0081, EVO-0046
 
 ## Scope
-- Add a host-side model center for Ollama centered on the desktop host.
-- Cover six explicit concerns: local inventory, remote catalog, benchmark ingestion, local hardware profile, transparent recommendation policy, and install/download orchestration.
-- Keep benchmark provenance explicit: source, timestamp, metric meaning, and applicability to the local hardware profile.
-- Rank models against the user’s actual hardware and task intent, not against generic marketing claims.
-- Keep recommendation logic inspectable and deterministic where possible.
+- Ajouter un centre de modeles cote hote desktop local, expose via le backend hote et le client desktop Godot.
+- Couvrir inventaire local, catalogue distant, benchmarks dates et sources, profil materiel local, recommandation explicable, et orchestration d'installation/telechargement.
+- Rendre la doctrine de selection inspectable et deterministic autant que possible.
+- Conserver le desktop host comme execution node par defaut pour Ollama et ne pas inventer de runtime iPhone local.
 
 ## Out of scope
-- No claim that iPhone executes Ollama locally.
-- No silent benchmark scraping without provenance/freshness metadata.
-- No opaque “best model” answer generated only by prompt text.
-- No mobile device-side installation flow in this item; mobile may observe or trigger host actions later through `EVO-0048`/`EVO-0049`.
+- Aucune recommandation opaque sans provenance/fraicheur visibles.
+- Aucun contournement mobile du poste hote.
+- Aucune pretention qu'un benchmark est valable localement sans rapprochement avec le profil materiel local.
 
 ## Acceptance criteria
-- [ ] A dedicated tracker exists before execution starts.
-- [ ] Slice A defines the data contracts for local inventory, remote catalog entries, benchmark evidence, hardware profile, and recommendation output.
-- [ ] Slice B implements only bounded backend/UI slices that preserve transparent scoring and explicit provenance.
-- [ ] Any install/download orchestration remains host-side and traceable.
-- [ ] Slice C validates, tracks, commits, pushes, and confirms CI on the final branch HEAD.
+- [ ] Slice A verrouille les contrats de donnees et les hypotheses de provenance/fraicheur/hardware matching.
+- [ ] Slice B implemente les pieces backend/locales bornees et les surfaces de base cote client desktop.
+- [ ] Slice C rend visible l'explication de selection/recommandation sans prompt opaque.
+- [ ] Slice D ajoute les validations visibles et les captures/replays necessaires sur les ecrans/surfaces concernes.
+- [ ] Slice E valide, tracke, commit, push, et confirme CI.
 
 ## Prompt slices
-- A: inspect the current Ollama-related settings surface, define additive contracts for inventory/catalog/benchmarks/hardware/recommendations, and lock the desktop-host-only assumption.
-- B: implement only the bounded backend/UI/model-selection pieces covered by the additive contracts, keeping provenance and score explanations visible.
-- C: run the relevant `unittest` scope plus `python dev.py validate`, update tracking, commit, push, and confirm GitHub Actions.
+- A: inspecter les surfaces Ollama actuelles et verrouiller les contrats inventaire/catalogue/benchmarks/hardware/recommandation.
+- B: implementer les pieces backend et client desktop bornees correspondant au contrat verrouille.
+- C: exposer la doctrine de selection et les explications visibles cote produit.
+- D: ajouter les tests/captures/replays/resize checks pertinents pour ce centre de modeles.
+- E: valider, mettre a jour tracking, commit, push, et confirmer GitHub Actions.
 
 ## Work log
-### Session 2026-04-28 22:00
-- Tracker initialized from `INIT-0073` so the Ollama model-center work now has a real bounded specification entrypoint.
+### Session 2026-05-01
+- Tracker ajuste pour une integration backend + client desktop Godot au lieu d'un simple panneau React annexe.
 
 ## Verification notes
 - Pending.
 
 ## Follow-up notes
-- `EVO-0047` should reuse `Settings` only as a baseline inspection surface, not as the final information architecture for model management.
-- If remote benchmark sources are unstable or rate-limited, open a dedicated support item for caching and refresh policy instead of burying that concern inside the model-center slice.
+- Les benchmarks et catalogues distants qui exigent du caching ou une politique de refresh complexe doivent ouvrir un support item dedie au lieu d'etre enterres dans l'implementation.

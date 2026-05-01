@@ -417,7 +417,15 @@
 
 ---
 
-## Phase 10 — Applications natives, control room, et multi-device
+## Phase 10 — Jeu desktop Godot, compagnon mobile, et multi-device
+
+### Notes d'execution de phase
+
+- `EVO-0040` et `EVO-0041` restent l'historique des artefacts/apps mobiles deja produits et trackes.
+- Pour la suite de la phase 10, la cible produit principale devient un **jeu desktop package**, pas une simple extension du shell React existant.
+- Le backend Python local et la base locale restent la source de verite metier.
+- Le client final cible de `EVO-0046` a `EVO-0049` devient un **client Godot 4 desktop-first**, avec mobile traite comme **compagnon** et non comme hote ou source de verite.
+- Avant d'executer `EVO-0046` a `EVO-0049`, ouvrir et fermer les items support `INIT-0079` a `INIT-0082` pour verrouiller la stack, le contrat de redimensionnement, le contrat d'assets, et la validation visuelle/gameplay.
 
 ### EVO-0040 : Application Android native
 
@@ -454,34 +462,31 @@
 - Rate limiting par utilisateur
 - Backend déployable en cloud (Docker)
 
-### EVO-0046 : Poste de commandement desktop
+### EVO-0046 : Client desktop Godot 4 et fondation du jeu de commandement
 
 **Scope** :
-- Renforcer l'UI desktop existante en vrai control room dense et orienté opérations
-- Revoir le shell desktop : raccourcis clavier, panneaux redimensionnables, vues split-pane, feed live unifié, actions contextuelles plus rapides
-- Ajouter des points d'entrée explicites pour le centre de modèles et les appareils distants
-- Ajouter un chemin de lancement local plus simple pour ouvrir rapidement l'UI desktop et l'API hôte sans une longue séquence manuelle
-- Garder SQLite comme source de vérité, l'UI comme couche de projection + contrôle
+- Creer la fondation d'un client desktop **Godot 4** vivant dans le repo comme vrai client jeu desktop.
+- Garder le backend Python/FastAPI/SQLite existant comme moteur metier local et source de verite.
+- Etablir le workflow de dev/test honnete : **VS Code + Codex/Copilot + terminal + Godot editor/CLI**, sans pretendre que tout se fera uniquement dans l'editeur Godot ou uniquement en headless.
+- Verrouiller un contrat de rendu et de layout : base logique `640x360`, ratio `16:9`, fenetre redimensionnable, integer scaling quand possible, letterboxing/pillarboxing acceptable.
+- Implementer la premiere tranche du jeu : shell QG, navigation jeu, bridge local vers le backend, premiere scene/surface jouable bornee et dense.
+- Ajouter une base de validation visuelle deterministe (captures, resize, et assertions visibles) au lieu d'en rester a de la plomberie.
 
-### EVO-0047 : Centre de modèles Ollama
-
-**Scope** :
-- Inventaire local des modèles installés et chargés
-- Récupération d'un catalogue distant de modèles compatibles avec provenance explicite
-- Ingestion de benchmarks avec source, date, métriques et granularité explicites
-- Profil matériel local de l'hôte (CPU, RAM, VRAM, stockage disponible, OS)
-- Classement des modèles selon performance, compatibilité matérielle, usage, et coût local
-- Orchestration d'installation/téléchargement pilotée depuis le backend hôte
-- Politique de sélection de modèle par tâche sans prétendre qu'iPhone exécute Ollama localement
-
-### EVO-0048 : Contrôle mobile du poste local
+### EVO-0047 : Centre de modeles hote et doctrine de selection
 
 **Scope** :
-- Définir les écrans Android/iPhone pour monitorer le poste hôte desktop
-- Dashboard mobile, activité live, candidatures, CV, coaching entretien, centre de modèles distant, télécommande workflow
-- Contrat de commandes bornées entre mobile et backend desktop via API/WebSocket
-- Politique de lecture temps réel, files de commandes, ack, retry, et états offline
-- Première tranche centrée sur monitoring + contrôles bornés, sans prétendre qu'un pairing sécurisé complet existe déjà
+- Conserver le centre de modeles cote hote desktop local.
+- Exposer inventaire local, catalogue distant, benchmarks dates et sources, profil materiel local, recommandation explicable, et orchestration d'installation.
+- Brancher ces surfaces dans le backend hote et dans le client desktop Godot sans creer de deuxieme source de verite.
+- Rendre visible la provenance, la fraicheur, et la logique de scoring au lieu d'une recommandation opaque.
+
+### EVO-0048 : Surfaces compagnon mobile du poste local
+
+**Scope** :
+- Definir les surfaces Android/iPhone comme **compagnon mobile** du poste desktop Godot + backend local.
+- Monitoring live, activity feed, et controles bornes coherents avec le client desktop principal.
+- Premiere tranche **read-first** et compatible avec un futur pairing securise.
+- Pas de promesse de gameplay autonome mobile, pas de pretention que mobile remplace le desktop host.
 
 ### EVO-0049 : Pairing appareil et sécurité des commandes distantes
 
@@ -528,7 +533,7 @@
 | 7 — Moteur de CV | EVO-0030 à 0033 | CV sur mesure par offre |
 | 8 — Coaching entretien | EVO-0034 à 0036 | Simulation + préparation IA |
 | 9 — Auto-apprentissage | EVO-0037 à 0039 | Système qui apprend de lui-même |
-| 10 — Natif + control room | EVO-0040 à 0043, EVO-0046 à 0049 | Apps Android/iPhone + desktop host + pilotage multi-device |
+| 10 — Jeu desktop + compagnon mobile | EVO-0040 à 0043, EVO-0046 à 0049 | Client Godot desktop + hote Python local + compagnon mobile + pilotage multi-device |
 | 11 — Monétisation | EVO-0044 à 0045 | Freemium + Stripe |
 | **TOTAL** | **49 items** | **Plateforme d'emploi complète** |
 
@@ -565,7 +570,7 @@ Phase 1 (EVO-0003..0008) ← API read-only, testable immédiatement
                 ├─── Phase 9 (EVO-0037..0039) ← Auto-apprentissage
                 │
                 ▼
-         Phase 10 (EVO-0040..0043, EVO-0046..0049) ← Apps natives + control room + multi-device
+         Phase 10 (EVO-0040..0043, EVO-0046..0049) ← Jeu desktop Godot + hote local + compagnon mobile
                 │
                 ▼
          Phase 11 (EVO-0044..0045) ← Monétisation
@@ -581,8 +586,8 @@ coaching entretien. La phase 9 (auto-apprentissage) commence dès que la phase 6
 La phase 6 est le cœur stratégique du projet. Les phases 0-5 construisent
 l'infrastructure nécessaire. La phase 7 (CV) est le deuxième pilier critique :
 sans CV sur mesure, la candidature est incomplète. Les phases 8-9 amplifient
-l'efficacité. Les phases 10-11 préparent le passage à l'échelle et la viabilité
-économique.
+l'efficacité. Les phases 10-11 preparent le client produit final, le pilotage
+multi-device honnete, et la viabilite economique.
 
 L'ambition finale : une plateforme qui rend le pouvoir aux travailleurs,
 accessible à tous, sur tous les appareils, dans tous les pays.

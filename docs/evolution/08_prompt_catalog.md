@@ -17,6 +17,10 @@ du tracking.
 - `INIT-0068` : ne pas pretendre que `POST /api/v1/candidates/bulk-promote` respecte deja les filtres `domain` et `promoted` tant qu'un item backend dedie ne les a pas implementes.
 - `INIT-0071` : ne pas pretendre qu'un profil de prospection riche est deja persiste par sous-sections ou expose par des sous-routes backend tant qu'un item dedie n'a pas ajoute ces contrats.
 - `INIT-0072` : ne pas pretendre que l'application iPhone execute Ollama localement, que mobile devient une source de verite, ou qu'un vrai controle distant write-capable existe deja sans contrat explicite de pairing et de securite.
+- `INIT-0079` : ne pas pretendre que la suite de la phase 10 est deja rebasee sur un client Godot 4, un workflow VS Code + Codex/Copilot + Godot, ou un packaging desktop honnete tant que ce support item n'a pas verrouille la stack et les docs.
+- `INIT-0080` : ne pas pretendre qu'un contrat de resolution/redimensionnement/pixel scaling/asset slicing est deja fixe tant que ce support item n'a pas ferme la cible `640x360`, `16:9`, le redimensionnement, et les regles d'assets.
+- `INIT-0081` : ne pas pretendre qu'une validation jeu/UI complete existe tant que ce support item n'a pas verrouille les captures deterministes, golden images, tests de resize, replays d'interaction, et assertions visibles par un humain.
+- `INIT-0082` : ne pas traiter un zip externe de prompts/assets comme source de verite executionnelle tant que son contenu n'a pas ete absorbe dans `docs/evolution/08_prompt_catalog.md`, les trackers, et la memoire de session.
 - Avant `EVO-0024`, `EVO-0025` et `EVO-0031`, traiter le gap de persistance de description d'offre si le scope depend d'un contenu d'annonce complet.
 - Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, traiter le gap `pause/resume`.
 - Avant `EVO-0025`, traiter le gap de persistance de lettre si le scope pretend stocker ou reediter une lettre complete.
@@ -44,6 +48,32 @@ Travaille uniquement sur l'item indique dans `tracking/items/EVO-MASTER.md`. Si 
 Termine uniquement la tranche courante. Ecris ou complete les tests requis, execute `python dev.py test` puis `python dev.py validate`, mets a jour le tracking, commit et push. Ne passe pas a la tranche suivante dans le meme prompt.
 ```
 
+## Prompts support Phase 10 - rebaseline jeu desktop
+
+### INIT-0079
+
+```markdown
+Travaille uniquement sur `INIT-0079-A`, puis `INIT-0079-B`, puis `INIT-0079-C`. Scope : rebaseliner la suite de la phase 10 sur un client desktop Godot 4, garder le backend Python local comme source de verite, verrouiller le workflow VS Code + Codex/Copilot + Godot editor/CLI, et mettre a jour `docs/evolution/05_implementation_roadmap.md`, `docs/evolution/07_execution_system.md`, `docs/evolution/08_prompt_catalog.md`, `tracking/items/EVO-MASTER.md`, et `memories/session/evo-progress.md` sans pretendre qu'une implementation runtime est deja faite.
+```
+
+### INIT-0080
+
+```markdown
+Travaille uniquement sur `INIT-0080-A`, puis `INIT-0080-B`, puis `INIT-0080-C`. Scope : verrouiller le contrat de resolution/redimensionnement/pixel scaling/asset slicing pour la stack jeu desktop (`640x360`, `16:9`, fenetre redimensionnable, integer scaling quand possible, letterboxing/pillarboxing acceptable, grilles d'assets, pas de texte bake par defaut, UI modulaires) et injecter ce contrat dans la roadmap, les trackers concernes, et le prompt catalog.
+```
+
+### INIT-0081
+
+```markdown
+Travaille uniquement sur `INIT-0081-A`, puis `INIT-0081-B`, puis `INIT-0081-C`. Scope : definir la validation repo-native des items jeu/UI/natifs avec tests de scene/import, captures deterministes, golden images, replays d'interaction, resize tests, et assertions sur ce qu'un humain voit reellement. Mets a jour docs, trackers, et prompts sans pretendre que tout le harness est deja implemente.
+```
+
+### INIT-0082
+
+```markdown
+Travaille uniquement sur `INIT-0082-A`, puis `INIT-0082-B`, puis `INIT-0082-C`. Scope : absorber un catalogue externe de prompts/assets dans le systeme repo-native du depot. Mets a jour `docs/evolution/08_prompt_catalog.md`, les items concernes, et `memories/session/evo-progress.md` pour que les prompts executables restent dans le repo au lieu de vivre dans un zip parallele.
+```
+
 ## Catalogue des prompts par item
 
 Format :
@@ -51,6 +81,8 @@ Format :
 - `A` : inspection et scaffolding
 - `B` : implementation bornee
 - `C` : validation, tracking, commit, push
+- `D` : contrat runtime/assets ou integration multi-couches si l'item touche une stack jeu/native
+- `E` : validation visuelle/gameplay, packaging, ou replay harness si l'item touche une surface jouable
 
 ### EVO-0001 a EVO-0013
 
@@ -335,23 +367,23 @@ Travaille uniquement sur `EVO-0045-A`, puis `EVO-0045-B`, puis `EVO-0045-C`. Sco
 #### EVO-0046
 
 ```markdown
-Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`. Scope : renforcer l'UI desktop existante en vrai poste de commandement, ajouter les routes et panneaux explicites pour `Models Lab` et `Devices`, et rendre le lancement local repo-native plus direct. Reste borne a l'existant backend, garde SQLite comme source de verite, ne transforme pas mobile en hote, et n'invente aucun endpoint ou dataset qui n'existe pas encore.
+Travaille uniquement sur `EVO-0046-A`, puis `EVO-0046-B`, puis `EVO-0046-C`, puis `EVO-0046-D`, puis `EVO-0046-E` en prompts distincts. Scope : fonder un client desktop Godot 4 repo-native, branche au backend Python local existant comme source de verite, avec workflow VS Code + Codex/Copilot + Godot editor/CLI honnete, shell de jeu/QG borne, contrat `640x360` / `16:9` / redimensionnement explicite, et premieres validations visuelles deterministes. Ne fais ni Electron, ni simple webview du shell React, ni seconde source de verite cote client.
 ```
 
 #### EVO-0047
 
 ```markdown
-Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`. Scope : centre de modeles Ollama cote hote desktop avec inventaire local, catalogue distant, benchmarks dates et sourcés, profil materiel local, scoring transparent, recommandation par tache, et orchestration de download/install. Ne pretends pas qu'iPhone execute Ollama localement, n'effaces jamais la provenance/la fraicheur des benchmarks, et n'enterres pas la politique de selection dans des prompts opaques.
+Travaille uniquement sur `EVO-0047-A`, puis `EVO-0047-B`, puis `EVO-0047-C`, puis `EVO-0047-D`, puis `EVO-0047-E` en prompts distincts. Scope : centre de modeles cote hote desktop local, surfaces backend + client desktop Godot coherentes, inventaire local, catalogue distant, benchmarks dates et sources, profil materiel local, politique de recommandation explicable, et orchestration d'installation traceable. Ne pretends pas qu'iPhone execute Ollama localement et ne caches jamais la provenance ou la fraicheur des benchmarks.
 ```
 
 #### EVO-0048
 
 ```markdown
-Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`. Scope : definir et brancher les ecrans Android/iPhone de monitoring et de controle borne du poste desktop, avec contrats REST/WebSocket explicites, surfaces `Remote Control`, `Model Center`, `Activity`, et vues coherentes avec l'UI desktop existante. Garde la premiere tranche read-first, borne les commandes write-capable a de simples contrats non actifs, et ne fais aucune promesse de securite avant `EVO-0049`.
+Travaille uniquement sur `EVO-0048-A`, puis `EVO-0048-B`, puis `EVO-0048-C`, puis `EVO-0048-D`, puis `EVO-0048-E` en prompts distincts. Scope : surfaces compagnon mobile Android/iPhone coherentes avec le poste desktop Godot + backend local : monitoring live, activity, centre de modeles distant, et controles bornes read-first. Garde mobile comme compagnon du desktop host, ne fais pas de promesse de gameplay autonome mobile, et borne toute commande write-capable avant `EVO-0049`.
 ```
 
 #### EVO-0049
 
 ```markdown
-Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, ack/retry, et validation des commandes distantes sensibles. Ne te contente pas d'un token brut en local storage; toute commande write-capable mobile -> desktop doit devenir tracable, rejectable, revocable, et testable bout en bout.
+Travaille uniquement sur `EVO-0049-A`, puis `EVO-0049-B`, puis `EVO-0049-C`, puis `EVO-0049-D`, puis `EVO-0049-E` en prompts distincts. Scope : pairing appareil, auth, autorisation, audit, replay protection, idempotence, ack/retry, validation de commandes distantes sensibles, et couverture de tests bout en bout coherente avec les surfaces compagnon/mobile et le poste desktop Godot. Ne te contente pas d'un token brut ou d'une confiance implicite reseau local.
 ```

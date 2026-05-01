@@ -1,12 +1,20 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: fix/init-0074-ui-asset-mime
-- Current implementation item: INIT-0074 complete
-- Current evolution item: EVO-0041
+- Current branch: feature/init-0042-universal-onboarding
+- Current implementation item: EVO-0042 in progress
+- Current evolution item: EVO-0042
 - Current phase: 10
 
+## Planning refresh note
+- Future phase-10 execution after `EVO-0042` must first land `INIT-0079`, `INIT-0080`, `INIT-0081`, and `INIT-0082`.
+- The remaining phase-10 target is now a desktop-first Godot 4 game client connected to the existing local Python backend, with mobile treated as companion surfaces.
+- External asset/prompt zips are input material only until their executable slices are absorbed into `docs/evolution/08_prompt_catalog.md` and the relevant trackers.
+
 ## What is done
+- Integrated the repo-native phase-10 Godot tracking patch from `repo_native_phase10_game_tracking_patch.zip` without creating a parallel prompt catalog.
+- Updated the roadmap, execution system, prompt catalog, master tracker, and phase-10 trackers so future work targets Godot 4 desktop + local Python backend + mobile companion surfaces.
+- Added planned support items `INIT-0079` to `INIT-0082` for stack rebaseline, resizing/assets contract, visual/gameplay validation, and repo-native prompt/asset absorption.
 - Persistent execution system added to the repository
 - Execution protocol written in `docs/evolution/07_execution_system.md`
 - Prompt catalog written in `docs/evolution/08_prompt_catalog.md`
@@ -564,7 +572,8 @@
 - Fixed local UI asset MIME delivery in `src/app/server/ui.py`, added targeted server coverage, restarted the host, and confirmed the React shell renders again on `http://127.0.0.1:8420/`.
 
 ## What remains
-- Push `INIT-0074`, confirm CI on the branch HEAD, then resume `EVO-0041-D`.
+- Continue `EVO-0042-B-ui` on `feature/init-0042-universal-onboarding`.
+- After `EVO-0042` closes, execute the planned support sequence `INIT-0079`, `INIT-0080`, `INIT-0081`, then `INIT-0082` before opening `EVO-0046` to `EVO-0049`.
 
 ## Blockers
 - No functional blocker on current repository state
@@ -581,7 +590,7 @@
 - No email inbox parsing, platform response detection, or silence-cutoff policy exists for automatic outcome inference.
 
 ## Next prompt
-- Execute `EVO-0041-D`.
+- Execute `EVO-0042-B-ui`.
 
 ## Validation snapshot
 - `.\.venv\Scripts\python.exe -m unittest tests.test_server_websocket -v`: OK
