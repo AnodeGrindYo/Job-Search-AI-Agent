@@ -18,7 +18,7 @@
 - [x] The affected evolution item files point back to this tracking item
 - [x] Session memory and prompt-catalog continuity documents reflect the new tracking state
 - [x] `.\.venv\Scripts\python.exe dev.py validate` passes on the current repository state
-- [ ] Work committed and pushed
+- [x] Work committed and pushed (484c730 — feature/init-0042-universal-onboarding)
 
 ## Prompt slices
 - A: inspect the documented UI/API contracts and confirm the gaps are real

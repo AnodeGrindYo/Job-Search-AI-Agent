@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : INIT-0098 (migration schema identite user_profile — first_name, last_name, email, phone, address, SCHEMA_VERSION 17)
-- Item en cours (PRIORITE MOTEUR) : INIT-0067 — persister corps complet lettre en DB (prérequis EVO-0025 complet)
+- Dernier item complete : INIT-0067 (persist cover_letter_body in applications table — SCHEMA_VERSION 18 additive migration; 2030 tests OK)
+- Item en cours (PRIORITE MOTEUR) : EVO-0025 — moteur lettre complet (prérequis INIT-0067 ferme)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : INIT-0067 — ajouter colonne cover_letter_body a la table applications, modele backend, bootstrap additive migration
+- Prochain prompt executable (PRIORITE) : EVO-0025 — implémenter génération lettre de motivation complète
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquants non fermes — corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
