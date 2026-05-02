@@ -7,6 +7,8 @@
 - Item en cours : INIT-0086
 - Prochain prompt executable : INIT-0086-B
 - Branche : feature/init-0042-universal-onboarding
+- Moteur autonome : prerequis bloquants non fermes — identite schema + corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
@@ -32,6 +34,7 @@
 - [10 Spec ecrans et gameplay phase 10](../../../docs/evolution/10_phase10_screen_gameplay_spec.md)
 - [11 Pipeline assets et import phase 10](../../../docs/evolution/11_phase10_asset_pipeline_and_import.md)
 - [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
+- [13 Reality check audit moteur autonome](../../../docs/evolution/13_engine_reality_check_audit.md) — audit 2026-05-02, base du gel EVO-0050+
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -51,7 +54,7 @@
 - `EVO-0062` (agent base / room simulation) est volontairement de-priorise tant que le vertical slice honnete `QG -> Quetes -> Forge -> Campagnes -> Journal` n'est pas prouve.
 - La chaine principale du produit jeu desktop est `EVO-0050` a `EVO-0065` : Godot 4 desktop game client, backend Python local source de verite, assets/import, validation visuelle/gameplay, puis packaging.
 - Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
-- **SEQUENCAGE CRITIQUE (audit 2026-05-02)** : l'ecran Campagnes du jeu presuppose une machine qui envoie, relance, et detecte les reponses. Cette machine n'existe pas encore. L'ordre minimal requis avant d'ouvrir EVO-0050 avec des vraies donnees : (1) migration identite schema, (2) persistence corps lettre, (3) EVO-0025 complet, (4) INIT-0066 pause/resume, (5) EVO-0026 envoi, (6) EVO-0027 relance+detection. Les contrats phase 10 sont valides et a conserver — ils seront applicables une fois la machine autonome.
+- **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -72,6 +75,33 @@
 - **ENGINE READINESS GAP (audit 2026-05-02)** : la machine autopilot s'arrete a la generation (decouverte + qualification + CV + lettre). Elle ne sait pas envoyer, relancer, ni detecter une reponse. `EVO-0026` (envoi) et `EVO-0027` (relance + detection) sont 100% absents du code. L'ecran Campagnes du jeu Godot n'a aucune donnee reelle a afficher tant que ces items ne sont pas implémentes. Voir `docs/evolution/13_engine_reality_check_audit.md` pour la preuve code par code.
 - **IDENTITE MANQUANTE (audit 2026-05-02)** : `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Une migration de schema est prerequis a tout envoi automatise (EVO-0026) et a tout remplissage de formulaire reel.
 - **LETTRE NON PERSISTEE (audit 2026-05-02)** : `src/app/form_filler/mapper.py` marque explicitement `cover_letter_body_not_persisted` comme raison manuelle. La table `applications` n'a pas de colonne corps complet. INIT-0067 le documente. C'est un pre-requis de EVO-0025 complet et de EVO-0026.
+
+## Gel implementation phase 10 — En attente chaine moteur autonome
+
+**Decision (re-priorisation 2026-05-02, audit moteur)** : toute implementation concrete de la chaine jeu EVO-0050 a EVO-0065 est explicitement gelee.
+
+### Ce qui est gele
+- `EVO-0050` scaffold Godot — aucun repertoire game/, aucun code GDScript
+- `EVO-0051` a `EVO-0065` — idem, sans exception
+- Toute implementation de scene, bridge Python-Godot, asset import concret, packaging
+- En particulier `EVO-0057` Campaigns screen ne peut afficher de donnees reelles sans EVO-0026 + EVO-0027
+
+### Prerequis ordonnés (tous bloquants)
+1. **Migration schema identite** — ajouter `first_name`, `last_name`, `email`, `phone`, `address` a la table `user_profile` ; ces donnees existent uniquement dans `user_data/` JSON hors DB ; prerequis dur de EVO-0026 et de tout remplissage formulaire automatise
+2. **INIT-0067 corps lettre** — persister le corps complet de lettre dans la table `applications` ; le dispatcher d'envoi a besoin du contenu reel, pas d'un chemin de fichier ; prerequis dur de EVO-0025 complet et de EVO-0026
+3. **EVO-0025** — generation candidature sur mesure complet (remplace motivation_letters, wire-up persistence inclus)
+4. **INIT-0066** — API `POST /api/v1/workflow/pause` + `POST /api/v1/workflow/resume` ; prerequis de toute orchestration autopilot controlee incluant EVO-0026
+5. **EVO-0026** — envoi automatise : SMTP adapter + webform executor + dispatcher + queue + tracker en DB
+6. **EVO-0027** — relance automatique + detection reponse
+
+### Condition de degel
+L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et qu'au moins un envoi de candidature reel a ete trace en base de donnees locale.
+
+### Ce qui reste actif pendant le gel
+- Suite de contracting INIT-0086 (en cours), INIT-0087, INIT-0088, INIT-0089, INIT-0090 a INIT-0097 — valide et a continuer
+- EVO-0042 onboarding universel (IN PROGRESS) — independant du moteur d'envoi
+- Tous les contrats phase 10 deja produits (09a, 09b, 09c, 10a, 10b, 10c, 11a) — valides, a conserver
+- La chaine moteur (EVO-0025 a EVO-0027 + prerequis schema) — priorite maximale
 
 ## Notes de validation
 - 2026-05-02 INIT-0084-A topology/ownership contract:
@@ -109,6 +139,16 @@
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
+- 2026-05-02 re-priorisation moteur autonome (tracking patch) :
+  - Etat courant : deux lignes GEL IMPLEMENTATION ajoutees : OK
+  - Documents de conception : doc 13 reference : OK
+  - Notes d'ordre d'execution : sequencing note remplacee par GEL IMPLEMENTATION explicite : OK
+  - Gaps techniques : ENGINE READINESS / IDENTITE / LETTRE deja presents (session precedente) : OK
+  - Nouvelle section "Gel implementation phase 10" avec prerequis ordonnes et condition de degel : OK
+  - EVO-0026 tracking file : 3 prerequis bloquants documentes (schema identite, corps lettre, EVO-0025) : OK
+  - git diff --check -- tracking/items docs/evolution : OK (CRLF only)
+  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
+
 - 2026-05-02 audit engine reality check :
   - `docs/evolution/13_engine_reality_check_audit.md` produit par inspection code directe
   - grep smtplib/smtp/sendmail dans src/app/**/*.py : 0 match confirme

@@ -26,6 +26,12 @@
 - [ ] Tests unitaires passent
 - [ ] `python dev.py validate` vert
 
+## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
+
+- **Migration schema identite (BLOQUANT)** : la table `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Un envoi automatise SMTP ou remplissage de formulaire web ne peut pas se construire sans que ces champs soient en DB. Cette migration est un prerequis strict avant toute implementation de EVO-0026.
+- **INIT-0067 corps lettre (BLOQUANT)** : le corps de lettre n'est pas persiste en DB (confirme par audit 2026-05-02 : `cover_letter_body_not_persisted` dans `src/app/form_filler/mapper.py`). Le dispatcher d'envoi a besoin du contenu reel de la lettre, pas d'un chemin de fichier markdown. Prerequis strict.
+- **EVO-0025 complet (BLOQUANT)** : le module `src/app/applier/` est absent du code. EVO-0026 depend de EVO-0025 pour avoir une lettre generee a envoyer.
+
 ## Work log
 
 ## Verification notes
