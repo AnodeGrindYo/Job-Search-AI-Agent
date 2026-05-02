@@ -149,8 +149,8 @@ but nothing in the codebase ever emits it.
 
 ### API gaps confirmed
 - `POST /api/v1/applications/:id/followup` — does not exist (INIT-0067 confirmed)
-- `POST /api/v1/workflow/pause` — does not exist (INIT-0066 confirmed)
-- `POST /api/v1/workflow/resume` — does not exist (INIT-0066 confirmed)
+- `POST /api/v1/workflow/pause` — implemented after this audit by INIT-0066 follow-up (graceful stop request)
+- `POST /api/v1/workflow/resume` — implemented after this audit by INIT-0066 follow-up (worker restart)
 - No `/profile/geography`, `/profile/skills`, etc. sub-routes (INIT-0071 confirmed)
 
 ### Identity data gap confirmed
@@ -256,7 +256,7 @@ The following must be completed before a real Campaigns screen can display live 
 2. **Identity schema migration** — Add first_name, last_name, email, phone to `user_profile` table (prerequisite for EVO-0026 form filling)
 3. **EVO-0025** — Custom candidature generation (letter engine, portfolio — bounded, mostly done via writer.py, needs persistence wire-up)
 4. **EVO-0026** — Automated application sending (email adapter + webform executor using form_filler plan + dispatcher)
-5. **INIT-0066** — API pause/resume for autopilot (needed before EVO-0026 can be safely controlled)
+5. **INIT-0066 DONE** — API pause/resume for autopilot (graceful pause + restart)
 6. **EVO-0027** — Follow-up scheduler + response detection
 7. **Then**: EVO-0050 (Godot scaffold) with real data to display
 

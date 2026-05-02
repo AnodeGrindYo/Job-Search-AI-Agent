@@ -393,6 +393,27 @@ def stop_workflow(
     return {"data": result}
 
 
+@router.post("/workflow/pause", response_model=None)
+def pause_workflow(
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    result = workflow_controller.pause()
+    if result["status"] == "no_worker":
+        return _workflow_not_running()
+    return {"data": result}
+
+
+@router.post("/workflow/resume", response_model=None)
+def resume_workflow(
+    payload: WorkflowControlPayload,
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    result = workflow_controller.resume(_build_worker_config(payload))
+    if result["status"] == "rejected":
+        return _workflow_already_running(result.get("lock_info"))
+    return {"data": result}
+
+
 @router.post("/workflow/step", response_model=None)
 def run_workflow_step(
     payload: WorkflowStepPayload,

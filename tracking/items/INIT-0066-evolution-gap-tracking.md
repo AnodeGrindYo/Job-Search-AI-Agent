@@ -37,9 +37,19 @@
 - Marked the opening-description gap as a prerequisite before `EVO-0024`, `EVO-0025`, and `EVO-0031`
 - Marked the workflow pause/resume gap as a prerequisite before widening autopilot orchestration beyond the current `start` / `stop` / `step` contract
 
+### Session 2026-05-02
+- Implemented the workflow pause/resume API gap that this item had kept open:
+  - `POST /api/v1/workflow/pause` requests a graceful pause through the existing stop-file mechanism.
+  - `POST /api/v1/workflow/resume` restarts the worker through the same bounded configuration path as `start`.
+- Added focused server workflow tests for the new endpoints and their conflict/error cases.
+- Updated the API layer document and master tracker so the gap is no longer described as unimplemented.
+
 ## Verification notes
-- `.\.venv\Scripts\python.exe dev.py validate`: OK
+- `.\.venv\Scripts\python.exe dev.py validate`: OK (2026-04-09 tracking-only slice)
+- 2026-05-02 pause/resume implementation validation:
+  - `python -m unittest tests.test_server_workflow -v`: 22 tests OK
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2055 tests OK + UI bundle build OK
 
 ## Follow-up notes
-- This item only formalizes the gaps; it does not implement either backend change
-- The next product item can still remain `EVO-0019`, but the tracked prerequisites must be respected before the later automation phases
+- The opening-description persistence gap was handled separately by `INIT-0070`.
+- Pause/resume is intentionally graceful: it uses the existing worker stop request and restarts the worker; it does not interrupt a running step mid-execution.

@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0025-B (candidate_generation step wire-up + 10 tests + 2050 suite OK)
-- Item en cours (PRIORITE MOTEUR) : INIT-0066 — API pause/resume workflow (POST /api/v1/workflow/pause + resume)
+- Dernier item complete : INIT-0066 (pause/resume API + 22 tests cibles + 2055 suite OK)
+- Item en cours (PRIORITE MOTEUR) : EVO-0026 — envoi automatise de candidatures (premier canal borne + tracking DB)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : INIT-0066 pause/resume API (src/app/server/routes/workflow.py)
+- Prochain prompt executable (PRIORITE) : EVO-0026-A preflight envoi automatise (contrats donnees + premier canal)
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquants non fermes — INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- Moteur autonome : prerequis bloquants non fermes — EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2050 tests OK — EVO-0025-B)
+- Tests : python dev.py validate vert (2055 tests OK - INIT-0066)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -118,7 +118,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
   - `POST /api/v1/workflow/resume` route added using existing worker restart path: OK
   - targeted `tests/test_server_workflow.py` coverage added for pause, resume, already-requested, missing-worker, and running-worker cases: OK
   - `python -m unittest tests.test_server_workflow -v`: 22 tests OK
-  - full repository validation pending before claiming ready
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2055 tests OK + UI bundle build OK
 - 2026-05-02 INIT-0084-A topology/ownership contract:
   - `docs/evolution/09a_phase10_topology_and_ownership_contract.md` present: OK
   - all 6 autoload responsibilities and invariants defined: OK

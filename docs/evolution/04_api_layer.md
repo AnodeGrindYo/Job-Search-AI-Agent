@@ -151,6 +151,8 @@
 |---------|----------|-------------|---------|
 | `GET` | `/workflow/status` | Statut du worker | `read_lock()` + `is_stop_requested()` |
 | `POST` | `/workflow/start` | Démarrer autopilot | Lancer `run_worker()` thread |
+| `POST` | `/workflow/pause` | Pauser gracieusement autopilot | `request_stop()` via contrôle dédié |
+| `POST` | `/workflow/resume` | Reprendre autopilot | Relancer `run_worker()` thread |
 | `POST` | `/workflow/stop` | Arrêter gracieusement | `request_stop()` |
 | `POST` | `/workflow/step` | Exécuter une seule étape | Appel step function ciblé |
 | `GET` | `/workflow/runs` | Historique des cycles | `list_workflow_runs()` |

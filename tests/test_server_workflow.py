@@ -210,6 +210,88 @@ class ServerWorkflowTests(unittest.TestCase):
             },
         )
 
+    def test_post_workflow_pause_requests_graceful_pause(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.post("/api/v1/workflow/pause")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "pause_requested")
+        self.assertEqual(payload["lock_info"]["pid"], 4321)
+        self.assertTrue(
+            (self.app.state.runtime_config.paths.data_dir / "worker.stop").exists()
+        )
+
+    def test_post_workflow_pause_reports_already_requested(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+        self._write_worker_stop({"pid": 9999, "requested_at": "2026-04-08 12:10:00"})
+
+        response = self.client.post("/api/v1/workflow/pause")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["status"], "already_requested")
+
+    def test_post_workflow_pause_rejects_when_worker_missing(self) -> None:
+        response = self.client.post("/api/v1/workflow/pause")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json(),
+            {
+                "error": "Workflow worker is not running",
+                "code": "WORKFLOW_NOT_RUNNING",
+            },
+        )
+
+    def test_post_workflow_resume_launches_background_worker(self) -> None:
+        controller = self.app.state.workflow_controller
+        started = threading.Event()
+        captured: dict[str, object] = {}
+
+        def fake_runner(data_dir: Path, sqlite_path: Path, config) -> dict[str, object]:
+            captured["data_dir"] = data_dir
+            captured["sqlite_path"] = sqlite_path
+            captured["config"] = config
+            started.set()
+            return {"status": "ok", "cycles_completed": 1}
+
+        controller._worker_runner = fake_runner
+
+        response = self.client.post(
+            "/api/v1/workflow/resume",
+            json={
+                "once": True,
+                "dry_run": True,
+                "max_cycles": 1,
+                "max_candidate_promotions": 5,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["data"]
+        self.assertEqual(payload["status"], "starting")
+        self.assertEqual(payload["mode"], "once")
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["thread_name"], "fastjobcrawler-workflow")
+        self.assertTrue(started.wait(2.0))
+
+        config = captured["config"]
+        self.assertEqual(captured["data_dir"], self.app.state.runtime_config.paths.data_dir)
+        self.assertEqual(captured["sqlite_path"], self.app.state.sqlite_path)
+        self.assertEqual(config.mode, "once")
+        self.assertEqual(config.max_cycles, 1)
+        self.assertTrue(config.dry_run)
+        self.assertEqual(config.budget.max_candidate_promotions, 5)
+
+    def test_post_workflow_resume_rejects_existing_worker(self) -> None:
+        self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
+
+        response = self.client.post("/api/v1/workflow/resume", json={})
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "WORKFLOW_ALREADY_RUNNING")
+
     @patch("app.server.services.workflow_control._get_step_fn")
     def test_post_workflow_step_executes_supported_step(self, mock_get_step_fn) -> None:
         def fake_step(connection, budget, dry_run):

@@ -11,7 +11,7 @@ du tracking.
 ## Gaps connus a respecter
 
 - `INIT-0066` : ne pas pretendre qu'une offre stockee contient deja son corps complet tant qu'un item dedie de schema + persistence ne l'a pas ajoute.
-- `INIT-0066` : ne pas pretendre qu'un vrai `pause/resume` workflow existe tant que les endpoints backend dedies n'ont pas ete implementes.
+- `INIT-0066` : `pause/resume` workflow existe maintenant comme controle gracieux (`pause` demande l'arret entre etapes, `resume` redemarre le worker) ; ne pas pretendre que cela suspend une etape deja en cours.
 - `INIT-0067` : ne pas pretendre qu'une candidature peut planifier une relance via un endpoint dedie tant que `POST /api/v1/applications/:id/followup` n'existe pas.
 - `INIT-0067` : ne pas pretendre qu'une lettre complete est persistee et reeditable tant qu'un item dedie n'a pas ajoute un stockage de corps complet au-dela de `message_version`.
 - `INIT-0068` : ne pas pretendre que `POST /api/v1/candidates/bulk-promote` respecte deja les filtres `domain` et `promoted` tant qu'un item backend dedie ne les a pas implementes.
@@ -22,7 +22,7 @@ du tracking.
 - `INIT-0081` : ne pas pretendre qu'une validation jeu/UI complete existe tant que ce support item n'a pas verrouille les captures deterministes, golden images, tests de resize, replays d'interaction, et assertions visibles par un humain.
 - `INIT-0082` : ne pas traiter un zip externe de prompts/assets comme source de verite executionnelle tant que son contenu n'a pas ete absorbe dans `docs/evolution/08_prompt_catalog.md`, les trackers, et la memoire de session.
 - Avant `EVO-0024`, `EVO-0025` et `EVO-0031`, traiter le gap de persistance de description d'offre si le scope depend d'un contenu d'annonce complet.
-- Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, traiter le gap `pause/resume`.
+- Avant d'elargir le pilotage autopilot au-dela de `start` / `stop` / `step`, respecter le contrat `pause/resume` existant : pause gracieuse entre etapes, reprise par redemarrage du worker.
 - Avant `EVO-0025`, traiter le gap de persistance de lettre si le scope pretend stocker ou reediter une lettre complete.
 - Avant `EVO-0027`, traiter le gap d'endpoint follow-up si le scope depend d'une planification de relance par candidature.
 - Avant tout scope qui pretend qu'une promotion en lot alignee sur les filtres Sources est appliquee cote serveur, traiter le gap `INIT-0068`.

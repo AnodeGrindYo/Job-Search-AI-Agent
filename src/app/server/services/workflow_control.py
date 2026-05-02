@@ -70,6 +70,20 @@ class WorkflowController:
         request_stop(self._data_dir)
         return {"status": "stop_requested", "lock_info": lock_info}
 
+    def pause(self) -> dict[str, Any]:
+        lock_info = read_lock(self._data_dir)
+        if lock_info is None:
+            return {"status": "no_worker", "reason": "no worker lock found"}
+
+        if is_stop_requested(self._data_dir):
+            return {"status": "already_requested", "lock_info": lock_info}
+
+        request_stop(self._data_dir)
+        return {"status": "pause_requested", "lock_info": lock_info}
+
+    def resume(self, config: WorkerConfig) -> dict[str, Any]:
+        return self.start(config)
+
     def run_step(self, connection: Any, *, step_name: str, config: WorkerConfig) -> dict[str, Any]:
         lock_info = read_lock(self._data_dir)
         if lock_info is not None:
