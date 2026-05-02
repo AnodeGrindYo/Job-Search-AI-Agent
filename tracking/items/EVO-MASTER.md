@@ -51,6 +51,7 @@
 - `EVO-0062` (agent base / room simulation) est volontairement de-priorise tant que le vertical slice honnete `QG -> Quetes -> Forge -> Campagnes -> Journal` n'est pas prouve.
 - La chaine principale du produit jeu desktop est `EVO-0050` a `EVO-0065` : Godot 4 desktop game client, backend Python local source de verite, assets/import, validation visuelle/gameplay, puis packaging.
 - Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
+- **SEQUENCAGE CRITIQUE (audit 2026-05-02)** : l'ecran Campagnes du jeu presuppose une machine qui envoie, relance, et detecte les reponses. Cette machine n'existe pas encore. L'ordre minimal requis avant d'ouvrir EVO-0050 avec des vraies donnees : (1) migration identite schema, (2) persistence corps lettre, (3) EVO-0025 complet, (4) INIT-0066 pause/resume, (5) EVO-0026 envoi, (6) EVO-0027 relance+detection. Les contrats phase 10 sont valides et a conserver — ils seront applicables une fois la machine autonome.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -68,6 +69,9 @@
 - `INIT-0088` : art, dev, integration, validation et packaging doivent etre parallelises avec gates et placeholders honnetes.
 - `INIT-0089` : les prompts executables doivent rester repo-native dans `08_prompt_catalog.md` et les items, pas dans un catalogue externe parallele.
 - `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.\n- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.\n- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.\n- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.\n- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.\n- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.\n- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont encore instituees.\n- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.\n- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
+- **ENGINE READINESS GAP (audit 2026-05-02)** : la machine autopilot s'arrete a la generation (decouverte + qualification + CV + lettre). Elle ne sait pas envoyer, relancer, ni detecter une reponse. `EVO-0026` (envoi) et `EVO-0027` (relance + detection) sont 100% absents du code. L'ecran Campagnes du jeu Godot n'a aucune donnee reelle a afficher tant que ces items ne sont pas implémentes. Voir `docs/evolution/13_engine_reality_check_audit.md` pour la preuve code par code.
+- **IDENTITE MANQUANTE (audit 2026-05-02)** : `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Une migration de schema est prerequis a tout envoi automatise (EVO-0026) et a tout remplissage de formulaire reel.
+- **LETTRE NON PERSISTEE (audit 2026-05-02)** : `src/app/form_filler/mapper.py` marque explicitement `cover_letter_body_not_persisted` comme raison manuelle. La table `applications` n'a pas de colonne corps complet. INIT-0067 le documente. C'est un pre-requis de EVO-0025 complet et de EVO-0026.
 
 ## Notes de validation
 - 2026-05-02 INIT-0084-A topology/ownership contract:
@@ -105,6 +109,16 @@
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
+- 2026-05-02 audit engine reality check :
+  - `docs/evolution/13_engine_reality_check_audit.md` produit par inspection code directe
+  - grep smtplib/smtp/sendmail dans src/app/**/*.py : 0 match confirme
+  - src/app/applier/ : inexistant confirme
+  - src/app/followup/ : inexistant confirme
+  - plan.py explicitement nomme non-submitting, mapper.py couvre_letter_body_not_persisted confirme
+  - user_profile schema : sans identite (first_name/email/phone/etc.) confirme
+  - autopilot CycleBudget : dernier param reel = max_motivation_letters confirme
+  - EVO-MASTER gaps techniques, notes d'ordre d'execution : patches minimaux appliques
+  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
 
 ## Items
 
