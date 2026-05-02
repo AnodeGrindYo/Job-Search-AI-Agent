@@ -59,7 +59,7 @@
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
-- `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
+- `INIT-0066` : l'API workflow expose maintenant `POST /api/v1/workflow/pause` et `POST /api/v1/workflow/resume`. Le controle reste gracieux via `request_stop()` puis redemarrage du worker, pas une suspension instantanee au milieu d'une etape.
 - `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
@@ -72,7 +72,15 @@
 - `INIT-0087` : la validation doit couvrir captures deterministes, golden images, resize matrix, replays, lisibilite et changements d'etat visibles.
 - `INIT-0088` : art, dev, integration, validation et packaging doivent etre parallelises avec gates et placeholders honnetes.
 - `INIT-0089` : les prompts executables doivent rester repo-native dans `08_prompt_catalog.md` et les items, pas dans un catalogue externe parallele.
-- `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.\n- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.\n- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.\n- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.\n- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.\n- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.\n- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont encore instituees.\n- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.\n- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
+- `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.
+- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.
+- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.
+- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.
+- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.
+- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.
+- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont pas encore instituees.
+- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.
+- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 - **ENGINE READINESS GAP (audit 2026-05-02)** : la machine autopilot s'arrete a la generation (decouverte + qualification + CV + lettre). Elle ne sait pas envoyer, relancer, ni detecter une reponse. `EVO-0026` (envoi) et `EVO-0027` (relance + detection) sont 100% absents du code. L'ecran Campagnes du jeu Godot n'a aucune donnee reelle a afficher tant que ces items ne sont pas implémentes. Voir `docs/evolution/13_engine_reality_check_audit.md` pour la preuve code par code.
 - **IDENTITE MANQUANTE (audit 2026-05-02)** : `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Une migration de schema est prerequis a tout envoi automatise (EVO-0026) et a tout remplissage de formulaire reel.
 - **LETTRE NON PERSISTEE (audit 2026-05-02)** : `src/app/form_filler/mapper.py` marque explicitement `cover_letter_body_not_persisted` comme raison manuelle. La table `applications` n'a pas de colonne corps complet. INIT-0067 le documente. C'est un pre-requis de EVO-0025 complet et de EVO-0026.
@@ -91,7 +99,7 @@
 1. **Migration schema identite** — ajouter `first_name`, `last_name`, `email`, `phone`, `address` a la table `user_profile` ; ces donnees existent uniquement dans `user_data/` JSON hors DB ; prerequis dur de EVO-0026 et de tout remplissage formulaire automatise
 2. **INIT-0067 corps lettre** — persister le corps complet de lettre dans la table `applications` ; le dispatcher d'envoi a besoin du contenu reel, pas d'un chemin de fichier ; prerequis dur de EVO-0025 complet et de EVO-0026
 3. **EVO-0025** DONE — generation candidature sur mesure complet (candidate_generation step, wire-up pipeline, 10 tests)
-4. **INIT-0066** — API `POST /api/v1/workflow/pause` + `POST /api/v1/workflow/resume` ; prerequis de toute orchestration autopilot controlee incluant EVO-0026
+4. **INIT-0066 DONE** — API `POST /api/v1/workflow/pause` + `POST /api/v1/workflow/resume` ; controle gracieux du worker avant EVO-0026
 5. **EVO-0026** — envoi automatise : SMTP adapter + webform executor + dispatcher + queue + tracker en DB
 6. **EVO-0027** — relance automatique + detection reponse
 
@@ -105,6 +113,12 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
+- 2026-05-02 INIT-0066 pause/resume API:
+  - `POST /api/v1/workflow/pause` route added on existing workflow controller: OK
+  - `POST /api/v1/workflow/resume` route added using existing worker restart path: OK
+  - targeted `tests/test_server_workflow.py` coverage added for pause, resume, already-requested, missing-worker, and running-worker cases: OK
+  - `python -m unittest tests.test_server_workflow -v`: 22 tests OK
+  - full repository validation pending before claiming ready
 - 2026-05-02 INIT-0084-A topology/ownership contract:
   - `docs/evolution/09a_phase10_topology_and_ownership_contract.md` present: OK
   - all 6 autoload responsibilities and invariants defined: OK
@@ -270,7 +284,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 
 | ID | Titre | Phase | Status | Branche | Commits |
 |----|-------|-------|--------|---------|---------|
-| INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |
+| INIT-0066 | Evolution gap tracking + workflow pause/resume API | support | DONE | feature/init-0042-universal-onboarding | current patch |
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
@@ -298,4 +312,4 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | INIT-0095 | Cold-read non-gamer validation and emotional UX safety contract | support | PLANNED | - | - |
 | INIT-0096 | Backend-to-fiction gameplay mapping contract | support | PLANNED | - | - |
 | INIT-0097 | Minimal audio/SFX and feedback contract for phase 10 | support | PLANNED | - | - |
-| INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | PLANNED | feature/init-0042-universal-onboarding | - |
+| INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | DONE | feature/init-0042-universal-onboarding | current patch |
