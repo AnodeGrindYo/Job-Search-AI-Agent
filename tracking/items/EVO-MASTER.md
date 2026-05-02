@@ -5,7 +5,7 @@
 - Phase active : 10
 - Dernier item complete : INIT-0084 (topology + bridge + launch path contracts)
 - Item en cours : INIT-0085
-- Prochain prompt executable : INIT-0085-B
+- Prochain prompt executable : INIT-0085-C
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
@@ -13,6 +13,7 @@
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
 - 2026-05-02 INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
 - 2026-05-02 INIT-0085-A screen inventory: `docs/evolution/10a_phase10_screen_inventory.md` produced; 13 screens catalogued (5 Tier 1 vertical slice, 5 Tier 2 deferred, 2 Tier 3 drill-down, 1 shell); EVO ownership and scene folder targets recorded per screen; agent_base lock rule stated; INIT-0092/INIT-0094 handoff boundaries stated; backend endpoint families cross-referenced to 09b; no interaction behavior or navigation transitions defined (correctly deferred)
+- 2026-05-02 INIT-0085-B navigation graph and state map: `docs/evolution/10b_phase10_navigation_graph_and_state_map.md` produced; shell state machine (6 states + transitions) locked; 4 startup entry points mapped to 09c scenarios; fully-connected Tier 1 nav graph defined with contextual forward transitions; Tier 2/agent_base forbidden transitions listed; Tier 3 drill-down rules scoped to parent screen; 3-layer nav model (global/drill-down/overlay); 6 anti-slop constraints; reentry and restoration rules; handoff to INIT-0085-C and INIT-0094 explicit
 - Systeme d'execution : en place
 
 ## Documents de conception
