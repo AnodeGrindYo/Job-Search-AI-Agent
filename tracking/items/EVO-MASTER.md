@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : INIT-0067 (persist cover_letter_body in applications table — SCHEMA_VERSION 18 additive migration; 2030 tests OK)
-- Item en cours (PRIORITE MOTEUR) : EVO-0025 — moteur lettre complet (prérequis INIT-0067 ferme)
+- Dernier item complete : EVO-0025-A (letter_engine.py DB-backed cover letter generation and persistence — 11 tests OK, 2041 full suite OK)
+- Item en cours (PRIORITE MOTEUR) : EVO-0025 — moteur lettre complet (slice A DONE, suite EVO-0025-B+ a definir)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0025 — implémenter génération lettre de motivation complète
+- Prochain prompt executable (PRIORITE) : EVO-0025-B ou suivant dans chaine moteur (INIT-0066 / EVO-0026)
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquants non fermes — corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- Moteur autonome : prerequis bloquants non fermes — EVO-0025 (partiel) + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (29 tests qualification OK including 3 new INIT-0098 round-trip tests)
+- Tests : python dev.py validate vert (2041 tests OK — EVO-0025-A commit 68c64b9)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -179,6 +179,13 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
   - autopilot CycleBudget : dernier param reel = max_motivation_letters confirme
   - EVO-MASTER gaps techniques, notes d'ordre d'execution : patches minimaux appliques
   - tests non lances (patch doc+tracking uniquement, pas de code modifie)
+
+- EVO-0025-A DONE (commit 68c64b9) :
+  - src/app/applier/__init__.py cree (package marker)
+  - src/app/applier/letter_engine.py cree : build_user_context_from_db, _fetch_opening_data, _fetch_company_data, _upsert_application_letter, generate_and_persist_letter
+  - tests/test_applier_letter_engine.py cree : 11 tests unitaires, mock app.llm.ollama_client.generate
+  - python dev.py validate : 2041 tests OK (893s) — suite complete verte
+  - push origin feature/init-0042-universal-onboarding : OK
 
 ## Items
 

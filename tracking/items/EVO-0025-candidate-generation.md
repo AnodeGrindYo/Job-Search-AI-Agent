@@ -1,9 +1,9 @@
 # EVO-0025 — Génération de candidatures sur mesure
 
 ## Metadata
-- Status: PLANNED
+- Status: IN PROGRESS
 - Phase: 6
-- Branch: —
+- Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md
 
 ## Scope
@@ -14,11 +14,12 @@
 - Tests unitaires avec mock LLM
 
 ## Acceptance criteria
-- [ ] Lettre générée automatiquement pour chaque offre qualifiée
-- [ ] Le projet FastJobCrawler est intégré comme preuve de compétence quand pertinent
-- [ ] La lettre est adaptée à la langue de l'offre
-- [ ] Tests unitaires passent avec mock LLM
-- [ ] `python dev.py validate` vert
+- [x] `src/app/applier/letter_engine.py` existe avec generate_and_persist_letter, build_user_context_from_db
+- [x] La lettre est persistee dans `applications.cover_letter_body` via _upsert_application_letter
+- [x] Le projet FastJobCrawler est injecte comme preuve de competence (_FASTJOBCRAWLER_EVIDENCE)
+- [x] La lettre est adaptee a la langue de l'offre (detect_language depuis motivation_writer)
+- [x] 11 tests unitaires passent avec mock LLM (mock app.llm.ollama_client.generate)
+- [x] `python dev.py validate` vert (2041 tests OK)
 
 ## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
 
@@ -30,6 +31,14 @@
 - **src/app/applier/ absent** : ce module n'existe pas encore dans le code. C'est precisement le perimetre de cet item (EVO-0025) qui le cree from scratch. Il ne s'agit pas d'un prerequis externe a resoudre avant de commencer : c'est le travail lui-meme.
 
 ## Work log
+
+- EVO-0025-A DONE (commit 68c64b9, 2026-05-03) :
+  - src/app/applier/__init__.py cree
+  - src/app/applier/letter_engine.py cree : build_user_context_from_db, _fetch_opening_data, _fetch_company_data, _upsert_application_letter, generate_and_persist_letter
+  - tests/test_applier_letter_engine.py cree : 11 tests, mock app.llm.ollama_client.generate
+  - Prerequis fermes : INIT-0098 (SCHEMA_VERSION 17, identite user_profile) + INIT-0067 (SCHEMA_VERSION 18, cover_letter_body)
+  - python dev.py validate : 2041 tests OK
+  - Reste a couvrir : portfolio.py, wire-up pipeline autopilot, EVO-0025-B+
 
 ## Verification notes
 
