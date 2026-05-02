@@ -5,7 +5,7 @@
 - Phase active : 10
 - Dernier item complete : INIT-0085 (screen inventory, navigation graph, screen ownership and state boundaries)
 - Item en cours : INIT-0086
-- Prochain prompt executable : INIT-0086
+- Prochain prompt executable : INIT-0086-B
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
@@ -15,6 +15,8 @@
 - 2026-05-02 INIT-0085-A screen inventory: `docs/evolution/10a_phase10_screen_inventory.md` produced; 13 screens catalogued (5 Tier 1 vertical slice, 5 Tier 2 deferred, 2 Tier 3 drill-down, 1 shell); EVO ownership and scene folder targets recorded per screen; agent_base lock rule stated; INIT-0092/INIT-0094 handoff boundaries stated; backend endpoint families cross-referenced to 09b; no interaction behavior or navigation transitions defined (correctly deferred)
 - 2026-05-02 INIT-0085-B navigation graph and state map: `docs/evolution/10b_phase10_navigation_graph_and_state_map.md` produced; shell state machine (6 states + transitions) locked; 4 startup entry points mapped to 09c scenarios; fully-connected Tier 1 nav graph defined with contextual forward transitions; Tier 2/agent_base forbidden transitions listed; Tier 3 drill-down rules scoped to parent screen; 3-layer nav model (global/drill-down/overlay); 6 anti-slop constraints; reentry and restoration rules; handoff to INIT-0085-C and INIT-0094 explicit
 - 2026-05-02 INIT-0085-C screen ownership close: `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` produced; layer ownership table (shell/screen/bridge/runtime/future) locked; per-screen ownership contract (role, inputs, outputs, layer boundary) for all 5 Tier 1 screens; minimal display state sets per screen (loading/empty/ready/recoverable_error/degraded); explicit out-of-scope lists; downstream handoff table to INIT-0091/0092/0094/0096 and EVO-0052 through 0058; 12 locked facts preventing downstream redefinition; 5 anti-slop boundaries stated; INIT-0085 closed
+
+- 2026-05-02 INIT-0086-A asset families and naming: `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` produced; 9 canonical asset families locked (ui, icons, rooms, props, characters, cards, overlays, fonts, animations); game/assets/ directory structure locked (aligned with 09a); filename conventions locked with per-family patterns, field definitions, 3-digit zero-padded versioning, and canonical examples; text-in-texture policy stated; 8 locked facts; Tier 1 / Tier 2 / agent_base scope constraints tied to INIT-0090 gate; downstream handoff to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit
 
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
@@ -89,6 +91,16 @@
   - cross-reference coherence across roadmap, execution system, prompt catalog, master tracker, and session memory: OK
   - `git diff --check -- docs/evolution tracking/items memories/session`: OK, CRLF warnings only
   - Product tests were intentionally not run because this patch only changes tracking, docs, and session memory.
+- 2026-05-02 INIT-0086-A asset families and naming (documentary validation):
+  - `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` present: OK
+  - 9 canonical families declared and mapped to game/assets/ sub-directories: OK
+  - game/assets/ topology consistent with 09a locked topology: OK
+  - filename patterns cover all 9 families with field definitions and examples: OK
+  - text-in-texture policy and 8 locked facts present: OK
+  - Tier 2 deferral and agent_base lock stated and cross-referenced to INIT-0090 and EVO-MASTER: OK
+  - downstream handoff notes to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit: OK
+  - EVO-MASTER next prompt updated to INIT-0086-B: OK
+  - product tests intentionally not run for contract-only documentation slice
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
@@ -184,7 +196,7 @@
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
 | INIT-0084 | Godot topology and Python backend bridge contract | support | DONE | feature/init-0042-universal-onboarding | - |
 | INIT-0085 | Screen inventory, navigation graph, and state map | support | DONE | feature/init-0042-universal-onboarding | - |
-| INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
+| INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
 | INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
 | INIT-0089 | Prompt catalog repair for the phase 10 game track | support | PLANNED | - | - |
