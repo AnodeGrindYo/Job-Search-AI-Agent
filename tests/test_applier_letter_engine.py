@@ -1,0 +1,223 @@
+"""Tests for applier.letter_engine — EVO-0025-A.
+
+Covers:
+* build_user_context_from_db — identity fields, FastJobCrawler injection
+* generate_and_persist_letter — round-trip with mock LLM for targeted and
+  spontaneous applications; idempotent update; error cases
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.applier.letter_engine import (
+    _FASTJOBCRAWLER_EVIDENCE,
+    build_user_context_from_db,
+    generate_and_persist_letter,
+)
+
+
+# ---------------------------------------------------------------------------
+# Shared test base
+# ---------------------------------------------------------------------------
+
+class _LetterEngineTestBase(unittest.TestCase):
+    """Bootstrapped in-memory SQLite via temp root dir."""
+
+    def setUp(self):
+        self._saved_db = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_le_")).resolve()
+        config = load_config(self.root_dir)
+        bootstrap_from_config(config)
+        self.connection = connect_database(config.database.sqlite_path)
+
+    def tearDown(self):
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+        if self._saved_db is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db
+
+    # --- convenience seeders ---
+
+    def _seed_company(self, company_id: int = 1, name: str = "TestCorp") -> None:
+        self.connection.execute(
+            "INSERT OR IGNORE INTO companies (id, name, canonical_name)"
+            " VALUES (?, ?, ?);",
+            (company_id, name, name.lower()),
+        )
+        self.connection.commit()
+
+    def _seed_opening(
+        self,
+        opening_id: int = 1,
+        company_id: int = 1,
+        title: str = "Développeur Python",
+    ) -> None:
+        self.connection.execute(
+            "INSERT OR IGNORE INTO job_openings"
+            " (id, company_id, raw_title, relevance_score)"
+            " VALUES (?, ?, ?, 1.0);",
+            (opening_id, company_id, title),
+        )
+        self.connection.commit()
+
+
+# ---------------------------------------------------------------------------
+# build_user_context_from_db
+# ---------------------------------------------------------------------------
+
+class TestBuildUserContextFromDb(_LetterEngineTestBase):
+
+    def test_fastjobcrawler_evidence_always_present(self):
+        """FastJobCrawler evidence must appear even with empty profile."""
+        ctx = build_user_context_from_db(self.connection)
+        self.assertIn(_FASTJOBCRAWLER_EVIDENCE, ctx)
+
+    def test_identity_fields_included_when_set(self):
+        """first_name, last_name, email appear in context after upsert."""
+        from app.qualification.profile import upsert_profile
+        upsert_profile(
+            self.connection,
+            first_name="Alice",
+            last_name="Martin",
+            email="alice@example.com",
+        )
+        ctx = build_user_context_from_db(self.connection)
+        self.assertIn("Alice", ctx)
+        self.assertIn("Martin", ctx)
+        self.assertIn("alice@example.com", ctx)
+
+    def test_skills_required_included(self):
+        from app.qualification.profile import upsert_profile
+        upsert_profile(self.connection, skills_required=["Python", "FastAPI"])
+        ctx = build_user_context_from_db(self.connection)
+        self.assertIn("Python", ctx)
+        self.assertIn("FastAPI", ctx)
+
+    def test_cv_profile_headline_and_summary_included(self):
+        from app.cv_profile import get_cv_profile
+        self.connection.execute(
+            "INSERT OR REPLACE INTO cv_profile"
+            " (id, headline, summary)"
+            " VALUES (1, 'Lead Dev Python', 'Expert en systèmes distribués.');",
+        )
+        self.connection.commit()
+        ctx = build_user_context_from_db(self.connection)
+        self.assertIn("Lead Dev Python", ctx)
+        self.assertIn("Expert en systèmes distribués.", ctx)
+
+
+# ---------------------------------------------------------------------------
+# generate_and_persist_letter
+# ---------------------------------------------------------------------------
+
+class TestGenerateAndPersistLetter(_LetterEngineTestBase):
+
+    _MOCK_LETTER = "Dear Hiring Manager,\n\nI am very interested in this role."
+
+    def test_targeted_application_creates_row_and_persists_letter(self):
+        """Targeted: generates letter, creates applications row, persists body."""
+        self._seed_company()
+        self._seed_opening()
+
+        with patch(
+            "app.llm.ollama_client.generate",
+            return_value=self._MOCK_LETTER,
+        ):
+            result = generate_and_persist_letter(self.connection, opening_id=1)
+
+        self.assertEqual(result["cover_letter_body"], self._MOCK_LETTER)
+        self.assertIsInstance(result["application_id"], int)
+
+        row = self.connection.execute(
+            "SELECT cover_letter_body, application_type, job_opening_id"
+            " FROM applications WHERE id = ?;",
+            (result["application_id"],),
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], self._MOCK_LETTER)
+        self.assertEqual(row[1], "targeted")
+        self.assertEqual(row[2], 1)
+
+    def test_spontaneous_application_creates_row(self):
+        """Spontaneous: uses company_id, sets application_type='spontaneous'."""
+        self._seed_company()
+
+        with patch(
+            "app.llm.ollama_client.generate",
+            return_value=self._MOCK_LETTER,
+        ):
+            result = generate_and_persist_letter(self.connection, company_id=1)
+
+        self.assertIsNotNone(result["application_id"])
+        row = self.connection.execute(
+            "SELECT cover_letter_body, application_type, job_opening_id"
+            " FROM applications WHERE id = ?;",
+            (result["application_id"],),
+        ).fetchone()
+        self.assertEqual(row[0], self._MOCK_LETTER)
+        self.assertEqual(row[1], "spontaneous")
+        self.assertIsNone(row[2])
+
+    def test_idempotent_update_existing_application(self):
+        """Calling twice for the same opening updates the same row."""
+        self._seed_company()
+        self._seed_opening()
+
+        with patch(
+            "app.llm.ollama_client.generate",
+            return_value="First version.",
+        ):
+            result1 = generate_and_persist_letter(self.connection, opening_id=1)
+
+        with patch(
+            "app.llm.ollama_client.generate",
+            return_value="Updated version.",
+        ):
+            result2 = generate_and_persist_letter(self.connection, opening_id=1)
+
+        self.assertEqual(result1["application_id"], result2["application_id"])
+        row = self.connection.execute(
+            "SELECT cover_letter_body FROM applications WHERE id = ?;",
+            (result1["application_id"],),
+        ).fetchone()
+        self.assertEqual(row[0], "Updated version.")
+
+    def test_missing_opening_raises_value_error(self):
+        with self.assertRaises(ValueError, msg="Opening 999 not found"):
+            generate_and_persist_letter(self.connection, opening_id=999)
+
+    def test_missing_company_raises_value_error(self):
+        with self.assertRaises(ValueError, msg="Company 999 not found"):
+            generate_and_persist_letter(self.connection, company_id=999)
+
+    def test_no_id_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            generate_and_persist_letter(self.connection)
+
+    def test_application_status_is_draft(self):
+        """Newly created application rows default to status='draft'."""
+        self._seed_company()
+        self._seed_opening()
+
+        with patch("app.llm.ollama_client.generate", return_value="Letter."):
+            result = generate_and_persist_letter(self.connection, opening_id=1)
+
+        row = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (result["application_id"],),
+        ).fetchone()
+        self.assertEqual(row[0], "draft")
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()
