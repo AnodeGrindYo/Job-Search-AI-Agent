@@ -4,9 +4,9 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : INIT-0085 (screen inventory, navigation graph, screen ownership and state boundaries)
-- Item en cours (PRIORITE MOTEUR) : migration schema identite user_profile → EVO-0025
+- Item en cours (PRIORITE MOTEUR) : INIT-0098 (migration schema identite user_profile)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : migration schema identite user_profile (ajouter first_name, last_name, email, phone, address dans la table user_profile en DB) puis ouverture EVO-0025
+- Prochain prompt executable (PRIORITE) : INIT-0098 — ajouter first_name, last_name, email, phone, address a la table user_profile (schema.sql + UserProfileRecord + bootstrap additive migration)
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquants non fermes — identite schema + corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
@@ -140,6 +140,14 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
+- 2026-05-02 micro-passe coherence finale (tracking doc only) :
+  - INIT-0098 cree : item atomique migration schema identite user_profile (schema.sql + profile.py + bootstrap) : OK
+  - EVO-MASTER.md Item en cours : INIT-0098 par ID : OK
+  - EVO-MASTER.md Prochain prompt executable : INIT-0098 par ID : OK
+  - EVO-0025 prerequis : src/app/applier/ absent deplace hors prerequis vers note contexte : OK
+  - git diff --check -- tracking/items : OK (CRLF only)
+  - tests non lances (patch tracking uniquement, aucun code produit modifie)
+
 - 2026-05-02 patch coherence re-priorisation (tracking docs only) :
   - Item en cours : redirige de INIT-0086 vers migration schema identite / EVO-0025 (PRIORITE MOTEUR) : OK
   - Prochain prompt executable : redirige vers migration schema identite user_profile : OK
@@ -274,3 +282,4 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | INIT-0095 | Cold-read non-gamer validation and emotional UX safety contract | support | PLANNED | - | - |
 | INIT-0096 | Backend-to-fiction gameplay mapping contract | support | PLANNED | - | - |
 | INIT-0097 | Minimal audio/SFX and feedback contract for phase 10 | support | PLANNED | - | - |
+| INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | PLANNED | feature/init-0042-universal-onboarding | - |

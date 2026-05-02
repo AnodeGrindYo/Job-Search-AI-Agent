@@ -22,9 +22,12 @@
 
 ## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
 
-- **Migration schema identite (BLOQUANT)** : la table `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Le module `src/app/applier/letter_engine.py` (cible de cet item) aura besoin de ces champs pour personnaliser les lettres et les envoyer via EVO-0026. Prerequis strict avant toute implementation de EVO-0025.
+- **INIT-0098 schema identite (BLOQUANT)** : la table `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Le module `src/app/applier/letter_engine.py` (cible de cet item) aura besoin de ces champs pour personnaliser les lettres et les envoyer via EVO-0026. Prerequis strict avant toute implementation de EVO-0025. Voir tracking/items/INIT-0098-user-profile-identity-schema-migration.md.
 - **INIT-0067 corps lettre (BLOQUANT)** : la table `applications` ne stocke pas de corps complet de lettre editable (confirme audit 2026-05-02 : `cover_letter_body_not_persisted` dans `src/app/form_filler/mapper.py`). EVO-0025 remplace l'etape `motivation_letters` : le resultat genere doit etre persiste en DB pour etre accessible a EVO-0026 (envoi). Prerequis strict.
-- **src/app/applier/ absent (CONSTAT)** : ce module est inexistant dans le code a ce jour. EVO-0025 doit le creer from scratch.
+
+## Note de contexte
+
+- **src/app/applier/ absent** : ce module n'existe pas encore dans le code. C'est precisement le perimetre de cet item (EVO-0025) qui le cree from scratch. Il ne s'agit pas d'un prerequis externe a resoudre avant de commencer : c'est le travail lui-meme.
 
 ## Work log
 
