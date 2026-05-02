@@ -1,10 +1,10 @@
 # INIT-0085 - Screen inventory, navigation graph, and state map
 
 ## Metadata
-- Status: IN PROGRESS (A and B done; C remains)
+- Status: DONE
 - Phase: support
 - Branch: feature/init-0042-universal-onboarding
-- Related docs: docs/evolution/10_phase10_screen_gameplay_spec.md, docs/evolution/09_phase10_godot_game_architecture.md, docs/evolution/10a_phase10_screen_inventory.md, docs/evolution/10b_phase10_navigation_graph_and_state_map.md
+- Related docs: docs/evolution/10_phase10_screen_gameplay_spec.md, docs/evolution/09_phase10_godot_game_architecture.md, docs/evolution/10a_phase10_screen_inventory.md, docs/evolution/10b_phase10_navigation_graph_and_state_map.md, docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md
 - Depends on: INIT-0083, INIT-0084
 
 ## Scope
@@ -43,13 +43,22 @@ Deliverable: `docs/evolution/10b_phase10_navigation_graph_and_state_map.md`
 - 6 anti-slop constraints stated
 - Handoff to INIT-0085-C and INIT-0094 explicit
 
-### C - screen ownership close
+### C - screen ownership close — DONE 2026-05-02
 Record which future EVO owns which runtime surface and close the planning item.
+Deliverable: `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md`
+- Layer ownership table (shell / screen / bridge / runtime / future) locked
+- Per-screen ownership contract: role, inputs, outputs, layer boundary for all 5 Tier 1 screens
+- Minimal display states (loading / empty / ready / recoverable_error / degraded) per screen
+- Explicit out-of-scope list per screen
+- Handoff table to INIT-0091, INIT-0092, INIT-0094, INIT-0096, EVO-0052–0058
+- 12 facts locked by INIT-0085 that must not be redefined downstream
+- 5 anti-slop boundary rules stated
 
 ## Work log
 - Tracking item created as part of the phase 10 corrective patch.
 - 2026-05-02 INIT-0085-A: produced `docs/evolution/10a_phase10_screen_inventory.md` — canonical screen list, priority tiers, scene folder targets, EVO ownership map, Tier 2 lock rules, INIT-0090/0092/0094 handoff boundaries, backend endpoint cross-references.
 - 2026-05-02 INIT-0085-B: produced `docs/evolution/10b_phase10_navigation_graph_and_state_map.md` — navigation graph, shell state machine (6 states), 4 entry points, authorized Tier 1 transitions, forbidden transitions, Tier 3 drill-down rules, reentry rules, 6 anti-slop constraints.
+- 2026-05-02 INIT-0085-C: produced `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` — layer ownership table, per-screen ownership contracts (role/inputs/outputs/boundaries) for all 5 Tier 1 screens, minimal state sets per screen, explicit out-of-scope lists, downstream handoff table, 12 locked facts, 5 anti-slop boundaries. INIT-0085 closed.
 
 ## Verification notes
 - Tracking-only item; validate internal coherence with docs 09 and 10.
@@ -79,5 +88,19 @@ Record which future EVO owns which runtime surface and close the planning item.
   - No interaction behavior defined (deferred to INIT-0094): OK
   - Product tests not run (doc-only slice): explicit
 
+- INIT-0085-C verification (2026-05-02):
+  - `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` present: OK
+  - All 5 Tier 1 screens have per-screen ownership contract: OK
+  - Minimal display states (loading/empty/ready/recoverable_error/degraded) per screen: OK
+  - Layer boundary table does not duplicate 09a autoload contracts: OK
+  - Handoff table references INIT-0091, INIT-0092, INIT-0094, INIT-0096 and EVO-0052–0058: OK
+  - 12 locked facts prevent downstream redefinition: OK
+  - Anti-slop boundary table present: OK
+  - No GDScript code produced (doc-only slice): OK
+  - No interaction detail produced (deferred to INIT-0094): OK
+  - No microcopy produced (deferred to INIT-0092): OK
+  - Product tests not run (doc-only slice): explicit
+
 ## Follow-up notes
 - Feeds EVO-0052 and all screen EVO items.
+- INIT-0085 DONE. Next: proceed with INIT-0086 through INIT-0089, then INIT-0090 gate.

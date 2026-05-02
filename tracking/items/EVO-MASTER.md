@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : INIT-0084 (topology + bridge + launch path contracts)
-- Item en cours : INIT-0085
-- Prochain prompt executable : INIT-0085-C
+- Dernier item complete : INIT-0085 (screen inventory, navigation graph, screen ownership and state boundaries)
+- Item en cours : INIT-0086
+- Prochain prompt executable : INIT-0086
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
@@ -14,7 +14,7 @@
 - 2026-05-02 INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
 - 2026-05-02 INIT-0085-A screen inventory: `docs/evolution/10a_phase10_screen_inventory.md` produced; 13 screens catalogued (5 Tier 1 vertical slice, 5 Tier 2 deferred, 2 Tier 3 drill-down, 1 shell); EVO ownership and scene folder targets recorded per screen; agent_base lock rule stated; INIT-0092/INIT-0094 handoff boundaries stated; backend endpoint families cross-referenced to 09b; no interaction behavior or navigation transitions defined (correctly deferred)
 - 2026-05-02 INIT-0085-B navigation graph and state map: `docs/evolution/10b_phase10_navigation_graph_and_state_map.md` produced; shell state machine (6 states + transitions) locked; 4 startup entry points mapped to 09c scenarios; fully-connected Tier 1 nav graph defined with contextual forward transitions; Tier 2/agent_base forbidden transitions listed; Tier 3 drill-down rules scoped to parent screen; 3-layer nav model (global/drill-down/overlay); 6 anti-slop constraints; reentry and restoration rules; handoff to INIT-0085-C and INIT-0094 explicit
-- Systeme d'execution : en place
+- 2026-05-02 INIT-0085-C screen ownership close: `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` produced; layer ownership table (shell/screen/bridge/runtime/future) locked; per-screen ownership contract (role, inputs, outputs, layer boundary) for all 5 Tier 1 screens; minimal display state sets per screen (loading/empty/ready/recoverable_error/degraded); explicit out-of-scope lists; downstream handoff table to INIT-0091/0092/0094/0096 and EVO-0052 through 0058; 12 locked facts preventing downstream redefinition; 5 anti-slop boundaries stated; INIT-0085 closed
 
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
@@ -183,7 +183,7 @@
 | INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
 | INIT-0084 | Godot topology and Python backend bridge contract | support | DONE | feature/init-0042-universal-onboarding | - |
-| INIT-0085 | Screen inventory, navigation graph, and state map | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
+| INIT-0085 | Screen inventory, navigation graph, and state map | support | DONE | feature/init-0042-universal-onboarding | - |
 | INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
 | INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
