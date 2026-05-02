@@ -4,14 +4,15 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : INIT-0084 (topology + bridge + launch path contracts)
-- Item en cours : -
-- Prochain prompt executable : INIT-0085
+- Item en cours : INIT-0085
+- Prochain prompt executable : INIT-0085-B
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
-- Validation INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
+- 2026-05-02 INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
+- 2026-05-02 INIT-0085-A screen inventory: `docs/evolution/10a_phase10_screen_inventory.md` produced; 13 screens catalogued (5 Tier 1 vertical slice, 5 Tier 2 deferred, 2 Tier 3 drill-down, 1 shell); EVO ownership and scene folder targets recorded per screen; agent_base lock rule stated; INIT-0092/INIT-0094 handoff boundaries stated; backend endpoint families cross-referenced to 09b; no interaction behavior or navigation transitions defined (correctly deferred)
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -181,7 +182,7 @@
 | INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
 | INIT-0084 | Godot topology and Python backend bridge contract | support | DONE | feature/init-0042-universal-onboarding | - |
-| INIT-0085 | Screen inventory, navigation graph, and state map | support | PLANNED | - | - |
+| INIT-0085 | Screen inventory, navigation graph, and state map | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
 | INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
 | INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
