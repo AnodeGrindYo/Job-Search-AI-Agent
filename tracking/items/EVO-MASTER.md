@@ -3,14 +3,15 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : INIT-0083 (support corrective phase 10)
-- Item en cours : INIT-0084 (A and B done; C remains)
-- Prochain prompt executable : INIT-0084-C
+- Dernier item complete : INIT-0084 (topology + bridge + launch path contracts)
+- Item en cours : -
+- Prochain prompt executable : INIT-0085
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
+- Validation INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -179,7 +180,7 @@
 | INIT-0081 | Visual/gameplay validation contract for phase 10 | support | SUPERSEDED | - | superseded by INIT-0087 |
 | INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
-| INIT-0084 | Godot topology and Python backend bridge contract | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
+| INIT-0084 | Godot topology and Python backend bridge contract | support | DONE | feature/init-0042-universal-onboarding | - |
 | INIT-0085 | Screen inventory, navigation graph, and state map | support | PLANNED | - | - |
 | INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
