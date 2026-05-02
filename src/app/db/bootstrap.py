@@ -27,6 +27,9 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "llm_summary_activity", "llm_positioning_angle",
             "llm_fit_score", "llm_weak_signals", "llm_analysis_at",
         },
+        "user_profile": {
+            "first_name", "last_name", "email", "phone", "address",
+        },
     }
     rows = connection.execute(
         """
@@ -59,7 +62,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -278,6 +281,11 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "blacklisted_sectors",
         "blacklisted_keywords",
         "portfolio_url",
+        "first_name",
+        "last_name",
+        "email",
+        "phone",
+        "address",
     ),
     "cv_profile": (
         "id",
@@ -421,6 +429,17 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("llm_fit_score", "REAL"),
             ("llm_weak_signals", "TEXT"),
             ("llm_analysis_at", "TEXT"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
+        "user_profile",
+        [
+            ("first_name", "TEXT"),
+            ("last_name", "TEXT"),
+            ("email", "TEXT"),
+            ("phone", "TEXT"),
+            ("address", "TEXT"),
         ],
     )
 

@@ -321,6 +321,11 @@ CREATE TABLE IF NOT EXISTS user_profile (
     blacklisted_sectors TEXT,
     blacklisted_keywords TEXT,
     portfolio_url TEXT,
+    first_name TEXT,
+    last_name  TEXT,
+    email      TEXT,
+    phone      TEXT,
+    address    TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

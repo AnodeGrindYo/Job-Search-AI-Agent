@@ -22,6 +22,11 @@ class UserProfileRecord:
     blacklisted_sectors: list[str] = field(default_factory=list)
     blacklisted_keywords: list[str] = field(default_factory=list)
     portfolio_url: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
 
 
 def _loads_list(value: str | None) -> list[str]:
@@ -56,6 +61,11 @@ def _row_to_record(row: tuple[Any, ...]) -> UserProfileRecord:
         blacklisted_sectors=_loads_list(row[9]),
         blacklisted_keywords=_loads_list(row[10]),
         portfolio_url=row[11],
+        first_name=row[12] if len(row) > 12 else None,
+        last_name=row[13] if len(row) > 13 else None,
+        email=row[14] if len(row) > 14 else None,
+        phone=row[15] if len(row) > 15 else None,
+        address=row[16] if len(row) > 16 else None,
     )
 
 
@@ -66,7 +76,8 @@ def get_profile(connection: sqlite3.Connection) -> UserProfileRecord | None:
         SELECT id, onsite_zones, remote_level, min_salary, max_salary,
                salary_currency, skills_required, skills_nice_to_have,
                blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
-               portfolio_url
+               portfolio_url,
+               first_name, last_name, email, phone, address
         FROM user_profile WHERE id = 1;
         """
     ).fetchone()
@@ -89,6 +100,11 @@ def upsert_profile(
     blacklisted_sectors: list[str] | None = None,
     blacklisted_keywords: list[str] | None = None,
     portfolio_url: str | None = None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    address: str | None = None,
 ) -> UserProfileRecord:
     """Create or replace the singleton user profile (id=1)."""
     existing = get_profile(connection)
@@ -109,6 +125,11 @@ def upsert_profile(
         blacklisted_sectors=blacklisted_sectors if blacklisted_sectors is not None else current.blacklisted_sectors,
         blacklisted_keywords=blacklisted_keywords if blacklisted_keywords is not None else current.blacklisted_keywords,
         portfolio_url=portfolio_url if portfolio_url is not None else current.portfolio_url,
+        first_name=first_name if first_name is not None else current.first_name,
+        last_name=last_name if last_name is not None else current.last_name,
+        email=email if email is not None else current.email,
+        phone=phone if phone is not None else current.phone,
+        address=address if address is not None else current.address,
     )
 
     connection.execute(
@@ -117,8 +138,9 @@ def upsert_profile(
             id, onsite_zones, remote_level, min_salary, max_salary,
             salary_currency, skills_required, skills_nice_to_have,
             blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
-            portfolio_url, updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            portfolio_url, first_name, last_name, email, phone, address,
+            updated_at
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(id) DO UPDATE SET
             onsite_zones = excluded.onsite_zones,
             remote_level = excluded.remote_level,
@@ -131,6 +153,11 @@ def upsert_profile(
             blacklisted_sectors = excluded.blacklisted_sectors,
             blacklisted_keywords = excluded.blacklisted_keywords,
             portfolio_url = excluded.portfolio_url,
+            first_name = excluded.first_name,
+            last_name = excluded.last_name,
+            email = excluded.email,
+            phone = excluded.phone,
+            address = excluded.address,
             updated_at = CURRENT_TIMESTAMP;
         """,
         (
@@ -145,6 +172,11 @@ def upsert_profile(
             _dumps_list(new.blacklisted_sectors),
             _dumps_list(new.blacklisted_keywords),
             new.portfolio_url,
+            new.first_name,
+            new.last_name,
+            new.email,
+            new.phone,
+            new.address,
         ),
     )
     connection.commit()

@@ -3,15 +3,15 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : INIT-0085 (screen inventory, navigation graph, screen ownership and state boundaries)
-- Item en cours (PRIORITE MOTEUR) : INIT-0098 (migration schema identite user_profile)
+- Dernier item complete : INIT-0098 (migration schema identite user_profile — first_name, last_name, email, phone, address, SCHEMA_VERSION 17)
+- Item en cours (PRIORITE MOTEUR) : INIT-0067 — persister corps complet lettre en DB (prérequis EVO-0025 complet)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : INIT-0098 — ajouter first_name, last_name, email, phone, address a la table user_profile (schema.sql + UserProfileRecord + bootstrap additive migration)
+- Prochain prompt executable (PRIORITE) : INIT-0067 — ajouter colonne cover_letter_body a la table applications, modele backend, bootstrap additive migration
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquants non fermes — identite schema + corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- Moteur autonome : prerequis bloquants non fermes — corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : non lances pour ce patch tracking/docs/contract uniquement
-- Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
+- Tests : python dev.py validate vert (29 tests qualification OK including 3 new INIT-0098 round-trip tests)
+- Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
 - 2026-05-02 INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded

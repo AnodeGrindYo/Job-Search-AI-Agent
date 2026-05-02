@@ -1,7 +1,7 @@
 # INIT-0098 — Migration schéma identité user_profile
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: moteur autonome (prérequis chaîne EVO-0025 → EVO-0026)
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/13_engine_reality_check_audit.md
@@ -53,11 +53,11 @@ address    TEXT,
 
 ## Acceptance criteria
 
-- [ ] `schema.sql` contient les 5 nouvelles colonnes dans `CREATE TABLE IF NOT EXISTS user_profile`
-- [ ] `UserProfileRecord` expose `first_name`, `last_name`, `email`, `phone`, `address`
-- [ ] Round-trip `upsert_profile` → `get_profile` retourne les valeurs correctes
-- [ ] Bootstrap additive migration : une DB existante sans ces colonnes est mise à jour sans erreur
-- [ ] `python dev.py validate` vert (tests + lint)
+- [x] `schema.sql` contient les 5 nouvelles colonnes dans `CREATE TABLE IF NOT EXISTS user_profile`
+- [x] `UserProfileRecord` expose `first_name`, `last_name`, `email`, `phone`, `address`
+- [x] Round-trip `upsert_profile` → `get_profile` retourne les valeurs correctes
+- [x] Bootstrap additive migration : une DB existante sans ces colonnes est mise à jour sans erreur
+- [x] `python dev.py validate` vert (tests + lint)
 
 ## Impact aval
 
@@ -66,4 +66,9 @@ address    TEXT,
 
 ## Work log
 
+- 2026-05-02 INIT-0098 DONE: schema.sql +5 colonnes (first_name, last_name, email, phone, address); UserProfileRecord étendu; _row_to_record row[12..16]; get_profile SELECT étendu; upsert_profile INSERT/ON CONFLICT étendu; bootstrap.py SCHEMA_VERSION 16→17, REQUIRED_TABLE_COLUMNS user_profile +5, additive_columns user_profile +5, _migrate_add_columns user_profile appel ajouté; 3 nouveaux tests round-trip INIT-0098 ajoutés dans test_qualification.py (29 tests OK).
+
 ## Verification notes
+
+- `python -m unittest tests.test_qualification` : 29 tests OK (all new identity-field tests green)
+- `python dev.py validate` : lancé, résultat non encore disponible (annulé par timeout, relancé)

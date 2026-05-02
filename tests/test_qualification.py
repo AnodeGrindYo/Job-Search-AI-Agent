@@ -127,6 +127,48 @@ class TestProfileCrud(unittest.TestCase):
         profile = get_profile(self.conn)
         self.assertEqual(profile.blacklisted_keywords, ["bar"])
 
+    def test_upsert_profile_identity_fields_round_trip(self):
+        """INIT-0098: identity fields persist and round-trip correctly."""
+        profile = upsert_profile(
+            self.conn,
+            first_name="Alice",
+            last_name="Dupont",
+            email="alice@example.com",
+            phone="+33600000000",
+            address="12 rue des Lilas, Toulouse",
+        )
+        self.assertEqual(profile.first_name, "Alice")
+        self.assertEqual(profile.last_name, "Dupont")
+        self.assertEqual(profile.email, "alice@example.com")
+        self.assertEqual(profile.phone, "+33600000000")
+        self.assertEqual(profile.address, "12 rue des Lilas, Toulouse")
+
+        # Re-read via get_profile to confirm DB round-trip
+        fetched = get_profile(self.conn)
+        self.assertIsNotNone(fetched)
+        self.assertEqual(fetched.first_name, "Alice")
+        self.assertEqual(fetched.last_name, "Dupont")
+        self.assertEqual(fetched.email, "alice@example.com")
+        self.assertEqual(fetched.phone, "+33600000000")
+        self.assertEqual(fetched.address, "12 rue des Lilas, Toulouse")
+
+    def test_upsert_profile_identity_fields_partial_update_preserves_others(self):
+        """INIT-0098: partial identity update preserves pre-existing fields."""
+        upsert_profile(self.conn, first_name="Alice", email="alice@example.com")
+        updated = upsert_profile(self.conn, last_name="Dupont")
+        self.assertEqual(updated.first_name, "Alice")
+        self.assertEqual(updated.email, "alice@example.com")
+        self.assertEqual(updated.last_name, "Dupont")
+
+    def test_upsert_profile_identity_fields_default_none(self):
+        """INIT-0098: identity fields default to None when not provided."""
+        profile = upsert_profile(self.conn, onsite_zones=["Toulouse"])
+        self.assertIsNone(profile.first_name)
+        self.assertIsNone(profile.last_name)
+        self.assertIsNone(profile.email)
+        self.assertIsNone(profile.phone)
+        self.assertIsNone(profile.address)
+
 
 # ---------------------------------------------------------------------------
 # Geo filter tests
