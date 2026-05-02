@@ -4,8 +4,9 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : INIT-0085 (screen inventory, navigation graph, screen ownership and state boundaries)
-- Item en cours : INIT-0086
-- Prochain prompt executable : INIT-0086-B
+- Item en cours (PRIORITE MOTEUR) : migration schema identite user_profile → EVO-0025
+- Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
+- Prochain prompt executable (PRIORITE) : migration schema identite user_profile (ajouter first_name, last_name, email, phone, address dans la table user_profile en DB) puis ouverture EVO-0025
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquants non fermes — identite schema + corps lettre + EVO-0025 + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
@@ -98,10 +99,10 @@
 L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et qu'au moins un envoi de candidature reel a ete trace en base de donnees locale.
 
 ### Ce qui reste actif pendant le gel
-- Suite de contracting INIT-0086 (en cours), INIT-0087, INIT-0088, INIT-0089, INIT-0090 a INIT-0097 — valide et a continuer
-- EVO-0042 onboarding universel (IN PROGRESS) — independant du moteur d'envoi
-- Tous les contrats phase 10 deja produits (09a, 09b, 09c, 10a, 10b, 10c, 11a) — valides, a conserver
-- La chaine moteur (EVO-0025 a EVO-0027 + prerequis schema) — priorite maximale
+- **PRIORITE ABSOLUE** : chaine moteur (migration schema identite → EVO-0025 → EVO-0026 → EVO-0027) — bloque tout le reste
+- EVO-0042 onboarding universel (IN PROGRESS) — independant du moteur d'envoi, peut continuer
+- Tous les contrats phase 10 deja produits (09a, 09b, 09c, 10a, 10b, 10c, 11a) — valides, a conserver, NON a etendre
+- Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
 - 2026-05-02 INIT-0084-A topology/ownership contract:
@@ -139,6 +140,17 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
+- 2026-05-02 patch coherence re-priorisation (tracking docs only) :
+  - Item en cours : redirige de INIT-0086 vers migration schema identite / EVO-0025 (PRIORITE MOTEUR) : OK
+  - Prochain prompt executable : redirige vers migration schema identite user_profile : OK
+  - INIT-0086 deplace en arriere-plan explicite dans Etat courant et section gel : OK
+  - Gel section : PRIORITE ABSOLUE moteur promue au-dessus des contrats phase 10 : OK
+  - EVO-0025 tracking file : section prerequis bloquants ajoutee (schema identite + corps lettre) : OK
+  - EVO-0027 tracking file : section prerequis bloquants ajoutee (EVO-0026 DONE + followup API + email reception) : OK
+  - docs/evolution/09 : note CADRAGE CONSERVE / IMPLEMENTATION GELEE ajoutee : OK
+  - git diff --check -- tracking/items docs/evolution : OK (CRLF only)
+  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
+
 - 2026-05-02 re-priorisation moteur autonome (tracking patch) :
   - Etat courant : deux lignes GEL IMPLEMENTATION ajoutees : OK
   - Documents de conception : doc 13 reference : OK

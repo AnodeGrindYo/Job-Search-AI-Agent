@@ -1,5 +1,23 @@
 # 09 - Phase 10 Godot desktop-game architecture
 
+## Statut d'implementation (re-priorisation 2026-05-02)
+
+> **CADRAGE CONSERVE — IMPLEMENTATION GELEE**
+>
+> Ce document et les contrats phase 10 associes (09a, 09b, 09c) restent valides et a conserver.
+> Toute implementation concrete Godot (scaffold game/, scenes, GDScript, assets, bridge Python-Godot, packaging) est **gelee** tant que la chaine moteur autonome n'est pas fermee.
+>
+> Prérequis ordonnes avant de rouvrir l'implementation :
+> 1. Migration schema identite user_profile (first_name, last_name, email, phone, address en DB)
+> 2. Corps lettre persiste en DB (INIT-0067)
+> 3. EVO-0025 — generation candidature sur mesure
+> 4. INIT-0066 — API pause/resume workflow
+> 5. EVO-0026 — envoi automatise SMTP+webform
+> 6. EVO-0027 — relance + detection reponse
+>
+> Condition de degel : EVO-0026 DONE + au moins un envoi reel trace en DB locale.
+> Reference : `tracking/items/EVO-MASTER.md` section "Gel implementation phase 10"
+
 ## Goal
 
 Lock the technical architecture for the real desktop-game product surface of FastJobCrawler.

@@ -23,6 +23,14 @@
 - [ ] Tests unitaires passent
 - [ ] `python dev.py validate` vert
 
+## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
+
+- **EVO-0026 DONE (BLOQUANT)** : EVO-0027 planifie des relances pour des candidatures qui ont ete envoyees. Si EVO-0026 n'est pas operationnel et ne trace pas les envois en DB, il n'y a rien a relancer. Prerequis strict.
+- **EVO-0025 DONE (BLOQUANT)** : les candidatures a relancer doivent exister (generees et persistees par EVO-0025).
+- **INIT-0067 API followup (BLOQUANT)** : `POST /api/v1/applications/:id/followup` n'existe pas encore dans le backend. Documenter et implementer avant d'ouvrir EVO-0027.
+- **src/app/followup/ absent (CONSTAT)** : ce module est inexistant dans le code a ce jour (confirme audit 2026-05-02 : 0 match grep `followup` dans `src/app/`). EVO-0027 doit le creer from scratch.
+- **Infrastructure email reception (a evaluer)** : la detection de reponse email presuppose un acces IMAP ou un webhook entrant. Ce point est a specifier explicitement avant d'ouvrir EVO-0027 (option minimale : polling IMAP, option robuste : webhook).
+
 ## Work log
 
 ## Verification notes
