@@ -4,11 +4,13 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : INIT-0083 (support corrective phase 10)
-- Item en cours : INIT-0084 (A done; B and C remain)
-- Prochain prompt executable : INIT-0084-B
+- Item en cours : INIT-0084 (A and B done; C remains)
+- Prochain prompt executable : INIT-0084-C
 - Branche : feature/init-0042-universal-onboarding
 - Tests : non lances pour ce patch tracking/docs/contract uniquement
 - Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
+- Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
+- Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
 - Systeme d'execution : en place
 
 ## Documents de conception
