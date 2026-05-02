@@ -21,6 +21,7 @@ APPLICATION_COLUMNS = (
     "result",
     "evidence_path",
     "notes",
+    "cover_letter_body",
 )
 
 APPLICATION_SELECT = ", ".join(APPLICATION_COLUMNS)
@@ -42,6 +43,7 @@ class ApplicationRecord:
     result: str | None
     evidence_path: str | None
     notes: str | None
+    cover_letter_body: str | None
 
     @classmethod
     def from_row(cls, row: tuple[object, ...]) -> "ApplicationRecord":
@@ -60,6 +62,7 @@ class ApplicationRecord:
             result=row[11],
             evidence_path=row[12],
             notes=row[13],
+            cover_letter_body=row[14],
         )
 
 
@@ -125,6 +128,7 @@ def create_application(
     result: str | None = None,
     evidence_path: str | None = None,
     notes: str | None = None,
+    cover_letter_body: str | None = None,
 ) -> ApplicationRecord:
     cursor = connection.execute(
         """
@@ -141,9 +145,10 @@ def create_application(
             next_followup_at,
             result,
             evidence_path,
-            notes
+            notes,
+            cover_letter_body
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             company_id,
@@ -159,6 +164,7 @@ def create_application(
             result,
             evidence_path,
             notes,
+            cover_letter_body,
         ),
     )
     application = get_application_by_id(connection, cursor.lastrowid)
@@ -184,6 +190,7 @@ def update_application(
     result: str | None = None,
     evidence_path: str | None = None,
     notes: str | None = None,
+    cover_letter_body: str | None = None,
 ) -> ApplicationRecord:
     connection.execute(
         """
@@ -201,7 +208,8 @@ def update_application(
             next_followup_at = ?,
             result = ?,
             evidence_path = ?,
-            notes = ?
+            notes = ?,
+            cover_letter_body = ?
         WHERE id = ?;
         """,
         (
@@ -218,6 +226,7 @@ def update_application(
             result,
             evidence_path,
             notes,
+            cover_letter_body,
             application_id,
         ),
     )

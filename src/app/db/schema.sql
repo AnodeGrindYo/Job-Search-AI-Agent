@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS applications (
     result TEXT,
     evidence_path TEXT,
     notes TEXT,
+    cover_letter_body TEXT,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,
     FOREIGN KEY(job_opening_id) REFERENCES job_openings(id) ON DELETE SET NULL,
     FOREIGN KEY(application_target_id) REFERENCES application_targets(id) ON DELETE SET NULL

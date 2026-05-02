@@ -62,7 +62,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -193,6 +193,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "result",
         "evidence_path",
         "notes",
+        "cover_letter_body",
     ),
     "execution_logs": (
         "id",
@@ -440,6 +441,13 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("email", "TEXT"),
             ("phone", "TEXT"),
             ("address", "TEXT"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
+        "applications",
+        [
+            ("cover_letter_body", "TEXT"),
         ],
     )
 

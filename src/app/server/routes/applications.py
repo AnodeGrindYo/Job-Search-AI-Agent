@@ -78,6 +78,7 @@ class ApplicationLetterPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message_version: str | None = None
+    cover_letter_body: str | None = None
     notes: str | None = None
 
 
@@ -145,12 +146,13 @@ def _build_application_filters(
 
 
 def _serialize_application_row(row: tuple[object, ...]) -> dict[str, object]:
-    application = ApplicationRecord.from_row(row[: len(ApplicationRecord.__dataclass_fields__)])
+    n = len(APPLICATION_COLUMNS)
+    application = ApplicationRecord.from_row(row[:n])
     record = asdict(application)
-    record["company_name"] = row[14]
-    record["company_canonical_name"] = row[15]
-    record["opening_title"] = row[16]
-    record["opening_url"] = row[17] or row[18]
+    record["company_name"] = row[n]
+    record["company_canonical_name"] = row[n + 1]
+    record["opening_title"] = row[n + 2]
+    record["opening_url"] = row[n + 3] or row[n + 4]
     return record
 
 
@@ -285,6 +287,12 @@ def _normalize_letter_payload(payload: ApplicationLetterPayload) -> dict[str, ob
             raise ValueError("message_version cannot be empty")
         updates["message_version"] = str(value).strip()
 
+    if "cover_letter_body" in updates:
+        value = updates["cover_letter_body"]
+        if value is not None and not str(value).strip():
+            raise ValueError("cover_letter_body cannot be empty string")
+        updates["cover_letter_body"] = str(value).strip() if value is not None else None
+
     return updates
 
 
@@ -381,6 +389,7 @@ def _save_application(
     next_followup_at: str | None,
     result: str | None,
     evidence_path: str | None,
+    cover_letter_body: str | None = None,
 ) -> ApplicationRecord:
     if application_id is None:
         from app.db.persistence import create_application
@@ -400,6 +409,7 @@ def _save_application(
             result=result,
             evidence_path=evidence_path,
             notes=notes,
+            cover_letter_body=cover_letter_body,
         )
     else:
         application = update_application(
@@ -418,6 +428,7 @@ def _save_application(
             result=result,
             evidence_path=evidence_path,
             notes=notes,
+            cover_letter_body=cover_letter_body,
         )
     connection.commit()
     return application
@@ -572,6 +583,7 @@ def patch_application(
         next_followup_at=application.next_followup_at,
         result=application.result,
         evidence_path=application.evidence_path,
+        cover_letter_body=application.cover_letter_body,
     )
     return {"data": _get_application_detail(connection, updated)}
 
@@ -611,6 +623,7 @@ def update_application_letter(
         next_followup_at=application.next_followup_at,
         result=application.result,
         evidence_path=application.evidence_path,
+        cover_letter_body=updates.get("cover_letter_body", application.cover_letter_body),
     )
     detail = _get_application_detail(connection, updated)
     detail["letter_storage"] = {
