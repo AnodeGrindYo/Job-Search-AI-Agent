@@ -40,6 +40,8 @@
 - Garder `EVO-0048` read-first tant que `EVO-0049` n'a pas ferme le pairing, l'auth, l'audit, et la securite des commandes distantes.
 - `INIT-0079` a `INIT-0082` sont conserves comme historique du premier rebaseline phase 10, mais ils sont supersedes par `INIT-0083` a `INIT-0089` parce qu'ils etaient trop minces pour piloter un vrai jeu desktop.
 - Apres cette integration corrective, executer `INIT-0084`, `INIT-0085`, `INIT-0086`, `INIT-0087`, `INIT-0088`, puis `INIT-0089` avant toute implementation Godot concrete.
+- Avant de revendiquer un vrai jeu phase 10 et avant d'ouvrir une implementation large des scenes joueur, executer aussi `INIT-0092`, `INIT-0093`, `INIT-0094`, `INIT-0096`, `INIT-0091`, `INIT-0090`, `INIT-0095`, puis `INIT-0097` pour verrouiller lexique, DA, interactions, traduction backend->fiction, ressources, vertical slice, UX emotionnelle, et feedback sensoriel minimal.
+- `EVO-0062` (agent base / room simulation) est volontairement de-priorise tant que le vertical slice honnete `QG -> Quetes -> Forge -> Campagnes -> Journal` n'est pas prouve.
 - La chaine principale du produit jeu desktop est `EVO-0050` a `EVO-0065` : Godot 4 desktop game client, backend Python local source de verite, assets/import, validation visuelle/gameplay, puis packaging.
 - Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
 
@@ -58,9 +60,15 @@
 - `INIT-0087` : la validation doit couvrir captures deterministes, golden images, resize matrix, replays, lisibilite et changements d'etat visibles.
 - `INIT-0088` : art, dev, integration, validation et packaging doivent etre parallelises avec gates et placeholders honnetes.
 - `INIT-0089` : les prompts executables doivent rester repo-native dans `08_prompt_catalog.md` et les items, pas dans un catalogue externe parallele.
-- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
+- `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.\n- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.\n- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.\n- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.\n- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.\n- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.\n- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont encore instituees.\n- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.\n- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
+- 2026-05-02 phase 10 hardening tracking/docs validation:
+  - expected tracking item file presence: OK
+  - INIT-0090 through INIT-0097 heading and metadata coherence: OK
+  - EVO-MASTER active item, next prompt, support item references, execution notes, technical gaps, and EVO-0062 de-prioritization: OK
+  - `git diff --check -- tracking/items`: OK, CRLF warnings only
+  - Product tests were intentionally not run because this patch only changes tracking items.
 - 2026-05-02 corrective phase 10 tracking/docs validation:
   - expected file presence: OK
   - item structure headings: OK
@@ -167,3 +175,11 @@
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
 | INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
 | INIT-0089 | Prompt catalog repair for the phase 10 game track | support | PLANNED | - | - |
+| INIT-0090 | Honest vertical slice gate for the phase 10 game loop | support | PLANNED | - | - |
+| INIT-0091 | Core gameplay resources system contract | support | PLANNED | - | - |
+| INIT-0092 | Product lexicon, microcopy, and forbidden jargon contract | support | PLANNED | - | - |
+| INIT-0093 | Pixel-art production bible and animation budget contract | support | PLANNED | - | - |
+| INIT-0094 | Screen-by-screen interaction contract and states matrix | support | PLANNED | - | - |
+| INIT-0095 | Cold-read non-gamer validation and emotional UX safety contract | support | PLANNED | - | - |
+| INIT-0096 | Backend-to-fiction gameplay mapping contract | support | PLANNED | - | - |
+| INIT-0097 | Minimal audio/SFX and feedback contract for phase 10 | support | PLANNED | - | - |
