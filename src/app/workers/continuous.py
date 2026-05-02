@@ -31,7 +31,7 @@ _STEP_NAMES = [
     "cv_generation",
     "company_evidence_harvest",
     "company_intelligence",
-    "motivation_letters",
+    "candidate_generation",
     "master_tracker_refresh",
     "sheets_sync",
 ]
@@ -309,8 +309,54 @@ def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: boo
     return _run_company_intelligence(connection, args)
 
 
+def _run_step_candidate_generation(connection, budget: CycleBudget, dry_run: bool):
+    """Step 8: generate and persist cover letters via DB-backed letter engine (EVO-0025)."""
+    from app.applier.letter_engine import (
+        generate_and_persist_letter,
+        query_openings_pending_letters,
+    )
+
+    pending_ids = query_openings_pending_letters(
+        connection, limit=budget.max_motivation_letters
+    )
+
+    if dry_run:
+        return {
+            "status": "dry_run",
+            "pending": len(pending_ids),
+            "generated": 0,
+        }
+
+    if not pending_ids:
+        return {"status": "ok", "pending": 0, "generated": 0, "errors": 0}
+
+    reporter = _current_reporter
+    if reporter and reporter._enabled:
+        reporter.detail(f"Processing {len(pending_ids)} pending letter target(s)...")
+
+    generated = 0
+    errors = 0
+    for opening_id in pending_ids:
+        try:
+            generate_and_persist_letter(connection, opening_id=opening_id)
+            generated += 1
+            if reporter and reporter._enabled:
+                reporter.detail(f"[green]OK[/] opening #{opening_id}")
+        except Exception as exc:  # noqa: BLE001
+            errors += 1
+            if reporter and reporter._enabled:
+                reporter.detail(f"[red]FAIL[/] opening #{opening_id}: {exc}")
+
+    return {
+        "status": "ok",
+        "pending": len(pending_ids),
+        "generated": generated,
+        "errors": errors,
+    }
+
+
 def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool):
-    """Step: generate motivation letters and application emails via local LLM."""
+    """Legacy step — kept for reference; replaced by _run_step_candidate_generation."""
     from app.config.settings import load_config
     from app.llm.motivation_writer import run_motivation_pipeline
 
@@ -491,7 +537,7 @@ _CYCLE_STEP_NAMES = [
     "cv_generation",
     "company_evidence_harvest",
     "company_intelligence",
-    "motivation_letters",
+    "candidate_generation",
     "master_tracker_refresh",
 ]
 

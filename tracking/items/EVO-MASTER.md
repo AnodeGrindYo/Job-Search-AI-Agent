@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0025-A (letter_engine.py DB-backed cover letter generation and persistence — 11 tests OK, 2041 full suite OK)
-- Item en cours (PRIORITE MOTEUR) : EVO-0025 — moteur lettre complet (slice A DONE, suite EVO-0025-B+ a definir)
+- Dernier item complete : EVO-0025-B (candidate_generation step wire-up + 10 tests + 2041 suite OK)
+- Item en cours (PRIORITE MOTEUR) : INIT-0066 — API pause/resume workflow (POST /api/v1/workflow/pause + resume)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0025-B ou suivant dans chaine moteur (INIT-0066 / EVO-0026)
+- Prochain prompt executable (PRIORITE) : INIT-0066 pause/resume API (src/app/server/routes/workflow.py)
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquants non fermes — EVO-0025 (partiel) + INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- Moteur autonome : prerequis bloquants non fermes — INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2041 tests OK — EVO-0025-A commit 68c64b9)
+- Tests : python dev.py validate vert (2041 tests OK — EVO-0025-B)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -90,7 +90,7 @@
 ### Prerequis ordonnés (tous bloquants)
 1. **Migration schema identite** — ajouter `first_name`, `last_name`, `email`, `phone`, `address` a la table `user_profile` ; ces donnees existent uniquement dans `user_data/` JSON hors DB ; prerequis dur de EVO-0026 et de tout remplissage formulaire automatise
 2. **INIT-0067 corps lettre** — persister le corps complet de lettre dans la table `applications` ; le dispatcher d'envoi a besoin du contenu reel, pas d'un chemin de fichier ; prerequis dur de EVO-0025 complet et de EVO-0026
-3. **EVO-0025** — generation candidature sur mesure complet (remplace motivation_letters, wire-up persistence inclus)
+3. **EVO-0025** DONE — generation candidature sur mesure complet (candidate_generation step, wire-up pipeline, 10 tests)
 4. **INIT-0066** — API `POST /api/v1/workflow/pause` + `POST /api/v1/workflow/resume` ; prerequis de toute orchestration autopilot controlee incluant EVO-0026
 5. **EVO-0026** — envoi automatise : SMTP adapter + webform executor + dispatcher + queue + tracker en DB
 6. **EVO-0027** — relance automatique + detection reponse
@@ -187,6 +187,15 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
   - python dev.py validate : 2041 tests OK (893s) — suite complete verte
   - push origin feature/init-0042-universal-onboarding : OK
 
+- EVO-0025-B DONE (2026-05-03) :
+  - letter_engine.query_openings_pending_letters : SQL relevance_score > 0 sans lettre existante, limit support
+  - continuous._run_step_candidate_generation : step DB-backed avec dry_run, budget, reporter, error counting
+  - "motivation_letters" -> "candidate_generation" dans _STEP_NAMES + _CYCLE_STEP_NAMES
+  - Legacy _run_step_motivation_letters conserve non appele (reference)
+  - tests/test_applier_candidate_generation_step.py cree : 10 tests (dry_run, budget limit, partials errors, happy path)
+  - test_workflow_run_continuously.py + test_workflow_autopilot.py mis a jour (tous les patches + step_order)
+  - python dev.py validate : 2041 tests OK — suite complete verte
+
 ## Items
 
 | ID | Titre | Phase | Status | Branche | Commits |
@@ -215,7 +224,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | DONE | feature/evo-0024-profile-qualification | 99077a2, 2e04940, 8850326 |
-| EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
+| EVO-0025 | Generation de candidatures sur mesure | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B done |
 | EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |

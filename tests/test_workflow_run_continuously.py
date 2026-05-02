@@ -82,7 +82,7 @@ def _ok_intelligence(conn, budget, dry_run):
     return {"status": "ok", "total_built": 2}
 
 
-def _ok_motivation_letters(conn, budget, dry_run):
+def _ok_candidate_generation(conn, budget, dry_run):
     return {"status": "ok", "generated": 0}
 
 
@@ -130,7 +130,7 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_cv_generation", side_effect=_ok_cv_generation),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
-        patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
+        patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -271,7 +271,7 @@ class TestSingleCycleStepFailure(_BaseWorkerTest):
 
         # Unreached steps should be None
         self.assertIsNone(result["steps"]["company_intelligence"])
-        self.assertIsNone(result["steps"]["motivation_letters"])
+        self.assertIsNone(result["steps"]["candidate_generation"])
         self.assertIsNone(result["steps"]["master_tracker_refresh"])
         self.assertIsNone(result["steps"]["sheets_sync"])
 
@@ -323,7 +323,7 @@ class TestSheetsSyncSkipped(_BaseWorkerTest):
             patch("app.workers.continuous._run_step_cv_generation", side_effect=_ok_cv_generation),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
-            patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
+            patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         ]
         for p in patches:
@@ -354,7 +354,7 @@ class TestSheetsSyncAuthFailure(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_cv_generation", side_effect=_ok_cv_generation), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
-             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters), \
+             patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
              patch("app.workers.continuous._run_step_sheets_sync", return_value={"status": "skipped", "reason": "sheets auth failed: no creds"}):
             result = run_single_cycle(conn, config, 0, self.data_dir)
@@ -574,7 +574,7 @@ class TestContinueOnError(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_cv_generation", side_effect=_ok_cv_generation), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence), \
-             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters), \
+             patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)
@@ -812,7 +812,7 @@ class TestPipelineStepsInvokedCorrectly(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_cv_generation", side_effect=_track("cv_generation")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
-             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_track("motivation_letters")), \
+             patch("app.workers.continuous._run_step_candidate_generation", side_effect=_track("candidate_generation")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)

@@ -92,7 +92,7 @@ def _ok_intelligence(conn, budget, dry_run):
     return {"status": "ok", "total_built": 2}
 
 
-def _ok_motivation_letters(conn, budget, dry_run):
+def _ok_candidate_generation(conn, budget, dry_run):
     return {"status": "ok", "generated": 0}
 
 
@@ -140,7 +140,7 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_cv_generation", side_effect=_ok_cv_generation),
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
-        patch("app.workers.continuous._run_step_motivation_letters", side_effect=_ok_motivation_letters),
+        patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -189,7 +189,7 @@ class TestStepNames(unittest.TestCase):
             "cv_generation",
             "company_evidence_harvest",
             "company_intelligence",
-            "motivation_letters",
+            "candidate_generation",
             "master_tracker_refresh",
             "sheets_sync",
         ]
@@ -399,7 +399,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
             patch("app.workers.continuous._run_step_cv_generation", side_effect=_capture_budget("cv_generation")),
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_capture_budget("company_evidence_harvest")),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_capture_budget("company_intelligence")),
-            patch("app.workers.continuous._run_step_motivation_letters", side_effect=_capture_budget("motivation_letters")),
+            patch("app.workers.continuous._run_step_candidate_generation", side_effect=_capture_budget("candidate_generation")),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_capture_budget("master_tracker_refresh")),
             patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
         ]
@@ -485,7 +485,7 @@ class TestStepExecutionOrder(_BaseAutopilotTest):
              patch("app.workers.continuous._run_step_cv_generation", side_effect=_track("cv_generation")), \
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
-             patch("app.workers.continuous._run_step_motivation_letters", side_effect=_track("motivation_letters")), \
+             patch("app.workers.continuous._run_step_candidate_generation", side_effect=_track("candidate_generation")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)

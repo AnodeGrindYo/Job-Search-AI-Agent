@@ -253,6 +253,41 @@ def _upsert_application_letter(
 
 
 # ---------------------------------------------------------------------------
+# Pipeline query helper
+# ---------------------------------------------------------------------------
+
+def query_openings_pending_letters(
+    connection: sqlite3.Connection,
+    limit: int | None = None,
+) -> list[int]:
+    """Return opening IDs that need a letter generated.
+
+    Criteria:
+    - ``relevance_score > 0`` (targeted by qualification step)
+    - No existing ``cover_letter_body`` in ``applications`` for this opening
+
+    Results are ordered by ``relevance_score DESC`` so highest-priority
+    openings are processed first.
+    """
+    sql = """
+        SELECT jo.id
+        FROM job_openings jo
+        WHERE jo.relevance_score > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM applications a
+            WHERE a.job_opening_id = jo.id
+              AND a.cover_letter_body IS NOT NULL
+              AND a.cover_letter_body != ''
+          )
+        ORDER BY jo.relevance_score DESC, jo.id
+    """
+    if limit is not None and limit > 0:
+        sql += f" LIMIT {int(limit)}"
+    rows = connection.execute(sql).fetchall()
+    return [row[0] for row in rows]
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
