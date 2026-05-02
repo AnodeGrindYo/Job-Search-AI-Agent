@@ -10,7 +10,7 @@
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquants non fermes — INIT-0066 + EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2041 tests OK — EVO-0025-B)
+- Tests : python dev.py validate vert (2050 tests OK — EVO-0025-B)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -194,7 +194,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
   - Legacy _run_step_motivation_letters conserve non appele (reference)
   - tests/test_applier_candidate_generation_step.py cree : 10 tests (dry_run, budget limit, partials errors, happy path)
   - test_workflow_run_continuously.py + test_workflow_autopilot.py mis a jour (tous les patches + step_order)
-  - python dev.py validate : 2041 tests OK — suite complete verte
+  - python dev.py validate : 2050 tests OK (840s) — suite complete verte
 
 ## Items
 
