@@ -4,11 +4,11 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : INIT-0083 (support corrective phase 10)
-- Item en cours : INIT-0084
-- Prochain prompt executable : INIT-0084-A
+- Item en cours : INIT-0084 (A done; B and C remain)
+- Prochain prompt executable : INIT-0084-B
 - Branche : feature/init-0042-universal-onboarding
-- Tests : non lances pour ce patch tracking/docs/memory uniquement
-- Validation : targeted documentary validation OK; product tests intentionally not run for tracking/docs/memory-only patch
+- Tests : non lances pour ce patch tracking/docs/contract uniquement
+- Validation : targeted documentary validation OK; product tests intentionally not run for contract-only slice
 - Systeme d'execution : en place
 
 ## Documents de conception
@@ -63,6 +63,14 @@
 - `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.\n- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.\n- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.\n- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.\n- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.\n- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.\n- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont encore instituees.\n- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.\n- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
+- 2026-05-02 INIT-0084-A topology/ownership contract:
+  - `docs/evolution/09a_phase10_topology_and_ownership_contract.md` present: OK
+  - all 6 autoload responsibilities and invariants defined: OK
+  - layer ownership map and boundary anti-patterns recorded: OK
+  - vertical slice scope (QG/Quetes/Forge/Campagnes/Journal) explicit; agent_base locked out: OK
+  - INIT-0090 through INIT-0097 constraints respected in contract: OK
+  - EVO-MASTER prochain prompt updated to INIT-0084-B: OK
+  - product tests intentionally not run for contract-only documentation slice
 - 2026-05-02 phase 10 hardening tracking/docs validation:
   - expected tracking item file presence: OK
   - INIT-0090 through INIT-0097 heading and metadata coherence: OK
@@ -169,7 +177,7 @@
 | INIT-0081 | Visual/gameplay validation contract for phase 10 | support | SUPERSEDED | - | superseded by INIT-0087 |
 | INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
-| INIT-0084 | Godot topology and Python backend bridge contract | support | PLANNED | - | - |
+| INIT-0084 | Godot topology and Python backend bridge contract | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
 | INIT-0085 | Screen inventory, navigation graph, and state map | support | PLANNED | - | - |
 | INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
