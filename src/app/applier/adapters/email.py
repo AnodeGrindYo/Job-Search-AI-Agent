@@ -434,6 +434,7 @@ def _mark_application_sent(
         SET status = 'sent',
             applied_at = COALESCE(applied_at, CURRENT_TIMESTAMP),
             contact_used = ?,
+            next_followup_at = datetime(COALESCE(applied_at, CURRENT_TIMESTAMP), '+7 days'),
             notes = CASE
                 WHEN notes IS NULL OR notes = '' THEN 'sent via email adapter'
                 WHEN instr(notes, 'sent via email adapter') > 0 THEN notes

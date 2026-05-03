@@ -20,6 +20,11 @@ from .applications import (
     list_applications_for_target,
     update_application,
 )
+from .followup_attempts import (
+    FollowupAttemptRecord,
+    create_followup_attempt,
+    list_followup_attempts_for_application,
+)
 from .companies import (
     CompanyRecord,
     create_company,

@@ -30,6 +30,23 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "user_profile": {
             "first_name", "last_name", "email", "phone", "address",
         },
+        "applications": {
+            "cover_letter_body",
+            "followup_count",
+            "last_followup_at",
+            "response_detected_at",
+            "response_channel",
+        },
+        "application_followup_attempts": {
+            "id",
+            "application_id",
+            "followup_number",
+            "channel",
+            "message_body",
+            "status",
+            "provider_message_id",
+            "attempted_at",
+        },
     }
     rows = connection.execute(
         """
@@ -62,7 +79,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -190,10 +207,24 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "contact_used",
         "status",
         "next_followup_at",
+        "followup_count",
+        "last_followup_at",
+        "response_detected_at",
+        "response_channel",
         "result",
         "evidence_path",
         "notes",
         "cover_letter_body",
+    ),
+    "application_followup_attempts": (
+        "id",
+        "application_id",
+        "followup_number",
+        "channel",
+        "message_body",
+        "status",
+        "provider_message_id",
+        "attempted_at",
     ),
     "application_send_attempts": (
         "id",
@@ -461,6 +492,10 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
         "applications",
         [
             ("cover_letter_body", "TEXT"),
+            ("followup_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("last_followup_at", "TEXT"),
+            ("response_detected_at", "TEXT"),
+            ("response_channel", "TEXT"),
         ],
     )
 

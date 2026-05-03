@@ -18,6 +18,10 @@ APPLICATION_COLUMNS = (
     "contact_used",
     "status",
     "next_followup_at",
+    "followup_count",
+    "last_followup_at",
+    "response_detected_at",
+    "response_channel",
     "result",
     "evidence_path",
     "notes",
@@ -40,6 +44,10 @@ class ApplicationRecord:
     contact_used: str | None
     status: str
     next_followup_at: str | None
+    followup_count: int
+    last_followup_at: str | None
+    response_detected_at: str | None
+    response_channel: str | None
     result: str | None
     evidence_path: str | None
     notes: str | None
@@ -59,10 +67,14 @@ class ApplicationRecord:
             contact_used=row[8],
             status=row[9],
             next_followup_at=row[10],
-            result=row[11],
-            evidence_path=row[12],
-            notes=row[13],
-            cover_letter_body=row[14],
+            followup_count=int(row[11]) if row[11] is not None else 0,
+            last_followup_at=row[12],
+            response_detected_at=row[13],
+            response_channel=row[14],
+            result=row[15],
+            evidence_path=row[16],
+            notes=row[17],
+            cover_letter_body=row[18],
         )
 
 
@@ -125,6 +137,10 @@ def create_application(
     contact_used: str | None = None,
     status: str = "draft",
     next_followup_at: str | None = None,
+    followup_count: int = 0,
+    last_followup_at: str | None = None,
+    response_detected_at: str | None = None,
+    response_channel: str | None = None,
     result: str | None = None,
     evidence_path: str | None = None,
     notes: str | None = None,
@@ -143,12 +159,16 @@ def create_application(
             contact_used,
             status,
             next_followup_at,
+            followup_count,
+            last_followup_at,
+            response_detected_at,
+            response_channel,
             result,
             evidence_path,
             notes,
             cover_letter_body
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             company_id,
@@ -161,6 +181,10 @@ def create_application(
             contact_used,
             status,
             next_followup_at,
+            followup_count,
+            last_followup_at,
+            response_detected_at,
+            response_channel,
             result,
             evidence_path,
             notes,
@@ -187,6 +211,10 @@ def update_application(
     contact_used: str | None = None,
     status: str = "draft",
     next_followup_at: str | None = None,
+    followup_count: int = 0,
+    last_followup_at: str | None = None,
+    response_detected_at: str | None = None,
+    response_channel: str | None = None,
     result: str | None = None,
     evidence_path: str | None = None,
     notes: str | None = None,
@@ -206,6 +234,10 @@ def update_application(
             contact_used = ?,
             status = ?,
             next_followup_at = ?,
+            followup_count = ?,
+            last_followup_at = ?,
+            response_detected_at = ?,
+            response_channel = ?,
             result = ?,
             evidence_path = ?,
             notes = ?,
@@ -223,6 +255,10 @@ def update_application(
             contact_used,
             status,
             next_followup_at,
+            followup_count,
+            last_followup_at,
+            response_detected_at,
+            response_channel,
             result,
             evidence_path,
             notes,

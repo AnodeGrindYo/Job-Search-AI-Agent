@@ -166,6 +166,10 @@ CREATE TABLE IF NOT EXISTS applications (
     contact_used TEXT,
     status TEXT NOT NULL DEFAULT 'draft',
     next_followup_at TEXT,
+    followup_count INTEGER NOT NULL DEFAULT 0,
+    last_followup_at TEXT,
+    response_detected_at TEXT,
+    response_channel TEXT,
     result TEXT,
     evidence_path TEXT,
     notes TEXT,
@@ -208,6 +212,21 @@ ON application_send_attempts(status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_application_send_attempts_sent_once
 ON application_send_attempts(application_id, channel)
 WHERE status = 'sent';
+
+CREATE TABLE IF NOT EXISTS application_followup_attempts (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER NOT NULL,
+    followup_number INTEGER NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'email',
+    message_body TEXT,
+    status TEXT NOT NULL CHECK(status IN ('pending', 'sent', 'failed', 'skipped')),
+    provider_message_id TEXT,
+    attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(application_id) REFERENCES applications(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_application_followup_attempts_application_id
+ON application_followup_attempts(application_id);
 
 CREATE TABLE IF NOT EXISTS execution_logs (
     id INTEGER PRIMARY KEY,
