@@ -142,6 +142,8 @@ def _cv_profile_value(profile: CVProfileRecord | None, path: str | None) -> tupl
 def _user_profile_value(profile: UserProfileRecord | None, path: str | None) -> tuple[str | None, str | None]:
     if profile is None or path is None:
         return None, None
+    if path in {"first_name", "last_name", "email", "phone", "address"}:
+        return _as_text(getattr(profile, path, None)), "text"
     if path in {"portfolio_url", "remote_level", "salary_currency"}:
         return _as_text(getattr(profile, path)), "text"
     if path in {

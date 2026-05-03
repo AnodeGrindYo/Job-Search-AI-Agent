@@ -53,8 +53,9 @@ class FormFillerAnalysisTests(unittest.TestCase):
         self.assertEqual(mapping["skills"]["target_path"], "core_skills")
         self.assertEqual(mapping["portfolio_url"]["target_source"], "user_profile")
         self.assertEqual(mapping["portfolio_url"]["target_path"], "portfolio_url")
-        self.assertEqual(mapping["first_name"]["target_source"], "manual")
-        self.assertTrue(mapping["first_name"]["requires_manual_input"])
+        self.assertEqual(mapping["first_name"]["target_source"], "user_profile")
+        self.assertEqual(mapping["first_name"]["target_path"], "first_name")
+        self.assertFalse(mapping["first_name"]["requires_manual_input"])
 
     def test_analyze_form_extracts_select_and_grouped_radio_options(self) -> None:
         html = """
@@ -157,7 +158,11 @@ class FormFillerAnalysisTests(unittest.TestCase):
 
 
 class FormFillerMapperTests(unittest.TestCase):
-    def test_mapper_does_not_invent_identity_or_letter_targets(self) -> None:
+    def test_mapper_maps_identity_to_user_profile_after_init_0098(self) -> None:
+        # INIT-0098 added first_name, last_name, email, phone, address to
+        # user_profile. The mapper must now route these fields there instead of
+        # falling back to manual/profile_identity_field_not_available.
+        # Cover letter stays manual because it requires application context.
         fields = [
             FormField(
                 name="email",
@@ -181,10 +186,12 @@ class FormFillerMapperTests(unittest.TestCase):
 
         mapping = {item.field_name: item for item in map_form_fields(fields)}
 
-        self.assertEqual(mapping["email"].target_source, "manual")
-        self.assertEqual(mapping["email"].reason, "profile_identity_field_not_available")
+        self.assertEqual(mapping["email"].target_source, "user_profile")
+        self.assertEqual(mapping["email"].target_path, "email")
+        self.assertFalse(mapping["email"].requires_manual_input)
+        self.assertAlmostEqual(mapping["email"].confidence_score, 0.95)
         self.assertEqual(mapping["cover_letter"].target_source, "manual")
-        self.assertEqual(mapping["cover_letter"].reason, "cover_letter_body_not_persisted")
+        self.assertEqual(mapping["cover_letter"].reason, "cover_letter_requires_application_context")
         self.assertEqual(mapping["languages"].target_source, "cv_profile")
         self.assertEqual(mapping["languages"].target_path, "languages")
 

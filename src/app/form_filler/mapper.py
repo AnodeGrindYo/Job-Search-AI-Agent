@@ -66,11 +66,12 @@ def _mapping(
 
 
 def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
-    """Map fields only to current local profile/CV categories.
+    """Map fields to local profile/CV categories.
 
-    The current repository has no persisted identity subsection for first name,
-    last name, email, phone, address, or LinkedIn. Those fields deliberately stay
-    manual instead of inventing unsupported target paths.
+    Identity fields (first_name, last_name, email, phone, address) are mapped to
+    ``user_profile`` after INIT-0098 added them to the schema. Cover letter fields
+    stay manual because ``applications.cover_letter_body`` requires application
+    context that this function does not receive.
     """
     mappings: list[FieldMapping] = []
     for field in fields:
@@ -79,7 +80,7 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
         if any(marker in text for marker in ("password", "captcha", "token", "cookie", "session")):
             mappings.append(_manual(field, "secret_or_challenge_field_not_mapped"))
         elif "cover" in text or "motivation" in text:
-            mappings.append(_manual(field, "cover_letter_body_not_persisted"))
+            mappings.append(_manual(field, "cover_letter_requires_application_context"))
         elif field.input_type == "file" and any(
             marker in text for marker in ("resume", "cv", "curriculum")
         ):
@@ -192,21 +193,60 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     reason="work_location_preference_field",
                 )
             )
-        elif any(
-            marker in text
-            for marker in (
-                "first name",
-                "firstname",
-                "last name",
-                "lastname",
-                "full name",
-                "email",
-                "phone",
-                "address",
-                "linkedin",
+        elif any(marker in text for marker in ("first name", "firstname")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="first_name",
+                    confidence=0.92,
+                    reason="identity_first_name_field",
+                )
             )
-        ):
-            mappings.append(_manual(field, "profile_identity_field_not_available"))
+        elif any(marker in text for marker in ("last name", "lastname")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="last_name",
+                    confidence=0.90,
+                    reason="identity_last_name_field",
+                )
+            )
+        elif "full name" in text:
+            mappings.append(_manual(field, "identity_full_name_no_single_field"))
+        elif "email" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="email",
+                    confidence=0.95,
+                    reason="identity_email_field",
+                )
+            )
+        elif "phone" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="phone",
+                    confidence=0.88,
+                    reason="identity_phone_field",
+                )
+            )
+        elif "address" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="address",
+                    confidence=0.72,
+                    reason="identity_address_field",
+                )
+            )
+        elif "linkedin" in text:
+            mappings.append(_manual(field, "linkedin_not_in_user_profile"))
         else:
             mappings.append(_manual(field, "no_deterministic_mapping"))
 

@@ -109,7 +109,8 @@ class ServerFormsTests(unittest.TestCase):
         self.assertEqual(mapping["resume_upload"]["target_source"], "cv_document")
         self.assertEqual(mapping["resume_upload"]["target_path"], "pdf")
         self.assertEqual(mapping["portfolio_url"]["target_source"], "user_profile")
-        self.assertEqual(mapping["email"]["target_source"], "manual")
+        self.assertEqual(mapping["email"]["target_source"], "user_profile")
+        self.assertEqual(mapping["email"]["target_path"], "email")
 
         stored = get_form_template_by_signature(self.conn, data["form_signature"])
         self.assertIsNotNone(stored)

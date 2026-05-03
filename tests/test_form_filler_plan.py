@@ -11,6 +11,85 @@ from app.qualification.profile import UserProfileRecord
 
 
 class FormFillerPlanTests(unittest.TestCase):
+    def test_build_fill_plan_resolves_identity_fields_from_user_profile(self) -> None:
+        plan = build_fill_plan(
+            platform="lever",
+            source_url="https://jobs.example.test/apply",
+            form_signature="lever:identity",
+            form_name="Apply",
+            template_id=20,
+            template_learned=True,
+            fields=[
+                {"name": "email", "label": "Email", "input_type": "email"},
+                {"name": "first_name", "label": "First name", "input_type": "text"},
+                {"name": "phone", "label": "Phone", "input_type": "tel"},
+            ],
+            mapping={
+                "email": {
+                    "target_source": "user_profile",
+                    "target_path": "email",
+                    "confidence_score": 0.95,
+                    "reason": "identity_email_field",
+                    "requires_manual_input": False,
+                },
+                "first_name": {
+                    "target_source": "user_profile",
+                    "target_path": "first_name",
+                    "confidence_score": 0.92,
+                    "reason": "identity_first_name_field",
+                    "requires_manual_input": False,
+                },
+                "phone": {
+                    "target_source": "user_profile",
+                    "target_path": "phone",
+                    "confidence_score": 0.88,
+                    "reason": "identity_phone_field",
+                    "requires_manual_input": False,
+                },
+            },
+            cv_profile=None,
+            user_profile=UserProfileRecord(
+                email="alice@example.test",
+                first_name="Alice",
+                phone="+33612345678",
+            ),
+            cv_document=None,
+        )
+
+        by_name = {field["field_name"]: field for field in plan.to_dict()["fields"]}
+
+        self.assertEqual(by_name["email"]["status"], "ready")
+        self.assertEqual(by_name["email"]["value_preview"], "alice@example.test")
+        self.assertEqual(by_name["first_name"]["status"], "ready")
+        self.assertEqual(by_name["first_name"]["value_preview"], "Alice")
+        self.assertEqual(by_name["phone"]["status"], "ready")
+        self.assertEqual(by_name["phone"]["value_preview"], "+33612345678")
+
+    def test_build_fill_plan_marks_missing_identity_when_profile_empty(self) -> None:
+        plan = build_fill_plan(
+            platform="lever",
+            source_url="https://jobs.example.test/apply",
+            form_signature="lever:identity-empty",
+            fields=[
+                {"name": "email", "label": "Email", "input_type": "email"},
+            ],
+            mapping={
+                "email": {
+                    "target_source": "user_profile",
+                    "target_path": "email",
+                    "confidence_score": 0.95,
+                    "reason": "identity_email_field",
+                },
+            },
+            cv_profile=None,
+            user_profile=UserProfileRecord(),
+            cv_document=None,
+        )
+
+        by_name = {field.field_name: field for field in plan.fields}
+        self.assertEqual(by_name["email"].status, "missing_profile_data")
+        self.assertIsNone(by_name["email"].value_preview)
+
     def test_build_fill_plan_resolves_available_local_values(self) -> None:
         plan = build_fill_plan(
             platform="lever",
