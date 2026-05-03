@@ -1,7 +1,7 @@
 # EVO-0027 — Relance automatique + détection réponse
 
 ## Metadata
-- Status: IN PROGRESS (EVO-0027-A DONE, EVO-0027-B DONE)
+- Status: DONE (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C DONE, EVO-0027-D DONE)
 - Phase: 6
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md
@@ -16,12 +16,12 @@
 - Tests unitaires
 
 ## Acceptance criteria
-- [ ] Relances planifiées automatiquement après envoi
-- [ ] Messages de relance générés par LLM
-- [ ] Détection basique de réponse (email)
-- [ ] Escalade vers l'utilisateur si entretien proposé
-- [ ] Tests unitaires passent
-- [ ] `python dev.py validate` vert
+- [x] Relances planifiées automatiquement après envoi
+- [x] Messages de relance générés par LLM
+- [x] Détection basique de réponse (email)
+- [x] Escalade vers l'utilisateur si entretien proposé
+- [x] Tests unitaires passent
+- [x] `python dev.py validate` vert
 
 ## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
 
@@ -51,6 +51,20 @@
   - tests/test_followup_api.py: 8 tests OK
   - tests/test_workflow_run_ledger.py: schema version assertion updated to 20
   - commit: dbb89ab — `python dev.py validate`: 2095 tests OK + UI bundle build OK + smoke check OK
+- EVO-0027-C (2026-05-03) : generator.py LLM Qwen3.5 + tests
+  - prompt de relance structure autour du contexte candidat/offre/entreprise
+  - parsing JSON strict avec fallback contrôlé
+  - génération via client LLM injectable pour tests unitaires sans appel réseau
+  - tests/test_followup_generator.py: 24 tests OK
+  - commit: 64c0038 — `python dev.py validate`: 2118 tests OK + UI bundle build OK
+- EVO-0027-D (2026-05-03) : response_detector.py IMAP + escalator.py + settings + tests
+  - src/app/followup/response_detector.py ajouté : chargement passif `user_data/imap_settings.json`, IMAPS par défaut, matching In-Reply-To/References vers `application_send_attempts.provider_message_id`
+  - réponse détectée : application marquée `responded`, `response_detected_at` et `response_channel='email'` renseignés
+  - contrainte email respectée : pas de suppression IMAP, uniquement marquage `\Seen` après match
+  - src/app/followup/escalator.py ajouté : classification déterministe par mots-clés `interview` / `rejection` / `unknown`, sans ML et sans bruit stdout
+  - tests/test_response_detector.py + tests/test_escalator.py: 55 tests OK
+  - `python dev.py validate`: 2173 tests OK + UI bundle build OK + smoke check OK
+  - commit: 03c9584
 
 ## Verification notes
 - EVO-0027-A (2026-05-03) : contrat documentaire uniquement, aucun code produit. Grounded in code inspection :
@@ -64,5 +78,5 @@
 ## Follow-up notes
 - EVO-0027-B : migration schema SCHEMA_VERSION 18 + POST /api/v1/applications/:id/followup + scheduler.py + tests
 - EVO-0027-C : generator.py LLM Qwen3.5 + tests — DONE (commit 64c0038, 24 tests, validate 2118 OK)
-- EVO-0027-D : response_detector.py IMAP + escalator.py + config settings + tests
+- EVO-0027-D : response_detector.py IMAP + escalator.py + config settings + tests — DONE (commit 03c9584, 55 targeted tests, validate 2173 OK)
 - INIT-0067 API gap fermé dans EVO-0027-B (pas besoin d'item séparé : même scope)

@@ -2,7 +2,8 @@
 
 Classifies received email replies using keyword matching (no ML).
 Interview keywords take priority over rejection keywords.
-Notification is console-only in EVO-0027 scope; UI notifications deferred to EVO-0057+.
+UI notifications remain deferred to EVO-0057+; this module returns a
+structured classification result without writing to stdout.
 """
 from __future__ import annotations
 
@@ -61,7 +62,7 @@ def classify_response(subject: str, body: str) -> str:
 
 
 def escalate(application_id: int, subject: str, body: str) -> EscalationResult:
-    """Classify a reply and log the result to console.
+    """Classify a reply and return a structured escalation result.
 
     Parameters
     ----------
@@ -98,10 +99,5 @@ def escalate(application_id: int, subject: str, body: str) -> EscalationResult:
         application_id=application_id,
         classification=classification,
         matched_keyword=matched,
-    )
-    print(
-        f"[RELANCE] application={application_id}"
-        f" classification={classification}"
-        + (f" keyword={matched!r}" if matched else "")
     )
     return result

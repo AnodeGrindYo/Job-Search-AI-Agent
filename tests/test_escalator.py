@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 
 from src.app.followup.escalator import (
     INTERVIEW_KEYWORDS,
@@ -139,6 +141,12 @@ class TestEscalate(unittest.TestCase):
         self.assertEqual(r.application_id, 99)
         self.assertEqual(r.classification, "unknown")
         self.assertIsNone(r.matched_keyword)
+
+    def test_does_not_write_to_stdout(self) -> None:
+        buffer = StringIO()
+        with redirect_stdout(buffer):
+            escalate(42, "Convocation entretien", "")
+        self.assertEqual(buffer.getvalue(), "")
 
     def test_matched_keyword_populated_for_interview(self) -> None:
         r = escalate(1, "Interview slot", "")
