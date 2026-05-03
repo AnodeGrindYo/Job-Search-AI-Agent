@@ -1,0 +1,279 @@
+"""Tests for POST /api/v1/applications/:id/send — INIT-0099.
+
+Covers:
+- dry_run=True: preflight only, no send
+- SMTP not configured → 503
+- Application not found → 404
+- Already sent → 409
+- Preflight blocked (no letter) → 422
+- Successful send → 200
+- Transport failure → 502
+"""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.applier.adapters.email import EmailTransportResult
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.applications import create_application
+from app.qualification.profile import upsert_profile
+from app.server.app import create_app
+
+
+class FakeTransport:
+    """Fake EmailTransport for testing — records calls and optionally raises."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.calls: list = []
+        self._fail = fail
+
+    def send(self, draft) -> EmailTransportResult:
+        self.calls.append(draft)
+        if self._fail:
+            raise RuntimeError("SMTP connection refused")
+        return EmailTransportResult()
+
+
+class ApplicationSendAPITests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_app_send_")).resolve()
+        config = load_config(self.root_dir)
+        bootstrap_from_config(config)
+        self.connection = connect_database(config.database.sqlite_path)
+        app = create_app(root_dir=self.root_dir)
+        self.client = TestClient(app, raise_server_exceptions=True)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    # ------------------------------------------------------------------
+    # helpers
+    # ------------------------------------------------------------------
+
+    def _seed_company(
+        self,
+        company_id: int = 1,
+        *,
+        spontaneous_email: str | None = "jobs@example.com",
+    ) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO companies (id, name, canonical_name, spontaneous_application_email)
+            VALUES (?, ?, ?, ?);
+            """,
+            (company_id, f"Company {company_id}", f"company-{company_id}", spontaneous_email),
+        )
+        self.connection.commit()
+
+    def _seed_profile(self, email: str = "sender@example.com") -> None:
+        upsert_profile(
+            self.connection,
+            first_name="Alice",
+            last_name="Martin",
+            email=email,
+        )
+        self.connection.commit()
+
+    def _seed_draft(
+        self,
+        company_id: int = 1,
+        cover_letter_body: str | None = "Dear Hiring Manager, ...",
+        status: str = "draft",
+    ) -> int:
+        app = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous",
+            status=status,
+            cover_letter_body=cover_letter_body,
+        )
+        self.connection.commit()
+        return app.id
+
+    # ------------------------------------------------------------------
+    # dry_run tests
+    # ------------------------------------------------------------------
+
+    def test_dry_run_ready_when_preflight_passes(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+
+        response = self.client.post(
+            f"/api/v1/applications/{app_id}/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "dry_run_ready")
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["channel"], "email")
+        self.assertIsNotNone(data["recipient"])
+        self.assertIsNotNone(data["subject"])
+        self.assertEqual(data["issues"], [])
+
+    def test_dry_run_blocked_when_no_cover_letter(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft(cover_letter_body=None)
+
+        response = self.client.post(
+            f"/api/v1/applications/{app_id}/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "dry_run_blocked")
+        self.assertTrue(data["dry_run"])
+        issue_codes = [i["code"] for i in data["issues"]]
+        self.assertIn("missing_cover_letter_body", issue_codes)
+
+    def test_dry_run_not_found_returns_404(self) -> None:
+        response = self.client.post(
+            "/api/v1/applications/99999/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        data = response.json()
+        self.assertEqual(data["code"], "APPLICATION_NOT_FOUND")
+
+    # ------------------------------------------------------------------
+    # SMTP not configured
+    # ------------------------------------------------------------------
+
+    def test_no_smtp_returns_503(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+
+        # Ensure FASTJOBCRAWLER_SMTP_HOST is absent (default in test env)
+        with patch.dict("os.environ", {}, clear=False):
+            import os as _os
+            _os.environ.pop("FASTJOBCRAWLER_SMTP_HOST", None)
+            response = self.client.post(f"/api/v1/applications/{app_id}/send")
+
+        self.assertEqual(response.status_code, 503)
+        data = response.json()
+        self.assertEqual(data["code"], "SMTP_NOT_CONFIGURED")
+
+    # ------------------------------------------------------------------
+    # live-send tests (fake transport injected)
+    # ------------------------------------------------------------------
+
+    def _post_send_with_transport(self, app_id: int, transport):
+        """Post to /send with a fake transport injected via patch."""
+        with patch(
+            "app.server.routes.applications._build_smtp_transport_from_environment",
+            return_value=transport,
+        ):
+            return self.client.post(f"/api/v1/applications/{app_id}/send")
+
+    def test_send_success_returns_200(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        response = self._post_send_with_transport(app_id, transport)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "sent")
+        self.assertFalse(data["dry_run"])
+        self.assertEqual(data["channel"], "email")
+        self.assertIsNotNone(data["recipient"])
+        self.assertEqual(len(transport.calls), 1)
+
+    def test_send_records_attempt_in_db(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        self._post_send_with_transport(app_id, transport)
+
+        row = self.connection.execute(
+            "SELECT status FROM application_send_attempts WHERE application_id = ?;",
+            (app_id,),
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "sent")
+
+    def test_send_marks_application_as_sent(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        self._post_send_with_transport(app_id, transport)
+
+        row = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (app_id,),
+        ).fetchone()
+        self.assertEqual(row[0], "sent")
+
+    def test_already_sent_returns_409(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        # First send — succeeds
+        self._post_send_with_transport(app_id, transport)
+        # Second send — already sent
+        response = self._post_send_with_transport(app_id, transport)
+
+        self.assertEqual(response.status_code, 409)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "skipped")
+        issue_codes = [i["code"] for i in data["issues"]]
+        self.assertIn("already_sent", issue_codes)
+
+    def test_blocked_preflight_returns_422(self) -> None:
+        self._seed_company(spontaneous_email=None)
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        response = self._post_send_with_transport(app_id, transport)
+
+        self.assertEqual(response.status_code, 422)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "blocked")
+        issue_codes = [i["code"] for i in data["issues"]]
+        self.assertIn("missing_recipient_email", issue_codes)
+
+    def test_transport_failure_returns_502(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport(fail=True)
+
+        response = self._post_send_with_transport(app_id, transport)
+
+        self.assertEqual(response.status_code, 502)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "failed")
+
+    def test_not_found_returns_404(self) -> None:
+        transport = FakeTransport()
+
+        response = self._post_send_with_transport(99999, transport)
+
+        self.assertEqual(response.status_code, 404)
+        data = response.json()
+        self.assertEqual(data["code"], "APPLICATION_NOT_FOUND")

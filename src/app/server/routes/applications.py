@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime, timezone
 from dataclasses import asdict
@@ -434,6 +435,23 @@ def _save_application(
     return application
 
 
+def _build_smtp_transport_from_environment():
+    """Return a SmtpEmailTransport when SMTP env vars are set, else None."""
+    host = os.environ.get("FASTJOBCRAWLER_SMTP_HOST")
+    if not host:
+        return None
+    from app.applier.adapters.email import SmtpEmailTransport
+
+    port = int(os.environ.get("FASTJOBCRAWLER_SMTP_PORT", "587"))
+    return SmtpEmailTransport(
+        host=host,
+        port=port,
+        username=os.environ.get("FASTJOBCRAWLER_SMTP_USERNAME"),
+        password=os.environ.get("FASTJOBCRAWLER_SMTP_PASSWORD"),
+        use_tls=os.environ.get("FASTJOBCRAWLER_SMTP_USE_TLS", "1") not in {"0", "false", "False"},
+    )
+
+
 @router.get("/applications")
 def list_applications(
     status: str | None = Query(default=None),
@@ -631,3 +649,82 @@ def update_application_letter(
         "field": "message_version",
     }
     return {"data": detail}
+
+
+@router.post("/applications/{application_id}/send")
+def send_application_email(
+    application_id: int,
+    dry_run: bool = Query(default=False),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, object]:
+    """Manually trigger an email send for a single draft application.
+
+    Query params:
+    - dry_run=true: run preflight checks only, do not send.
+    """
+    from app.applier.adapters.email import (
+        build_email_send_preflight,
+        send_email_application,
+    )
+
+    if dry_run:
+        preflight = build_email_send_preflight(connection, application_id)
+        if any(i.code == "application_not_found" for i in preflight.issues):
+            return _application_not_found(application_id)
+        status = "dry_run_ready" if preflight.ready else "dry_run_blocked"
+        return {
+            "data": {
+                "application_id": application_id,
+                "channel": "email",
+                "status": status,
+                "dry_run": True,
+                "recipient": preflight.draft.recipient_email if preflight.draft else None,
+                "subject": preflight.draft.subject if preflight.draft else None,
+                "issues": [
+                    {"code": i.code, "message": i.message} for i in preflight.issues
+                ],
+            }
+        }
+
+    transport = _build_smtp_transport_from_environment()
+    if transport is None:
+        return _error_response(
+            503,
+            error=(
+                "SMTP transport is not configured. "
+                "Set FASTJOBCRAWLER_SMTP_HOST to enable email sending."
+            ),
+            code="SMTP_NOT_CONFIGURED",
+        )
+
+    result = send_email_application(connection, application_id, transport=transport)
+
+    if any(i.code == "application_not_found" for i in result.issues):
+        return _application_not_found(application_id)
+
+    response_data: dict[str, object] = {
+        "application_id": result.application_id,
+        "channel": result.channel,
+        "status": result.status,
+        "dry_run": False,
+        "recipient": (
+            result.draft.recipient_email
+            if result.draft
+            else (result.attempt.recipient if result.attempt else None)
+        ),
+        "subject": (
+            result.draft.subject
+            if result.draft
+            else (result.attempt.subject if result.attempt else None)
+        ),
+        "issues": [{"code": i.code, "message": i.message} for i in result.issues],
+    }
+
+    if result.status == "sent":
+        return {"data": response_data}
+    if result.status == "skipped":
+        return JSONResponse(status_code=409, content={"data": response_data})
+    if result.status == "blocked":
+        return JSONResponse(status_code=422, content={"data": response_data})
+    # result.status == "failed"
+    return JSONResponse(status_code=502, content={"data": response_data})
