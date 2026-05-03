@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0026-C (queue email bornee + step `auto_apply` + budget par cycle)
-- Item en cours (PRIORITE MOTEUR) : EVO-0026 — envoi automatise de candidatures (dispatcher/channel close gate restant)
+- Dernier item complete : EVO-0026-D / EVO-0026 DONE (dispatcher email-only + queue auto_apply)
+- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (prerequis API followup/email reception a cadrer)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0026-D dispatcher/channel close gate
+- Prochain prompt executable (PRIORITE) : EVO-0027-A prerequis followup API + email reception contract
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquants non fermes — EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
+- Moteur autonome : prerequis bloquant non ferme — EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2071 tests OK - EVO-0026-C)
+- Tests : python dev.py validate vert (2073 tests OK - EVO-0026-D)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -113,6 +113,15 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
+- 2026-05-03 EVO-0026-D dispatcher/channel close gate:
+  - `src/app/applier/dispatcher.py` added as deterministic channel decision module: OK
+  - dispatcher selects `email` when email preflight is ready: OK
+  - dispatcher blocks with explicit issues when no supported channel is ready: OK
+  - `webform` and `api` are explicitly deferred channels, not fake adapters: OK
+  - bounded `auto_apply` queue now passes through dispatcher before selecting email sends: OK
+  - EVO-0026 closed as email-only phase-6 implementation; no real SMTP send was launched and no webform/API/send endpoint was implemented in this slice: OK
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_dispatcher tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 16 tests OK
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2073 tests OK + UI bundle build OK
 - 2026-05-03 EVO-0026-C queue/rate-limit + auto_apply:
   - `src/app/applier/queue.py` added as bounded email auto-apply queue: OK
   - ready queue requires draft status, persisted cover letter body, valid recipient preflight, and no prior successful email send: OK
@@ -268,7 +277,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | DONE | feature/evo-0024-profile-qualification | 99077a2, 2e04940, 8850326 |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B done |
-| EVO-0026 | Envoi automatise de candidatures | 6 | IN PROGRESS | feature/init-0042-universal-onboarding | slices A+B+C |
+| EVO-0026 | Envoi automatise de candidatures | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B+C+D |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | DONE | feature/evo-0029-worldwide-source-coverage | 57fe732, a85c707, 5f2d3ee, 3937072, 7ac1d49 |

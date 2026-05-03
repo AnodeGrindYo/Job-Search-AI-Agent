@@ -1,8 +1,8 @@
 """Bounded application send queue for the autopilot.
 
-The queue is intentionally simple for EVO-0026-C: select eligible draft
-applications for the email channel, cap them per cycle, and delegate the actual
-send to the injected email transport.
+The queue stays bounded: select eligible draft applications for the dispatcher
+selected channel, cap them per cycle, and delegate the actual send to the
+injected transport for the implemented channel.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
+from app.applier.dispatcher import select_application_channel
 from app.applier.adapters.email import (
+    EMAIL_CHANNEL,
     EmailSendResult,
     EmailTransport,
     build_email_send_preflight,
@@ -23,6 +25,7 @@ class QueuedApplication:
     application_id: int
     company_id: int
     job_opening_id: int | None
+    channel: str
     recipient_email: str
 
 
@@ -64,6 +67,9 @@ def list_email_application_queue(
     ).fetchall()
     queued: list[QueuedApplication] = []
     for row in rows:
+        decision = select_application_channel(connection, int(row[0]))
+        if not decision.ready or decision.channel != EMAIL_CHANNEL:
+            continue
         preflight = build_email_send_preflight(connection, int(row[0]))
         if not preflight.ready or preflight.draft is None:
             continue
@@ -72,6 +78,7 @@ def list_email_application_queue(
                 application_id=int(row[0]),
                 company_id=int(row[1]),
                 job_opening_id=row[2],
+                channel=decision.channel,
                 recipient_email=preflight.draft.recipient_email,
             )
         )

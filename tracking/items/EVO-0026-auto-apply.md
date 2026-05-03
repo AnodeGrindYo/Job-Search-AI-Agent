@@ -1,7 +1,7 @@
 # EVO-0026 - Envoi automatise de candidatures
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 6
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md
@@ -30,14 +30,14 @@
 - A: email-channel preflight contract only; select existing draft applications that have enough local DB data to become email drafts; no SMTP, no mutation, no autopilot step.
 - B: first bounded email sender with injected transport/mock SMTP, idempotence guard, and DB status/contact tracking.
 - C: queue/rate-limit integration and `auto_apply` pipeline step with validation, tracking, commit, and push.
-- D: dispatcher/channel close gate; decide whether email-only is accepted for phase 6 or implement bounded webform/api channel selection before closing EVO-0026.
+- D: dispatcher/channel close gate; email-only accepted for this phase-6 close, with webform/api adapters explicitly deferred until real bounded adapters are scoped.
 
 ## Prerequis moteur
 - **INIT-0098 DONE** : `user_profile` expose maintenant `first_name`, `last_name`, `email`, `phone`, `address`.
 - **INIT-0067 DONE** : `applications.cover_letter_body` existe et les lettres generees par EVO-0025 peuvent etre persistees.
 - **EVO-0025 DONE** : `src/app/applier/letter_engine.py` existe et la step `candidate_generation` persiste les lettres.
 - **INIT-0066 DONE** : pause/resume workflow existe comme controle gracieux avant d'elargir l'autopilot.
-- **Encore ouvert** : aucun dispatcher multi-canal, aucun webform/api adapter, et aucun endpoint UI/API d'envoi.
+- **Decision de cloture EVO-0026-D** : le canal email est le seul canal operationnel requis pour fermer EVO-0026. Webform/API et endpoint UI/API d'envoi restent des extensions futures, pas des criteres de cloture de ce slice moteur.
 
 ## Work log
 - 2026-05-03 EVO-0026-A DONE:
@@ -58,6 +58,12 @@
   - La step worker `auto_apply` est integree entre `candidate_generation` et `master_tracker_refresh` dans `workflow autopilot` et `workflow run-continuously`.
   - Les commandes workflow exposent `--max-auto-applications` comme budget d'envoi par cycle.
   - Aucun envoi reseau reel n'a ete lance; aucun dispatcher multi-canal, webform/api adapter, ni endpoint UI/API d'envoi n'a ete implemente dans cette tranche.
+- 2026-05-03 EVO-0026-D DONE:
+  - `src/app/applier/dispatcher.py` ajoute une decision de canal deterministe et explicite.
+  - Le dispatcher selectionne `email` uniquement quand le preflight email est pret.
+  - Quand aucun canal supporte n'est pret, le dispatcher bloque avec les issues de preflight et expose `webform`/`api` comme canaux differes, sans faux adapter.
+  - La queue `auto_apply` passe par le dispatcher avant d'envoyer.
+  - Cloture phase 6 acceptee en email-only : aucun webform/API fake, aucun endpoint UI/API d'envoi, aucun envoi SMTP reel lance dans les tests.
 
 ## Verification notes
 - 2026-05-03 EVO-0026-A:
@@ -72,3 +78,6 @@
   - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 14 tests OK.
   - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot tests.test_workflow_run_continuously -v`: 74 tests OK.
   - `.\.venv\Scripts\python.exe dev.py validate`: 2071 tests OK + UI bundle build OK.
+- 2026-05-03 EVO-0026-D:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_dispatcher tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 16 tests OK.
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2073 tests OK + UI bundle build OK.
