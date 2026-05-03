@@ -33,6 +33,9 @@ const AnalyticsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("./profile").then((module) => ({ default: module.ProfilePage })),
 );
+const OnboardingPage = lazy(() =>
+  import("./onboarding").then((module) => ({ default: module.OnboardingPage })),
+);
 const SettingsPage = lazy(() =>
   import("./settings").then((module) => ({ default: module.SettingsPage })),
 );
@@ -77,6 +80,8 @@ function buildRouteElement(item: (typeof navigationItems)[number]) {
       return withRouteSuspense(<AnalyticsPage />);
     case "/profile":
       return withRouteSuspense(<ProfilePage />);
+    case "/onboarding":
+      return withRouteSuspense(<OnboardingPage />);
     case "/settings":
       return withRouteSuspense(<SettingsPage />);
     default:

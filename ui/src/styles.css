@@ -393,6 +393,12 @@ a {
   gap: 1rem;
 }
 
+.onboarding-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -495,6 +501,12 @@ a {
   gap: 1rem;
 }
 
+.onboarding-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -518,6 +530,11 @@ a {
 }
 
 .profile-hero {
+  grid-column: span 2;
+}
+
+.onboarding-hero,
+.onboarding-main {
   grid-column: span 2;
 }
 
@@ -1330,6 +1347,93 @@ a {
 .profile-field--wide,
 .profile-section--wide {
   grid-column: span 2;
+}
+
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 6.5rem;
+  padding: 0.9rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.onboarding-step:hover,
+.onboarding-step--active {
+  transform: translateY(-1px);
+  border-color: var(--panel-border-strong);
+  background: var(--surface-selected);
+}
+
+.onboarding-step--done {
+  border-color: var(--success-border);
+}
+
+.onboarding-step span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-contrast);
+  font-weight: 800;
+}
+
+.onboarding-step strong {
+  overflow-wrap: anywhere;
+}
+
+.onboarding-language-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.onboarding-answer-field textarea {
+  min-height: 14rem;
+  resize: vertical;
+}
+
+.onboarding-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.onboarding-profile-preview {
+  max-height: 31rem;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.onboarding-profile-preview pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 0.82rem;
+  line-height: 1.55;
 }
 
 .sources-row__chips {
@@ -2146,6 +2250,7 @@ a {
   .machine-grid,
   .profile-grid,
   .settings-grid,
+  .onboarding-grid,
   .companies-grid,
   .sources-grid,
   .analytics-grid,
@@ -2191,6 +2296,8 @@ a {
   .dashboard-panel--wide,
   .machine-hero,
   .profile-hero,
+  .onboarding-hero,
+  .onboarding-main,
   .cv-hero,
   .cv-preview-panel,
   .cv-feed-panel,
@@ -2230,6 +2337,7 @@ a {
   .machine-grid,
   .profile-grid,
   .settings-grid,
+  .onboarding-grid,
   .companies-grid,
   .sources-grid,
   .analytics-grid,
@@ -2275,6 +2383,10 @@ a {
   .profile-stats-grid,
   .settings-kpi-grid,
   .applications-board {
+    grid-template-columns: 1fr;
+  }
+
+  .onboarding-progress {
     grid-template-columns: 1fr;
   }
 

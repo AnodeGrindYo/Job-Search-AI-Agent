@@ -1,7 +1,7 @@
 # EVO-0042 - Onboarding universel
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 10
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md, docs/evolution/03_ui_specification.md, docs/evolution/04_api_layer.md, docs/evolution/05_implementation_roadmap.md, docs/evolution/07_execution_system.md, docs/evolution/08_prompt_catalog.md
@@ -24,11 +24,11 @@
 ## Acceptance criteria
 - [x] Un endpoint `POST /api/v1/onboarding/step/:n` existe et persiste les champs de prospection compatibles dans `user_profile`.
 - [x] Le LLM reformule les reponses brutes en champs structures du profil via un reformulateur injectable.
-- [ ] Le wizard frontend `/onboarding` guide l'utilisateur etape par etape.
-- [ ] Le multilingue FR/EN/ES est supporte cote API et UI.
+- [x] Le wizard frontend `/onboarding` guide l'utilisateur etape par etape.
+- [x] Le multilingue FR/EN/ES est supporte cote API et UI.
 - [x] Les tests unitaires couvrent la reformulation LLM, la persistance backend, et le multilingue API.
 - [x] `python dev.py validate` est vert sur l'etat actuel du repository.
-- [ ] Le travail est committe et pousse.
+- [x] Le travail est committe et pousse.
 
 ## Prompt slices
 - A: inspecter le profil utilisateur existant (EVO-0024/EVO-0028), creer le tracker, definir le scope borne des etapes d'onboarding.
@@ -54,11 +54,22 @@
 - Backend foundation commit: `6db67c8`.
 - Frontend `/onboarding` remains pending as the next bounded slice.
 
+### Session 2026-05-03
+- Added the React `/onboarding` route to the existing shell navigation.
+- Added `ui/src/app/onboarding.tsx` as a 5-step wizard bound to `/api/v1/onboarding/progress`, `/api/v1/onboarding/step/{step}`, and `/api/v1/onboarding/complete`.
+- Added FR/EN/ES language selection in the UI and surfaced saved structured fields plus current persisted profile state.
+- Kept backend unchanged; the UI consumes the existing EVO-0042 backend contract.
+- Closed EVO-0042 as the onboarding route, backend API, LLM reformulation, persistence, and multilingual flow are present and validated.
+
 ## Verification notes
 - `.\.venv\Scripts\python.exe -m unittest tests.test_onboarding_reformulator tests.test_server_onboarding -v`: OK, 14 tests on the resumed backend foundation.
 - `.\.venv\Scripts\python.exe dev.py test`: OK, 2023 tests on current repository state.
 - `.\.venv\Scripts\python.exe dev.py validate`: OK, 2023 tests, UI bundle build, and validation bootstrap smoke check on current repository state.
+- `.\.tmp\nodeenv\Scripts\npm.cmd --prefix ui run build` with `.tmp/nodeenv/Scripts` on PATH: OK, frontend bundle includes onboarding chunk.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_onboarding_reformulator tests.test_server_onboarding -v`: OK, 14 tests.
+- `.\.venv\Scripts\python.exe dev.py validate`: OK, 2173 tests, UI bundle build, and validation bootstrap smoke check on current repository state.
 
 ## Follow-up notes
 - EVO-0043 (multi-user) depends on EVO-0042 for user data model.
 - EVO-0046 (desktop control room) can reference the onboarding wizard as a baseline operator entrypoint.
+- Next executable support slice: `INIT-0086-B` asset slicing and import rules, still contract-only; concrete Godot implementation remains frozen until the real-send evidence gate is satisfied.

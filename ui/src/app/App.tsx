@@ -84,6 +84,13 @@ export const navigationItems: NavigationItem[] = [
     summary: "Prospecting constraints, qualification contract, and live match output.",
   },
   {
+    to: "/onboarding",
+    label: "Onboarding",
+    shortLabel: "Start",
+    accent: "Guide",
+    summary: "Guided profile intake, language flow, and structured career context.",
+  },
+  {
     to: "/settings",
     label: "Settings",
     shortLabel: "Cfg",
