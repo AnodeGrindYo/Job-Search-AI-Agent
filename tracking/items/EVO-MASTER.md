@@ -4,9 +4,9 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : EVO-0026-D / EVO-0026 DONE (dispatcher email-only + queue auto_apply)
-- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (prerequis API followup/email reception a cadrer)
+- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (EVO-0027-A DONE, EVO-0027-B a implementer)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0027-A prerequis followup API + email reception contract
+- Prochain prompt executable (PRIORITE) : EVO-0027-B migration schema (SCHEMA_VERSION 18) + POST /api/v1/applications/:id/followup + scheduler.py + tests
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquant non ferme — EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
@@ -20,6 +20,7 @@
 - 2026-05-02 INIT-0085-C screen ownership close: `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` produced; layer ownership table (shell/screen/bridge/runtime/future) locked; per-screen ownership contract (role, inputs, outputs, layer boundary) for all 5 Tier 1 screens; minimal display state sets per screen (loading/empty/ready/recoverable_error/degraded); explicit out-of-scope lists; downstream handoff table to INIT-0091/0092/0094/0096 and EVO-0052 through 0058; 12 locked facts preventing downstream redefinition; 5 anti-slop boundaries stated; INIT-0085 closed
 
 - 2026-05-02 INIT-0086-A asset families and naming: `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` produced; 9 canonical asset families locked (ui, icons, rooms, props, characters, cards, overlays, fonts, animations); game/assets/ directory structure locked (aligned with 09a); filename conventions locked with per-family patterns, field definitions, 3-digit zero-padded versioning, and canonical examples; text-in-texture policy stated; 8 locked facts; Tier 1 / Tier 2 / agent_base scope constraints tied to INIT-0090 gate; downstream handoff to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit
+- 2026-05-03 EVO-0027-A followup API + email reception contract: `docs/evolution/14a_evo0027_followup_api_and_email_reception_contract.md` produced; POST /api/v1/applications/:id/followup contract locked (input, logic, response, error codes, MAX_FOLLOWUPS=2); cadence J+7/J+14/J+21 locked; schema additions locked (followup_count, last_followup_at, response_detected_at, response_channel + table application_followup_attempts, SCHEMA_VERSION 18); IMAP polling retained as minimal viable option; threading header matching (In-Reply-To/References) locked; no IMAP email deletion; IMAP absent = silent no-op; keyword escalation locked (no ML in EVO-0027); module structure src/app/followup/ locked (scheduler/generator/response_detector/escalator); 4 sub-items EVO-0027-A through D defined
 
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
@@ -32,6 +33,7 @@
 - [07 Systeme d'execution](../../../docs/evolution/07_execution_system.md)
 - [08 Catalogue de prompts](../../../docs/evolution/08_prompt_catalog.md)
 - [09 Architecture Godot phase 10](../../../docs/evolution/09_phase10_godot_game_architecture.md)
+- [14a EVO-0027-A Followup API + email reception contract](../../../docs/evolution/14a_evo0027_followup_api_and_email_reception_contract.md)
 - [10 Spec ecrans et gameplay phase 10](../../../docs/evolution/10_phase10_screen_gameplay_spec.md)
 - [11 Pipeline assets et import phase 10](../../../docs/evolution/11_phase10_asset_pipeline_and_import.md)
 - [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
