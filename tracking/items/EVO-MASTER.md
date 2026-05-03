@@ -3,23 +3,13 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0026-D / EVO-0026 DONE (dispatcher email-only + queue auto_apply)
-- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (prerequis API followup/email reception a cadrer)
-- Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0027-A prerequis followup API + email reception contract
+- Dernier item complete : INIT-0083 (support corrective phase 10)
+- Item en cours : INIT-0084
+- Prochain prompt executable : INIT-0084-A
 - Branche : feature/init-0042-universal-onboarding
-- Moteur autonome : prerequis bloquant non ferme — EVO-0027 (voir gel implementation ci-dessous)
-- EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2073 tests OK - EVO-0026-D)
-- Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
-- Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
-- Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
-- 2026-05-02 INIT-0084-C (2026-05-02) : 09c honest launch path contract created; real backend port 8420 documented; real health probe path /api/v1/health documented; two 09b factual errors formally corrected; four startup states + three operating modes + Windows dev procedure all documented; honest acknowledgement that game/ not yet scaffolded
-- 2026-05-02 INIT-0085-A screen inventory: `docs/evolution/10a_phase10_screen_inventory.md` produced; 13 screens catalogued (5 Tier 1 vertical slice, 5 Tier 2 deferred, 2 Tier 3 drill-down, 1 shell); EVO ownership and scene folder targets recorded per screen; agent_base lock rule stated; INIT-0092/INIT-0094 handoff boundaries stated; backend endpoint families cross-referenced to 09b; no interaction behavior or navigation transitions defined (correctly deferred)
-- 2026-05-02 INIT-0085-B navigation graph and state map: `docs/evolution/10b_phase10_navigation_graph_and_state_map.md` produced; shell state machine (6 states + transitions) locked; 4 startup entry points mapped to 09c scenarios; fully-connected Tier 1 nav graph defined with contextual forward transitions; Tier 2/agent_base forbidden transitions listed; Tier 3 drill-down rules scoped to parent screen; 3-layer nav model (global/drill-down/overlay); 6 anti-slop constraints; reentry and restoration rules; handoff to INIT-0085-C and INIT-0094 explicit
-- 2026-05-02 INIT-0085-C screen ownership close: `docs/evolution/10c_phase10_screen_ownership_and_state_boundaries.md` produced; layer ownership table (shell/screen/bridge/runtime/future) locked; per-screen ownership contract (role, inputs, outputs, layer boundary) for all 5 Tier 1 screens; minimal display state sets per screen (loading/empty/ready/recoverable_error/degraded); explicit out-of-scope lists; downstream handoff table to INIT-0091/0092/0094/0096 and EVO-0052 through 0058; 12 locked facts preventing downstream redefinition; 5 anti-slop boundaries stated; INIT-0085 closed
-
-- 2026-05-02 INIT-0086-A asset families and naming: `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` produced; 9 canonical asset families locked (ui, icons, rooms, props, characters, cards, overlays, fonts, animations); game/assets/ directory structure locked (aligned with 09a); filename conventions locked with per-family patterns, field definitions, 3-digit zero-padded versioning, and canonical examples; text-in-texture policy stated; 8 locked facts; Tier 1 / Tier 2 / agent_base scope constraints tied to INIT-0090 gate; downstream handoff to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit
+- Tests : non lances pour ce patch tracking/docs/memory uniquement
+- Validation : targeted documentary validation OK; product tests intentionally not run for tracking/docs/memory-only patch
+- Systeme d'execution : en place
 
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
@@ -35,7 +25,6 @@
 - [10 Spec ecrans et gameplay phase 10](../../../docs/evolution/10_phase10_screen_gameplay_spec.md)
 - [11 Pipeline assets et import phase 10](../../../docs/evolution/11_phase10_asset_pipeline_and_import.md)
 - [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
-- [13 Reality check audit moteur autonome](../../../docs/evolution/13_engine_reality_check_audit.md) — audit 2026-05-02, base du gel EVO-0050+
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -55,11 +44,10 @@
 - `EVO-0062` (agent base / room simulation) est volontairement de-priorise tant que le vertical slice honnete `QG -> Quetes -> Forge -> Campagnes -> Journal` n'est pas prouve.
 - La chaine principale du produit jeu desktop est `EVO-0050` a `EVO-0065` : Godot 4 desktop game client, backend Python local source de verite, assets/import, validation visuelle/gameplay, puis packaging.
 - Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
-- **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
-- `INIT-0066` : l'API workflow expose maintenant `POST /api/v1/workflow/pause` et `POST /api/v1/workflow/resume`. Le controle reste gracieux via `request_stop()` puis redemarrage du worker, pas une suspension instantanee au milieu d'une etape.
+- `INIT-0066` : l'API workflow n'expose pas encore `POST /api/v1/workflow/pause` ni `POST /api/v1/workflow/resume`. Ce point doit etre traite avant toute extension de l'orchestration autopilot qui pretendra supporter un vrai pause/resume.
 - `INIT-0067` : l'API applications n'expose pas encore `POST /api/v1/applications/:id/followup`. Ce point doit etre traite avant `EVO-0027` et avant toute promesse de planification de relance directement depuis la fiche candidature.
 - `INIT-0067` : la persistence applications ne stocke toujours pas un corps complet de lettre editable. Ce point doit etre traite avant `EVO-0025` et avant tout scope qui pretendra persister ou reediter une lettre complete.
 - `INIT-0068` : `POST /api/v1/candidates/bulk-promote` n'applique pas encore les filtres `domain` et `promoted` cote backend. Ce point doit etre traite avant tout scope qui pretend qu'une promotion en lot respecte tous les filtres visibles de la page Sources.
@@ -72,105 +60,9 @@
 - `INIT-0087` : la validation doit couvrir captures deterministes, golden images, resize matrix, replays, lisibilite et changements d'etat visibles.
 - `INIT-0088` : art, dev, integration, validation et packaging doivent etre parallelises avec gates et placeholders honnetes.
 - `INIT-0089` : les prompts executables doivent rester repo-native dans `08_prompt_catalog.md` et les items, pas dans un catalogue externe parallele.
-- `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.
-- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.
-- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.
-- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.
-- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.
-- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.
-- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont pas encore instituees.
-- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.
-- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
-- **ENGINE READINESS GAP (audit 2026-05-02)** : la machine autopilot s'arrete a la generation (decouverte + qualification + CV + lettre). Elle ne sait pas envoyer, relancer, ni detecter une reponse. `EVO-0026` (envoi) et `EVO-0027` (relance + detection) sont 100% absents du code. L'ecran Campagnes du jeu Godot n'a aucune donnee reelle a afficher tant que ces items ne sont pas implémentes. Voir `docs/evolution/13_engine_reality_check_audit.md` pour la preuve code par code.
-- **IDENTITE MANQUANTE (audit 2026-05-02)** : `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Une migration de schema est prerequis a tout envoi automatise (EVO-0026) et a tout remplissage de formulaire reel.
-- **LETTRE NON PERSISTEE (audit 2026-05-02)** : `src/app/form_filler/mapper.py` marque explicitement `cover_letter_body_not_persisted` comme raison manuelle. La table `applications` n'a pas de colonne corps complet. INIT-0067 le documente. C'est un pre-requis de EVO-0025 complet et de EVO-0026.
-
-## Gel implementation phase 10 — En attente chaine moteur autonome
-
-**Decision (re-priorisation 2026-05-02, audit moteur)** : toute implementation concrete de la chaine jeu EVO-0050 a EVO-0065 est explicitement gelee.
-
-### Ce qui est gele
-- `EVO-0050` scaffold Godot — aucun repertoire game/, aucun code GDScript
-- `EVO-0051` a `EVO-0065` — idem, sans exception
-- Toute implementation de scene, bridge Python-Godot, asset import concret, packaging
-- En particulier `EVO-0057` Campaigns screen ne peut afficher de donnees reelles sans EVO-0026 + EVO-0027
-
-### Prerequis ordonnés (tous bloquants)
-1. **Migration schema identite** — ajouter `first_name`, `last_name`, `email`, `phone`, `address` a la table `user_profile` ; ces donnees existent uniquement dans `user_data/` JSON hors DB ; prerequis dur de EVO-0026 et de tout remplissage formulaire automatise
-2. **INIT-0067 corps lettre** — persister le corps complet de lettre dans la table `applications` ; le dispatcher d'envoi a besoin du contenu reel, pas d'un chemin de fichier ; prerequis dur de EVO-0025 complet et de EVO-0026
-3. **EVO-0025** DONE — generation candidature sur mesure complet (candidate_generation step, wire-up pipeline, 10 tests)
-4. **INIT-0066 DONE** — API `POST /api/v1/workflow/pause` + `POST /api/v1/workflow/resume` ; controle gracieux du worker avant EVO-0026
-5. **EVO-0026** — envoi automatise : SMTP adapter + webform executor + dispatcher + queue + tracker en DB
-6. **EVO-0027** — relance automatique + detection reponse
-
-### Condition de degel
-L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et qu'au moins un envoi de candidature reel a ete trace en base de donnees locale.
-
-### Ce qui reste actif pendant le gel
-- **PRIORITE ABSOLUE** : chaine moteur (migration schema identite → EVO-0025 → EVO-0026 → EVO-0027) — bloque tout le reste
-- EVO-0042 onboarding universel (IN PROGRESS) — independant du moteur d'envoi, peut continuer
-- Tous les contrats phase 10 deja produits (09a, 09b, 09c, 10a, 10b, 10c, 11a) — valides, a conserver, NON a etendre
-- Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
+- `INIT-0092` : le vocabulaire joueur, les noms officiels des ecrans, la microcopy, et les termes backend interdits cote UI ne sont pas encore verrouilles.\n- `INIT-0093` : aucune art bible pixel-art de production ne fixe encore tile size, palette, camera, lisibilite, budget d'animation, et compatibilite inter-assets.\n- `INIT-0094` : aucun contrat ecran-par-ecran ne fixe encore CTA, etats vides/loading/erreur/live, drill-down, et retour arriere.\n- `INIT-0096` : la traduction systematique backend -> fiction jouable n'est pas encore fermee; sans cela, un agent peut inventer du faux gameplay decoratif.\n- `INIT-0091` : les ressources coeur du jeu (couverture, pression, precision, rendement, elan, preparation, preuve, endurance) ne sont pas encore definies comme un systeme exploitable.\n- `INIT-0090` : aucun vertical slice honnete n'est encore defini comme gate prioritaire demonstrant une vraie boucle joueur sur donnees reelles ou placeholders explicitement honnetes.\n- `INIT-0095` : aucune validation cold-read non-gamer et aucune checklist UX emotionnelle de phase 10 ne sont encore instituees.\n- `INIT-0097` : aucun contrat minimal de feedback audio/SFX n'est encore pose; le risque est un jeu muet ou, inversement, un surplus cosmetique non borne.\n- `EVO-0029` : un probe live borne a crawle les 7 sources `seed` parser-backed et a produit 401 offres uniques locales, mais la preuve "3+ continents crawled" reste non revendiquee tant que la verification region/continent n'est pas implementee.
 
 ## Notes de validation
-- 2026-05-03 EVO-0026-D dispatcher/channel close gate:
-  - `src/app/applier/dispatcher.py` added as deterministic channel decision module: OK
-  - dispatcher selects `email` when email preflight is ready: OK
-  - dispatcher blocks with explicit issues when no supported channel is ready: OK
-  - `webform` and `api` are explicitly deferred channels, not fake adapters: OK
-  - bounded `auto_apply` queue now passes through dispatcher before selecting email sends: OK
-  - EVO-0026 closed as email-only phase-6 implementation; no real SMTP send was launched and no webform/API/send endpoint was implemented in this slice: OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_dispatcher tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 16 tests OK
-  - `.\.venv\Scripts\python.exe dev.py validate`: 2073 tests OK + UI bundle build OK
-- 2026-05-03 EVO-0026-C queue/rate-limit + auto_apply:
-  - `src/app/applier/queue.py` added as bounded email auto-apply queue: OK
-  - ready queue requires draft status, persisted cover letter body, valid recipient preflight, and no prior successful email send: OK
-  - dry-run does not send or mutate DB state: OK
-  - missing SMTP transport skips explicitly without mutation: OK
-  - `auto_apply` worker step added after `candidate_generation` and before `master_tracker_refresh`: OK
-  - `--max-auto-applications` budget reaches workflow/autopilot step functions: OK
-  - no real SMTP send, no dispatcher multi-canal, no webform/api adapter, no send endpoint in this slice: OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue -v`: 5 tests OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 14 tests OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot tests.test_workflow_run_continuously -v`: 74 tests OK
-  - `.\.venv\Scripts\python.exe dev.py validate`: 2071 tests OK + UI bundle build OK
-- 2026-05-03 EVO-0026-B email sender borne:
-  - `application_send_attempts` added for DB send tracking: OK
-  - `send_email_application()` uses injected transport and records sent/failed outcomes: OK
-  - successful send updates `applications.status`, `applied_at`, and `contact_used`: OK
-  - idempotence guard skips a second email send after a successful email attempt: OK
-  - blocked preflight does not call transport or write a send attempt: OK
-  - no queue, no rate-limit, no autopilot integration, no webform/api adapter in this slice: OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 9 tests OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v`: 12 tests OK
-  - `.\.venv\Scripts\python.exe dev.py validate`: 2064 tests OK + UI bundle build OK
-- 2026-05-03 EVO-0026-A email preflight:
-  - `src/app/applier/adapters/email.py` added as read-only email-channel preflight contract: OK
-  - ready draft requires draft application, persisted cover letter, sender email, and recipient email: OK
-  - recipient selection order documented in code and tests: contact_used email, application target email, company spontaneous email: OK
-  - no SMTP, no network send, no DB mutation, no autopilot integration in this slice: OK
-  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 5 tests OK
-  - `.\.venv\Scripts\python.exe dev.py validate`: 2060 tests OK + UI bundle build OK
-- 2026-05-02 INIT-0066 pause/resume API:
-  - `POST /api/v1/workflow/pause` route added on existing workflow controller: OK
-  - `POST /api/v1/workflow/resume` route added using existing worker restart path: OK
-  - targeted `tests/test_server_workflow.py` coverage added for pause, resume, already-requested, missing-worker, and running-worker cases: OK
-  - `python -m unittest tests.test_server_workflow -v`: 22 tests OK
-  - `.\.venv\Scripts\python.exe dev.py validate`: 2055 tests OK + UI bundle build OK
-- 2026-05-02 INIT-0084-A topology/ownership contract:
-  - `docs/evolution/09a_phase10_topology_and_ownership_contract.md` present: OK
-  - all 6 autoload responsibilities and invariants defined: OK
-  - layer ownership map and boundary anti-patterns recorded: OK
-  - vertical slice scope (QG/Quetes/Forge/Campagnes/Journal) explicit; agent_base locked out: OK
-  - INIT-0090 through INIT-0097 constraints respected in contract: OK
-  - EVO-MASTER prochain prompt updated to INIT-0084-B: OK
-  - product tests intentionally not run for contract-only documentation slice
-- 2026-05-02 phase 10 hardening tracking/docs validation:
-  - expected tracking item file presence: OK
-  - INIT-0090 through INIT-0097 heading and metadata coherence: OK
-  - EVO-MASTER active item, next prompt, support item references, execution notes, technical gaps, and EVO-0062 de-prioritization: OK
-  - `git diff --check -- tracking/items`: OK, CRLF warnings only
-  - Product tests were intentionally not run because this patch only changes tracking items.
 - 2026-05-02 corrective phase 10 tracking/docs validation:
   - expected file presence: OK
   - item structure headings: OK
@@ -178,75 +70,10 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
   - cross-reference coherence across roadmap, execution system, prompt catalog, master tracker, and session memory: OK
   - `git diff --check -- docs/evolution tracking/items memories/session`: OK, CRLF warnings only
   - Product tests were intentionally not run because this patch only changes tracking, docs, and session memory.
-- 2026-05-02 INIT-0086-A asset families and naming (documentary validation):
-  - `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` present: OK
-  - 9 canonical families declared and mapped to game/assets/ sub-directories: OK
-  - game/assets/ topology consistent with 09a locked topology: OK
-  - filename patterns cover all 9 families with field definitions and examples: OK
-  - text-in-texture policy and 8 locked facts present: OK
-  - Tier 2 deferral and agent_base lock stated and cross-referenced to INIT-0090 and EVO-MASTER: OK
-  - downstream handoff notes to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit: OK
-  - EVO-MASTER next prompt updated to INIT-0086-B: OK
-  - product tests intentionally not run for contract-only documentation slice
 - Les faux echecs observes hors `.venv` n'expliquaient pas la CI.
 - Un vrai echec Linux CI a ete diagnostique sur `tests/test_letter_pdf.py` via fallback `Helvetica`.
 - Correctif applique, valide localement et confirme par GitHub Actions run `#97`.
 - Validation de reference : `.\.venv\Scripts\python.exe dev.py validate`
-- 2026-05-02 micro-passe coherence finale (tracking doc only) :
-  - INIT-0098 cree : item atomique migration schema identite user_profile (schema.sql + profile.py + bootstrap) : OK
-  - EVO-MASTER.md Item en cours : INIT-0098 par ID : OK
-  - EVO-MASTER.md Prochain prompt executable : INIT-0098 par ID : OK
-  - EVO-0025 prerequis : src/app/applier/ absent deplace hors prerequis vers note contexte : OK
-  - git diff --check -- tracking/items : OK (CRLF only)
-  - tests non lances (patch tracking uniquement, aucun code produit modifie)
-
-- 2026-05-02 patch coherence re-priorisation (tracking docs only) :
-  - Item en cours : redirige de INIT-0086 vers migration schema identite / EVO-0025 (PRIORITE MOTEUR) : OK
-  - Prochain prompt executable : redirige vers migration schema identite user_profile : OK
-  - INIT-0086 deplace en arriere-plan explicite dans Etat courant et section gel : OK
-  - Gel section : PRIORITE ABSOLUE moteur promue au-dessus des contrats phase 10 : OK
-  - EVO-0025 tracking file : section prerequis bloquants ajoutee (schema identite + corps lettre) : OK
-  - EVO-0027 tracking file : section prerequis bloquants ajoutee (EVO-0026 DONE + followup API + email reception) : OK
-  - docs/evolution/09 : note CADRAGE CONSERVE / IMPLEMENTATION GELEE ajoutee : OK
-  - git diff --check -- tracking/items docs/evolution : OK (CRLF only)
-  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
-
-- 2026-05-02 re-priorisation moteur autonome (tracking patch) :
-  - Etat courant : deux lignes GEL IMPLEMENTATION ajoutees : OK
-  - Documents de conception : doc 13 reference : OK
-  - Notes d'ordre d'execution : sequencing note remplacee par GEL IMPLEMENTATION explicite : OK
-  - Gaps techniques : ENGINE READINESS / IDENTITE / LETTRE deja presents (session precedente) : OK
-  - Nouvelle section "Gel implementation phase 10" avec prerequis ordonnes et condition de degel : OK
-  - EVO-0026 tracking file : 3 prerequis bloquants documentes (schema identite, corps lettre, EVO-0025) : OK
-  - git diff --check -- tracking/items docs/evolution : OK (CRLF only)
-  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
-
-- 2026-05-02 audit engine reality check :
-  - `docs/evolution/13_engine_reality_check_audit.md` produit par inspection code directe
-  - grep smtplib/smtp/sendmail dans src/app/**/*.py : 0 match confirme
-  - src/app/applier/ : inexistant confirme
-  - src/app/followup/ : inexistant confirme
-  - plan.py explicitement nomme non-submitting, mapper.py couvre_letter_body_not_persisted confirme
-  - user_profile schema : sans identite (first_name/email/phone/etc.) confirme
-  - autopilot CycleBudget : dernier param reel = max_motivation_letters confirme
-  - EVO-MASTER gaps techniques, notes d'ordre d'execution : patches minimaux appliques
-  - tests non lances (patch doc+tracking uniquement, pas de code modifie)
-
-- EVO-0025-A DONE (commit 68c64b9) :
-  - src/app/applier/__init__.py cree (package marker)
-  - src/app/applier/letter_engine.py cree : build_user_context_from_db, _fetch_opening_data, _fetch_company_data, _upsert_application_letter, generate_and_persist_letter
-  - tests/test_applier_letter_engine.py cree : 11 tests unitaires, mock app.llm.ollama_client.generate
-  - python dev.py validate : 2041 tests OK (893s) — suite complete verte
-  - push origin feature/init-0042-universal-onboarding : OK
-
-- EVO-0025-B DONE (2026-05-03) :
-  - letter_engine.query_openings_pending_letters : SQL relevance_score > 0 sans lettre existante, limit support
-  - continuous._run_step_candidate_generation : step DB-backed avec dry_run, budget, reporter, error counting
-  - "motivation_letters" -> "candidate_generation" dans _STEP_NAMES + _CYCLE_STEP_NAMES
-  - Legacy _run_step_motivation_letters conserve non appele (reference)
-  - tests/test_applier_candidate_generation_step.py cree : 10 tests (dry_run, budget limit, partials errors, happy path)
-  - test_workflow_run_continuously.py + test_workflow_autopilot.py mis a jour (tous les patches + step_order)
-  - python dev.py validate : 2050 tests OK (840s) — suite complete verte
 
 ## Items
 
@@ -276,8 +103,8 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | EVO-0022 | Dark mode + responsive + PWA | 5 | DONE | feature/evo-0022-dark-mode-responsive | 8f8abe6 |
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | DONE | feature/evo-0024-profile-qualification | 99077a2, 2e04940, 8850326 |
-| EVO-0025 | Generation de candidatures sur mesure | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B done |
-| EVO-0026 | Envoi automatise de candidatures | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B+C+D |
+| EVO-0025 | Generation de candidatures sur mesure | 6 | PLANNED | - | - |
+| EVO-0026 | Envoi automatise de candidatures | 6 | PLANNED | - | - |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | DONE | feature/evo-0029-worldwide-source-coverage | 57fe732, a85c707, 5f2d3ee, 3937072, 7ac1d49 |
@@ -322,7 +149,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 
 | ID | Titre | Phase | Status | Branche | Commits |
 |----|-------|-------|--------|---------|---------|
-| INIT-0066 | Evolution gap tracking + workflow pause/resume API | support | DONE | feature/init-0042-universal-onboarding | current patch |
+| INIT-0066 | Evolution gap tracking | support | DONE | feature/init-0066-evolution-gap-tracking | - |
 | INIT-0067 | Application gap tracking | support | DONE | feature/init-0067-application-gap-tracking | - |
 | INIT-0068 | Candidate bulk-promote filter gap | support | DONE | feature/evo-0021-analytics-page | - |
 | INIT-0069 | UI bundle splitting | support | DONE | fix/init-0069-ui-bundle-splitting | ce7e848 |
@@ -336,9 +163,9 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | INIT-0081 | Visual/gameplay validation contract for phase 10 | support | SUPERSEDED | - | superseded by INIT-0087 |
 | INIT-0082 | Repo-native asset prompt integration for phase 10 | support | SUPERSEDED | - | superseded by INIT-0089 |
 | INIT-0083 | Phase 10 corrective expansion and supersession map | support | DONE | feature/init-0042-universal-onboarding | current corrective commit |
-| INIT-0084 | Godot topology and Python backend bridge contract | support | DONE | feature/init-0042-universal-onboarding | - |
-| INIT-0085 | Screen inventory, navigation graph, and state map | support | DONE | feature/init-0042-universal-onboarding | - |
-| INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | IN PROGRESS | feature/init-0042-universal-onboarding | - |
+| INIT-0084 | Godot topology and Python backend bridge contract | support | PLANNED | - | - |
+| INIT-0085 | Screen inventory, navigation graph, and state map | support | PLANNED | - | - |
+| INIT-0086 | Asset pipeline, import, slicing, atlas, and animation contract | support | PLANNED | - | - |
 | INIT-0087 | Visual and gameplay validation harness contract | support | PLANNED | - | - |
 | INIT-0088 | Parallel execution plan for art, dev, integration, and tests | support | PLANNED | - | - |
 | INIT-0089 | Prompt catalog repair for the phase 10 game track | support | PLANNED | - | - |
@@ -350,4 +177,3 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | INIT-0095 | Cold-read non-gamer validation and emotional UX safety contract | support | PLANNED | - | - |
 | INIT-0096 | Backend-to-fiction gameplay mapping contract | support | PLANNED | - | - |
 | INIT-0097 | Minimal audio/SFX and feedback contract for phase 10 | support | PLANNED | - | - |
-| INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | DONE | feature/init-0042-universal-onboarding | current patch |
