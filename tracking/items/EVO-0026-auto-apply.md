@@ -36,7 +36,7 @@
 - **INIT-0067 DONE** : `applications.cover_letter_body` existe et les lettres generees par EVO-0025 peuvent etre persistees.
 - **EVO-0025 DONE** : `src/app/applier/letter_engine.py` existe et la step `candidate_generation` persiste les lettres.
 - **INIT-0066 DONE** : pause/resume workflow existe comme controle gracieux avant d'elargir l'autopilot.
-- **Encore ouvert** : aucun canal d'envoi SMTP reel, aucun tracking d'envoi, aucune queue/rate-limit et aucune step `auto_apply`.
+- **Encore ouvert** : aucune queue/rate-limit, aucune step `auto_apply`, aucun webform/api adapter, et aucun endpoint UI/API d'envoi.
 
 ## Work log
 - 2026-05-03 EVO-0026-A DONE:
@@ -45,8 +45,18 @@
   - Selection destinataire bornee : `applications.contact_used` si email, sinon `application_targets.contact_email`, sinon `companies.spontaneous_application_email`.
   - Preflight bloque sans mutation si candidature absente, status non draft, lettre manquante, email expediteur manquant, ou destinataire email manquant.
   - Aucun SMTP, aucun effet reseau, aucune integration autopilot dans cette tranche.
+- 2026-05-03 EVO-0026-B DONE:
+  - `application_send_attempts` ajoute comme table de tracking DB append-only pour le canal email.
+  - `send_email_application()` envoie une seule candidature via transport injecte, trace succes/echec, et met `applications.status = sent` uniquement apres succes transport.
+  - Garde d'idempotence : une tentative email deja `sent` provoque `skipped` et ne rappelle pas le transport.
+  - `SmtpEmailTransport` existe comme transport explicite, mais les tests utilisent un transport factice; aucun envoi reseau reel n'a ete lance.
+  - Queue, rate-limit, dispatcher, webform/api adapter, autopilot et API d'envoi restent hors scope.
 
 ## Verification notes
 - 2026-05-03 EVO-0026-A:
   - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 5 tests OK.
   - `.\.venv\Scripts\python.exe dev.py validate`: 2060 tests OK + UI bundle build OK.
+- 2026-05-03 EVO-0026-B:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 9 tests OK.
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v`: 12 tests OK.
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2064 tests OK + UI bundle build OK.

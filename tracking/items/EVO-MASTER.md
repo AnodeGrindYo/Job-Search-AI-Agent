@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
-- Dernier item complete : EVO-0026-A (email preflight contract + 5 tests cibles)
+- Dernier item complete : EVO-0026-B (email sender injecte + tracking DB + 9 tests cibles)
 - Item en cours (PRIORITE MOTEUR) : EVO-0026 — envoi automatise de candidatures (premier canal borne + tracking DB)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0026-B premier envoi email borne (transport injectable + tracking DB)
+- Prochain prompt executable (PRIORITE) : EVO-0026-C queue/rate-limit + integration `auto_apply` bornee
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquants non fermes — EVO-0026 + EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2060 tests OK - EVO-0026-A)
+- Tests : python dev.py validate vert (2064 tests OK - EVO-0026-B)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -113,6 +113,16 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
+- 2026-05-03 EVO-0026-B email sender borne:
+  - `application_send_attempts` added for DB send tracking: OK
+  - `send_email_application()` uses injected transport and records sent/failed outcomes: OK
+  - successful send updates `applications.status`, `applied_at`, and `contact_used`: OK
+  - idempotence guard skips a second email send after a successful email attempt: OK
+  - blocked preflight does not call transport or write a send attempt: OK
+  - no queue, no rate-limit, no autopilot integration, no webform/api adapter in this slice: OK
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 9 tests OK
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v`: 12 tests OK
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2064 tests OK + UI bundle build OK
 - 2026-05-03 EVO-0026-A email preflight:
   - `src/app/applier/adapters/email.py` added as read-only email-channel preflight contract: OK
   - ready draft requires draft application, persisted cover letter, sender email, and recipient email: OK
@@ -246,7 +256,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | EVO-0023 | Settings page | 5 | DONE | feature/evo-0023-settings-page | 9994351, 0e52fd0 |
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | DONE | feature/evo-0024-profile-qualification | 99077a2, 2e04940, 8850326 |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B done |
-| EVO-0026 | Envoi automatise de candidatures | 6 | IN PROGRESS | feature/init-0042-universal-onboarding | slice A |
+| EVO-0026 | Envoi automatise de candidatures | 6 | IN PROGRESS | feature/init-0042-universal-onboarding | slices A+B |
 | EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | DONE | feature/evo-0029-worldwide-source-coverage | 57fe732, a85c707, 5f2d3ee, 3937072, 7ac1d49 |

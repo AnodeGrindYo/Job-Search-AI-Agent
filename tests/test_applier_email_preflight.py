@@ -8,7 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.applier.adapters.email import build_email_send_preflight
+from app.applier.adapters.email import (
+    EmailApplicationDraft,
+    EmailTransportResult,
+    build_email_send_preflight,
+    send_email_application,
+)
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.application_targets import upsert_application_target
@@ -177,6 +182,152 @@ class EmailPreflightTests(unittest.TestCase):
         self.assertIsNone(result.draft)
         self.assertEqual(len(result.issues), 1)
         self.assertEqual(result.issues[0].code, "application_not_found")
+
+    def test_send_success_tracks_attempt_and_marks_application_sent(self) -> None:
+        self._seed_company()
+        self._seed_opening()
+        self._seed_sender_profile()
+        target = upsert_application_target(
+            self.connection,
+            company_id=1,
+            job_opening_id=1,
+            apply_type="email",
+            contact_email="jobs@testcorp.example",
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            job_opening_id=1,
+            application_target_id=target.id,
+            application_type="targeted",
+            cover_letter_body="Hello TestCorp",
+        )
+        transport = RecordingTransport(provider_message_id="provider-123")
+
+        result = send_email_application(
+            self.connection,
+            application.id,
+            transport=transport,
+        )
+
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(result.issues, ())
+        self.assertEqual(len(transport.drafts), 1)
+        self.assertIsNotNone(result.attempt)
+        self.assertEqual(result.attempt.status, "sent")
+        self.assertEqual(result.attempt.provider_message_id, "provider-123")
+        self.assertEqual(result.attempt.recipient, "jobs@testcorp.example")
+        row = self.connection.execute(
+            "SELECT status, applied_at, contact_used FROM applications WHERE id = ?;",
+            (application.id,),
+        ).fetchone()
+        self.assertEqual(row[0], "sent")
+        self.assertIsNotNone(row[1])
+        self.assertEqual(row[2], "jobs@testcorp.example")
+
+    def test_send_is_idempotent_after_successful_attempt(self) -> None:
+        self._seed_company(spontaneous_email="spontaneous@testcorp.example")
+        self._seed_sender_profile()
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_type="spontaneous",
+            cover_letter_body="Hello",
+        )
+        first_transport = RecordingTransport()
+        second_transport = RecordingTransport()
+
+        first = send_email_application(
+            self.connection,
+            application.id,
+            transport=first_transport,
+        )
+        second = send_email_application(
+            self.connection,
+            application.id,
+            transport=second_transport,
+        )
+
+        self.assertEqual(first.status, "sent")
+        self.assertEqual(second.status, "skipped")
+        self.assertEqual(second.issues[0].code, "already_sent")
+        self.assertEqual(len(first_transport.drafts), 1)
+        self.assertEqual(second_transport.drafts, [])
+        rows = self.connection.execute(
+            "SELECT status FROM application_send_attempts WHERE application_id = ?;",
+            (application.id,),
+        ).fetchall()
+        self.assertEqual([row[0] for row in rows], ["sent"])
+
+    def test_transport_failure_is_tracked_without_marking_application_sent(self) -> None:
+        self._seed_company(spontaneous_email="spontaneous@testcorp.example")
+        self._seed_sender_profile()
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_type="spontaneous",
+            cover_letter_body="Hello",
+        )
+
+        result = send_email_application(
+            self.connection,
+            application.id,
+            transport=FailingTransport(RuntimeError("smtp refused")),
+        )
+
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.issues[0].code, "transport_failed")
+        self.assertIsNotNone(result.attempt)
+        self.assertEqual(result.attempt.status, "failed")
+        self.assertEqual(result.attempt.error_code, "RuntimeError")
+        row = self.connection.execute(
+            "SELECT status, applied_at FROM applications WHERE id = ?;",
+            (application.id,),
+        ).fetchone()
+        self.assertEqual(row[0], "draft")
+        self.assertIsNone(row[1])
+
+    def test_blocked_preflight_does_not_call_transport_or_write_attempt(self) -> None:
+        self._seed_company()
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_type="spontaneous",
+        )
+        transport = RecordingTransport()
+
+        result = send_email_application(
+            self.connection,
+            application.id,
+            transport=transport,
+        )
+
+        self.assertEqual(result.status, "blocked")
+        self.assertGreaterEqual(len(result.issues), 1)
+        self.assertEqual(transport.drafts, [])
+        rows = self.connection.execute(
+            "SELECT id FROM application_send_attempts WHERE application_id = ?;",
+            (application.id,),
+        ).fetchall()
+        self.assertEqual(rows, [])
+
+
+class RecordingTransport:
+    def __init__(self, provider_message_id: str | None = None) -> None:
+        self.provider_message_id = provider_message_id
+        self.drafts: list[EmailApplicationDraft] = []
+
+    def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
+        self.drafts.append(draft)
+        return EmailTransportResult(provider_message_id=self.provider_message_id)
+
+
+class FailingTransport:
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
+        raise self.exc
 
 
 if __name__ == "__main__":

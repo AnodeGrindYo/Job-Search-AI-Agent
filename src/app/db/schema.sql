@@ -184,6 +184,31 @@ ON applications(job_opening_id);
 CREATE INDEX IF NOT EXISTS idx_applications_application_target_id
 ON applications(application_target_id);
 
+CREATE TABLE IF NOT EXISTS application_send_attempts (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'blocked', 'skipped')),
+    provider_message_id TEXT,
+    error_code TEXT,
+    error_message TEXT,
+    attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(application_id) REFERENCES applications(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_application_send_attempts_application_id
+ON application_send_attempts(application_id);
+
+CREATE INDEX IF NOT EXISTS idx_application_send_attempts_status
+ON application_send_attempts(status);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_application_send_attempts_sent_once
+ON application_send_attempts(application_id, channel)
+WHERE status = 'sent';
+
 CREATE TABLE IF NOT EXISTS execution_logs (
     id INTEGER PRIMARY KEY,
     run_type TEXT NOT NULL,

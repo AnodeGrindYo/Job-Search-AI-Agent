@@ -62,7 +62,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -194,6 +194,19 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "evidence_path",
         "notes",
         "cover_letter_body",
+    ),
+    "application_send_attempts": (
+        "id",
+        "application_id",
+        "channel",
+        "recipient",
+        "sender",
+        "subject",
+        "status",
+        "provider_message_id",
+        "error_code",
+        "error_message",
+        "attempted_at",
     ),
     "execution_logs": (
         "id",

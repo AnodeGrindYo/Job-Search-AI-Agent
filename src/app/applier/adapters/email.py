@@ -1,14 +1,17 @@
-"""Email channel preflight for automated applications.
+"""Email channel preflight and bounded sending for automated applications.
 
 This module defines the first bounded EVO-0026 contract: decide whether an
-existing draft application has enough local data to be sent by email. It does
-not open an SMTP connection and does not mutate the database.
+existing draft application has enough local data to be sent by email, then
+send it through an injected transport when explicitly requested.
 """
 
 from __future__ import annotations
 
+import smtplib
 import sqlite3
 from dataclasses import dataclass
+from email.message import EmailMessage
+from typing import Protocol
 
 from app.qualification.profile import get_profile
 
@@ -44,6 +47,85 @@ class EmailPreflightResult:
     issues: tuple[EmailPreflightIssue, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class EmailTransportResult:
+    provider_message_id: str | None = None
+
+
+class EmailTransport(Protocol):
+    def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
+        """Send the draft email and return provider metadata."""
+
+
+@dataclass(frozen=True, slots=True)
+class EmailSendAttemptRecord:
+    id: int
+    application_id: int
+    channel: str
+    recipient: str
+    sender: str
+    subject: str
+    status: str
+    provider_message_id: str | None
+    error_code: str | None
+    error_message: str | None
+    attempted_at: str
+
+    @classmethod
+    def from_row(cls, row: tuple[object, ...]) -> "EmailSendAttemptRecord":
+        return cls(
+            id=int(row[0]),
+            application_id=int(row[1]),
+            channel=str(row[2]),
+            recipient=str(row[3]),
+            sender=str(row[4]),
+            subject=str(row[5]),
+            status=str(row[6]),
+            provider_message_id=_clean(row[7]),
+            error_code=_clean(row[8]),
+            error_message=_clean(row[9]),
+            attempted_at=str(row[10]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class EmailSendResult:
+    application_id: int
+    channel: str
+    status: str
+    draft: EmailApplicationDraft | None
+    attempt: EmailSendAttemptRecord | None
+    issues: tuple[EmailPreflightIssue, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SmtpEmailTransport:
+    host: str
+    port: int
+    username: str | None = None
+    password: str | None = None
+    use_tls: bool = True
+    timeout: float = 30.0
+
+    def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
+        message = EmailMessage()
+        message["From"] = _format_address(draft.sender_name, draft.sender_email)
+        message["To"] = _format_address(draft.recipient_name, draft.recipient_email)
+        message["Subject"] = draft.subject
+        message.set_content(draft.cover_letter_body)
+
+        with smtplib.SMTP(self.host, self.port, timeout=self.timeout) as smtp:
+            if self.use_tls:
+                smtp.starttls()
+            if self.username:
+                smtp.login(self.username, self.password or "")
+            response = smtp.send_message(message)
+
+        if response:
+            raise RuntimeError(f"SMTP refused recipients: {sorted(response)}")
+        return EmailTransportResult()
+
+
 def _clean(value: object) -> str | None:
     if value is None:
         return None
@@ -62,6 +144,13 @@ def _build_sender_name(first_name: str | None, last_name: str | None) -> str | N
     if not parts:
         return None
     return " ".join(parts)
+
+
+def _format_address(name: str | None, email: str) -> str:
+    clean_name = _clean(name)
+    if clean_name is None:
+        return email
+    return f"{clean_name} <{email}>"
 
 
 def _select_application_target_email(
@@ -236,5 +325,209 @@ def build_email_send_preflight(
         channel=EMAIL_CHANNEL,
         ready=True,
         draft=draft,
+        issues=(),
+    )
+
+
+def _get_successful_send_attempt(
+    connection: sqlite3.Connection,
+    *,
+    application_id: int,
+    channel: str,
+) -> EmailSendAttemptRecord | None:
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            application_id,
+            channel,
+            recipient,
+            sender,
+            subject,
+            status,
+            provider_message_id,
+            error_code,
+            error_message,
+            attempted_at
+        FROM application_send_attempts
+        WHERE application_id = ?
+          AND channel = ?
+          AND status = 'sent'
+        ORDER BY id ASC
+        LIMIT 1;
+        """,
+        (application_id, channel),
+    ).fetchone()
+    if row is None:
+        return None
+    return EmailSendAttemptRecord.from_row(row)
+
+
+def _create_send_attempt(
+    connection: sqlite3.Connection,
+    *,
+    draft: EmailApplicationDraft,
+    status: str,
+    provider_message_id: str | None = None,
+    error_code: str | None = None,
+    error_message: str | None = None,
+) -> EmailSendAttemptRecord:
+    cursor = connection.execute(
+        """
+        INSERT INTO application_send_attempts (
+            application_id,
+            channel,
+            recipient,
+            sender,
+            subject,
+            status,
+            provider_message_id,
+            error_code,
+            error_message
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """,
+        (
+            draft.application_id,
+            EMAIL_CHANNEL,
+            draft.recipient_email,
+            draft.sender_email,
+            draft.subject,
+            status,
+            provider_message_id,
+            error_code,
+            error_message,
+        ),
+    )
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            application_id,
+            channel,
+            recipient,
+            sender,
+            subject,
+            status,
+            provider_message_id,
+            error_code,
+            error_message,
+            attempted_at
+        FROM application_send_attempts
+        WHERE id = ?;
+        """,
+        (cursor.lastrowid,),
+    ).fetchone()
+    if row is None:  # pragma: no cover - defensive guard
+        raise RuntimeError("failed to load email send attempt after insert")
+    return EmailSendAttemptRecord.from_row(row)
+
+
+def _mark_application_sent(
+    connection: sqlite3.Connection,
+    *,
+    draft: EmailApplicationDraft,
+) -> None:
+    connection.execute(
+        """
+        UPDATE applications
+        SET status = 'sent',
+            applied_at = COALESCE(applied_at, CURRENT_TIMESTAMP),
+            contact_used = ?,
+            notes = CASE
+                WHEN notes IS NULL OR notes = '' THEN 'sent via email adapter'
+                WHEN instr(notes, 'sent via email adapter') > 0 THEN notes
+                ELSE notes || char(10) || 'sent via email adapter'
+            END
+        WHERE id = ?;
+        """,
+        (draft.recipient_email, draft.application_id),
+    )
+
+
+def send_email_application(
+    connection: sqlite3.Connection,
+    application_id: int,
+    *,
+    transport: EmailTransport,
+) -> EmailSendResult:
+    """Send one draft application email through an injected transport.
+
+    The function is intentionally synchronous and single-application scoped for
+    EVO-0026-B. Queueing, rate limiting, and autopilot integration remain out
+    of scope for this slice.
+    """
+
+    existing = _get_successful_send_attempt(
+        connection,
+        application_id=application_id,
+        channel=EMAIL_CHANNEL,
+    )
+    if existing is not None:
+        return EmailSendResult(
+            application_id=application_id,
+            channel=EMAIL_CHANNEL,
+            status="skipped",
+            draft=None,
+            attempt=existing,
+            issues=(
+                EmailPreflightIssue(
+                    code="already_sent",
+                    message="Application already has a successful email send attempt.",
+                ),
+            ),
+        )
+
+    preflight = build_email_send_preflight(connection, application_id)
+    if not preflight.ready or preflight.draft is None:
+        return EmailSendResult(
+            application_id=application_id,
+            channel=EMAIL_CHANNEL,
+            status="blocked",
+            draft=None,
+            attempt=None,
+            issues=preflight.issues,
+        )
+
+    draft = preflight.draft
+    try:
+        transport_result = transport.send(draft)
+    except Exception as exc:
+        attempt = _create_send_attempt(
+            connection,
+            draft=draft,
+            status="failed",
+            error_code=exc.__class__.__name__,
+            error_message=str(exc),
+        )
+        connection.commit()
+        return EmailSendResult(
+            application_id=application_id,
+            channel=EMAIL_CHANNEL,
+            status="failed",
+            draft=draft,
+            attempt=attempt,
+            issues=(
+                EmailPreflightIssue(
+                    code="transport_failed",
+                    message=str(exc),
+                ),
+            ),
+        )
+
+    attempt = _create_send_attempt(
+        connection,
+        draft=draft,
+        status="sent",
+        provider_message_id=transport_result.provider_message_id,
+    )
+    _mark_application_sent(connection, draft=draft)
+    connection.commit()
+    return EmailSendResult(
+        application_id=application_id,
+        channel=EMAIL_CHANNEL,
+        status="sent",
+        draft=draft,
+        attempt=attempt,
         issues=(),
     )
