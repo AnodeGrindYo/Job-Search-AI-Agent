@@ -4,7 +4,7 @@
 - Current branch: feature/init-0042-universal-onboarding
 - Current implementation item: EVO-0042 remains in progress historically, but phase 10 final-surface work is paused behind the autonomous-engine chain
 - Current support item: INIT-0066 pause/resume API follow-up has full repository validation passing
-- Current evolution item: EVO-0026 is the next priority after INIT-0066 validation
+- Current evolution item: EVO-0026 is IN PROGRESS; slice A added the email preflight contract
 - Current phase: 10
 
 ## What is done
@@ -15,18 +15,20 @@
 - Updated roadmap, execution system, prompt catalog, master tracker, and this memory so prompts remain repo-native and no external zip becomes a parallel source of truth.
 
 ## What remains
-- `INIT-0066` pause/resume API is validated and ready to close.
-- Continue the autonomous-engine chain toward `EVO-0026` and `EVO-0027`.
+- `EVO-0026-A` email preflight is validated and ready to close.
+- Continue the autonomous-engine chain toward `EVO-0026-B`, then `EVO-0027`.
 - Keep concrete Godot implementation frozen until the engine chain is closed.
 
 ## Blockers
-- The workflow pause/resume product-code blocker is being addressed by a bounded API/service/test patch.
+- No SMTP send, send tracking table, queue/rate-limit, or `auto_apply` pipeline step exists yet.
 - No Godot project, asset batch, visual harness, or packaging path is implemented yet.
 - The Python backend remains the source of truth; Google Sheets remains a projection layer.
 
 ## Next prompt
-- Prepare `EVO-0026-A`.
+- Execute `EVO-0026-B` after `EVO-0026-A` validation is committed and pushed.
 
 ## Validation snapshot
 - `python -m unittest tests.test_server_workflow -v`: 22 tests OK for current INIT-0066 pause/resume API patch.
 - `.\.venv\Scripts\python.exe dev.py validate`: 2055 tests OK + UI bundle build OK.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 5 tests OK for EVO-0026-A.
+- `.\.venv\Scripts\python.exe dev.py validate`: 2060 tests OK + UI bundle build OK for EVO-0026-A.
