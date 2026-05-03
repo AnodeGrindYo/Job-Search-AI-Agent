@@ -63,6 +63,6 @@
 
 ## Follow-up notes
 - EVO-0027-B : migration schema SCHEMA_VERSION 18 + POST /api/v1/applications/:id/followup + scheduler.py + tests
-- EVO-0027-C : generator.py LLM Qwen3.5 + tests
+- EVO-0027-C : generator.py LLM Qwen3.5 + tests — DONE (commit 64c0038, 24 tests, validate 2094 OK)
 - EVO-0027-D : response_detector.py IMAP + escalator.py + config settings + tests
 - INIT-0067 API gap fermé dans EVO-0027-B (pas besoin d'item séparé : même scope)

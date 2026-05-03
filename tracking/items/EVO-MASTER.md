@@ -4,13 +4,13 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : EVO-0026-D / EVO-0026 DONE (dispatcher email-only + queue auto_apply)
-- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C a implementer)
+- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C DONE, EVO-0027-D a implementer)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0027-C generator.py LLM message de relance + tests
+- Prochain prompt executable (PRIORITE) : EVO-0027-D response_detector.py IMAP + escalator.py + config settings + tests
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquant non ferme — EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2095 tests OK - EVO-0027-B, commit dbb89ab)
+- Tests : python dev.py validate vert (2094 tests OK - EVO-0027-C, commit 64c0038)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
