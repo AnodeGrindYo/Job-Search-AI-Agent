@@ -31,6 +31,7 @@ Define what metadata later runtime integration must receive from generated batch
 ## Work log
 - Tracking item created as part of the phase 10 corrective patch.
 - INIT-0086-A (2026-05-02): `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` produced; 9 canonical asset families locked; `game/assets/` directory structure locked (aligned with 09a topology); filename conventions locked with per-family patterns, field definitions, canonical examples, and versioning rules; text-in-texture policy stated; 8 locked facts; Tier 1 / Tier 2 / agent_base scope constraints stated; downstream handoff to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit.
+- INIT-0086-B (2026-05-03): `docs/evolution/11b_phase10_asset_slicing_and_import_contract.md` produced; per-family slicing rules locked for all 9 families (ui/icons/rooms/props/characters/cards/overlays/fonts/animations); atlas grouping strategy locked (global for icons+cards, per-screen for ui+props, standalone for rooms+characters, deferred for overlays); animation metadata format locked (companion _meta.md, mandatory fields: state_name/row_index/frame_count/frame_size_px/loop/playback_fps/trigger); canonical Tier 1 character states locked (idle/action/alert/depart); Godot import expectations table locked per family (Nearest filter, lossless, no mipmaps for all pixel-art); 10 locked facts; 8 anti-drift rules; downstream handoff to INIT-0086-C, INIT-0093, INIT-0087, EVO-0063 explicit.
 
 ## Verification notes
 - Tracking-only item; no runtime use claim yet.
