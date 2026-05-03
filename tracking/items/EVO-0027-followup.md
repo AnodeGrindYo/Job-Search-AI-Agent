@@ -1,9 +1,9 @@
 # EVO-0027 — Relance automatique + détection réponse
 
 ## Metadata
-- Status: IN PROGRESS (EVO-0027-A DONE)
+- Status: IN PROGRESS (EVO-0027-A DONE, EVO-0027-B DONE)
 - Phase: 6
-- Branch: —
+- Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md
 
 ## Scope
@@ -39,6 +39,18 @@
   - IMAP polling retenu comme option minimale viable
   - structure module src/app/followup/ verrouillée (scheduler/generator/response_detector/escalator)
   - 4 sous-items EVO-0027-B à D définis
+- EVO-0027-B (2026-05-03) : SCHEMA_VERSION 20 + POST /api/v1/applications/:id/followup + scheduler.py + tests
+  - SCHEMA_VERSION bumped to 20 (chain: INIT-0098=17, INIT-0067=18, EVO-0026-B=19, EVO-0027-B=20)
+  - applications table: followup_count INTEGER DEFAULT 0, last_followup_at TEXT, response_detected_at TEXT, response_channel TEXT
+  - new table: application_followup_attempts (id, application_id, followup_number, channel, message_body, status, provider_message_id, attempted_at)
+  - src/app/followup/__init__.py + scheduler.py (MAX_FOLLOWUPS=2, FOLLOWUP_INTERVALS_DAYS=[7,14], FollowupCandidate, list_applications_due_for_followup)
+  - src/app/server/routes/followup.py: POST /api/v1/applications/{id}/followup (200/404/409)
+  - src/app/applier/adapters/email.py: _mark_application_sent sets next_followup_at = datetime(applied_at, '+7 days')
+  - persistence: followup_attempts.py (FollowupAttemptRecord, create_followup_attempt, list_followup_attempts_for_application) + updated applications.py + __init__.py
+  - tests/test_followup_scheduler.py: 11 tests OK
+  - tests/test_followup_api.py: 8 tests OK
+  - tests/test_workflow_run_ledger.py: schema version assertion updated to 20
+  - commit: dbb89ab — `python dev.py validate`: 2095 tests OK + UI bundle build OK + smoke check OK
 
 ## Verification notes
 - EVO-0027-A (2026-05-03) : contrat documentaire uniquement, aucun code produit. Grounded in code inspection :

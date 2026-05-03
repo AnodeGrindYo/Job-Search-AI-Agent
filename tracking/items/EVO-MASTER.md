@@ -4,13 +4,13 @@
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : 10
 - Dernier item complete : EVO-0026-D / EVO-0026 DONE (dispatcher email-only + queue auto_apply)
-- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (EVO-0027-A DONE, EVO-0027-B a implementer)
+- Item en cours (PRIORITE MOTEUR) : EVO-0027 — relance automatique + detection reponse (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C a implementer)
 - Item en cours (ARRIERE-PLAN phase 10 contrats, suspendu) : INIT-0086 — a reprendre apres fermeture chaine moteur ou en parallele uniquement si la capacite le permet
-- Prochain prompt executable (PRIORITE) : EVO-0027-B migration schema (SCHEMA_VERSION 18) + POST /api/v1/applications/:id/followup + scheduler.py + tests
+- Prochain prompt executable (PRIORITE) : EVO-0027-C generator.py LLM message de relance + tests
 - Branche : feature/init-0042-universal-onboarding
 - Moteur autonome : prerequis bloquant non ferme — EVO-0027 (voir gel implementation ci-dessous)
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — cadrage/docs valides, aucun code jeu tant que chaine moteur autonome non fermee
-- Tests : python dev.py validate vert (2073 tests OK - EVO-0026-D)
+- Tests : python dev.py validate vert (2095 tests OK - EVO-0027-B, commit dbb89ab)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -21,6 +21,7 @@
 
 - 2026-05-02 INIT-0086-A asset families and naming: `docs/evolution/11a_phase10_asset_families_and_naming_contract.md` produced; 9 canonical asset families locked (ui, icons, rooms, props, characters, cards, overlays, fonts, animations); game/assets/ directory structure locked (aligned with 09a); filename conventions locked with per-family patterns, field definitions, 3-digit zero-padded versioning, and canonical examples; text-in-texture policy stated; 8 locked facts; Tier 1 / Tier 2 / agent_base scope constraints tied to INIT-0090 gate; downstream handoff to INIT-0086-B, INIT-0086-C, INIT-0093, EVO-0063 explicit
 - 2026-05-03 EVO-0027-A followup API + email reception contract: `docs/evolution/14a_evo0027_followup_api_and_email_reception_contract.md` produced; POST /api/v1/applications/:id/followup contract locked (input, logic, response, error codes, MAX_FOLLOWUPS=2); cadence J+7/J+14/J+21 locked; schema additions locked (followup_count, last_followup_at, response_detected_at, response_channel + table application_followup_attempts, SCHEMA_VERSION 18); IMAP polling retained as minimal viable option; threading header matching (In-Reply-To/References) locked; no IMAP email deletion; IMAP absent = silent no-op; keyword escalation locked (no ML in EVO-0027); module structure src/app/followup/ locked (scheduler/generator/response_detector/escalator); 4 sub-items EVO-0027-A through D defined
+- 2026-05-03 EVO-0027-B schema v20 + followup API + scheduler + tests: SCHEMA_VERSION=20; applications columns (followup_count, last_followup_at, response_detected_at, response_channel) added; application_followup_attempts table created; src/app/followup/__init__.py + scheduler.py (MAX_FOLLOWUPS=2, FOLLOWUP_INTERVALS_DAYS=[7,14], FollowupCandidate, list_applications_due_for_followup); POST /api/v1/applications/{id}/followup route (200/404/409); _mark_application_sent sets next_followup_at; persistence layer (followup_attempts.py); 11 scheduler tests + 8 API tests; python dev.py validate: 2095 tests OK + UI build OK + smoke OK; commit dbb89ab
 
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
@@ -288,7 +289,7 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 | EVO-0024 | Profil utilisateur + qualification auto | 6 | DONE | feature/evo-0024-profile-qualification | 99077a2, 2e04940, 8850326 |
 | EVO-0025 | Generation de candidatures sur mesure | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B done |
 | EVO-0026 | Envoi automatise de candidatures | 6 | DONE | feature/init-0042-universal-onboarding | slices A+B+C+D |
-| EVO-0027 | Relance automatique + detection reponse | 6 | PLANNED | - | - |
+| EVO-0027 | Relance automatique + detection reponse | 6 | IN PROGRESS | feature/init-0042-universal-onboarding | slices A+B done |
 | EVO-0028 | Page UI Profil de prospection | 6 | DONE | feature/evo-0028-prospecting-profile-page | ee2bc0e |
 | EVO-0029 | Couverture sources mondiale | 6 | DONE | feature/evo-0029-worldwide-source-coverage | 57fe732, a85c707, 5f2d3ee, 3937072, 7ac1d49 |
 | EVO-0030 | Profil CV et construction guidee | 7 | DONE | feature/evo-0030-cv-profile-guided-construction | 82ac6b4, 56f3df8 |
