@@ -30,13 +30,14 @@
 - A: email-channel preflight contract only; select existing draft applications that have enough local DB data to become email drafts; no SMTP, no mutation, no autopilot step.
 - B: first bounded email sender with injected transport/mock SMTP, idempotence guard, and DB status/contact tracking.
 - C: queue/rate-limit integration and `auto_apply` pipeline step with validation, tracking, commit, and push.
+- D: dispatcher/channel close gate; decide whether email-only is accepted for phase 6 or implement bounded webform/api channel selection before closing EVO-0026.
 
 ## Prerequis moteur
 - **INIT-0098 DONE** : `user_profile` expose maintenant `first_name`, `last_name`, `email`, `phone`, `address`.
 - **INIT-0067 DONE** : `applications.cover_letter_body` existe et les lettres generees par EVO-0025 peuvent etre persistees.
 - **EVO-0025 DONE** : `src/app/applier/letter_engine.py` existe et la step `candidate_generation` persiste les lettres.
 - **INIT-0066 DONE** : pause/resume workflow existe comme controle gracieux avant d'elargir l'autopilot.
-- **Encore ouvert** : aucune queue/rate-limit, aucune step `auto_apply`, aucun webform/api adapter, et aucun endpoint UI/API d'envoi.
+- **Encore ouvert** : aucun dispatcher multi-canal, aucun webform/api adapter, et aucun endpoint UI/API d'envoi.
 
 ## Work log
 - 2026-05-03 EVO-0026-A DONE:
@@ -51,6 +52,12 @@
   - Garde d'idempotence : une tentative email deja `sent` provoque `skipped` et ne rappelle pas le transport.
   - `SmtpEmailTransport` existe comme transport explicite, mais les tests utilisent un transport factice; aucun envoi reseau reel n'a ete lance.
   - Queue, rate-limit, dispatcher, webform/api adapter, autopilot et API d'envoi restent hors scope.
+- 2026-05-03 EVO-0026-C DONE:
+  - `src/app/applier/queue.py` ajoute une file email bornee selectionnant uniquement les candidatures draft preflight-ready, avec `cover_letter_body`, destinataire email valide, et aucune tentative email deja `sent`.
+  - `run_email_auto_apply_queue()` applique une limite par cycle, supporte le dry-run sans mutation, skippe explicitement sans transport SMTP configure, et delegue l'envoi au transport injecte.
+  - La step worker `auto_apply` est integree entre `candidate_generation` et `master_tracker_refresh` dans `workflow autopilot` et `workflow run-continuously`.
+  - Les commandes workflow exposent `--max-auto-applications` comme budget d'envoi par cycle.
+  - Aucun envoi reseau reel n'a ete lance; aucun dispatcher multi-canal, webform/api adapter, ni endpoint UI/API d'envoi n'a ete implemente dans cette tranche.
 
 ## Verification notes
 - 2026-05-03 EVO-0026-A:
@@ -60,3 +67,8 @@
   - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 9 tests OK.
   - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v`: 12 tests OK.
   - `.\.venv\Scripts\python.exe dev.py validate`: 2064 tests OK + UI bundle build OK.
+- 2026-05-03 EVO-0026-C:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue -v`: 5 tests OK.
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 14 tests OK.
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot tests.test_workflow_run_continuously -v`: 74 tests OK.
+  - `.\.venv\Scripts\python.exe dev.py validate`: 2071 tests OK + UI bundle build OK.

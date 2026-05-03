@@ -32,6 +32,7 @@ _STEP_NAMES = [
     "company_evidence_harvest",
     "company_intelligence",
     "candidate_generation",
+    "auto_apply",
     "master_tracker_refresh",
     "sheets_sync",
 ]
@@ -47,6 +48,7 @@ class CycleBudget:
     max_companies_to_harvest: int | None = None
     max_companies_to_build_intelligence: int | None = None
     max_motivation_letters: int | None = None
+    max_auto_applications: int | None = None
     page_limit: int | None = None
     links_per_page_limit: int | None = None
     min_confidence: float = 0.0
@@ -385,8 +387,39 @@ def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool)
     )
 
 
+def _build_smtp_transport_from_environment():
+    """Return an SMTP transport only when explicitly configured."""
+    host = os.environ.get("FASTJOBCRAWLER_SMTP_HOST")
+    if not host:
+        return None
+
+    from app.applier.adapters.email import SmtpEmailTransport
+
+    port = int(os.environ.get("FASTJOBCRAWLER_SMTP_PORT", "587"))
+    return SmtpEmailTransport(
+        host=host,
+        port=port,
+        username=os.environ.get("FASTJOBCRAWLER_SMTP_USERNAME"),
+        password=os.environ.get("FASTJOBCRAWLER_SMTP_PASSWORD"),
+        use_tls=os.environ.get("FASTJOBCRAWLER_SMTP_USE_TLS", "1") not in {"0", "false", "False"},
+    )
+
+
+def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
+    """Step 9: process the bounded email auto-apply queue (EVO-0026)."""
+    from app.applier.queue import run_email_auto_apply_queue
+
+    transport = None if dry_run else _build_smtp_transport_from_environment()
+    return run_email_auto_apply_queue(
+        connection,
+        limit=budget.max_auto_applications,
+        dry_run=dry_run,
+        transport=transport,
+    )
+
+
 def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
-    """Step 9: rebuild the master tracker projection (local only, no Sheets)."""
+    """Step 10: rebuild the master tracker projection (local only, no Sheets)."""
     from app.reporting.master_tracker import (
         build_master_tracker_projection,
         count_row_types,
@@ -538,6 +571,7 @@ _CYCLE_STEP_NAMES = [
     "company_evidence_harvest",
     "company_intelligence",
     "candidate_generation",
+    "auto_apply",
     "master_tracker_refresh",
 ]
 

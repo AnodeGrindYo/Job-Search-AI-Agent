@@ -1,0 +1,157 @@
+"""Email auto-apply queue tests for EVO-0026-C."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.applier.adapters.email import EmailApplicationDraft, EmailTransportResult
+from app.applier.queue import list_email_application_queue, run_email_auto_apply_queue
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.applications import create_application
+from app.qualification.profile import upsert_profile
+
+
+class EmailAutoApplyQueueTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._saved_db = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_auto_apply_queue_")).resolve()
+        config = load_config(self.root_dir)
+        bootstrap_from_config(config)
+        self.connection = connect_database(config.database.sqlite_path)
+        self._seed_sender_profile()
+
+    def tearDown(self) -> None:
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+        if self._saved_db is not None:
+            os.environ["FASTJOBCRAWLER_DB_PATH"] = self._saved_db
+
+    def _seed_sender_profile(self) -> None:
+        upsert_profile(
+            self.connection,
+            first_name="Alice",
+            last_name="Martin",
+            email="sender@example.com",
+        )
+
+    def _seed_company(self, company_id: int, email: str | None) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO companies (
+                id, name, canonical_name, spontaneous_application_email
+            )
+            VALUES (?, ?, ?, ?);
+            """,
+            (company_id, f"Company {company_id}", f"company-{company_id}", email),
+        )
+        self.connection.commit()
+
+    def _seed_draft(self, company_id: int, body: str = "Hello") -> int:
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            application_type="spontaneous",
+            cover_letter_body=body,
+        )
+        return application.id
+
+    def test_queue_selects_ready_drafts_only(self) -> None:
+        self._seed_company(1, "jobs1@example.com")
+        self._seed_company(2, None)
+        ready_id = self._seed_draft(1)
+        self._seed_draft(2)
+
+        queued = list_email_application_queue(self.connection)
+
+        self.assertEqual([item.application_id for item in queued], [ready_id])
+        self.assertEqual(queued[0].recipient_email, "jobs1@example.com")
+
+    def test_queue_limit_caps_selected_applications(self) -> None:
+        for company_id in range(1, 4):
+            self._seed_company(company_id, f"jobs{company_id}@example.com")
+            self._seed_draft(company_id)
+
+        queued = list_email_application_queue(self.connection, limit=2)
+
+        self.assertEqual(len(queued), 2)
+
+    def test_dry_run_does_not_send_or_mutate(self) -> None:
+        self._seed_company(1, "jobs@example.com")
+        application_id = self._seed_draft(1)
+        transport = RecordingTransport()
+
+        result = run_email_auto_apply_queue(
+            self.connection,
+            limit=None,
+            dry_run=True,
+            transport=transport,
+        )
+
+        self.assertEqual(result["status"], "dry_run")
+        self.assertEqual(result["selected"], 1)
+        self.assertEqual(result["application_ids"], [application_id])
+        self.assertEqual(transport.drafts, [])
+        status = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (application_id,),
+        ).fetchone()[0]
+        self.assertEqual(status, "draft")
+
+    def test_missing_transport_skips_without_mutation(self) -> None:
+        self._seed_company(1, "jobs@example.com")
+        application_id = self._seed_draft(1)
+
+        result = run_email_auto_apply_queue(
+            self.connection,
+            limit=None,
+            dry_run=False,
+            transport=None,
+        )
+
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["reason"], "email transport not configured")
+        status = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (application_id,),
+        ).fetchone()[0]
+        self.assertEqual(status, "draft")
+
+    def test_transport_sends_selected_applications(self) -> None:
+        self._seed_company(1, "jobs@example.com")
+        application_id = self._seed_draft(1)
+        transport = RecordingTransport()
+
+        result = run_email_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            transport=transport,
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["selected"], 1)
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(len(transport.drafts), 1)
+        status = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (application_id,),
+        ).fetchone()[0]
+        self.assertEqual(status, "sent")
+
+
+class RecordingTransport:
+    def __init__(self) -> None:
+        self.drafts: list[EmailApplicationDraft] = []
+
+    def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
+        self.drafts.append(draft)
+        return EmailTransportResult(provider_message_id=f"msg-{draft.application_id}")
+
+
+if __name__ == "__main__":
+    unittest.main()

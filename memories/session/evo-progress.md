@@ -4,7 +4,7 @@
 - Current branch: feature/init-0042-universal-onboarding
 - Current implementation item: EVO-0042 remains in progress historically, but phase 10 final-surface work is paused behind the autonomous-engine chain
 - Current support item: INIT-0066 pause/resume API follow-up has full repository validation passing
-- Current evolution item: EVO-0026 is IN PROGRESS; slices A+B added email preflight, injected send, idempotence, and DB send tracking
+- Current evolution item: EVO-0026 is IN PROGRESS; slices A+B+C added email preflight, injected send, idempotence, DB send tracking, bounded email queue, and the `auto_apply` worker step
 - Current phase: 10
 
 ## What is done
@@ -15,17 +15,17 @@
 - Updated roadmap, execution system, prompt catalog, master tracker, and this memory so prompts remain repo-native and no external zip becomes a parallel source of truth.
 
 ## What remains
-- `EVO-0026-B` email sender is validated locally and awaiting commit/push.
-- Continue the autonomous-engine chain toward `EVO-0026-C`, then `EVO-0027`.
+- `EVO-0026-C` email queue and `auto_apply` step are implemented locally and awaiting full validation, commit, push, and CI.
+- Continue the autonomous-engine chain toward `EVO-0026-D` dispatcher/channel close gate, then `EVO-0027`.
 - Keep concrete Godot implementation frozen until the engine chain is closed.
 
 ## Blockers
-- No queue/rate-limit, `auto_apply` pipeline step, webform/api adapter, or send endpoint exists yet.
+- No dispatcher multi-canal, webform/api adapter, or send endpoint exists yet.
 - No Godot project, asset batch, visual harness, or packaging path is implemented yet.
 - The Python backend remains the source of truth; Google Sheets remains a projection layer.
 
 ## Next prompt
-- Execute `EVO-0026-C` after `EVO-0026-B` validation is committed and pushed.
+- Execute `EVO-0026-D` dispatcher/channel close gate after `EVO-0026-C` validation is committed, pushed, and CI is green.
 
 ## Validation snapshot
 - `python -m unittest tests.test_server_workflow -v`: 22 tests OK for current INIT-0066 pause/resume API patch.
@@ -35,3 +35,7 @@
 - `.\.venv\Scripts\python.exe -m unittest tests.test_applier_email_preflight -v`: 9 tests OK for EVO-0026-B.
 - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v`: 12 tests OK for EVO-0026-B.
 - `.\.venv\Scripts\python.exe dev.py validate`: 2064 tests OK + UI bundle build OK for EVO-0026-B.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue -v`: 5 tests OK for EVO-0026-C.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_applier_auto_apply_queue tests.test_applier_email_preflight -v`: 14 tests OK for EVO-0026-C.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot tests.test_workflow_run_continuously -v`: 74 tests OK for EVO-0026-C.
+- `.\.venv\Scripts\python.exe dev.py validate`: 2071 tests OK + UI bundle build OK for EVO-0026-C.

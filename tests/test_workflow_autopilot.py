@@ -96,6 +96,10 @@ def _ok_candidate_generation(conn, budget, dry_run):
     return {"status": "ok", "generated": 0}
 
 
+def _ok_auto_apply(conn, budget, dry_run):
+    return {"status": "ok", "selected": 0, "sent": 0}
+
+
 def _ok_tracker_refresh(conn, budget, dry_run):
     return {"total_rows": 4, "row_type_counts": {"application_opening": 2, "opening_only": 2}}
 
@@ -121,6 +125,7 @@ def _make_args(**overrides):
         max_companies_harvest=None,
         max_companies_intelligence=None,
         max_motivation_letters=None,
+        max_auto_applications=None,
         page_limit=None,
         links_per_page_limit=None,
         min_confidence=0.0,
@@ -141,6 +146,7 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_ok_evidence),
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
         patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
+        patch("app.workers.continuous._run_step_auto_apply", side_effect=_ok_auto_apply),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -173,11 +179,11 @@ class _BaseAutopilotTest(unittest.TestCase):
 # ===========================================================================
 
 class TestStepNames(unittest.TestCase):
-    def test_cycle_step_names_has_10_entries(self):
-        self.assertEqual(len(_CYCLE_STEP_NAMES), 10)
+    def test_cycle_step_names_has_11_entries(self):
+        self.assertEqual(len(_CYCLE_STEP_NAMES), 11)
 
-    def test_all_step_names_has_11_entries(self):
-        self.assertEqual(len(_STEP_NAMES), 11)
+    def test_all_step_names_has_12_entries(self):
+        self.assertEqual(len(_STEP_NAMES), 12)
 
     def test_step_order(self):
         expected = [
@@ -190,6 +196,7 @@ class TestStepNames(unittest.TestCase):
             "company_evidence_harvest",
             "company_intelligence",
             "candidate_generation",
+            "auto_apply",
             "master_tracker_refresh",
             "sheets_sync",
         ]
@@ -379,6 +386,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
                 max_cv_generations=6,
                 max_companies_to_harvest=7,
                 max_companies_to_build_intelligence=4,
+                max_auto_applications=8,
             ),
         )
 
@@ -400,6 +408,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
             patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_capture_budget("company_evidence_harvest")),
             patch("app.workers.continuous._run_step_company_intelligence", side_effect=_capture_budget("company_intelligence")),
             patch("app.workers.continuous._run_step_candidate_generation", side_effect=_capture_budget("candidate_generation")),
+            patch("app.workers.continuous._run_step_auto_apply", side_effect=_capture_budget("auto_apply")),
             patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_capture_budget("master_tracker_refresh")),
             patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
         ]
@@ -412,7 +421,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
                 p.stop()
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(len(captured_budgets), 10)
+        self.assertEqual(len(captured_budgets), 11)
         for name, budget in captured_budgets:
             self.assertEqual(budget.max_sources_to_expand, 5)
             self.assertEqual(budget.max_candidate_promotions, 10)
@@ -420,6 +429,7 @@ class TestBudgetPropagation(_BaseAutopilotTest):
             self.assertEqual(budget.max_cv_generations, 6)
             self.assertEqual(budget.max_companies_to_harvest, 7)
             self.assertEqual(budget.max_companies_to_build_intelligence, 4)
+            self.assertEqual(budget.max_auto_applications, 8)
 
 
 # ===========================================================================
@@ -448,7 +458,7 @@ class TestFullCycleLedger(_BaseAutopilotTest):
             self.assertEqual(len(runs), 1)
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 11)
+            self.assertEqual(len(steps), 12)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
             for step in steps:
@@ -486,6 +496,7 @@ class TestStepExecutionOrder(_BaseAutopilotTest):
              patch("app.workers.continuous._run_step_company_evidence_harvest", side_effect=_track("company_evidence_harvest")), \
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
              patch("app.workers.continuous._run_step_candidate_generation", side_effect=_track("candidate_generation")), \
+             patch("app.workers.continuous._run_step_auto_apply", side_effect=_track("auto_apply")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)
@@ -848,6 +859,31 @@ class TestCVGenerationStep(_BaseAutopilotTest):
                 dry_run=True,
                 status_filter="qualified",
             )
+
+
+class TestAutoApplyStep(_BaseAutopilotTest):
+    def test_step_function_exists(self):
+        from app.workers.continuous import _run_step_auto_apply
+        self.assertTrue(callable(_run_step_auto_apply))
+
+    def test_step_calls_email_queue_with_budget_limit(self):
+        from app.workers.continuous import _run_step_auto_apply
+
+        mock_result = {"status": "dry_run", "selected": 2, "sent": 0}
+
+        with patch("app.applier.queue.run_email_auto_apply_queue", return_value=mock_result) as mock_fn:
+            conn = connect_database(self.sqlite_path)
+            try:
+                budget = CycleBudget(max_auto_applications=2)
+                result = _run_step_auto_apply(conn, budget, dry_run=True)
+            finally:
+                conn.close()
+
+            self.assertEqual(result, mock_result)
+            mock_fn.assert_called_once()
+            self.assertEqual(mock_fn.call_args.kwargs["limit"], 2)
+            self.assertTrue(mock_fn.call_args.kwargs["dry_run"])
+            self.assertIsNone(mock_fn.call_args.kwargs["transport"])
 
 
 # ===========================================================================
