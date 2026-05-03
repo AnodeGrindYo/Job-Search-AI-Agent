@@ -1,7 +1,7 @@
 # EVO-0027 — Relance automatique + détection réponse
 
 ## Metadata
-- Status: DONE (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C DONE, EVO-0027-D DONE)
+- Status: DONE (EVO-0027-A DONE, EVO-0027-B DONE, EVO-0027-C DONE, EVO-0027-D DONE, EVO-0027-E DONE)
 - Phase: 6
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/02_target_architecture.md, docs/evolution/04_api_layer.md
@@ -65,6 +65,12 @@
   - tests/test_response_detector.py + tests/test_escalator.py: 55 tests OK
   - `python dev.py validate`: 2173 tests OK + UI bundle build OK + smoke check OK
   - commit: 03c9584
+- EVO-0027-E (2026-05-03) : wire followup_dispatch + response_detection into autopilot continuous worker
+  - src/app/workers/continuous.py : _STEP_NAMES étendu à 14 entrées (followup_dispatch + response_detection ajoutés avant master_tracker_refresh), _CYCLE_STEP_NAMES à 13, CycleBudget.max_followup_dispatches ajouté, _run_step_followup_dispatch + _run_step_response_detection implémentés
+  - tests/test_workflow_followup_steps.py créé : 13 tests OK (TestRunStepFollowupDispatch x9, TestRunStepResponseDetection x4)
+  - tests/test_workflow_autopilot.py mis à jour : _all_steps_patches() → 14 patches, test_11_steps_recorded_in_ledger → assertEqual(14), test_steps_executed_in_order corrigé avec 2 nouveaux patches
+  - tests/test_workflow_run_continuously.py mis à jour : _all_steps_patches() → 14 patches, test_step_functions_called_in_order corrigé, len(steps)==14 en 2 endroits
+  - `python dev.py validate`: 2197 tests OK + UI bundle build OK + smoke check OK
 
 ## Verification notes
 - EVO-0027-A (2026-05-03) : contrat documentaire uniquement, aucun code produit. Grounded in code inspection :
@@ -79,4 +85,5 @@
 - EVO-0027-B : migration schema SCHEMA_VERSION 18 + POST /api/v1/applications/:id/followup + scheduler.py + tests
 - EVO-0027-C : generator.py LLM Qwen3.5 + tests — DONE (commit 64c0038, 24 tests, validate 2118 OK)
 - EVO-0027-D : response_detector.py IMAP + escalator.py + config settings + tests — DONE (commit 03c9584, 55 targeted tests, validate 2173 OK)
+- EVO-0027-E : wire followup_dispatch + response_detection into autopilot cycle (continuous.py) — DONE (13 new tests, validate 2197 OK)
 - INIT-0067 API gap fermé dans EVO-0027-B (pas besoin d'item séparé : même scope)

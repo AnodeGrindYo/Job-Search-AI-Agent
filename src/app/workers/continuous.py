@@ -33,6 +33,8 @@ _STEP_NAMES = [
     "company_intelligence",
     "candidate_generation",
     "auto_apply",
+    "followup_dispatch",
+    "response_detection",
     "master_tracker_refresh",
     "sheets_sync",
 ]
@@ -49,6 +51,7 @@ class CycleBudget:
     max_companies_to_build_intelligence: int | None = None
     max_motivation_letters: int | None = None
     max_auto_applications: int | None = None
+    max_followup_dispatches: int | None = None
     page_limit: int | None = None
     links_per_page_limit: int | None = None
     min_confidence: float = 0.0
@@ -418,6 +421,125 @@ def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
     )
 
 
+def _resolve_user_data_dir() -> Path:
+    """Return the user_data directory for IMAP config lookup. Patchable in tests."""
+    return Path(__file__).resolve().parents[3] / "user_data"
+
+
+def _run_step_followup_dispatch(connection, budget: CycleBudget, dry_run: bool):
+    """Step 11: generate and queue follow-up relances for due applications (EVO-0027-E)."""
+    import datetime as _dt
+
+    from app.followup.scheduler import (
+        FOLLOWUP_INTERVALS_DAYS,
+        MAX_FOLLOWUPS,
+        list_applications_due_for_followup,
+    )
+    from app.followup.generator import generate_followup_message
+    from app.db.persistence.followup_attempts import create_followup_attempt
+
+    now = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    candidates = list_applications_due_for_followup(connection, now=now)
+
+    if budget.max_followup_dispatches is not None:
+        candidates = candidates[: budget.max_followup_dispatches]
+
+    if not candidates:
+        return {"status": "ok", "dispatched": 0, "failed": 0, "dry_run": dry_run}
+
+    if dry_run:
+        return {
+            "status": "ok",
+            "dispatched": 0,
+            "due": len(candidates),
+            "dry_run": True,
+        }
+
+    dispatched = 0
+    failed = 0
+
+    for candidate in candidates:
+        row = connection.execute(
+            "SELECT name FROM companies WHERE id = ?;",
+            (candidate.company_id,),
+        ).fetchone()
+        company_name = row[0] if row else "l'entreprise"
+
+        app_row = connection.execute(
+            "SELECT applied_at, cover_letter_body FROM applications WHERE id = ?;",
+            (candidate.application_id,),
+        ).fetchone()
+        applied_at = app_row[0] if app_row else None
+        original_snippet = (app_row[1] or "")[:500] if app_row else None
+
+        try:
+            msg = generate_followup_message(
+                company_name=company_name,
+                applied_at=applied_at,
+                followup_count=candidate.followup_count,
+                original_message_snippet=original_snippet,
+            )
+        except Exception:
+            failed += 1
+            continue
+
+        followup_number = candidate.followup_count + 1
+        create_followup_attempt(
+            connection,
+            application_id=candidate.application_id,
+            followup_number=followup_number,
+            channel="email",
+            message_body=msg.body,
+            status="pending",
+        )
+
+        now_ts = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        interval_idx = min(followup_number, len(FOLLOWUP_INTERVALS_DAYS)) - 1
+        next_interval = (
+            FOLLOWUP_INTERVALS_DAYS[interval_idx]
+            if followup_number < MAX_FOLLOWUPS
+            else None
+        )
+        next_followup_at: str | None = (
+            (
+                _dt.datetime.now(_dt.timezone.utc)
+                + _dt.timedelta(days=next_interval)
+            ).strftime("%Y-%m-%dT%H:%M:%S")
+            if next_interval is not None
+            else None
+        )
+
+        connection.execute(
+            """
+            UPDATE applications
+            SET followup_count = ?,
+                last_followup_at = ?,
+                next_followup_at = ?
+            WHERE id = ?;
+            """,
+            (followup_number, now_ts, next_followup_at, candidate.application_id),
+        )
+        connection.commit()
+        dispatched += 1
+
+    return {"status": "ok", "dispatched": dispatched, "failed": failed, "dry_run": False}
+
+
+def _run_step_response_detection(connection, budget: CycleBudget, dry_run: bool):
+    """Step 12: poll IMAP inbox for replies and mark applications responded (EVO-0027-D)."""
+    from app.followup.response_detector import load_imap_config, detect_responses
+
+    imap_config = load_imap_config(_resolve_user_data_dir())
+    if imap_config is None:
+        return {"status": "skipped", "reason": "imap not configured"}
+
+    if dry_run:
+        return {"status": "skipped", "reason": "dry_run"}
+
+    matched = detect_responses(connection, imap_config)
+    return {"status": "ok", "responded": len(matched), "application_ids": matched}
+
+
 def _run_step_master_tracker_refresh(connection, budget: CycleBudget, dry_run: bool):
     """Step 10: rebuild the master tracker projection (local only, no Sheets)."""
     from app.reporting.master_tracker import (
@@ -572,6 +694,8 @@ _CYCLE_STEP_NAMES = [
     "company_intelligence",
     "candidate_generation",
     "auto_apply",
+    "followup_dispatch",
+    "response_detection",
     "master_tracker_refresh",
 ]
 

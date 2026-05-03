@@ -135,7 +135,7 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 11 pipeline steps to succeed."""
+    """Return context managers that mock all 14 pipeline steps to succeed."""
     return [
         patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
@@ -147,6 +147,8 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
         patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
         patch("app.workers.continuous._run_step_auto_apply", side_effect=_ok_auto_apply),
+        patch("app.workers.continuous._run_step_followup_dispatch", return_value={"status": "ok", "dispatched": 0, "failed": 0, "dry_run": True}),
+        patch("app.workers.continuous._run_step_response_detection", return_value={"status": "skipped", "reason": "imap not configured"}),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -179,11 +181,11 @@ class _BaseAutopilotTest(unittest.TestCase):
 # ===========================================================================
 
 class TestStepNames(unittest.TestCase):
-    def test_cycle_step_names_has_11_entries(self):
-        self.assertEqual(len(_CYCLE_STEP_NAMES), 11)
+    def test_cycle_step_names_has_13_entries(self):
+        self.assertEqual(len(_CYCLE_STEP_NAMES), 13)
 
-    def test_all_step_names_has_12_entries(self):
-        self.assertEqual(len(_STEP_NAMES), 12)
+    def test_all_step_names_has_14_entries(self):
+        self.assertEqual(len(_STEP_NAMES), 14)
 
     def test_step_order(self):
         expected = [
@@ -197,6 +199,8 @@ class TestStepNames(unittest.TestCase):
             "company_intelligence",
             "candidate_generation",
             "auto_apply",
+            "followup_dispatch",
+            "response_detection",
             "master_tracker_refresh",
             "sheets_sync",
         ]
@@ -458,7 +462,7 @@ class TestFullCycleLedger(_BaseAutopilotTest):
             self.assertEqual(len(runs), 1)
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 12)
+            self.assertEqual(len(steps), 14)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
             for step in steps:
@@ -497,6 +501,8 @@ class TestStepExecutionOrder(_BaseAutopilotTest):
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
              patch("app.workers.continuous._run_step_candidate_generation", side_effect=_track("candidate_generation")), \
              patch("app.workers.continuous._run_step_auto_apply", side_effect=_track("auto_apply")), \
+             patch("app.workers.continuous._run_step_followup_dispatch", side_effect=_track("followup_dispatch")), \
+             patch("app.workers.continuous._run_step_response_detection", side_effect=_track("response_detection")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)

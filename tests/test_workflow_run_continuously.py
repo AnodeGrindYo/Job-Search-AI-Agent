@@ -125,7 +125,7 @@ def _make_args(**overrides):
 
 
 def _all_steps_patches():
-    """Return context managers that mock all 11 pipeline steps to succeed."""
+    """Return context managers that mock all 13 pipeline steps to succeed."""
     return [
         patch("app.workers.continuous._run_step_seed_discovery", side_effect=_ok_seed_discovery),
         patch("app.workers.continuous._run_step_source_expansion", side_effect=_ok_expansion),
@@ -137,6 +137,8 @@ def _all_steps_patches():
         patch("app.workers.continuous._run_step_company_intelligence", side_effect=_ok_intelligence),
         patch("app.workers.continuous._run_step_candidate_generation", side_effect=_ok_candidate_generation),
         patch("app.workers.continuous._run_step_auto_apply", side_effect=_ok_auto_apply),
+        patch("app.workers.continuous._run_step_followup_dispatch", return_value={"status": "ok", "dispatched": 0, "failed": 0, "dry_run": True}),
+        patch("app.workers.continuous._run_step_response_detection", return_value={"status": "skipped", "reason": "imap not configured"}),
         patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_ok_tracker_refresh),
         patch("app.workers.continuous._run_step_sheets_sync", side_effect=_ok_sheets_sync),
     ]
@@ -249,7 +251,7 @@ class TestSingleCycleSuccess(_BaseWorkerTest):
             self.assertIsNotNone(run.finished_at)
 
             steps = list_workflow_run_steps(conn2, result["run_id"])
-            self.assertEqual(len(steps), 12)
+            self.assertEqual(len(steps), 14)
             for step in steps:
                 self.assertEqual(step.status, "ok")
         finally:
@@ -637,7 +639,7 @@ class TestLedgerRecording(_BaseWorkerTest):
             self.assertEqual(runs[0].status, "ok")
 
             steps = list_workflow_run_steps(conn, runs[0].id)
-            self.assertEqual(len(steps), 12)
+            self.assertEqual(len(steps), 14)
             step_names = [s.step_name for s in steps]
             self.assertEqual(step_names, _STEP_NAMES)
         finally:
@@ -824,6 +826,8 @@ class TestPipelineStepsInvokedCorrectly(_BaseWorkerTest):
              patch("app.workers.continuous._run_step_company_intelligence", side_effect=_track("company_intelligence")), \
              patch("app.workers.continuous._run_step_candidate_generation", side_effect=_track("candidate_generation")), \
              patch("app.workers.continuous._run_step_auto_apply", side_effect=_track("auto_apply")), \
+             patch("app.workers.continuous._run_step_followup_dispatch", side_effect=_track("followup_dispatch")), \
+             patch("app.workers.continuous._run_step_response_detection", side_effect=_track("response_detection")), \
              patch("app.workers.continuous._run_step_master_tracker_refresh", side_effect=_track("master_tracker_refresh")), \
              patch("app.workers.continuous._run_step_sheets_sync", side_effect=_track_sync):
             result = run_worker(self.data_dir, self.sqlite_path, config)
