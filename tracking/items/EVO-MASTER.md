@@ -115,6 +115,14 @@ L'implementation concrete de EVO-0050 est degelee quand `EVO-0026` est DONE et q
 - Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
+- 2026-05-03 phase 10 hardening patch bundle re-validation (tracking/docs only):
+  - INIT-0090 through INIT-0097 file presence vs bundle: OK (all 8 files byte-identical to bundle)
+  - INIT-0090 through INIT-0097 support table rows in EVO-MASTER.md: OK
+  - execution note (INIT-0092 to INIT-0097 sequence): OK
+  - EVO-0062 de-prioritization note present: OK
+  - INIT-0090 through INIT-0097 gap entries in "Gaps techniques": OK
+  - `git diff --check -- tracking/items`: OK (CRLF warnings only)
+  - Product tests intentionally not run — tracking/docs-only patch
 - 2026-05-03 EVO-0026-D dispatcher/channel close gate:
   - `src/app/applier/dispatcher.py` added as deterministic channel decision module: OK
   - dispatcher selects `email` when email preflight is ready: OK
