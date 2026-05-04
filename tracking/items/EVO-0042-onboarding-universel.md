@@ -72,4 +72,4 @@
 ## Follow-up notes
 - EVO-0043 (multi-user) depends on EVO-0042 for user data model.
 - EVO-0046 (desktop control room) can reference the onboarding wizard as a baseline operator entrypoint.
-- Next executable support slice: `INIT-0086-B` asset slicing and import rules, still contract-only; concrete Godot implementation remains frozen until the real-send evidence gate is satisfied.
+- Historical note: this file previously pointed to `INIT-0086-B` as the next support slice. The authoritative next step now lives only in `tracking/items/EVO-MASTER.md`. Concrete Godot implementation remains frozen until the real-send evidence gate is satisfied.

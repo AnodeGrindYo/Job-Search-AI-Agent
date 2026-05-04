@@ -1,7 +1,7 @@
 # EVO-0025 — Génération de candidatures sur mesure
 
 ## Metadata
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: 6
 - Branch: feature/init-0042-universal-onboarding
 - Related docs: docs/evolution/00_vision.md, docs/evolution/02_target_architecture.md
@@ -25,7 +25,7 @@
 - [x] "candidate_generation" dans _STEP_NAMES et _CYCLE_STEP_NAMES (continuous.py)
 - [x] 10 tests unitaires pour le step (dry_run, budget limit, erreurs par opening, happy path)
 
-## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
+## Prerequis historiques au moment de l'ouverture (audit 2026-05-02)
 
 - **INIT-0098 schema identite (BLOQUANT)** : la table `user_profile` ne contient pas de champs d'identite (first_name, last_name, email, phone, address). Ces donnees sont dans `user_data/` JSON hors DB. Le module `src/app/applier/letter_engine.py` (cible de cet item) aura besoin de ces champs pour personnaliser les lettres et les envoyer via EVO-0026. Prerequis strict avant toute implementation de EVO-0025. Voir tracking/items/INIT-0098-user-profile-identity-schema-migration.md.
 - **INIT-0067 corps lettre (BLOQUANT)** : la table `applications` ne stocke pas de corps complet de lettre editable (confirme audit 2026-05-02 : `cover_letter_body_not_persisted` dans `src/app/form_filler/mapper.py`). EVO-0025 remplace l'etape `motivation_letters` : le resultat genere doit etre persiste en DB pour etre accessible a EVO-0026 (envoi). Prerequis strict.
@@ -53,6 +53,7 @@
   - python dev.py validate : 2041+ tests OK (0 FAILED)
 
 ## Verification notes
+- Status repaired during INIT-0100 governance patch: this item is DONE in code and in `EVO-MASTER.md`; its tracker must not remain `IN PROGRESS`.
 
 ## Follow-up notes
-- Before claiming persisted editable cover-letter content, treat the `INIT-0067` gap for full letter-body persistence
+- Historical blockers `INIT-0098` and `INIT-0067` are closed. Do not reopen them here without a concrete regression.

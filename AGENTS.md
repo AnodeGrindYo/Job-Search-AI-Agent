@@ -60,6 +60,18 @@ The agent MUST NOT leave the repository in a degraded or misleading state.
 
 ---
 
+## Execution authority and anti-drift rules
+
+* Never infer the next work item from phase order, file recency, or roadmap richness.
+* The only authoritative next-item fields are in `tracking/items/EVO-MASTER.md`: current execution item, next executable prompt, and allowed branch.
+* When the master tracker says a track is frozen, prompt-catalog entries for that track are design input only, not implementation authority.
+* `feature/init-0042-universal-onboarding` is a historical integration branch and MUST NOT be reused for new work.
+* Tracking item identifiers are globally unique. Duplicate `EVO-XXXX`, `INIT-XXXX`, or `DISC-XXXX` files are forbidden.
+* Branch ids are globally unique for new work. Reusing an existing item id for a different branch slug is forbidden unless that collision is explicitly listed as legacy history in `tracking/branch_governance.json`.
+* Run the repo-native tracking and branch governance validation before claiming the repo state is coherent.
+
+---
+
 ## Git workflow rules
 
 * Never commit directly to `main`.

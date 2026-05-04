@@ -8,12 +8,24 @@ bornee, sans s'appuyer sur la memoire de la discussion.
 Chaque prompt doit etre utilise seul, puis clos par validation et mise a jour
 du tracking.
 
+
+## Autorité d'exécution anti-drift
+
+- Le prochain travail ne se déduit jamais du plus grand numéro de phase ni du doc le plus détaillé.
+- La seule autorité d'exécution est `tracking/items/EVO-MASTER.md` :
+  - `Item en cours (autorité d'exécution)`
+  - `Prochain prompt executable (PRIORITE)`
+  - `Branche autorisée pour l'item en cours`
+- Si `EVO-MASTER.md` dit qu'une chaîne est gelée, les prompts et docs de cette chaîne deviennent du contexte de design, pas une autorisation d'implémenter.
+- Les branches historiques `feature/init-0042-universal-onboarding` et `feature/init-0072-discovery-traceability-review` ne doivent jamais être réutilisées pour du nouveau travail.
+- Avant d'ouvrir un item, vérifier l'absence de doublons d'ID dans `tracking/items/` et exécuter la validation repo-native de gouvernance.
+
 ## Gaps connus a respecter
 
 - `INIT-0066` : ne pas pretendre qu'une offre stockee contient deja son corps complet tant qu'un item dedie de schema + persistence ne l'a pas ajoute.
 - `INIT-0066` : `pause/resume` workflow existe maintenant comme controle gracieux (`pause` demande l'arret entre etapes, `resume` redemarre le worker) ; ne pas pretendre que cela suspend une etape deja en cours.
-- `INIT-0067` : ne pas pretendre qu'une candidature peut planifier une relance via un endpoint dedie tant que `POST /api/v1/applications/:id/followup` n'existe pas.
-- `INIT-0067` : ne pas pretendre qu'une lettre complete est persistee et reeditable tant qu'un item dedie n'a pas ajoute un stockage de corps complet au-dela de `message_version`.
+- `INIT-0067` : le gap historique est ferme. `POST /api/v1/applications/:id/followup` existe maintenant ; ne le redeclare pas absent dans le tracking courant.
+- `INIT-0067` : le gap historique est ferme. `applications.cover_letter_body` existe ; ne reviens pas a l'ancien diagnostic sans preuve de regression code.
 - `INIT-0068` : ne pas pretendre que `POST /api/v1/candidates/bulk-promote` respecte deja les filtres `domain` et `promoted` tant qu'un item backend dedie ne les a pas implementes.
 - `INIT-0071` : ne pas pretendre qu'un profil de prospection riche est deja persiste par sous-sections ou expose par des sous-routes backend tant qu'un item dedie n'a pas ajoute ces contrats.
 - `INIT-0072` : ne pas pretendre que l'application iPhone execute Ollama localement, que mobile devient une source de verite, ou qu'un vrai controle distant write-capable existe deja sans contrat explicite de pairing et de securite.
@@ -39,6 +51,9 @@ du tracking.
 - `INIT-0089` : ne pas executer la chaine EVO-0050+ avec des prompts externes non absorbes dans ce catalogue repo-native.
 
 ## Prompt 0 - Reprise
+
+> Avant toute implementation, exécuter aussi `python scripts/validate_tracking_governance.py`. Si cette validation échoue, corriger la gouvernance/tracking avant tout autre travail.
+
 
 ```markdown
 Lis `AGENTS.md`, `tracking/items/EVO-MASTER.md`, le fichier de l'item courant, `memories/session/evo-progress.md`, `docs/evolution/README.md`, `docs/evolution/07_execution_system.md` et les docs de conception pertinentes. Verifie `git status --short --branch` et `git branch --show-current`. Resume l'etat reel du projet : item courant, tranche courante, validations manquantes, prochain prompt executable. N'implemente rien tant que l'etat n'est pas coherent.
@@ -575,4 +590,11 @@ Travaille uniquement sur `EVO-0064-A`, puis `EVO-0064-B`, puis `EVO-0064-C`, pui
 
 ```markdown
 Travaille uniquement sur `EVO-0065-A`, puis `EVO-0065-B`, puis `EVO-0065-C`, puis `EVO-0065-E`. Scope : packaging desktop, launcher, diagnostics de demarrage, distribution locale, et contrat honnete de release. Pas de promesse d'installeur parfait si le chemin n'est pas encore valide.
+```
+
+
+#### INIT-0100
+
+```markdown
+Travaille uniquement sur `INIT-0100-A`, puis `INIT-0100-B`, puis `INIT-0100-C`. Scope : réparer l'autorité d'exécution du tracking, supprimer les doublons d'ID de trackers, documenter les collisions de branches héritées, interdire la réutilisation des branches parking historiques, ajouter la validation repo-native `scripts/validate_tracking_governance.py`, puis valider, mettre à jour le tracking, commit et push. N'ouvre aucun item produit.
 ```

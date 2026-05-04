@@ -1,5 +1,8 @@
 # 14a — EVO-0027-A : contrat API followup + contrat réception email
 
+> Historical status note: this document is a pre-implementation or pre-close snapshot. Do not treat statements like “ABSENT”, “GAP”, or “does not exist” as current repository truth without checking `tracking/items/EVO-MASTER.md`, the current item tracker, and the code.
+
+
 **Produit par** : EVO-0027-A  
 **Date** : 2026-05-03  
 **Statut** : VERROUILLÉ — ne pas modifier sans ouvrir un nouvel item de tracking  

@@ -1,5 +1,8 @@
 # Reality Check Audit — Engine Autonomy vs. Game Interface Promise
 
+> Historical status note: this document is a pre-implementation or pre-close snapshot. Do not treat statements like “ABSENT”, “GAP”, or “does not exist” as current repository truth without checking `tracking/items/EVO-MASTER.md`, the current item tracker, and the code.
+
+
 **Date:** 2026-05-02  
 **Branch:** feature/init-0042-universal-onboarding  
 **Scope:** Read-only inspection of real source code and tracking state. No new features implemented.

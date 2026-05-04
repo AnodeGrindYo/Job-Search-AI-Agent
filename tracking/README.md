@@ -39,3 +39,9 @@ currently uses:
 
 * `tracking/items/DISCOVERY-URGENT-MASTER.md`
 * `tracking/items/DISC-XXXX-*.md`
+
+## Execution authority
+
+- The next executable item is defined only by `tracking/items/EVO-MASTER.md`.
+- Duplicate item ids in `tracking/items/` are forbidden.
+- Historical audit/contract docs may inform design, but they do not override the current execution authority.

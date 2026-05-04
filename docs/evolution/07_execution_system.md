@@ -29,6 +29,18 @@ Ordre de priorite en cas de conflit :
 Si un item ou un prompt diverge de la vision ou de l'architecture, il faut
 mettre a jour le tracking ou la doc avant d'implementer.
 
+
+## Autorité d'exécution anti-drift
+
+- Le prochain travail ne se déduit jamais du plus grand numéro de phase ni du doc le plus détaillé.
+- La seule autorité d'exécution est `tracking/items/EVO-MASTER.md` :
+  - `Item en cours (autorité d'exécution)`
+  - `Prochain prompt executable (PRIORITE)`
+  - `Branche autorisée pour l'item en cours`
+- Si `EVO-MASTER.md` dit qu'une chaîne est gelée, les prompts et docs de cette chaîne deviennent du contexte de design, pas une autorisation d'implémenter.
+- Les branches historiques `feature/init-0042-universal-onboarding` et `feature/init-0072-discovery-traceability-review` ne doivent jamais être réutilisées pour du nouveau travail.
+- Avant d'ouvrir un item, vérifier l'absence de doublons d'ID dans `tracking/items/` et exécuter la validation repo-native de gouvernance.
+
 ## Fichiers persistants obligatoires
 
 ### Master tracker

@@ -1,32 +1,30 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current branch: feature/init-0042-universal-onboarding
-- Current completed item: EVO-0042 onboarding universel
-- Current support item ready to resume: INIT-0086-B asset slicing and import rules
-- Current phase: 10
+- Current execution item: INIT-0100-A tracking authority and branch governance repair
+- Allowed execution branch: fix/init-0100-tracking-and-branch-governance-repair
+- Current phase: support / governance cleanup (phase 10 remains frozen)
+- Historical branch to keep read-only: feature/init-0042-universal-onboarding
 
 ## What is done
-- EVO-0025 is DONE: candidate letter generation is wired into the pipeline.
+- EVO-0025 is DONE: candidate letter generation is wired into the pipeline and persists `cover_letter_body`.
 - EVO-0026 is DONE as an email-only phase-6 implementation with dispatcher, bounded queue, injected SMTP transport, idempotence, DB send tracking, and the `auto_apply` worker step.
 - EVO-0027 is DONE: follow-up API/scheduler/generator plus passive IMAP response detection and deterministic escalation are implemented and validated.
-- EVO-0042 is DONE: backend onboarding API, LLM reformulation, persisted progress, FR/EN/ES API flow, and React `/onboarding` wizard are implemented.
-- Phase 10 Godot/game implementation remains frozen, but the contract docs and support items already produced remain useful planning inputs.
+- INIT-0099 is DONE: REST endpoint `POST /api/v1/applications/{id}/send` exists for bounded manual sending.
+- Phase 10 design contracts remain useful planning inputs, but the Godot implementation chain is still frozen.
 
 ## What remains
-- Confirm CI for the latest EVO-0042 frontend slice after push.
-- Resume contract-only phase 10 support work at `INIT-0086-B` if continuing the game-track planning.
-- Do not open concrete `EVO-0050+` Godot implementation until the real-send evidence gate is satisfied.
+- Repair the tracking authority so agents stop inferring work from phase order or historical docs.
+- Remove duplicate tracker aliases for EVO-0006, EVO-0007, and EVO-0028.
+- Document legacy branch collisions and forbid new work on historical parking branches.
+- Keep the remaining game de-freeze gate explicit: at least one real application send traced in the local DB.
 
 ## Blockers
-- The repository has code for email send tracking and follow-up detection, but the phase 10 de-gel condition still requires at least one real application send traced in the local DB.
-- No concrete Godot project, asset batch, visual harness, or packaging path is implemented yet.
-- Google Sheets remains a projection layer, not source of truth.
+- Historical documents and memory snapshots still point to old phase-10 support slices as if they were the next executable work.
+- The repository still contains legacy branch collisions (`INIT-0042`, `INIT-0072`, `INIT-0026`) that must be treated as historical exceptions only.
 
 ## Next prompt
-- Execute `INIT-0086-B` as a contract-only support slice: define asset slicing, atlas grouping, animation metadata, and Godot import presets from the already locked asset family and naming contract.
+- Execute `INIT-0100-A`: repair execution authority, branch governance, duplicate tracker ids, and repo-native governance validation.
 
 ## Validation snapshot
-- `.\.venv\Scripts\python.exe -m unittest tests.test_onboarding_reformulator tests.test_server_onboarding -v`: 14 tests OK for EVO-0042.
-- `.tmp/nodeenv/Scripts/npm.cmd --prefix ui run build` with `.tmp/nodeenv/Scripts` on PATH: UI build OK and onboarding chunk emitted.
-- `.\.venv\Scripts\python.exe dev.py validate`: 2173 tests OK + UI bundle build OK + validation bootstrap smoke check OK for EVO-0042.
+- Last full repository validation recorded in tracking before this governance repair proposal: `python dev.py validate` -> 2197 tests OK + UI bundle build OK + smoke check OK.

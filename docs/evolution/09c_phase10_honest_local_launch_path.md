@@ -7,7 +7,7 @@
 | Item | INIT-0084-C |
 | Status | FINAL |
 | Produced | 2026-05-02 |
-| Branch | feature/init-0042-universal-onboarding |
+| Historical branch at time of writing | feature/init-0042-universal-onboarding (read-only history; do not reuse for new work) |
 | Depends on | 09a_phase10_topology_and_ownership_contract.md |
 | Depends on | 09b_phase10_http_bridge_contract.md |
 

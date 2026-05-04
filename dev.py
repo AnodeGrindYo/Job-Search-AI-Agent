@@ -312,6 +312,11 @@ def remove_tree(target: Path, retries: int = 20, delay_seconds: float = 0.25) ->
         raise RuntimeError(f"failed to clean temporary directory {target}")
 
 
+def run_tracking_governance_check() -> int:
+    command = [sys.executable, "scripts/validate_tracking_governance.py"]
+    return run_command(command, build_test_env())
+
+
 def run_validation_smoke_check() -> None:
     smoke_root = VALIDATION_SMOKE_ROOT
 
@@ -328,6 +333,10 @@ def run_validation_smoke_check() -> None:
 
 def handle_validate(args: argparse.Namespace) -> int:
     del args
+
+    governance_exit_code = run_tracking_governance_check()
+    if governance_exit_code != 0:
+        return governance_exit_code
 
     test_exit_code = run_test_command()
     if test_exit_code != 0:

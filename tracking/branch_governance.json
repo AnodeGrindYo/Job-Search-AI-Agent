@@ -1,0 +1,34 @@
+{
+  "forbidden_new_work_branches": [
+    "feature/init-0042-universal-onboarding",
+    "feature/init-0072-discovery-traceability-review"
+  ],
+  "allowed_legacy_branch_id_collisions": {
+    "INIT-0026": [
+      "feature/init-0026-openings-inspect-cli",
+      "fix/init-0026-openings-inspect-cli"
+    ],
+    "INIT-0042": [
+      "feature/init-0042-universal-onboarding",
+      "feature/init-0042-workflow-opening-to-sheet"
+    ],
+    "INIT-0072": [
+      "feature/init-0072-desktop-mobile-model-planning",
+      "feature/init-0072-discovery-traceability-review"
+    ]
+  },
+  "branch_naming": {
+    "EVO": [
+      "feature/evo-<4digits>-<slug>",
+      "fix/evo-<4digits>-<slug>"
+    ],
+    "INIT": [
+      "feature/init-<4digits>-<slug>",
+      "fix/init-<4digits>-<slug>"
+    ],
+    "DISC": [
+      "feature/disc-<4digits>-<slug>",
+      "fix/disc-<4digits>-<slug>"
+    ]
+  }
+}

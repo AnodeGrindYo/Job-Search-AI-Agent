@@ -7,7 +7,7 @@
 | Item | INIT-0084-B |
 | Status | FINAL |
 | Produced | 2026-05-02 |
-| Branch | feature/init-0042-universal-onboarding |
+| Historical branch at time of writing | feature/init-0042-universal-onboarding (read-only history; do not reuse for new work) |
 | Depends on | 09a_phase10_topology_and_ownership_contract.md |
 | Constraint guards | INIT-0090, INIT-0092, INIT-0094, INIT-0096 |
 

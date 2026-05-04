@@ -23,7 +23,7 @@
 - [x] Tests unitaires passent
 - [x] `python dev.py validate` vert
 
-## Prerequis a traiter avant de commencer ce travail (audit 2026-05-02)
+## Prerequis historiques au moment de l'ouverture (audit 2026-05-02)
 
 - **EVO-0026 DONE (BLOQUANT)** : EVO-0027 planifie des relances pour des candidatures qui ont ete envoyees. Si EVO-0026 n'est pas operationnel et ne trace pas les envois en DB, il n'y a rien a relancer. Prerequis strict.
 - **EVO-0025 DONE (BLOQUANT)** : les candidatures a relancer doivent exister (generees et persistees par EVO-0025).
