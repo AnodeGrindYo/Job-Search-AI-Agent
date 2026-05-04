@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 65 (12 phases, 0 -> 11)
 - Phase active : support / gouvernance (phase 10 gelée pour l'implémentation)
-- Dernier item complete : INIT-0086-C DONE (runtime handoff contract 11c produced — AssetRegistry API surface locked, manifest schema locked, per-family binding requirements locked for all 9 families, 10 locked facts; doc-only)
-- Item en cours (autorité d'exécution) : INIT-0100
-- Prochain prompt executable (PRIORITE) : INIT-0100-A
-- Branche autorisée pour l'item en cours : fix/init-0100-tracking-and-branch-governance-repair
+- Dernier item complete : INIT-0100 DONE (réparation gouvernance tracking + branches — validate_tracking_governance.py, branch_governance.json, 8 tests, 2205 tests OK; commits 5b28726 + bcf87cf)
+- Item en cours (autorité d'exécution) : aucun — attente merge fix/init-0100 et décision prochain item
+- Prochain prompt executable (PRIORITE) : aucun défini — décision requise
+- Branche autorisée pour l'item en cours : aucune — PR fix/init-0100-tracking-and-branch-governance-repair à merger vers main
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
-- EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate “envoi réel tracé en DB” n'est pas levé explicitement ici.
-- Tests : python dev.py validate vert (2197 tests OK + UI bundle build OK + smoke check OK - EVO-0027-E)
+- EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
+- Tests : python dev.py validate vert (2205 tests OK + UI bundle build OK + smoke check OK - INIT-0100)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -141,6 +141,17 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
   - `src/app/followup/escalator.py` classifies interview/rejection/unknown with deterministic keywords and no stdout noise: OK
   - `tests/test_escalator.py` + `tests/test_response_detector.py`: 55 tests OK
   - `python dev.py validate`: 2173 tests OK + UI bundle build OK + smoke check OK
+- 2026-05-04 INIT-0100 tracking and branch governance repair close:
+  - `scripts/validate_tracking_governance.py` added (228 lines): UTF-8 check EVO-MASTER, ID collision detection, forbidden branch detection, execution authority fields presence: OK
+  - `tests/test_tracking_governance.py` added: 8 tests, all passing: OK
+  - `tracking/branch_governance.json` added: legacy branch collisions documented (INIT-0026, INIT-0042, INIT-0072): OK
+  - `dev.py handle_validate` wired to call governance check as first step: OK
+  - EVO-0006/EVO-0007/EVO-0028 alias duplicates removed; canonical full-named files preserved: OK
+  - `.gitignore` extended with `*.zip` + `*.docx` to prevent future artifact commits: OK
+  - artifact files (4 zip + GDD docx + GDD zip + GDD md) removed from git tracking: OK
+  - EVO-MASTER.md UTF-8, unambiguous execution authority block, GEL EVO-0050+ explicit: OK
+  - `python dev.py validate`: 2205 tests OK + UI bundle build OK + smoke check OK; commits 5b28726 + bcf87cf on fix/init-0100-tracking-and-branch-governance-repair
+
 - 2026-05-03 EVO-0027-E wire followup_dispatch + response_detection into autopilot cycle:
   - `_STEP_NAMES` extended to 14 entries (followup_dispatch + response_detection before master_tracker_refresh): OK
   - `_CYCLE_STEP_NAMES` extended to 13 entries (excluding sheets_sync): OK
@@ -395,5 +406,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0096 | Backend-to-fiction gameplay mapping contract | support | PLANNED | - | - |
 | INIT-0097 | Minimal audio/SFX and feedback contract for phase 10 | support | PLANNED | - | - |
 | INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | DONE | feature/init-0042-universal-onboarding | current patch |
+| INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
+| INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 
 
