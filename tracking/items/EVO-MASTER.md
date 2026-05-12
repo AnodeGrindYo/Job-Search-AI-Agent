@@ -1,7 +1,7 @@
 # EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 72 (13 phases, 0 -> 12)
+- Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 12 — extraction compétences GitHub (prioritaire avant reprise moteur autonome + phase 10)
 - Dernier item complete : INIT-0100 DONE (réparation gouvernance tracking + branches — validate_tracking_governance.py, branch_governance.json, 8 tests, 2205 tests OK; commits 5b28726 + bcf87cf)
 - Item en cours (autorité d'exécution) : EVO-0066 — DB schema github_skills + github_repos + migration user_profile + persistence.py (PRIORITAIRE ; prérequis : merge fix/init-0100 vers main)
@@ -76,6 +76,7 @@
 - 2026-05-03 INIT-0099 send endpoint: POST /api/v1/applications/{id}/send added; _build_smtp_transport_from_environment() helper; 200/404/409/422/502/503 status mapping; dry_run support; 11 tests in test_server_applications_send.py; python dev.py validate: 2184 tests OK + UI build OK + smoke OK; commit 857f0d0
 - **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
 - **PHASE 12 GITHUB SKILLS (priorite 2026-05-12)** : EVO-0066 a EVO-0072 sont PRIORITAIRES avant toute reprise du moteur autonome ou de la chaine phase 10. Pas d'UI React (interface = jeu Godot). Ordre d'execution : EVO-0066 (DB) → EVO-0067 (extraction) → EVO-0068 (API) → EVO-0069 (CLI) → EVO-0070/EVO-0071 (optionnel) → EVO-0072 (LLM optionnel). Voir docs/github_skills_integration_report.md.
+- **PHASE 13 ENRICHISSEMENT PROFIL (PLANNED)** : EVO-0073 a EVO-0075 couvrent trois vecteurs complementaires d'enrichissement du profil de competences. EVO-0073 (markitdown CV import) et EVO-0074 (dialogue LLM interactif) peuvent etre executes en parallele apres disponibilite du schema user_profile. EVO-0075 (recherche web diplomes/formations via Crawl4AI) peut demarrer apres EVO-0074 ou EVO-0073 pour disposer des formations declarees. Aucun de ces items ne modifie l'autorite d'execution courante (EVO-0066) ; ils sont planifies apres la cloture de la phase 12. Prerequis commun : schema user_profile (INIT-0098 DONE).
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
