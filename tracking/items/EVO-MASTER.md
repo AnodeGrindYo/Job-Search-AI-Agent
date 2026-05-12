@@ -1,12 +1,12 @@
 # EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 65 (12 phases, 0 -> 11)
-- Phase active : support / gouvernance (phase 10 gelée pour l'implémentation)
+- Items totaux : 72 (13 phases, 0 -> 12)
+- Phase active : phase 12 — extraction compétences GitHub (prioritaire avant reprise moteur autonome + phase 10)
 - Dernier item complete : INIT-0100 DONE (réparation gouvernance tracking + branches — validate_tracking_governance.py, branch_governance.json, 8 tests, 2205 tests OK; commits 5b28726 + bcf87cf)
-- Item en cours (autorité d'exécution) : aucun — attente merge fix/init-0100 et décision prochain item
-- Prochain prompt executable (PRIORITE) : aucun défini — décision requise
-- Branche autorisée pour l'item en cours : aucune — PR fix/init-0100-tracking-and-branch-governance-repair à merger vers main
+- Item en cours (autorité d'exécution) : EVO-0066 — DB schema github_skills + github_repos + migration user_profile + persistence.py (PRIORITAIRE ; prérequis : merge fix/init-0100 vers main)
+- Prochain prompt executable (PRIORITE) : EVO-0066 — créer tables github_skills et github_repos, migration user_profile (github_username TEXT, github_token TEXT), src/app/github_skills/persistence.py. Branch : feature/evo-0066-github-skills-db. Voir docs/github_skills_integration_report.md.
+- Branche autorisée pour l'item en cours : feature/evo-0066-github-skills-db (à créer depuis main après merge fix/init-0100-tracking-and-branch-governance-repair)
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
@@ -75,6 +75,7 @@
 - Les anciens `EVO-0046` a `EVO-0049` deviennent des items de transition/autorite/pairing autour du desktop host et du compagnon mobile, pas la chaine complete du jeu final.
 - 2026-05-03 INIT-0099 send endpoint: POST /api/v1/applications/{id}/send added; _build_smtp_transport_from_environment() helper; 200/404/409/422/502/503 status mapping; dry_run support; 11 tests in test_server_applications_send.py; python dev.py validate: 2184 tests OK + UI build OK + smoke OK; commit 857f0d0
 - **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
+- **PHASE 12 GITHUB SKILLS (priorite 2026-05-12)** : EVO-0066 a EVO-0072 sont PRIORITAIRES avant toute reprise du moteur autonome ou de la chaine phase 10. Pas d'UI React (interface = jeu Godot). Ordre d'execution : EVO-0066 (DB) → EVO-0067 (extraction) → EVO-0068 (API) → EVO-0069 (CLI) → EVO-0070/EVO-0071 (optionnel) → EVO-0072 (LLM optionnel). Voir docs/github_skills_integration_report.md.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.

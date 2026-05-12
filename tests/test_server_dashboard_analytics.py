@@ -358,68 +358,70 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertIn("duplicate_spike", alert_codes)
 
     def test_pipeline_analytics_returns_step_averages(self) -> None:
+        day_a = (datetime.utcnow() - timedelta(days=2)).strftime("%Y-%m-%d")
+        day_b = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
         run_a = create_workflow_run(
             self.connection,
             workflow_name="continuous-worker",
-            started_at="2026-04-07 09:00:00",
+            started_at=f"{day_a} 09:00:00",
         )
         step_a1 = create_workflow_run_step(
             self.connection,
             workflow_run_id=run_a.id,
             step_name="crawl_openings",
-            started_at="2026-04-07 09:00:05",
+            started_at=f"{day_a} 09:00:05",
         )
         step_a2 = create_workflow_run_step(
             self.connection,
             workflow_run_id=run_a.id,
             step_name="company_intelligence",
-            started_at="2026-04-07 09:00:30",
+            started_at=f"{day_a} 09:00:30",
         )
         finish_workflow_run_step(
             self.connection,
             step_a1.id,
             status="ok",
-            finished_at="2026-04-07 09:00:15",
+            finished_at=f"{day_a} 09:00:15",
             duration_seconds=10.0,
         )
         finish_workflow_run_step(
             self.connection,
             step_a2.id,
             status="error",
-            finished_at="2026-04-07 09:00:50",
+            finished_at=f"{day_a} 09:00:50",
             duration_seconds=20.0,
         )
         finish_workflow_run(
             self.connection,
             run_a.id,
             status="error",
-            finished_at="2026-04-07 09:01:00",
+            finished_at=f"{day_a} 09:01:00",
             duration_seconds=60.0,
         )
 
         run_b = create_workflow_run(
             self.connection,
             workflow_name="continuous-worker",
-            started_at="2026-04-08 09:00:00",
+            started_at=f"{day_b} 09:00:00",
         )
         step_b1 = create_workflow_run_step(
             self.connection,
             workflow_run_id=run_b.id,
             step_name="crawl_openings",
-            started_at="2026-04-08 09:00:05",
+            started_at=f"{day_b} 09:00:05",
         )
         finish_workflow_run_step(
             self.connection,
             step_b1.id,
             status="ok",
-            finished_at="2026-04-08 09:00:25",
+            finished_at=f"{day_b} 09:00:25",
             duration_seconds=20.0,
         )
         finish_workflow_run(
             self.connection,
             run_b.id,
             status="ok",
-            finished_at="2026-04-08 09:01:00",
+            finished_at=f"{day_b} 09:01:00",
             duration_seconds=60.0,
         )
         self.connection.commit()
