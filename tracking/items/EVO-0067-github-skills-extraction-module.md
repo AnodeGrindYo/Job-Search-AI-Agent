@@ -24,6 +24,7 @@ Porter et adapter le code d'extraction competences des anciens projets vers `src
 - [x] `src/app/github_skills/analyzer.py` implemente (8 canaux, async, sans I/O fichier)
 - [x] `src/app/github_skills/miner.py` implemente (orchestration complete)
 - [x] Tests unitaires pour chaque module (mock HTTP, taxonomie spot-check, analyzer canaux)
+- [x] Test d'integration live GitHub opt-in execute avec acces reseau public reel
 - [x] `python dev.py validate` passe
 
 ## Work log
@@ -36,3 +37,8 @@ Porter et adapter le code d'extraction competences des anciens projets vers `src
   - Tests : `tests/test_github_skills_extraction.py` ajoute (HTTP mocke, taxonomie spot-check, evidence, analyzer, miner + persistance).
   - Validation ciblee : `python -m unittest tests.test_github_skills_extraction tests.test_github_skills_persistence -v` - 17 tests OK.
   - Validation complete : `.\.venv\Scripts\python.exe dev.py validate` - 2222 tests OK + UI bundle build OK + smoke check OK.
+- 2026-05-13 - Correctif validation live apres revue. Commit `TBD` sur `feature/evo-0067-github-skills-extraction`.
+  - `tests/test_github_skills_live.py` ajoute comme test `unittest` opt-in via `FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`.
+  - Le test live appelle reellement l'API GitHub publique sans token : `get_repos`, `get_repo_languages`, `get_repo_readme`, puis `PortfolioMiner` sur `fastapi/fastapi` avec persistance SQLite temporaire.
+  - Validation live : `$env:FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS='1'; .\.venv\Scripts\python.exe -m unittest tests.test_github_skills_live -v` - 2 tests OK.
+  - Validation skipped par defaut : `.\.venv\Scripts\python.exe -m unittest tests.test_github_skills_live -v` - 2 tests skipped, OK.

@@ -10,7 +10,7 @@
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (2222 tests OK + UI bundle build OK + smoke check OK - EVO-0067)
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (2222 tests OK + UI bundle build OK + smoke check OK - EVO-0067); test live GitHub public opt-in ajoute et execute avec `.venv` (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`, 2 tests OK)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
