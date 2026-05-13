@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from io import StringIO
@@ -55,7 +57,7 @@ class TestProfileCVImporter(unittest.TestCase):
         cv_file = self.root_dir / "cv.txt"
         cv_file.write_text("plain cv", encoding="utf-8")
 
-        with patch("app.profile.cv_importer.MarkItDown", _FakeMarkItDown):
+        with patch("app.profile.cv_importer._load_markitdown_class", return_value=_FakeMarkItDown):
             markdown = convert_cv_to_markdown(cv_file)
 
         self.assertEqual(markdown, "# CV\n\nPython engineer")
@@ -210,6 +212,22 @@ class TestProfileImportCLI(unittest.TestCase):
             self.assertEqual(profile.email, "ada@example.test")
         finally:
             conn.close()
+
+    def test_cli_parser_build_does_not_emit_stderr(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from app.cli.main import build_parser; build_parser()",
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
 
 
 if __name__ == "__main__":

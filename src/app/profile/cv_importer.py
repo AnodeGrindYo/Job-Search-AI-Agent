@@ -12,11 +12,6 @@ from typing import Any, Callable
 from app.cv_profile import get_cv_profile, upsert_cv_profile
 from app.qualification.profile import get_profile, upsert_profile
 
-try:  # pragma: no cover - exercised through dependency validation.
-    from markitdown import MarkItDown
-except ImportError:  # pragma: no cover - keeps unit tests importable pre-install.
-    MarkItDown = None  # type: ignore[assignment]
-
 LLMFn = Callable[[str], str]
 ConverterFn = Callable[[Path], str]
 
@@ -33,12 +28,19 @@ def convert_cv_to_markdown(file_path: Path) -> str:
     path = Path(file_path).expanduser().resolve()
     if not path.exists() or not path.is_file():
         raise FileNotFoundError(f"CV file not found: {path}")
-    if MarkItDown is None:
-        raise RuntimeError("MarkItDown is not installed. Run `python dev.py install`.")
 
+    MarkItDown = _load_markitdown_class()
     result = MarkItDown().convert(str(path))
     markdown = getattr(result, "text_content", "")
     return str(markdown or "").strip()
+
+
+def _load_markitdown_class() -> type[Any]:
+    try:
+        from markitdown import MarkItDown
+    except ImportError as exc:
+        raise RuntimeError("MarkItDown is not installed. Run `python dev.py install`.") from exc
+    return MarkItDown
 
 
 def extract_profile_fields(markdown_text: str, llm_fn: LLMFn) -> dict[str, Any]:
