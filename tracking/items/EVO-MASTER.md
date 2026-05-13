@@ -4,9 +4,9 @@
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
 - Dernier item complete : EVO-0073 DONE - import CV local via MarkItDown vers `user_profile` + `cv_profile`; extraction LLM mockable; CLI `profile import-cv` avec preview, confirmation et `--force`; API HTTP differee; validation ciblee 7 tests OK; `.\.venv\Scripts\python.exe dev.py validate` vert; commit c1bee1b; branch feature/evo-0073-cv-import-markitdown
-- Item en cours (autorite d'execution) : EVO-0074 - extraction competences par dialogue interactif LLM
+- Item en cours (autorité d'exécution) : EVO-0074 - extraction competences par dialogue interactif LLM
 - Prochain prompt executable (PRIORITE) : EVO-0074 - implementer un dialogue interactif borne et audite pour enrichir les competences locales
-- Branche autorisee pour l'item en cours : a creer depuis feature/evo-0073-cv-import-markitdown
+- Branche autorisée pour l'item en cours : a creer depuis feature/evo-0073-cv-import-markitdown
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
