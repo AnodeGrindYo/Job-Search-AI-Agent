@@ -21,6 +21,8 @@ Architecture notes
 from __future__ import annotations
 
 import sqlite3
+import json
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -41,7 +43,103 @@ _FASTJOBCRAWLER_EVIDENCE = (
 # DB-backed user context builder
 # ---------------------------------------------------------------------------
 
-def build_user_context_from_db(connection: sqlite3.Connection) -> str:
+def _json_object(value: Any) -> dict[str, Any]:
+    if not value:
+        return {}
+    if isinstance(value, dict):
+        return value
+    try:
+        parsed = json.loads(str(value))
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _json_list(value: Any) -> list[Any]:
+    if not value:
+        return []
+    if isinstance(value, list):
+        return value
+    try:
+        parsed = json.loads(str(value))
+    except (TypeError, ValueError):
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def _repo_primary_language(repo: dict[str, Any]) -> str | None:
+    languages = _json_object(repo.get("languages_json"))
+    if not languages:
+        return None
+    return max(languages.items(), key=lambda item: item[1])[0]
+
+
+def _repo_relevance_score(repo: dict[str, Any], target_text: str | None) -> tuple[int, int]:
+    stars = int(repo.get("stars") or 0)
+    if not target_text:
+        return (0, stars)
+
+    normalized_text = target_text.lower()
+    topics = [str(topic).lower() for topic in _json_list(repo.get("topics_json"))]
+    skills = [str(skill).lower() for skill in _json_list(repo.get("skills_json"))]
+    language = (_repo_primary_language(repo) or "").lower()
+    terms = [term for term in [*topics, *skills, language] if term]
+
+    matches = 0
+    for term in terms:
+        pattern = r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])"
+        if re.search(pattern, normalized_text):
+            matches += 1
+    return (matches, stars)
+
+
+def _github_repo_context_lines(
+    connection: sqlite3.Connection,
+    target_text: str | None = None,
+    *,
+    limit: int = 3,
+) -> list[str]:
+    from app.github_skills.persistence import get_github_repos
+
+    repos = get_github_repos(connection)
+    if not repos:
+        return []
+
+    ordered = sorted(
+        repos,
+        key=lambda repo: _repo_relevance_score(repo, target_text),
+        reverse=True,
+    )
+    lines = ["Projets GitHub notables:"]
+    for repo in ordered[:limit]:
+        name = repo.get("repo_name") or repo.get("full_name") or "repo"
+        description = str(repo.get("summary") or repo.get("description") or "").strip()
+        if len(description) > 150:
+            description = description[:147].rstrip() + "..."
+        language = _repo_primary_language(repo) or "langage non detecte"
+        if description:
+            lines.append(f"- {name}: {description} (langage principal: {language})")
+        else:
+            lines.append(f"- {name}: langage principal {language}")
+    return lines
+
+
+def _opening_target_text(opening: dict[str, Any] | None) -> str | None:
+    if not opening:
+        return None
+    values = [
+        opening.get("raw_title"),
+        opening.get("normalized_title"),
+        opening.get("description_text"),
+        opening.get("relevance_reasons"),
+    ]
+    return " ".join(str(value) for value in values if value)
+
+
+def build_user_context_from_db(
+    connection: sqlite3.Connection,
+    target_text: str | None = None,
+) -> str:
     """Build an LLM-ready user profile text block from DB.
 
     Reads ``user_profile`` (identity fields from INIT-0098) and ``cv_profile``
@@ -95,6 +193,8 @@ def build_user_context_from_db(connection: sqlite3.Connection) -> str:
             desc = str(proj.get("description", ""))[:150]
             parts.append(f"Projet: {name}: {desc}")
 
+    parts.extend(_github_repo_context_lines(connection, target_text))
+
     # Portfolio evidence is always injected
     parts.append(_FASTJOBCRAWLER_EVIDENCE)
 
@@ -117,7 +217,7 @@ def _fetch_opening_data(
         SELECT
             jo.id, jo.raw_title, jo.normalized_title, jo.raw_location,
             jo.remote_type, jo.contract_type, jo.salary_raw,
-            jo.posting_url, jo.relevance_reasons,
+            jo.description_text, jo.posting_url, jo.relevance_reasons,
             c.id, c.name, c.sector, c.company_type, c.headquarters_city,
             c.careers_url, c.best_positioning_angle,
             ci.summary_short, ci.summary_long, ci.products_or_services,
@@ -136,20 +236,21 @@ def _fetch_opening_data(
             "id": row[0], "raw_title": row[1], "normalized_title": row[2],
             "raw_location": row[3], "remote_type": row[4],
             "contract_type": row[5], "salary_raw": row[6],
-            "posting_url": row[7], "relevance_reasons": row[8],
+            "description_text": row[7], "posting_url": row[8],
+            "relevance_reasons": row[9],
         },
         "company": {
-            "id": row[9], "name": row[10], "sector": row[11],
-            "company_type": row[12], "headquarters_city": row[13],
-            "careers_url": row[14], "best_positioning_angle": row[15],
+            "id": row[10], "name": row[11], "sector": row[12],
+            "company_type": row[13], "headquarters_city": row[14],
+            "careers_url": row[15], "best_positioning_angle": row[16],
         },
         "intelligence": (
             {
-                "summary_short": row[16], "summary_long": row[17],
-                "products_or_services": row[18], "technical_signals": row[19],
-                "ai_signals": row[20], "why_relevant_for_user": row[21],
+                "summary_short": row[17], "summary_long": row[18],
+                "products_or_services": row[19], "technical_signals": row[20],
+                "ai_signals": row[21], "why_relevant_for_user": row[22],
             }
-            if row[16] is not None
+            if row[17] is not None
             else None
         ),
     }
@@ -333,7 +434,10 @@ def generate_and_persist_letter(
     opening = data["opening"]
     intelligence = data["intelligence"]
 
-    user_context = build_user_context_from_db(connection)
+    user_context = build_user_context_from_db(
+        connection,
+        target_text=_opening_target_text(opening),
+    )
     company_context = build_company_context(company, intelligence)
     opening_context = build_opening_context(opening) if opening else None
     lang = detect_language(company, opening)

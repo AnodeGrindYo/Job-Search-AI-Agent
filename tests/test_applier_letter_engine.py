@@ -8,6 +8,7 @@ Covers:
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
@@ -113,6 +114,89 @@ class TestBuildUserContextFromDb(_LetterEngineTestBase):
         ctx = build_user_context_from_db(self.connection)
         self.assertIn("Lead Dev Python", ctx)
         self.assertIn("Expert en systèmes distribués.", ctx)
+
+    def test_github_repos_section_omitted_when_empty(self):
+        ctx = build_user_context_from_db(self.connection)
+        self.assertNotIn("Projets GitHub notables", ctx)
+
+    def test_github_repos_included_when_available(self):
+        from app.github_skills.persistence import upsert_github_repos
+
+        upsert_github_repos(
+            self.connection,
+            [
+                {
+                    "repo_name": "portfolio-api",
+                    "description": "API locale pour automatiser la prospection.",
+                    "stars": 3,
+                    "languages_json": json.dumps({"Python": 1000}),
+                    "topics_json": json.dumps(["fastapi", "sqlite"]),
+                }
+            ],
+        )
+
+        ctx = build_user_context_from_db(self.connection)
+
+        self.assertIn("Projets GitHub notables", ctx)
+        self.assertIn("portfolio-api", ctx)
+        self.assertIn("API locale pour automatiser la prospection.", ctx)
+        self.assertIn("langage principal: Python", ctx)
+
+    def test_github_repos_prioritized_by_target_topic_before_stars(self):
+        from app.github_skills.persistence import upsert_github_repos
+
+        upsert_github_repos(
+            self.connection,
+            [
+                {
+                    "repo_name": "popular-react-app",
+                    "description": "Application front-end.",
+                    "stars": 100,
+                    "languages_json": json.dumps({"TypeScript": 2000}),
+                    "topics_json": json.dumps(["react"]),
+                },
+                {
+                    "repo_name": "modest-fastapi-service",
+                    "description": "Service backend API.",
+                    "stars": 1,
+                    "languages_json": json.dumps({"Python": 3000}),
+                    "topics_json": json.dumps(["fastapi"]),
+                },
+            ],
+        )
+
+        ctx = build_user_context_from_db(
+            self.connection,
+            target_text="Offre developpeur Python FastAPI backend",
+        )
+
+        self.assertLess(
+            ctx.index("modest-fastapi-service"),
+            ctx.index("popular-react-app"),
+        )
+
+    def test_github_repos_limited_to_three_entries(self):
+        from app.github_skills.persistence import upsert_github_repos
+
+        upsert_github_repos(
+            self.connection,
+            [
+                {
+                    "repo_name": f"repo-{index}",
+                    "stars": index,
+                    "languages_json": json.dumps({"Python": 100 + index}),
+                }
+                for index in range(5)
+            ],
+        )
+
+        ctx = build_user_context_from_db(self.connection)
+
+        self.assertIn("repo-4", ctx)
+        self.assertIn("repo-3", ctx)
+        self.assertIn("repo-2", ctx)
+        self.assertNotIn("repo-1", ctx)
+        self.assertNotIn("repo-0", ctx)
 
 
 # ---------------------------------------------------------------------------
