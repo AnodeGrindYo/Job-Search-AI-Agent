@@ -1,29 +1,38 @@
-# EVO-0067 — Module d'extraction compétences GitHub
+# EVO-0067 - Module d'extraction competences GitHub
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 12
-- Branch: feature/evo-0067-github-skills-extraction (à créer)
-- Dépend de: EVO-0066
+- Branch: feature/evo-0067-github-skills-extraction
+- Commit: f61f334
+- Depend de: EVO-0066
 - Related docs: docs/github_skills_integration_report.md
 
 ## Scope
 
-Porter et adapter le code d'extraction compétences des anciens projets vers `src/app/github_skills/` :
-- `github_http.py` : client HTTP GitHub (urllib, sans dépendances tierces), authentification par token Bearer, rate-limit handling, méthodes `get_repos()`, `get_repo_readme()`, `get_repo_languages()`
-- `evidence.py` : classes `Evidence` (skill_name, confidence, source, channel) et `SkillIndex` (merge evidence par skill, calcul confidence agrégée)
-- `rules.py` : taxonomie de ~400 compétences techniques organisées par catégorie (langages, frameworks, cloud, data, outils)
-- `analyzer.py` : 8 canaux d'analyse asynchrones — `languages`, `file_hints`, `py_deps`, `js_deps`, `topics`, `name_desc`, `notebooks`, `readme`. Retourne `SkillIndex`, ne crée pas de fichiers.
-- `miner.py` : orchestration — appelle `github_http`, fan-out vers les canaux de `analyzer`, persiste via `persistence.py`. Paramètres : `username`, `token`, `max_repos` (défaut 50).
+Porter et adapter le code d'extraction competences des anciens projets vers `src/app/github_skills/` :
+- `github_http.py` : client HTTP GitHub (urllib, sans dependances tierces), authentification par token Bearer, rate-limit handling, methodes `get_repos()`, `get_repo_readme()`, `get_repo_languages()`
+- `evidence.py` : classes `Evidence` (skill_name, confidence, source, channel) et `SkillIndex` (merge evidence par skill, calcul confidence agregee)
+- `rules.py` : taxonomie de ~400 competences techniques organisees par categorie (langages, frameworks, cloud, data, outils)
+- `analyzer.py` : 8 canaux d'analyse asynchrones - `languages`, `file_hints`, `py_deps`, `js_deps`, `topics`, `name_desc`, `notebooks`, `readme`. Retourne `SkillIndex`, ne cree pas de fichiers.
+- `miner.py` : orchestration - appelle `github_http`, fan-out vers les canaux de `analyzer`, persiste via `persistence.py`. Parametres : `username`, `token`, `max_repos` (defaut 50).
 
 ## Acceptance criteria
-- [ ] `src/app/github_skills/github_http.py` implémenté (urllib uniquement)
-- [ ] `src/app/github_skills/evidence.py` implémenté avec merge de confiance
-- [ ] `src/app/github_skills/rules.py` présent avec la taxonomie complète
-- [ ] `src/app/github_skills/analyzer.py` implémenté (8 canaux, async, sans I/O fichier)
-- [ ] `src/app/github_skills/miner.py` implémenté (orchestration complète)
-- [ ] Tests unitaires pour chaque module (mock HTTP, taxonomie spot-check, analyzer canaux)
-- [ ] `python dev.py validate` passe
+- [x] `src/app/github_skills/github_http.py` implemente (urllib uniquement)
+- [x] `src/app/github_skills/evidence.py` implemente avec merge de confiance
+- [x] `src/app/github_skills/rules.py` present avec la taxonomie complete
+- [x] `src/app/github_skills/analyzer.py` implemente (8 canaux, async, sans I/O fichier)
+- [x] `src/app/github_skills/miner.py` implemente (orchestration complete)
+- [x] Tests unitaires pour chaque module (mock HTTP, taxonomie spot-check, analyzer canaux)
+- [x] `python dev.py validate` passe
 
 ## Work log
-(en attente d'exécution)
+- 2026-05-13 - Implementation complete. Commit `f61f334` sur `feature/evo-0067-github-skills-extraction`.
+  - `github_http.py` : client GitHub API `urllib`, auth Bearer, fallback `/user/repos` vers `/users/{username}/repos`, gestion header rate-limit, repos/languages/tree/readme/file content.
+  - `evidence.py` : `Evidence` + `SkillIndex`, deduplication `(skill, repo, source, channel)`, cap par repo et agregation ponderee.
+  - `rules.py` : taxonomie portee depuis l'ancien extracteur avec categories, mappings Python/JS, topics, file hints, notebooks, README et co-occurrences.
+  - `analyzer.py` : `RepoAnalyzer` async, 8 canaux `languages`, `file_hints`, `py_deps`, `js_deps`, `topics`, `name_desc`, `notebooks`, `readme`, sans I/O fichier.
+  - `miner.py` : `PortfolioMiner` avec `username`, `token`, `max_repos`, fan-out concurrent, retour structure et upsert optionnel via `persistence.py`.
+  - Tests : `tests/test_github_skills_extraction.py` ajoute (HTTP mocke, taxonomie spot-check, evidence, analyzer, miner + persistance).
+  - Validation ciblee : `python -m unittest tests.test_github_skills_extraction tests.test_github_skills_persistence -v` - 17 tests OK.
+  - Validation complete : `.\.venv\Scripts\python.exe dev.py validate` - 2222 tests OK + UI bundle build OK + smoke check OK.
