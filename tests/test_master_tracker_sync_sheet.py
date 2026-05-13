@@ -267,8 +267,9 @@ class MasterTrackerSyncSheetUnitTests(unittest.TestCase):
             only_needs_review=False,
             limit=None,
         )
-        with patch.dict(os.environ, {}, clear=True):
-            # Ensure no credential env vars are set
+        with patch.dict(os.environ, {"APPDATA": str(self.root_dir)}, clear=False):
+            # Ensure no credential env vars are set; APPDATA redirected to temp
+            # so gspread cannot find any cached OAuth tokens or credentials.json
             os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             os.environ.pop("FASTJOBCRAWLER_GOOGLE_CREDENTIALS", None)
             rc = handle_master_tracker_sync_sheet(ns)
