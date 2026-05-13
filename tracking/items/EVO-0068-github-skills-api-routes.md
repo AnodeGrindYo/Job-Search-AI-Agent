@@ -34,5 +34,6 @@ Exposer le module d'extraction GitHub via l'API FastAPI existante sous `/api/v1/
   - tests API ajoutés dans `tests/test_server_github_skills.py`
 - Validation :
   - `.\.venv\Scripts\python.exe -m unittest tests.test_server_github_skills` : 7 tests OK
+  - smoke manuel réseau réel via `POST /api/v1/github/extract` sur `octocat` avec `max_repos=1` : job `succeeded`, DB temporaire avec 1 repo et 2 skills
   - `.\.venv\Scripts\python.exe dev.py test` : 2231 tests OK, 2 skipped
   - `.\.venv\Scripts\python.exe dev.py validate` : 2231 tests OK, 2 skipped + UI bundle build OK + smoke check OK
