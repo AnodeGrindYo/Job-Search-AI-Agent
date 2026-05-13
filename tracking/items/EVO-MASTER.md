@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 12 — extraction compétences GitHub (prioritaire avant reprise moteur autonome + phase 10)
-- Dernier item complete : EVO-0069 DONE — extraction compétences GitHub — commandes CLI `github-skills` (extract, show, sync-profile); 2241 tests OK + UI bundle build OK + smoke check OK; commit 1be303e; branch feature/evo-0069-github-skills-cli
-- Item en cours (autorité d'exécution) : EVO-0070 — (optionnel) scoring/pondération des skills GitHub par rapport aux offres
-- Prochain prompt executable (PRIORITE) : EVO-0070 ou EVO-0072 — voir scope phase 12
-- Branche autorisée pour l'item en cours : feature/evo-0070-github-skills-scoring (à créer depuis feature/evo-0069-github-skills-cli)
+- Dernier item complete : EVO-0070 DONE — scoring GitHub skill overlap — `_skill_overlap_score()` + `_MAX_SKILL_OVERLAP_BONUS=0.15` dans `scorer.py`; 16 tests OK; 2257 tests full suite OK; commit 1136ab9; branch feature/evo-0070-github-skills-scoring
+- Item en cours (autorité d'exécution) : EVO-0071 ou EVO-0072 — voir scope phase 12
+- Prochain prompt executable (PRIORITE) : EVO-0071 ou EVO-0072 — voir scope phase 12
+- Branche autorisée pour l'item en cours : à créer depuis feature/evo-0070-github-skills-scoring
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
