@@ -63,14 +63,51 @@ _WEIGHT_POSITIVE_TITLE = 0.35
 _WEIGHT_POSITIVE_LOCATION = 0.20
 _WEIGHT_NO_REJECTION = 0.45  # awarded when no rejection signal fires
 
+# Maximum additive bonus from GitHub skill overlap
+_MAX_SKILL_OVERLAP_BONUS = 0.15
+
+
+def _skill_overlap_score(combined_text: str, user_skills: list[dict]) -> float:
+    """Return an additive overlap bonus in [0.0, 0.15].
+
+    Checks which of the user's GitHub skills appear by name (word-boundary
+    match) in *combined_text* (title + location).  The bonus is proportional
+    to the confidence (score) of matched skills relative to the total score
+    across all known skills, capped at _MAX_SKILL_OVERLAP_BONUS.
+
+    Returns 0.0 when *user_skills* is empty (graceful degradation — no error).
+    """
+    if not user_skills:
+        return 0.0
+    total_score = sum(s.get("score", 0.0) for s in user_skills)
+    if total_score == 0.0:
+        return 0.0
+    text_lower = combined_text.lower()
+    matched_score = 0.0
+    for s in user_skills:
+        skill_name = s.get("skill", "").lower()
+        if not skill_name:
+            continue
+        if re.search(r"\b" + re.escape(skill_name) + r"\b", text_lower):
+            matched_score += s.get("score", 0.0)
+    return min(matched_score / total_score * _MAX_SKILL_OVERLAP_BONUS, _MAX_SKILL_OVERLAP_BONUS)
+
 
 def score_job_opening(
     raw_title: str,
     raw_location: str | None,
+    user_skills: list[dict] | None = None,
 ) -> tuple[float, list[str], list[str]]:
     """Return (relevance_score, reasons, rejections) for a job opening.
 
     All inputs are treated as read-only text; no DB access.
+
+    *user_skills* is an optional list of dicts with at least ``skill`` (str)
+    and ``score`` (float) keys, as returned by
+    ``app.github_skills.persistence.get_github_skills()``.  When provided, a
+    skill-overlap bonus of up to +0.15 is added to non-rejected openings.
+    Passing ``None`` or ``[]`` leaves the score unchanged (graceful
+    degradation — fully backward-compatible).
     """
     reasons: list[str] = []
     rejections: list[str] = []
@@ -119,5 +156,23 @@ def score_job_opening(
         base_score = _WEIGHT_NO_REJECTION + title_score + location_score
         # Clamp to [0, 1]
         score = min(max(base_score, 0.0), 1.0)
+
+        # --- optional GitHub skill overlap bonus --------------------------
+        if user_skills:
+            overlap = _skill_overlap_score(combined, user_skills)
+            if overlap > 0.0:
+                matched_skills = [
+                    s["skill"]
+                    for s in user_skills
+                    if s.get("skill")
+                    and re.search(
+                        r"\b" + re.escape(s["skill"].lower()) + r"\b",
+                        combined.lower(),
+                    )
+                ]
+                reasons.append(
+                    f"GitHub skill overlap ({len(matched_skills)} skill(s) matched)"
+                )
+                score = min(score + overlap, 1.0)
 
     return round(score, 4), reasons, rejections
