@@ -1296,6 +1296,59 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.init_sheet import handle_init_sheet
     reporting_init_sheet.set_defaults(handler=handle_init_sheet)
 
+    # github-skills CLI
+    github_skills_parser = subparsers.add_parser(
+        "github-skills",
+        help="GitHub portfolio skills extraction commands.",
+    )
+    github_skills_subparsers = github_skills_parser.add_subparsers(dest="github_skills_command")
+
+    # github-skills extract
+    gs_extract = github_skills_subparsers.add_parser(
+        "extract",
+        help="Extract skills from a GitHub portfolio and persist to the local DB.",
+    )
+    gs_extract.add_argument(
+        "--username",
+        default=None,
+        help="GitHub username to extract skills for (defaults to profile github_username).",
+    )
+    gs_extract.add_argument(
+        "--max-repos",
+        type=int,
+        default=50,
+        help="Maximum number of repositories to analyse (default: 50).",
+    )
+    from app.cli.github_skills import handle_github_skills_extract
+    gs_extract.set_defaults(handler=handle_github_skills_extract)
+
+    # github-skills show
+    gs_show = github_skills_subparsers.add_parser(
+        "show",
+        help="Display extracted GitHub skills from the local DB.",
+    )
+    gs_show.add_argument(
+        "--format",
+        choices=["table", "json"],
+        default="table",
+        help="Output format: table (default) or json.",
+    )
+    from app.cli.github_skills import handle_github_skills_show
+    gs_show.set_defaults(handler=handle_github_skills_show)
+
+    # github-skills sync-profile
+    gs_sync_profile = github_skills_subparsers.add_parser(
+        "sync-profile",
+        help="Sync a GitHub username into user_profile.",
+    )
+    gs_sync_profile.add_argument(
+        "--username",
+        default=None,
+        help="GitHub username to write into user_profile (overrides env var and existing profile).",
+    )
+    from app.cli.github_skills import handle_github_skills_sync_profile
+    gs_sync_profile.set_defaults(handler=handle_github_skills_sync_profile)
+
     return parser
 
 
