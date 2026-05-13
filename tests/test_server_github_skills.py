@@ -1,0 +1,199 @@
+"""API tests for GitHub skills routes (EVO-0068)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.config import load_config
+from app.db import bootstrap_from_config, connect_database
+from app.github_skills.persistence import (
+    get_github_repos,
+    get_github_skills,
+    upsert_github_repos,
+    upsert_github_skills,
+)
+from app.qualification.profile import get_profile, upsert_profile
+from app.server.app import create_app
+
+
+class GithubSkillsAPITests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_github_api_")).resolve()
+        config = load_config(self.root_dir)
+        bootstrap_from_config(config)
+        self.connection = connect_database(config.database.sqlite_path)
+        app = create_app(root_dir=self.root_dir)
+        self.client = TestClient(app, raise_server_exceptions=True)
+
+    def tearDown(self) -> None:
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _wait_until(self, predicate, timeout: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.02)
+        self.fail("Timed out waiting for background extraction")
+
+    def test_put_token_stores_credentials_without_returning_token(self) -> None:
+        response = self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": " octocat ", "github_token": " ghp_secret "},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["github_username"], "octocat")
+        self.assertTrue(payload["token_configured"])
+        self.assertNotIn("github_token", payload)
+        self.assertNotIn("ghp_secret", response.text)
+
+        profile = get_profile(self.connection)
+        self.assertIsNotNone(profile)
+        self.assertEqual(profile.github_username, "octocat")
+        self.assertEqual(profile.github_token, "ghp_secret")
+
+    def test_put_token_rejects_empty_credentials(self) -> None:
+        response = self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "", "github_token": "   "},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INVALID_GITHUB_CREDENTIALS")
+
+    def test_get_skills_returns_decoded_evidence_with_filter_and_limit(self) -> None:
+        upsert_github_skills(
+            self.connection,
+            [
+                {
+                    "skill": "Python",
+                    "score": 0.92,
+                    "repo_count": 3,
+                    "evidence_json": json.dumps(["api", "crawler"]),
+                    "category": "backend",
+                },
+                {
+                    "skill": "React",
+                    "score": 0.71,
+                    "repo_count": 1,
+                    "category": "frontend",
+                },
+            ],
+        )
+
+        response = self.client.get("/api/v1/github/skills?category=backend&limit=1")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["limit"], 1)
+        self.assertEqual(payload["data"][0]["skill"], "Python")
+        self.assertEqual(payload["data"][0]["evidence"], ["api", "crawler"])
+
+    def test_get_repos_returns_decoded_json_fields(self) -> None:
+        upsert_github_repos(
+            self.connection,
+            [
+                {
+                    "repo_name": "fastjobcrawler",
+                    "full_name": "me/fastjobcrawler",
+                    "stars": 8,
+                    "forks": 1,
+                    "languages_json": json.dumps({"Python": 1200}),
+                    "topics_json": json.dumps(["crawler"]),
+                    "skills_json": json.dumps(["Python", "SQLite"]),
+                }
+            ],
+        )
+
+        response = self.client.get("/api/v1/github/repos")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 1)
+        repo = payload["data"][0]
+        self.assertEqual(repo["repo_name"], "fastjobcrawler")
+        self.assertEqual(repo["languages"], {"Python": 1200})
+        self.assertEqual(repo["topics"], ["crawler"])
+        self.assertEqual(repo["skills"], ["Python", "SQLite"])
+
+    def test_get_status_returns_extraction_summary(self) -> None:
+        upsert_github_skills(self.connection, [{"skill": "SQL", "score": 0.8}])
+        upsert_github_repos(
+            self.connection,
+            [{"repo_name": "repo-a"}, {"repo_name": "repo-b"}],
+        )
+
+        response = self.client.get("/api/v1/github/status")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["skill_count"], 1)
+        self.assertEqual(payload["repo_count"], 2)
+        self.assertIsNotNone(payload["last_run"])
+        self.assertIn("latest_job", payload)
+
+    def test_extract_requires_username(self) -> None:
+        response = self.client.post("/api/v1/github/extract", json={"max_repos": 5})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "GITHUB_USERNAME_REQUIRED")
+
+    def test_extract_starts_background_miner_from_profile(self) -> None:
+        calls: list[dict[str, object]] = []
+        upsert_profile(
+            self.connection,
+            github_username="octocat",
+            github_token="ghp_secret",
+        )
+
+        class FakePortfolioMiner:
+            def __init__(self, *, username: str, token: str, max_repos: int):
+                calls.append(
+                    {"username": username, "token": token, "max_repos": max_repos}
+                )
+
+            def run_sync(self, connection):
+                upsert_github_skills(
+                    connection,
+                    [{"skill": "Python", "score": 0.9, "repo_count": 1}],
+                )
+                upsert_github_repos(connection, [{"repo_name": "example", "stars": 4}])
+                return {"repo_count": 1, "skill_count": 1}
+
+        with patch(
+            "app.server.routes.github_skills.PortfolioMiner",
+            FakePortfolioMiner,
+        ):
+            response = self.client.post(
+                "/api/v1/github/extract",
+                json={"max_repos": 7},
+            )
+            self.assertEqual(response.status_code, 202)
+            payload = response.json()
+            self.assertIn("job_id", payload)
+            self.assertEqual(payload["status"], "queued")
+            self.assertEqual(payload["username"], "octocat")
+            self.assertNotIn("ghp_secret", response.text)
+            self._wait_until(lambda: len(get_github_skills(self.connection)) == 1)
+
+        self.assertEqual(
+            calls,
+            [{"username": "octocat", "token": "ghp_secret", "max_repos": 7}],
+        )
+        self.assertEqual(get_github_repos(self.connection)[0]["repo_name"], "example")
+
+
+if __name__ == "__main__":
+    unittest.main()

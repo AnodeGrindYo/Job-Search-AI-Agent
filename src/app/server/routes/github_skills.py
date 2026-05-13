@@ -1,0 +1,236 @@
+"""GitHub skills API routes."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from app.db import connect_database
+from app.github_skills.miner import PortfolioMiner
+from app.github_skills.persistence import (
+    get_github_extraction_status,
+    get_github_repos,
+    get_github_skills,
+)
+from app.qualification.profile import get_profile, upsert_profile
+from app.server.dependencies import get_db, get_sqlite_path
+
+
+router = APIRouter(prefix="/github", tags=["github"])
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 500
+
+
+class GithubTokenPayload(BaseModel):
+    github_username: str
+    github_token: str
+
+
+class GithubExtractPayload(BaseModel):
+    username: str | None = None
+    token: str | None = None
+    max_repos: int = 50
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _decode_json(value: Any, fallback: Any) -> Any:
+    if value in (None, ""):
+        return fallback
+    try:
+        return json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+
+
+def _serialize_skill(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "skill": row["skill"],
+        "score": row["score"],
+        "repo_count": row["repo_count"],
+        "evidence": _decode_json(row["evidence_json"], []),
+        "category": row["category"],
+        "extracted_at": row["extracted_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def _serialize_repo(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "repo_name": row["repo_name"],
+        "full_name": row["full_name"],
+        "description": row["description"],
+        "stars": row["stars"],
+        "forks": row["forks"],
+        "languages": _decode_json(row["languages_json"], {}),
+        "topics": _decode_json(row["topics_json"], []),
+        "skills": _decode_json(row["skills_json"], []),
+        "summary": row["summary"],
+        "last_pushed_at": row["last_pushed_at"],
+        "is_fork": row["is_fork"],
+        "analyzed_at": row["analyzed_at"],
+    }
+
+
+def _job_store(request: Request) -> tuple[dict[str, dict[str, Any]], threading.Lock]:
+    if not hasattr(request.app.state, "github_skills_jobs"):
+        request.app.state.github_skills_jobs = {}
+        request.app.state.github_skills_jobs_lock = threading.Lock()
+    return request.app.state.github_skills_jobs, request.app.state.github_skills_jobs_lock
+
+
+def _run_extraction_job(
+    *,
+    sqlite_path: Path,
+    jobs: dict[str, dict[str, Any]],
+    lock: threading.Lock,
+    job_id: str,
+    username: str,
+    token: str,
+    max_repos: int,
+) -> None:
+    with lock:
+        jobs[job_id]["status"] = "running"
+        jobs[job_id]["started_at"] = _now_iso()
+
+    connection: sqlite3.Connection | None = None
+    try:
+        connection = connect_database(sqlite_path)
+        result = PortfolioMiner(
+            username=username,
+            token=token,
+            max_repos=max_repos,
+        ).run_sync(connection=connection)
+        with lock:
+            jobs[job_id]["status"] = "succeeded"
+            jobs[job_id]["finished_at"] = _now_iso()
+            jobs[job_id]["repo_count"] = result.get("repo_count")
+            jobs[job_id]["skill_count"] = result.get("skill_count")
+    except Exception as exc:  # pragma: no cover - defensive job bookkeeping.
+        with lock:
+            jobs[job_id]["status"] = "failed"
+            jobs[job_id]["finished_at"] = _now_iso()
+            jobs[job_id]["error"] = str(exc)
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@router.put("/token")
+def put_github_token(payload: GithubTokenPayload, db=Depends(get_db)):
+    username = payload.github_username.strip()
+    token = payload.github_token.strip()
+    if not username or not token:
+        return JSONResponse(
+            content={"code": "INVALID_GITHUB_CREDENTIALS"},
+            status_code=400,
+        )
+
+    upsert_profile(db, github_username=username, github_token=token)
+    return JSONResponse(
+        content={"github_username": username, "token_configured": True},
+        status_code=200,
+    )
+
+
+@router.post("/extract")
+def post_github_extract(
+    payload: GithubExtractPayload,
+    request: Request,
+    db=Depends(get_db),
+    sqlite_path: Path = Depends(get_sqlite_path),
+):
+    if payload.max_repos < 1 or payload.max_repos > MAX_LIMIT:
+        return JSONResponse(content={"code": "INVALID_MAX_REPOS"}, status_code=400)
+
+    profile = get_profile(db)
+    username = (payload.username or (profile.github_username if profile else "") or "").strip()
+    token = (payload.token or (profile.github_token if profile else "") or "").strip()
+    if not username:
+        return JSONResponse(content={"code": "GITHUB_USERNAME_REQUIRED"}, status_code=400)
+
+    job_id = uuid.uuid4().hex
+    jobs, lock = _job_store(request)
+    with lock:
+        jobs[job_id] = {
+            "job_id": job_id,
+            "status": "queued",
+            "username": username,
+            "max_repos": payload.max_repos,
+            "created_at": _now_iso(),
+            "started_at": None,
+            "finished_at": None,
+            "repo_count": None,
+            "skill_count": None,
+        }
+
+    thread = threading.Thread(
+        target=_run_extraction_job,
+        kwargs={
+            "sqlite_path": sqlite_path,
+            "jobs": jobs,
+            "lock": lock,
+            "job_id": job_id,
+            "username": username,
+            "token": token,
+            "max_repos": payload.max_repos,
+        },
+        name=f"github-skills-{job_id[:8]}",
+        daemon=True,
+    )
+    thread.start()
+
+    return JSONResponse(
+        content={
+            "job_id": job_id,
+            "status": "queued",
+            "username": username,
+            "max_repos": payload.max_repos,
+        },
+        status_code=202,
+    )
+
+
+@router.get("/skills")
+def list_github_skills(
+    category: str | None = Query(default=None),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    db=Depends(get_db),
+):
+    rows = [_serialize_skill(row) for row in get_github_skills(db)]
+    if category is not None:
+        rows = [row for row in rows if row["category"] == category]
+    total = len(rows)
+    return {"data": rows[:limit], "total": total, "limit": limit}
+
+
+@router.get("/repos")
+def list_github_repos(
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    db=Depends(get_db),
+):
+    rows = [_serialize_repo(row) for row in get_github_repos(db)]
+    total = len(rows)
+    return {"data": rows[:limit], "total": total, "limit": limit}
+
+
+@router.get("/status")
+def get_github_status(request: Request, db=Depends(get_db)):
+    payload = get_github_extraction_status(db)
+    jobs, lock = _job_store(request)
+    with lock:
+        payload["latest_job"] = next(reversed(jobs.values()), None)
+    return payload

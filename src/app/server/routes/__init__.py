@@ -5,6 +5,7 @@ from app.server.routes.companies import router as companies_router
 from app.server.routes.cv import router as cv_router
 from app.server.routes.dashboard import router as dashboard_router
 from app.server.routes.forms import router as forms_router
+from app.server.routes.github_skills import router as github_skills_router
 from app.server.routes.health import router as health_router
 from app.server.routes.interview import router as interview_router
 from app.server.routes.learning import router as learning_router
@@ -26,6 +27,7 @@ api_router.include_router(companies_router)
 api_router.include_router(cv_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(forms_router)
+api_router.include_router(github_skills_router)
 api_router.include_router(interview_router)
 api_router.include_router(learning_router)
 api_router.include_router(openings_router)
