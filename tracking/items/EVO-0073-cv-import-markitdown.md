@@ -65,4 +65,4 @@ Microsoft `markitdown` (https://github.com/microsoft/markitdown) convertit PDF, 
   - Verification dependance : `.\.venv\Scripts\python.exe -c "from markitdown import MarkItDown; print(MarkItDown.__name__)"` OK.
   - Verification CLI : `.\.venv\Scripts\python.exe -m app.cli.main profile import-cv --help` OK.
   - Validation complete finale : `.\.venv\Scripts\python.exe dev.py validate`.
-  - Related commits: a renseigner apres commit local.
+  - Related commits: c1bee1b.

@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
-- Dernier item complete : EVO-0073 DONE - import CV local via MarkItDown vers `user_profile` + `cv_profile`; extraction LLM mockable; CLI `profile import-cv` avec preview, confirmation et `--force`; API HTTP differee; validation ciblee 7 tests OK; `.\.venv\Scripts\python.exe dev.py validate` vert; branch feature/evo-0073-cv-import-markitdown
+- Dernier item complete : EVO-0073 DONE - import CV local via MarkItDown vers `user_profile` + `cv_profile`; extraction LLM mockable; CLI `profile import-cv` avec preview, confirmation et `--force`; API HTTP differee; validation ciblee 7 tests OK; `.\.venv\Scripts\python.exe dev.py validate` vert; commit c1bee1b; branch feature/evo-0073-cv-import-markitdown
 - Item en cours (autorite d'execution) : EVO-0074 - extraction competences par dialogue interactif LLM
 - Prochain prompt executable (PRIORITE) : EVO-0074 - implementer un dialogue interactif borne et audite pour enrichir les competences locales
 - Branche autorisee pour l'item en cours : a creer depuis feature/evo-0073-cv-import-markitdown
