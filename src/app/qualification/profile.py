@@ -27,6 +27,8 @@ class UserProfileRecord:
     email: str | None = None
     phone: str | None = None
     address: str | None = None
+    github_username: str | None = None
+    github_token: str | None = None
 
 
 def _loads_list(value: str | None) -> list[str]:
@@ -66,6 +68,8 @@ def _row_to_record(row: tuple[Any, ...]) -> UserProfileRecord:
         email=row[14] if len(row) > 14 else None,
         phone=row[15] if len(row) > 15 else None,
         address=row[16] if len(row) > 16 else None,
+        github_username=row[17] if len(row) > 17 else None,
+        github_token=row[18] if len(row) > 18 else None,
     )
 
 
@@ -77,7 +81,8 @@ def get_profile(connection: sqlite3.Connection) -> UserProfileRecord | None:
                salary_currency, skills_required, skills_nice_to_have,
                blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
                portfolio_url,
-               first_name, last_name, email, phone, address
+               first_name, last_name, email, phone, address,
+               github_username, github_token
         FROM user_profile WHERE id = 1;
         """
     ).fetchone()
@@ -105,6 +110,8 @@ def upsert_profile(
     email: str | None = None,
     phone: str | None = None,
     address: str | None = None,
+    github_username: str | None = None,
+    github_token: str | None = None,
 ) -> UserProfileRecord:
     """Create or replace the singleton user profile (id=1)."""
     existing = get_profile(connection)
@@ -130,6 +137,8 @@ def upsert_profile(
         email=email if email is not None else current.email,
         phone=phone if phone is not None else current.phone,
         address=address if address is not None else current.address,
+        github_username=github_username if github_username is not None else current.github_username,
+        github_token=github_token if github_token is not None else current.github_token,
     )
 
     connection.execute(
@@ -139,8 +148,9 @@ def upsert_profile(
             salary_currency, skills_required, skills_nice_to_have,
             blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
             portfolio_url, first_name, last_name, email, phone, address,
+            github_username, github_token,
             updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(id) DO UPDATE SET
             onsite_zones = excluded.onsite_zones,
             remote_level = excluded.remote_level,
@@ -158,6 +168,8 @@ def upsert_profile(
             email = excluded.email,
             phone = excluded.phone,
             address = excluded.address,
+            github_username = excluded.github_username,
+            github_token = excluded.github_token,
             updated_at = CURRENT_TIMESTAMP;
         """,
         (
@@ -177,6 +189,8 @@ def upsert_profile(
             new.email,
             new.phone,
             new.address,
+            new.github_username,
+            new.github_token,
         ),
     )
     connection.commit()

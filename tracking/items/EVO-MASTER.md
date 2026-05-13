@@ -4,8 +4,8 @@
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 12 — extraction compétences GitHub (prioritaire avant reprise moteur autonome + phase 10)
 - Dernier item complete : INIT-0100 DONE (réparation gouvernance tracking + branches — validate_tracking_governance.py, branch_governance.json, 8 tests, 2205 tests OK; commits 5b28726 + bcf87cf)
-- Item en cours (autorité d'exécution) : EVO-0066 — DB schema github_skills + github_repos + migration user_profile + persistence.py (PRIORITAIRE ; prérequis : merge fix/init-0100 vers main)
-- Prochain prompt executable (PRIORITE) : EVO-0066 — créer tables github_skills et github_repos, migration user_profile (github_username TEXT, github_token TEXT), src/app/github_skills/persistence.py. Branch : feature/evo-0066-github-skills-db. Voir docs/github_skills_integration_report.md.
+- Item en cours (autorité d'exécution) : EVO-0066 — EN COURS — DB schema github_skills + github_repos + migration user_profile + persistence.py; branch feature/evo-0066-github-skills-db
+- Prochain prompt executable (PRIORITE) : EVO-0067 — extraction compétences GitHub (après EVO-0066 DONE)
 - Branche autorisée pour l'item en cours : feature/evo-0066-github-skills-db (à créer depuis main après merge fix/init-0100-tracking-and-branch-governance-repair)
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
