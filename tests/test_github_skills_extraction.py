@@ -193,6 +193,100 @@ class TestRepoAnalyzer(unittest.IsolatedAsyncioTestCase):
             }.issubset(channels)
         )
 
+    async def test_llm_summary_channel_disabled_by_default(self):
+        gh = FakeGithubClient()
+        calls = []
+
+        def fake_generate(**kwargs):
+            calls.append(kwargs)
+            return json.dumps({"summary": "Should not be called.", "skills": ["LLM"]})
+
+        analyzer = RepoAnalyzer(
+            gh,
+            "alice",
+            gh.repos[0],
+            llm_generate_fn=fake_generate,
+        )
+
+        index = await analyzer.analyze()
+        channels = {
+            evidence["channel"]
+            for row in index.aggregate()
+            for evidence in row["evidence"]
+        }
+
+        self.assertEqual(calls, [])
+        self.assertIsNone(analyzer.llm_summary)
+        self.assertNotIn("llm_summary", channels)
+
+    async def test_llm_summary_channel_adds_known_skills_and_summary(self):
+        gh = FakeGithubClient()
+        captured = {}
+
+        def fake_generate(**kwargs):
+            captured.update(kwargs)
+            return json.dumps(
+                {
+                    "summary": "Backend API that exposes ML workflows with LLM features.",
+                    "skills": ["LLM", "FastAPI", "Imaginary Skill"],
+                }
+            )
+
+        analyzer = RepoAnalyzer(
+            gh,
+            "alice",
+            gh.repos[0],
+            use_llm=True,
+            llm_generate_fn=fake_generate,
+            llm_model="qwen3:test",
+            llm_base_url="http://ollama.test",
+            llm_timeout=4,
+        )
+
+        index = await analyzer.analyze()
+        skills = {row["skill"]: row for row in index.aggregate()}
+        channels = {
+            evidence["channel"]
+            for row in skills.values()
+            for evidence in row["evidence"]
+        }
+
+        self.assertIn("Return only valid JSON", captured["prompt"])
+        self.assertEqual(captured["model"], "qwen3:test")
+        self.assertEqual(captured["base_url"], "http://ollama.test")
+        self.assertEqual(captured["timeout"], 4)
+        self.assertEqual(
+            analyzer.llm_summary,
+            "Backend API that exposes ML workflows with LLM features.",
+        )
+        self.assertIn("LLM", skills)
+        self.assertIn("llm_summary", channels)
+        self.assertNotIn("Imaginary Skill", skills)
+
+    async def test_llm_summary_failure_degrades_gracefully(self):
+        gh = FakeGithubClient()
+
+        def fake_generate(**kwargs):
+            raise TimeoutError("Ollama timeout")
+
+        analyzer = RepoAnalyzer(
+            gh,
+            "alice",
+            gh.repos[0],
+            use_llm=True,
+            llm_generate_fn=fake_generate,
+        )
+
+        index = await analyzer.analyze()
+        channels = {
+            evidence["channel"]
+            for row in index.aggregate()
+            for evidence in row["evidence"]
+        }
+
+        self.assertIsNone(analyzer.llm_summary)
+        self.assertNotIn("llm_summary", channels)
+
 
 class TestPortfolioMiner(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -227,6 +321,38 @@ class TestPortfolioMiner(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any(row["skill"] == "FastAPI" for row in persisted_skills))
         self.assertEqual(persisted_repos[0]["repo_name"], "fastapi-ml-platform")
         self.assertIn("Python", persisted_repos[0]["languages_json"])
+
+    async def test_miner_can_persist_llm_repo_summary(self):
+        def fake_generate(**kwargs):
+            return json.dumps(
+                {
+                    "summary": "FastAPI portfolio repo with LLM orchestration.",
+                    "skills": ["LLM"],
+                }
+            )
+
+        miner = PortfolioMiner(
+            "alice",
+            "token",
+            max_repos=5,
+            github_client=FakeGithubClient(),
+            use_llm=True,
+            llm_generate_fn=fake_generate,
+        )
+
+        result = await miner.run(self.conn)
+        persisted_repos = get_github_repos(self.conn)
+        persisted_skills = get_github_skills(self.conn)
+
+        self.assertEqual(
+            result["repos"][0]["summary"],
+            "FastAPI portfolio repo with LLM orchestration.",
+        )
+        self.assertEqual(
+            persisted_repos[0]["summary"],
+            "FastAPI portfolio repo with LLM orchestration.",
+        )
+        self.assertTrue(any(row["skill"] == "LLM" for row in persisted_skills))
 
 
 if __name__ == "__main__":

@@ -21,6 +21,12 @@ async def _invoke(func: Callable[..., Any], *args: Any) -> Any:
     return await asyncio.to_thread(func, *args)
 
 
+async def _invoke_kwargs(func: Callable[..., Any], /, **kwargs: Any) -> Any:
+    if inspect.iscoroutinefunction(func):
+        return await func(**kwargs)
+    return await asyncio.to_thread(lambda: func(**kwargs))
+
+
 def category_for_skill(skill_name: str) -> str | None:
     for category, skills in SkillRules.CATEGORIES.items():
         if skill_name in skills:
@@ -31,19 +37,36 @@ def category_for_skill(skill_name: str) -> str | None:
 class RepoAnalyzer:
     """Analyze one repository through independent evidence channels."""
 
-    def __init__(self, gh: GitHubHTTP, owner: str, repo_meta: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        gh: GitHubHTTP,
+        owner: str,
+        repo_meta: dict[str, Any],
+        *,
+        use_llm: bool = False,
+        llm_generate_fn: Callable[..., str] | None = None,
+        llm_model: str = "qwen3:latest",
+        llm_base_url: str = "http://localhost:11434",
+        llm_timeout: int = 10,
+    ) -> None:
         self.gh = gh
         self.owner = owner
         self.meta = repo_meta
         self.repo = str(repo_meta["name"])
         self.default_branch = str(repo_meta.get("default_branch") or "HEAD")
         self._tree_cache: list[str] | None = None
+        self.use_llm = use_llm
+        self.llm_generate_fn = llm_generate_fn
+        self.llm_model = llm_model
+        self.llm_base_url = llm_base_url
+        self.llm_timeout = llm_timeout
+        self.llm_summary: str | None = None
 
     async def analyze(self) -> SkillIndex:
         index = SkillIndex()
         multiplier = self.recency_factor() * self.popularity_factor()
         await self._load_tree()
-        await asyncio.gather(
+        channels = [
             self._channel_languages(index, multiplier),
             self._channel_file_hints(index, multiplier),
             self._channel_py_deps(index, multiplier),
@@ -52,7 +75,10 @@ class RepoAnalyzer:
             self._channel_name_desc(index, multiplier),
             self._channel_notebooks(index, multiplier),
             self._channel_readme(index, multiplier),
-        )
+        ]
+        if self.use_llm:
+            channels.append(self._channel_llm_summary(index, multiplier))
+        await asyncio.gather(*channels)
         return index
 
     def recency_factor(self) -> float:
@@ -245,6 +271,58 @@ class RepoAnalyzer:
                     "readme",
                 )
 
+    async def _channel_llm_summary(self, index: SkillIndex, multiplier: float) -> None:
+        readme = await self._readme_for_llm()
+        if not readme:
+            return
+        generate_fn = self.llm_generate_fn
+        if generate_fn is None:
+            from app.llm.ollama_client import generate as generate_fn
+
+        prompt = _build_llm_summary_prompt(
+            repo_name=self.repo,
+            description=str(self.meta.get("description") or ""),
+            topics=[str(topic) for topic in self.meta.get("topics") or []],
+            readme=readme,
+        )
+        try:
+            raw = await _invoke_kwargs(
+                generate_fn,
+                prompt=prompt,
+                model=self.llm_model,
+                base_url=self.llm_base_url,
+                timeout=self.llm_timeout,
+                temperature=0.1,
+            )
+        except Exception:
+            return
+
+        parsed = _parse_llm_summary_response(str(raw))
+        summary = parsed.get("summary")
+        if isinstance(summary, str) and summary.strip():
+            self.llm_summary = summary.strip()[:500]
+
+        for skill in _known_llm_skills(parsed.get("skills")):
+            index.add(
+                skill,
+                self.repo,
+                round(0.8 * multiplier, 3),
+                "structured repo summary",
+                "llm_summary",
+                cap=2.0,
+            )
+
+    async def _readme_for_llm(self) -> str | None:
+        try:
+            content = await _invoke(
+                self.gh.get_repo_readme, self.owner, self.repo, self.default_branch
+            )
+        except Exception:
+            return None
+        if not isinstance(content, str) or len(content.strip()) < 40:
+            return None
+        return content[:12000]
+
 
 def _extract_python_dependencies(path: str, content: str) -> set[str]:
     name = path.rsplit("/", 1)[-1].lower()
@@ -288,3 +366,57 @@ def _matches_import(source: str, module: str) -> bool:
     escaped = re.escape(module)
     pattern = rf"(?:^|\n)\s*(?:import\s+{escaped}\b|from\s+{escaped}\s+import\b)"
     return bool(re.search(pattern, source, re.IGNORECASE))
+
+
+def _build_llm_summary_prompt(
+    *,
+    repo_name: str,
+    description: str,
+    topics: list[str],
+    readme: str,
+) -> str:
+    known_skills = sorted({skill for skills in SkillRules.CATEGORIES.values() for skill in skills})
+    return (
+        "Analyze this GitHub repository for candidate-profile enrichment.\n"
+        "Return only valid JSON with exactly these keys:\n"
+        '{"summary": "2-3 sentence repository summary", "skills": ["Known skill"]}\n'
+        "Use only skill names from this allowed list. Do not invent skills.\n"
+        f"Allowed skills: {', '.join(known_skills)}\n\n"
+        f"Repository: {repo_name}\n"
+        f"Description: {description}\n"
+        f"Topics: {', '.join(topics)}\n\n"
+        "README:\n"
+        f"{readme[:12000]}"
+    )
+
+
+def _parse_llm_summary_response(raw: str) -> dict[str, Any]:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text)
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", text, re.DOTALL)
+        if not match:
+            return {}
+        try:
+            parsed = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _known_llm_skills(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    known = {skill.casefold(): skill for skills in SkillRules.CATEGORIES.values() for skill in skills}
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        skill = known.get(str(item).strip().casefold())
+        if skill and skill not in seen:
+            seen.add(skill)
+            result.append(skill)
+    return result

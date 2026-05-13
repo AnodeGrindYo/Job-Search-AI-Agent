@@ -23,12 +23,22 @@ class PortfolioMiner:
         max_repos: int = 50,
         github_client: GitHubHTTP | None = None,
         concurrency: int = 6,
+        use_llm: bool = False,
+        llm_generate_fn: Any | None = None,
+        llm_model: str = "qwen3:latest",
+        llm_base_url: str = "http://localhost:11434",
+        llm_timeout: int = 10,
     ) -> None:
         self.username = username
         self.token = token
         self.max_repos = max_repos
         self.gh = github_client or GitHubHTTP(username, token)
         self.concurrency = concurrency
+        self.use_llm = use_llm
+        self.llm_generate_fn = llm_generate_fn
+        self.llm_model = llm_model
+        self.llm_base_url = llm_base_url
+        self.llm_timeout = llm_timeout
 
     async def run(self, connection: sqlite3.Connection | None = None) -> dict[str, Any]:
         repos = self._filter_repos(self.gh.get_repos(max_repos=self.max_repos))
@@ -39,10 +49,21 @@ class PortfolioMiner:
         async def analyze_repo(repo_meta: dict[str, Any]) -> None:
             async with semaphore:
                 owner = repo_meta.get("owner", {}).get("login") or self.username
-                analyzer = RepoAnalyzer(self.gh, str(owner), repo_meta)
+                analyzer = RepoAnalyzer(
+                    self.gh,
+                    str(owner),
+                    repo_meta,
+                    use_llm=self.use_llm,
+                    llm_generate_fn=self.llm_generate_fn,
+                    llm_model=self.llm_model,
+                    llm_base_url=self.llm_base_url,
+                    llm_timeout=self.llm_timeout,
+                )
                 local_index = await analyzer.analyze()
                 global_index.merge(local_index)
-                repo_rows.append(self._repo_row(repo_meta, local_index))
+                repo_rows.append(
+                    self._repo_row(repo_meta, local_index, summary=analyzer.llm_summary)
+                )
 
         await asyncio.gather(*(analyze_repo(repo) for repo in repos))
 
@@ -86,7 +107,13 @@ class PortfolioMiner:
             )
         return rows
 
-    def _repo_row(self, repo_meta: dict[str, Any], index: SkillIndex) -> dict:
+    def _repo_row(
+        self,
+        repo_meta: dict[str, Any],
+        index: SkillIndex,
+        *,
+        summary: str | None = None,
+    ) -> dict:
         owner = repo_meta.get("owner", {}).get("login") or self.username
         repo_name = str(repo_meta["name"])
         languages = self._safe_languages(str(owner), repo_name)
@@ -101,7 +128,7 @@ class PortfolioMiner:
             "languages_json": json.dumps(languages, ensure_ascii=False, sort_keys=True),
             "topics_json": json.dumps(topics, ensure_ascii=False),
             "skills_json": json.dumps(skills, ensure_ascii=False),
-            "summary": None,
+            "summary": summary,
             "last_pushed_at": repo_meta.get("pushed_at"),
             "is_fork": int(bool(repo_meta.get("fork"))),
         }
@@ -111,4 +138,3 @@ class PortfolioMiner:
             return self.gh.get_repo_languages(owner, repo_name)
         except Exception:
             return {}
-
