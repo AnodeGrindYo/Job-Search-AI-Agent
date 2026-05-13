@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 12 — extraction compétences GitHub (prioritaire avant reprise moteur autonome + phase 10)
-- Dernier item complete : INIT-0100 DONE (réparation gouvernance tracking + branches — validate_tracking_governance.py, branch_governance.json, 8 tests, 2205 tests OK; commits 5b28726 + bcf87cf)
-- Item en cours (autorité d'exécution) : EVO-0066 — EN COURS — DB schema github_skills + github_repos + migration user_profile + persistence.py; branch feature/evo-0066-github-skills-db
-- Prochain prompt executable (PRIORITE) : EVO-0067 — extraction compétences GitHub (après EVO-0066 DONE)
-- Branche autorisée pour l'item en cours : feature/evo-0066-github-skills-db (à créer depuis main après merge fix/init-0100-tracking-and-branch-governance-repair)
+- Dernier item complete : EVO-0066 DONE — DB schema github_skills + github_repos + user_profile github_username/token + persistence.py; SCHEMA_VERSION 21; 2215 tests OK; commit ac8a866; branch feature/evo-0066-github-skills-db
+- Item en cours (autorité d'exécution) : EVO-0067 — extraction compétences GitHub — crawler GitHub API + scoring + upsert via persistence.py EVO-0066
+- Prochain prompt executable (PRIORITE) : EVO-0067 — extraction compétences GitHub
+- Branche autorisée pour l'item en cours : feature/evo-0067-github-skills-extraction (à créer depuis feature/evo-0066-github-skills-db)
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
-- Tests : python dev.py validate vert (2205 tests OK + UI bundle build OK + smoke check OK - INIT-0100)
+- Tests : python dev.py validate vert (2215 tests OK + UI bundle build OK + smoke check OK - EVO-0066; 5 failures pré-existantes test_missing_credentials_returns_exit_code_2 documentées non-bloquantes)
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
