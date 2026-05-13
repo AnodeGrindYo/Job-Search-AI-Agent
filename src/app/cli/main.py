@@ -1349,6 +1349,32 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.github_skills import handle_github_skills_sync_profile
     gs_sync_profile.set_defaults(handler=handle_github_skills_sync_profile)
 
+    # profile CLI
+    profile_parser = subparsers.add_parser(
+        "profile",
+        help="Local user profile commands.",
+    )
+    profile_subparsers = profile_parser.add_subparsers(dest="profile_command")
+
+    profile_import_cv = profile_subparsers.add_parser(
+        "import-cv",
+        help="Import a local CV document into the local profile.",
+    )
+    profile_import_cv.add_argument("file", type=Path, help="CV file to import.")
+    profile_import_cv.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="Persist without confirmation and overwrite existing profile values.",
+    )
+    profile_import_cv.add_argument(
+        "--model",
+        default=None,
+        help="Ollama model name for extraction (default: from config).",
+    )
+    from app.cli.profile_import import handle_profile_import_cv
+    profile_import_cv.set_defaults(handler=handle_profile_import_cv)
+
     return parser
 
 

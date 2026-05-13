@@ -18,6 +18,7 @@ dependencies = [
 	"fpdf2",
 	"selenium",
 	"duckduckgo-search",
+	"markitdown[all]",
 	"rich",
 ]
 

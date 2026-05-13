@@ -3,3 +3,4 @@ beautifulsoup4
 gspread
 fpdf2
 duckduckgo-search
+markitdown[all]

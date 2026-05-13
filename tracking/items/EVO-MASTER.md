@@ -1,16 +1,16 @@
-# EVO - Master Tracker
+﻿# EVO - Master Tracker
 
 ## Etat courant
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
-- Dernier item complete : EVO-0072 DONE - resumes LLM optionnels par repo GitHub via canal `llm_summary` desactive par defaut; summary persiste dans `github_repos.summary`; 11 tests extraction OK; 38 tests GitHub skills OK; `.\.venv\Scripts\python.exe dev.py validate` vert (2265 tests OK, skipped=2 + UI bundle build OK + smoke check OK); commit 249d992; branch feature/evo-0072-github-skills-llm-summaries
-- Item en cours (autorité d'exécution) : EVO-0073 - import CV via MarkItDown vers profil local
-- Prochain prompt executable (PRIORITE) : EVO-0073 - implementer un import CV borne, mockable, sans nouvelle source de verite externe
-- Branche autorisée pour l'item en cours : a creer depuis feature/evo-0072-github-skills-llm-summaries
+- Dernier item complete : EVO-0073 DONE - import CV local via MarkItDown vers `user_profile` + `cv_profile`; extraction LLM mockable; CLI `profile import-cv` avec preview, confirmation et `--force`; API HTTP differee; validation ciblee 7 tests OK; `.\.venv\Scripts\python.exe dev.py validate` vert; branch feature/evo-0073-cv-import-markitdown
+- Item en cours (autorite d'execution) : EVO-0074 - extraction competences par dialogue interactif LLM
+- Prochain prompt executable (PRIORITE) : EVO-0074 - implementer un dialogue interactif borne et audite pour enrichir les competences locales
+- Branche autorisee pour l'item en cours : a creer depuis feature/evo-0073-cv-import-markitdown
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (2265 tests OK, skipped=2 + UI bundle build OK + smoke check OK - EVO-0072); test live GitHub public opt-in ajoute et execute avec `.venv` (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`, 2 tests OK); smoke API GitHub reel `POST /api/v1/github/extract` sur `octocat` OK (1 repo, 2 skills)
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (EVO-0073); test live GitHub public opt-in conserve (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`) mais non relance pour EVO-0073; smoke API GitHub reel precedent conserve comme reference EVO-0072.
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes

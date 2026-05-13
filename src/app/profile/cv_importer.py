@@ -1,0 +1,300 @@
+"""Import a local CV document into the local user and CV profiles."""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from app.cv_profile import get_cv_profile, upsert_cv_profile
+from app.qualification.profile import get_profile, upsert_profile
+
+try:  # pragma: no cover - exercised through dependency validation.
+    from markitdown import MarkItDown
+except ImportError:  # pragma: no cover - keeps unit tests importable pre-install.
+    MarkItDown = None  # type: ignore[assignment]
+
+LLMFn = Callable[[str], str]
+ConverterFn = Callable[[Path], str]
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    fields_updated: list[str] = field(default_factory=list)
+    skills_found: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+
+def convert_cv_to_markdown(file_path: Path) -> str:
+    """Convert a local CV file to Markdown using MarkItDown."""
+    path = Path(file_path).expanduser().resolve()
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(f"CV file not found: {path}")
+    if MarkItDown is None:
+        raise RuntimeError("MarkItDown is not installed. Run `python dev.py install`.")
+
+    result = MarkItDown().convert(str(path))
+    markdown = getattr(result, "text_content", "")
+    return str(markdown or "").strip()
+
+
+def extract_profile_fields(markdown_text: str, llm_fn: LLMFn) -> dict[str, Any]:
+    """Extract structured profile fields from CV Markdown through a caller-supplied LLM."""
+    text = markdown_text.strip()
+    if not text:
+        return {}
+
+    response = llm_fn(_build_extraction_prompt(text))
+    payload = _parse_json_object(response)
+    return _normalize_extracted_fields(payload)
+
+
+def import_cv_to_profile(
+    file_path: Path,
+    connection: sqlite3.Connection,
+    llm_fn: LLMFn,
+    *,
+    overwrite: bool = False,
+    converter_fn: ConverterFn | None = None,
+) -> ImportResult:
+    """Convert, extract, and persist CV fields into the local profile tables."""
+    converter = converter_fn or convert_cv_to_markdown
+    warnings: list[str] = []
+    try:
+        markdown = converter(Path(file_path))
+    except Exception as exc:
+        return ImportResult(warnings=[f"cv_conversion_failed: {exc}"])
+
+    if not markdown.strip():
+        return ImportResult(warnings=["cv_conversion_empty"])
+
+    try:
+        fields = extract_profile_fields(markdown, llm_fn)
+    except Exception as exc:
+        return ImportResult(warnings=[f"cv_extraction_failed: {exc}"])
+
+    if not fields:
+        warnings.append("cv_no_profile_fields_extracted")
+
+    result = apply_extracted_profile_fields(
+        connection,
+        fields,
+        overwrite=overwrite,
+    )
+    return ImportResult(
+        fields_updated=result.fields_updated,
+        skills_found=result.skills_found,
+        warnings=warnings + result.warnings,
+    )
+
+
+def apply_extracted_profile_fields(
+    connection: sqlite3.Connection,
+    extracted_fields: dict[str, Any],
+    *,
+    overwrite: bool = False,
+) -> ImportResult:
+    """Persist normalized extracted fields while protecting existing profile values."""
+    fields = _normalize_extracted_fields(extracted_fields)
+    current_profile = get_profile(connection)
+    current_cv = get_cv_profile(connection)
+
+    user_updates: dict[str, Any] = {}
+    for field_name in ("first_name", "last_name", "email", "phone", "address"):
+        value = fields.get(field_name)
+        if not value:
+            continue
+        current_value = getattr(current_profile, field_name, None) if current_profile else None
+        if overwrite or not _has_value(current_value):
+            user_updates[field_name] = value
+
+    skills = _dedupe_strings(fields.get("skills", []))
+    existing_required = current_profile.skills_required if current_profile else []
+    merged_required = _merge_unique(existing_required, skills)
+    if skills and (overwrite or merged_required != existing_required):
+        user_updates["skills_required"] = merged_required if not overwrite else skills
+
+    cv_updates: dict[str, Any] = {}
+    scalar_fields = ("headline", "summary")
+    for field_name in scalar_fields:
+        value = fields.get(field_name)
+        if not value:
+            continue
+        current_value = getattr(current_cv, field_name, None) if current_cv else None
+        if overwrite or not _has_value(current_value):
+            cv_updates[field_name] = value
+
+    target_roles = _dedupe_strings(fields.get("target_roles", []))
+    current_roles = current_cv.target_roles if current_cv else []
+    merged_roles = _merge_unique(current_roles, target_roles)
+    if target_roles and (overwrite or merged_roles != current_roles):
+        cv_updates["target_roles"] = target_roles if overwrite else merged_roles
+
+    current_core_skills = current_cv.core_skills if current_cv else []
+    merged_core_skills = _merge_unique(current_core_skills, skills)
+    if skills and (overwrite or merged_core_skills != current_core_skills):
+        cv_updates["core_skills"] = skills if overwrite else merged_core_skills
+
+    list_fields = {
+        "experiences": "work_history",
+        "education_entries": "education",
+        "languages": "languages",
+        "certifications": "certifications",
+        "projects": "projects",
+    }
+    for target_field, extracted_field in list_fields.items():
+        values = fields.get(extracted_field, [])
+        if not values:
+            continue
+        current_value = getattr(current_cv, target_field, []) if current_cv else []
+        if overwrite or not _has_value(current_value):
+            cv_updates[target_field] = values
+
+    updated: list[str] = []
+    if user_updates:
+        upsert_profile(connection, **user_updates)
+        updated.extend(f"user_profile.{name}" for name in sorted(user_updates))
+    if cv_updates:
+        upsert_cv_profile(connection, **cv_updates)
+        updated.extend(f"cv_profile.{name}" for name in sorted(cv_updates))
+
+    return ImportResult(fields_updated=sorted(updated), skills_found=len(skills), warnings=[])
+
+
+def build_import_preview(extracted_fields: dict[str, Any]) -> dict[str, Any]:
+    """Return a stable, normalized preview payload for CLI output."""
+    fields = _normalize_extracted_fields(extracted_fields)
+    return {
+        "identity": {
+            key: fields.get(key)
+            for key in ("first_name", "last_name", "email", "phone", "address")
+            if fields.get(key)
+        },
+        "headline": fields.get("headline"),
+        "summary": fields.get("summary"),
+        "target_roles": fields.get("target_roles", []),
+        "skills": fields.get("skills", []),
+        "work_history": fields.get("work_history", []),
+        "education": fields.get("education", []),
+        "languages": fields.get("languages", []),
+        "certifications": fields.get("certifications", []),
+        "projects": fields.get("projects", []),
+    }
+
+
+def _build_extraction_prompt(markdown_text: str) -> str:
+    return (
+        "Extract local job-search profile data from this CV Markdown.\n"
+        "Return one JSON object only, without commentary or Markdown fences.\n"
+        "Use these keys when present: first_name, last_name, email, phone, address, "
+        "headline, summary, target_roles, skills, work_history, education, languages, "
+        "certifications, projects.\n"
+        "skills and target_roles must be arrays of strings. work_history, education, "
+        "languages, certifications, and projects must be arrays of objects. "
+        "Do not invent facts that are not supported by the CV text.\n\n"
+        f"CV Markdown:\n{markdown_text[:20000]}"
+    )
+
+
+def _parse_json_object(text: str) -> dict[str, Any]:
+    cleaned = text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
+    if fence_match:
+        cleaned = fence_match.group(1)
+    else:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            cleaned = cleaned[start : end + 1]
+
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+        raise ValueError("LLM extraction did not return a JSON object.")
+    return parsed
+
+
+def _normalize_extracted_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(fields, dict):
+        return {}
+
+    normalized: dict[str, Any] = {}
+    for key in ("first_name", "last_name", "email", "phone", "address", "headline", "summary"):
+        value = _clean_string(fields.get(key))
+        if value:
+            normalized[key] = value
+
+    for key in ("target_roles", "skills"):
+        normalized[key] = _dedupe_strings(fields.get(key, []))
+
+    for key in ("work_history", "education", "languages", "certifications", "projects"):
+        normalized[key] = _normalize_object_list(fields.get(key, []))
+
+    return normalized
+
+
+def _clean_string(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _dedupe_strings(values: Any) -> list[str]:
+    if isinstance(values, str):
+        raw_values = [values]
+    elif isinstance(values, list):
+        raw_values = values
+    else:
+        raw_values = []
+
+    result: list[str] = []
+    seen: set[str] = set()
+    for value in raw_values:
+        text = _clean_string(value)
+        if not text:
+            continue
+        key = text.casefold()
+        if key not in seen:
+            seen.add(key)
+            result.append(text)
+    return result
+
+
+def _normalize_object_list(values: Any) -> list[dict[str, Any]]:
+    if not isinstance(values, list):
+        return []
+    result: list[dict[str, Any]] = []
+    for item in values:
+        if not isinstance(item, dict):
+            continue
+        cleaned = {
+            str(key): value
+            for key, value in item.items()
+            if _has_value(value)
+        }
+        if cleaned:
+            result.append(cleaned)
+    return result
+
+
+def _merge_unique(existing: list[str], incoming: list[str]) -> list[str]:
+    result = list(existing)
+    seen = {item.casefold() for item in result}
+    for item in incoming:
+        if item.casefold() not in seen:
+            seen.add(item.casefold())
+            result.append(item)
+    return result
+
+
+def _has_value(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, dict, tuple, set)):
+        return bool(value)
+    return True
