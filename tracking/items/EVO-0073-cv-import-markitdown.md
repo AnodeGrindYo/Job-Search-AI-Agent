@@ -66,3 +66,8 @@ Microsoft `markitdown` (https://github.com/microsoft/markitdown) convertit PDF, 
   - Verification CLI : `.\.venv\Scripts\python.exe -m app.cli.main profile import-cv --help` OK.
   - Validation complete finale : `.\.venv\Scripts\python.exe dev.py validate`.
   - Related commits: c1bee1b.
+- 2026-05-14 fixture corpus extension:
+  - Added a small French-language PDF fixture corpus under `tests/fixtures/cv_import/fr/` with source provenance.
+  - Added MarkItDown-backed integration tests that convert all fixture PDFs through `convert_cv_to_markdown()`.
+  - Added an end-to-end import smoke test using an actual fixture PDF, real MarkItDown conversion, mock LLM extraction, and local DB persistence.
+  - Related commits: pending.
