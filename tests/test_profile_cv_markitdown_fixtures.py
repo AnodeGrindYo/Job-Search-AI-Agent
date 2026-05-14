@@ -31,6 +31,11 @@ FRENCH_CV_FIXTURES = (
         "min_chars": 8_000,
         "terms": ("CURRICULUM VITAE", "competences", "Jean-Sebastien Fictif"),
     },
+    {
+        "filename": "synthetic_developpeur_backend_fr.pdf",
+        "min_chars": 1_000,
+        "terms": ("Camille Durand", "FastAPI", "Universite Toulouse III"),
+    },
 )
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.profile.cv_importer import (
+    CV_EXTRACTION_SYSTEM_PROMPT,
     apply_extracted_profile_fields,
     build_import_preview,
     convert_cv_to_markdown,
@@ -65,4 +66,9 @@ def handle_profile_import_cv(args) -> int:
 def _generate_profile_extraction(prompt: str, *, model: str) -> str:
     from app.llm.ollama_client import generate
 
-    return generate(prompt, model=model, temperature=0.1)
+    return generate(
+        prompt,
+        model=model,
+        system=CV_EXTRACTION_SYSTEM_PROMPT,
+        temperature=0.1,
+    )

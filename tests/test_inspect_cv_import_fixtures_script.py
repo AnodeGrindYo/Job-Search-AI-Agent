@@ -32,7 +32,7 @@ class TestInspectCVImportFixturesScript(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stderr, "")
         payload = json.loads(result.stdout)
-        self.assertEqual(len(payload["results"]), 3)
+        self.assertEqual(len(payload["results"]), 4)
         self.assertTrue(payload["results"][0]["truncated"])
         for item in payload["results"]:
             self.assertGreater(item["summary"]["characters"], 0)

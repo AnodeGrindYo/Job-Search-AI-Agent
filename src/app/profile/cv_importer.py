@@ -15,6 +15,13 @@ from app.qualification.profile import get_profile, upsert_profile
 LLMFn = Callable[[str], str]
 ConverterFn = Callable[[Path], str]
 
+CV_EXTRACTION_SYSTEM_PROMPT = (
+    "You are a strict JSON API for CV profile extraction. "
+    "Reply with exactly one valid JSON object only. "
+    "Do not include markdown, explanations, recommendations, analysis, or prose. "
+    "The first character of your answer must be { and the last character must be }."
+)
+
 
 @dataclass(frozen=True)
 class ImportResult:
@@ -190,7 +197,10 @@ def build_import_preview(extracted_fields: dict[str, Any]) -> dict[str, Any]:
 def _build_extraction_prompt(markdown_text: str) -> str:
     return (
         "Extract local job-search profile data from this CV Markdown.\n"
-        "Return one JSON object only, without commentary or Markdown fences.\n"
+        "Return exactly one JSON object only, without commentary or Markdown fences.\n"
+        "Do not explain how to write a CV. Do not summarize the document. "
+        "If the document is a guide containing example CVs, extract the concrete "
+        "example candidate profile from the CV text.\n"
         "Use these keys when present: first_name, last_name, email, phone, address, "
         "headline, summary, target_roles, skills, work_history, education, languages, "
         "certifications, projects.\n"
@@ -270,6 +280,11 @@ def _normalize_object_list(values: Any) -> list[dict[str, Any]]:
         return []
     result: list[dict[str, Any]] = []
     for item in values:
+        if isinstance(item, str):
+            text = _clean_string(item)
+            if text:
+                result.append({"value": text})
+            continue
         if not isinstance(item, dict):
             continue
         cleaned = {
