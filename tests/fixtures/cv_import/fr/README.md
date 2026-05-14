@@ -22,3 +22,20 @@ These PDF fixtures are intentionally versioned to exercise `MarkItDown` conversi
 ## Use constraints
 
 These fixtures are for parser/conversion regression tests only. They must not be used as model training data or as a representative benchmark of real candidates. If the corpus is expanded later, prefer fictional, public-domain, or institutionally published examples over real personal resumes.
+
+## Manual inspection
+
+From the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py
+```
+
+Useful options:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py --full
+.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py --json
+.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py --import-smoke
+.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py --file tests\fixtures\cv_import\fr\defense_modele_cv_candidat.pdf
+```
