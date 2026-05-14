@@ -74,4 +74,4 @@ Microsoft `markitdown` (https://github.com/microsoft/markitdown) convertit PDF, 
 - 2026-05-14 manual fixture inspection:
   - Added `scripts/inspect_cv_import_fixtures.py` to inspect the French PDF fixture corpus through real MarkItDown conversion.
   - Supports all fixtures, one `--file`, `--full`, `--json`, and `--import-smoke` with deterministic mock LLM + temporary local DB.
-  - Related commits: pending.
+  - Related commits: 7aa681b.
