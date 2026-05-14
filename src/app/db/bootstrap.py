@@ -79,7 +79,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -439,6 +439,25 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "last_pushed_at",
         "is_fork",
         "analyzed_at",
+    ),
+    "user_skills": (
+        "id",
+        "skill",
+        "category",
+        "source",
+        "years_experience",
+        "context_notes",
+        "confidence",
+        "created_at",
+        "updated_at",
+    ),
+    "profile_dialogue_log": (
+        "id",
+        "session_id",
+        "asked_at",
+        "question",
+        "raw_answer",
+        "facts_extracted",
     ),
 }
 

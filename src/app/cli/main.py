@@ -1375,6 +1375,25 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.profile_import import handle_profile_import_cv
     profile_import_cv.set_defaults(handler=handle_profile_import_cv)
 
+    profile_enrich_skills = profile_subparsers.add_parser(
+        "enrich-skills",
+        help="Run interactive LLM dialogue to enrich local skill profile.",
+    )
+    profile_enrich_skills.add_argument(
+        "--max-questions",
+        type=int,
+        default=10,
+        dest="max_questions",
+        help="Maximum number of questions to ask (default: 10).",
+    )
+    profile_enrich_skills.add_argument(
+        "--model",
+        default=None,
+        help="Ollama model name for the dialogue (default: from config).",
+    )
+    from app.cli.profile_enrich import handle_profile_enrich_skills
+    profile_enrich_skills.set_defaults(handler=handle_profile_enrich_skills)
+
     return parser
 
 

@@ -582,3 +582,33 @@ ON github_repos(repo_name);
 
 CREATE INDEX IF NOT EXISTS idx_github_repos_analyzed_at
 ON github_repos(analyzed_at);
+
+-- Structured skills extracted from the interactive dialogue, CV import, or GitHub.
+-- One row per skill name; upsert on skill.
+CREATE TABLE IF NOT EXISTS user_skills (
+    id INTEGER PRIMARY KEY,
+    skill TEXT NOT NULL UNIQUE,
+    category TEXT,
+    source TEXT NOT NULL DEFAULT 'manual',
+    years_experience REAL,
+    context_notes TEXT,
+    confidence REAL NOT NULL DEFAULT 1.0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_skills_skill
+ON user_skills(skill);
+
+CREATE INDEX IF NOT EXISTS idx_user_skills_category
+ON user_skills(category);
+
+-- Audit log for every interactive dialogue question/answer pair.
+CREATE TABLE IF NOT EXISTS profile_dialogue_log (
+    id INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    asked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    question TEXT NOT NULL,
+    raw_answer TEXT NOT NULL,
+    facts_extracted TEXT
+);
