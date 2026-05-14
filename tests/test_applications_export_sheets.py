@@ -33,6 +33,9 @@ class ApplicationsExportSheetsCLITests(unittest.TestCase):
         self.env.pop("FASTJOBCRAWLER_GOOGLE_CREDENTIALS", None)
         # Isolate OAuth cache so build_sheets_client cannot find cached tokens
         self.env["APPDATA"] = str(self.root_dir)
+        # Prevent stale DB path from other tests contaminating the subprocess env
+        self.env.pop("FASTJOBCRAWLER_DB_PATH", None)
+        self.env.pop("FASTJOBCRAWLER_SQLITE_PATH", None)
 
     def tearDown(self):
         shutil.rmtree(self.root_dir)
