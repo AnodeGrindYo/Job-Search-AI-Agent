@@ -70,4 +70,4 @@ Microsoft `markitdown` (https://github.com/microsoft/markitdown) convertit PDF, 
   - Added a small French-language PDF fixture corpus under `tests/fixtures/cv_import/fr/` with source provenance.
   - Added MarkItDown-backed integration tests that convert all fixture PDFs through `convert_cv_to_markdown()`.
   - Added an end-to-end import smoke test using an actual fixture PDF, real MarkItDown conversion, mock LLM extraction, and local DB persistence.
-  - Related commits: pending.
+  - Related commits: 79a57cd.
