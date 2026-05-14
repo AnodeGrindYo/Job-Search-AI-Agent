@@ -1,7 +1,7 @@
 # EVO-0074 — Extraction compétences par dialogue interactif (LLM)
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 13
 - Branch: feature/evo-0074-interactive-skills-dialogue
 - Depends on: INIT-0098 (user_profile schema), optionnellement EVO-0073 (profil partiellement rempli = meilleur contexte)
@@ -56,13 +56,21 @@ L'objectif est d'alimenter un profil de compétences riche qui sera utilisé pou
 - Peut être différé
 
 ## Acceptance criteria
-- [ ] `skills_dialogue.py` implémenté avec les 4 fonctions principales
-- [ ] `profile_dialogue_log` table créée via migration (ou incluse dans la migration user_skills si applicable)
-- [ ] `user_skills` table créée si absente
-- [ ] Tests unitaires : analyse des gaps, génération question (mock LLM), parsing réponse (mock LLM), session complète (mock LLM + DB in-memory)
-- [ ] CLI `fastjobcrawler profile enrich-skills` fonctionnelle
-- [ ] Interruption propre sur "stop" / "skip"
-- [ ] `python dev.py validate` passe
+- [x] `skills_dialogue.py` implémenté avec les 4 fonctions principales
+- [x] `profile_dialogue_log` table créée via migration
+- [x] `user_skills` table créée si absente
+- [x] Tests unitaires : analyse des gaps, génération question (mock LLM), parsing réponse (mock LLM), session complète (mock LLM + DB in-memory)
+- [x] CLI `fastjobcrawler profile enrich-skills` fonctionnelle
+- [x] Interruption propre sur "stop" / "skip"
+- [x] `python dev.py validate` passe
 
 ## Work log
-(en attente d'exécution)
+- Implemented `src/app/profile/skills_dialogue.py` with `analyse_profile_gaps`, `generate_question`, `parse_answer`, `run_skills_session`, `SessionResult`
+- Created `src/app/cli/profile_enrich.py` with `handle_profile_enrich_skills`
+- Registered `enrich-skills` subcommand in `src/app/cli/main.py`
+- Added `user_skills` + `profile_dialogue_log` tables to `schema.sql`; SCHEMA_VERSION bumped 21→22
+- Updated `REQUIRED_TABLE_COLUMNS` in `bootstrap.py`
+- Created `tests/test_skills_dialogue.py` with comprehensive unittest coverage
+- Updated `tests/test_workflow_run_ledger.py` for schema version 22
+- `python dev.py validate` passes: 2305 tests OK (skipped=2), frontend build OK
+- Commit: 2ef98dc — pushed to `feature/evo-0074-interactive-skills-dialogue`
