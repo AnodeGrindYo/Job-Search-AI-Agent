@@ -81,4 +81,4 @@ Microsoft `markitdown` (https://github.com/microsoft/markitdown) convertit PDF, 
   - Added `--list-models`, `--real-llm`, and `--real-import` script paths so the fixture corpus can exercise MarkItDown, the local Ollama model, and temporary DB persistence without a deterministic stub.
   - Targeted validation: `.\.venv\Scripts\python.exe -m unittest tests.test_profile_cv_importer tests.test_profile_cv_markitdown_fixtures tests.test_inspect_cv_import_fixtures_script`.
   - Real local check: `.\.venv\Scripts\python.exe scripts\inspect_cv_import_fixtures.py --real-llm --real-import --model qwen3:8b --file tests\fixtures\cv_import\fr\synthetic_developpeur_backend_fr.pdf --chars 500 --timeout 600`.
-  - Related commits: pending.
+  - Related commits: 0891b59.
