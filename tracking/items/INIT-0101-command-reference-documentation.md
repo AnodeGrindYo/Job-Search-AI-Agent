@@ -5,6 +5,7 @@
 - Status: DONE
 - Phase: support
 - Branch: feature/init-0101-command-reference-documentation
+- Commits: cfe41f8
 - Related docs: docs/commands.md, docs/README.md, tracking/items/EVO-MASTER.md
 
 ## Scope
@@ -28,7 +29,7 @@
 - [x] `docs/README.md` links to the command reference
 - [x] tracking authority names this item and branch while the work is in progress
 - [x] repository validation runs on the current state
-- [ ] work is committed and pushed from `feature/init-0101-command-reference-documentation`
+- [x] work is committed and pushed from `feature/init-0101-command-reference-documentation`
 
 ## Work log
 

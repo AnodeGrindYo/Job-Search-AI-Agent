@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 76 (14 phases, 0 -> 13)
 - Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
-- Dernier item complete : INIT-0101 DONE - documentation exhaustive des commandes; docs/commands.md couvre les 5 commandes dev.py, les 75 commandes fastjobcrawler, scripts, UI, CI, unittest fallback; .\.venv\Scripts\python.exe dev.py validate vert; commit pending; branch feature/init-0101-command-reference-documentation
+- Dernier item complete : INIT-0101 DONE - documentation exhaustive des commandes; docs/commands.md couvre les 5 commandes dev.py, les 75 commandes fastjobcrawler, scripts, UI, CI, unittest fallback; .\.venv\Scripts\python.exe dev.py validate vert; commit cfe41f8; branch feature/init-0101-command-reference-documentation
 - Item en cours (autorité d'exécution) : INIT-0101 command reference documentation
 - Prochain prompt executable (PRIORITE) : INIT-0101 document every current repository command surface
 - Branche autorisée pour l'item en cours : feature/init-0101-command-reference-documentation
@@ -410,4 +410,4 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0098 | Migration schema identite user_profile (first_name, last_name, email, phone, address) | moteur | DONE | feature/init-0042-universal-onboarding | current patch |
 | INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
-| INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | current patch |
+| INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
