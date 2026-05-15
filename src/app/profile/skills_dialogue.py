@@ -176,7 +176,8 @@ def generate_question(gap: str, context: dict, llm_fn: LLMFn) -> str:
         context=context_text,
         domain_label=domain_label,
     )
-    return llm_fn(prompt).strip()
+    full_prompt = f"{_QUESTION_SYSTEM_PROMPT}\n\n{prompt}"
+    return llm_fn(full_prompt).strip()
 
 
 def parse_answer(question: str, answer: str, llm_fn: LLMFn) -> dict:
@@ -186,7 +187,8 @@ def parse_answer(question: str, answer: str, llm_fn: LLMFn) -> dict:
     education, languages, context_notes.
     """
     prompt = _SKILLS_PROMPT_TEMPLATE.format(question=question, answer=answer)
-    raw = llm_fn(prompt).strip()
+    full_prompt = f"{_PARSE_SYSTEM_PROMPT}\n\n{prompt}"
+    raw = llm_fn(full_prompt).strip()
     parsed = _safe_parse_json(raw)
     return _normalize_facts(parsed)
 
@@ -449,6 +451,8 @@ def _merge_facts(a: dict, b: dict) -> dict:
 
 def _safe_parse_json(text: str) -> dict:
     text = text.strip()
+    # Strip <think>...</think> blocks emitted by reasoning models (e.g. qwen3)
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     # Strip markdown code fences if any
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
