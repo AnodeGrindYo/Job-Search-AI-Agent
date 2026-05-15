@@ -188,20 +188,50 @@ def _node_bin_dir() -> Path:
     return UI_NODEENV_DIR / "bin"
 
 
+def _system_node_path() -> str | None:
+    """Return system node path if version >= 22, else None."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    try:
+        result = subprocess.run(
+            [node, "--version"], capture_output=True, text=True, timeout=5
+        )
+        if result.returncode == 0:
+            major = int(result.stdout.strip().lstrip("v").split(".")[0])
+            if major >= 22:
+                return node
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def _node_executable() -> Path:
-    if os.name == "nt":
-        return _node_bin_dir() / "node.exe"
-    return _node_bin_dir() / "node"
+    nodeenv_path = _node_bin_dir() / ("node.exe" if os.name == "nt" else "node")
+    if nodeenv_path.exists():
+        return nodeenv_path
+    system_node = _system_node_path()
+    if system_node:
+        return Path(system_node)
+    return nodeenv_path
 
 
 def _npm_executable() -> Path:
-    if os.name == "nt":
-        return _node_bin_dir() / "npm.cmd"
-    return _node_bin_dir() / "npm"
+    nodeenv_npm = _node_bin_dir() / ("npm.cmd" if os.name == "nt" else "npm")
+    if nodeenv_npm.exists():
+        return nodeenv_npm
+    system_npm = shutil.which("npm")
+    if system_npm:
+        return Path(system_npm)
+    return nodeenv_npm
 
 
 def ensure_ui_runtime() -> int:
     if not UI_PACKAGE_JSON.exists():
+        return 0
+
+    # Prefer system Node.js >= 22 to avoid downloading a prebuilt binary
+    if _system_node_path() is not None:
         return 0
 
     module_exit_code = ensure_python_module_available("nodeenv")
