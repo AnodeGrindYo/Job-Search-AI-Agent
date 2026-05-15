@@ -77,7 +77,7 @@
 - **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
 - **PHASE 12 GITHUB SKILLS (priorite 2026-05-12)** : EVO-0066 a EVO-0072 sont PRIORITAIRES avant toute reprise du moteur autonome ou de la chaine phase 10. Pas d'UI React (interface = jeu Godot). Ordre d'execution : EVO-0066 (DB) → EVO-0067 (extraction) → EVO-0068 (API) → EVO-0069 (CLI) → EVO-0070/EVO-0071 (optionnel) → EVO-0072 (LLM optionnel). Voir docs/github_skills_integration_report.md.
 - **PHASE 13 ENRICHISSEMENT PROFIL (PLANNED)** : EVO-0073 a EVO-0075 couvrent trois vecteurs complementaires d'enrichissement du profil de competences. EVO-0073 (markitdown CV import) et EVO-0074 (dialogue LLM interactif) peuvent etre executes en parallele apres disponibilite du schema user_profile. EVO-0075 (recherche web diplomes/formations via Crawl4AI) peut demarrer apres EVO-0074 ou EVO-0073 pour disposer des formations declarees. Aucun de ces items ne modifie l'autorite d'execution courante (EVO-0066) ; ils sont planifies apres la cloture de la phase 12. Prerequis commun : schema user_profile (INIT-0098 DONE).
-- **PHASE 14 CANDIDATURE INDUSTRIELLE MULTICANAL (ACTIVE)** : EVO-0076 a EVO-0079 transforment l'autopilot email-only en chaine de volume ordonnee et multicanal. EVO-0076 branche le webform ATS existant dans dispatcher/queue/autopilot. EVO-0077 ajoute les API directes comme canal distinct. EVO-0078 introduit une priorisation skills->offre avant entree en queue de candidature, sans filtre exclusif. EVO-0079 leve le goulot crawl mono-URL/source pour produire un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
+- **PHASE 14 CANDIDATURE INDUSTRIELLE MULTICANAL (ACTIVE)** : EVO-0076 a EVO-0079 transforment l'autopilot email-only en chaine de volume ordonnee et multicanal. EVO-0076 branche le webform ATS existant dans dispatcher/queue/autopilot. EVO-0077 ajoute les API directes comme canal distinct. EVO-0078 introduit une priorisation skills->offre avant entree en queue de candidature, sans filtre exclusif. Le score skills sert uniquement a classer/ordonner/prioriser les candidatures possibles ; il ne doit jamais reduire le nombre de candidatures generees, mises en queue, ou envoyees. EVO-0079 leve le goulot crawl mono-URL/source pour produire un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -109,6 +109,138 @@
 - **PHASE 14 / CANAUX DE CANDIDATURE** : inspection 2026-05-15 confirme que `src/app/applier/dispatcher.py` ne supporte que `email` (`SUPPORTED_CHANNELS = (EMAIL_CHANNEL,)`) et marque `webform` + `api` comme deferred. `src/app/applier/queue.py` et `_run_step_auto_apply` dans `src/app/workers/continuous.py` appellent uniquement `run_email_auto_apply_queue`.
 - **PHASE 14 / PRIORISATION** : inspection 2026-05-15 confirme que le scoring actuel trie surtout par titre/localisation (`src/app/scoring/scorer.py`) et que `src/app/crawlers/run_sources.py` appelle `score_job_opening(raw_title, raw_loc)` sans competences utilisateur. `query_openings_pending_letters()` trie par `relevance_score DESC`, mais il n'existe pas de priorisation explicite skills->offre avant entree en queue de candidature.
 - **PHASE 14 / VOLUME CRAWL** : inspection 2026-05-15 confirme que `run_crawl_sources()` selectionne les sources eligibles puis fetch une seule `root_url` par source; la pagination reste metadata/planning (`pagination_expectation`) et non execution concrete. Les sources seed sont nombreuses, mais le crawler effectif reste borne par mono-URL/source et par les limites de cycle.
+
+## Prompts executables phase 14
+
+### EVO-0076 - Webform ATS dans autopilot
+```markdown
+CONTEXTE : Tu travailles sur FastJobCrawler. Lis AGENTS.md en entier avant toute action, puis respecte le workflow repo.
+
+ITEM : EVO-0076 - Webform ATS dans autopilot
+BRANCHE AUTORISEE : feature/evo-0076-webform-ats-autopilot
+
+OBJECTIF : Brancher le canal webform ATS existant dans la chaine de candidature autonome sans casser le canal email.
+
+INSPECTION OBLIGATOIRE :
+- Lire src/app/applier/dispatcher.py, src/app/applier/queue.py, src/app/workers/continuous.py.
+- Lire src/app/form_filler/* et les tests associes pour comprendre le form filler EVO-0038.
+- Lire les tables applications, application_targets, application_send_attempts et form_templates dans src/app/db/schema.sql.
+
+SCOPE BORNE :
+- Ajouter un adaptateur webform dans src/app/applier/adapters/ ou reutiliser les modules form_filler existants si l'interface est deja presente.
+- Faire evoluer le dispatcher pour choisir email ou webform selon les donnees disponibles, avec raisons explicites quand webform est bloque.
+- Faire evoluer la queue autopilot pour inclure les candidatures webform, tout en conservant une limite de cycle et le dry-run.
+- Enregistrer les tentatives webform dans application_send_attempts avec channel='webform' et statuts auditables.
+- Ajouter des tests unittest cibles dispatcher/queue/worker.
+
+HORS SCOPE :
+- API directes de candidature : EVO-0077.
+- Nouveau scoring skills/offres : EVO-0078.
+- Expansion massive du crawl : EVO-0079.
+
+VALIDATION :
+- Lancer les tests unittest cibles.
+- Lancer python dev.py validate avant de revendiquer l'item pret.
+- Commit + push obligatoires.
+```
+
+### EVO-0077 - API directes de candidature
+```markdown
+CONTEXTE : Tu travailles sur FastJobCrawler. Lis AGENTS.md en entier avant toute action, puis respecte le workflow repo.
+
+ITEM : EVO-0077 - API directes de candidature
+BRANCHE AUTORISEE : feature/evo-0077-direct-application-apis
+
+OBJECTIF : Ajouter un canal explicite pour les candidatures via API directe quand une source/plateforme expose un endpoint ou contrat exploitable.
+
+INSPECTION OBLIGATOIRE :
+- Lire src/app/applier/dispatcher.py, src/app/applier/queue.py, src/app/workers/continuous.py.
+- Lire src/app/sources/platform_adaptation.py et src/app/db/schema.sql pour identifier ou ajouter le minimum de metadata necessaire.
+- Verifier les conventions de persistence application_send_attempts.
+
+SCOPE BORNE :
+- Definir un contrat d'adaptateur API direct borne, injectable et testable sans appel reseau reel par defaut.
+- Brancher channel='api' dans dispatcher/queue/autopilot avec dry-run et audit DB.
+- Ajouter le stockage minimal des metadonnees de endpoint/plateforme si absent, via migration explicite.
+- Ajouter des tests unittest pour selection canal API, execution mockee, erreurs, idempotence et audit.
+
+HORS SCOPE :
+- Webform ATS : EVO-0076.
+- Decouverte automatique de toutes les APIs ATS du marche.
+- Priorisation skills/offres : EVO-0078.
+
+VALIDATION :
+- Lancer les tests unittest cibles.
+- Lancer python dev.py validate avant de revendiquer l'item pret.
+- Commit + push obligatoires.
+```
+
+### EVO-0078 - Priorisation skills vers offres
+```markdown
+CONTEXTE : Tu travailles sur FastJobCrawler. Lis AGENTS.md en entier avant toute action, puis respecte le workflow repo.
+
+ITEM : EVO-0078 - Priorisation skills vers offres
+BRANCHE AUTORISEE : feature/evo-0078-skills-offer-prioritization
+
+OBJECTIF : Ordonner les candidatures possibles par correspondance competences utilisateur -> offre afin de traiter d'abord les meilleures opportunites.
+
+REGLE PRODUIT ABSOLUE :
+- Le score skills sert a classer, ordonner et prioriser.
+- Il ne doit JAMAIS filtrer, exclure, reduire le nombre de candidatures, empecher la generation de lettre, empecher l'entree en queue, ou empecher l'envoi.
+- En cas d'egalite, d'absence de competences, ou de score inconnu, l'offre reste candidate ; elle est seulement classee plus bas avec une raison explicite.
+
+INSPECTION OBLIGATOIRE :
+- Lire src/app/scoring/scorer.py, src/app/github_skills/persistence.py, src/app/profile/*, src/app/applier/letter_engine.py, src/app/applier/queue.py.
+- Verifier comment job_openings.relevance_score est calcule et trie aujourd'hui.
+- Verifier les tests test_scorer*, test_applier_candidate_generation_step.py et tests de queue.
+
+SCOPE BORNE :
+- Ajouter un score de priorisation skills/offre separe ou explicitement compose, auditables par raisons.
+- Utiliser les competences utilisateur disponibles (GitHub skills, CV/profile skills, enrichissements phase 13 si presents).
+- Trier la generation de candidatures et/ou la queue par ce score, sans changer le cardinal des candidatures eligibles.
+- Ajouter des tests prouvant que le tri change l'ordre mais ne supprime aucune candidature eligible.
+
+HORS SCOPE :
+- Changer les canaux email/webform/api.
+- Ajouter de nouvelles sources de crawl.
+- Introduire un filtre exclusif ou un seuil bloquant.
+
+VALIDATION :
+- Lancer les tests unittest cibles incluant un test "no drop / same candidate count".
+- Lancer python dev.py validate avant de revendiquer l'item pret.
+- Commit + push obligatoires.
+```
+
+### EVO-0079 - Crawl volume industriel
+```markdown
+CONTEXTE : Tu travailles sur FastJobCrawler. Lis AGENTS.md en entier avant toute action, puis respecte le workflow repo.
+
+ITEM : EVO-0079 - Crawl volume industriel
+BRANCHE AUTORISEE : feature/evo-0079-industrial-crawl-volume
+
+OBJECTIF : Lever le goulot crawl mono-URL/source pour alimenter la DB avec un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
+
+INSPECTION OBLIGATOIRE :
+- Lire src/app/crawlers/run_sources.py, src/app/sources/planning.py, src/app/sources/seed.py, src/app/sources/selection.py.
+- Lire les parsers existants dans src/app/parsers/ et les tests test_crawl*.
+- Verifier comment pagination_expectation, max_sources_to_crawl, page_limit et links_per_page_limit sont utilises aujourd'hui.
+
+SCOPE BORNE :
+- Ajouter une execution de pagination/fan-out controlee pour les sources qui ont une expectation exploitable.
+- Conserver des limites explicites par cycle et par source pour eviter un crawl non borne.
+- Persister les offres sans dedupe casse, avec resume/audit du nombre de pages, offres parsees, offres persistees et erreurs.
+- Ajouter des tests unittest avec fetch_fn mocke couvrant pagination, limites, erreurs et non-regression mono-page.
+
+HORS SCOPE :
+- Ajouter des canaux de candidature.
+- Changer le scoring de priorisation skills/offres.
+- Revendiquer un volume reel sans run local mesure.
+
+VALIDATION :
+- Lancer les tests unittest cibles.
+- Lancer python dev.py validate avant de revendiquer l'item pret.
+- Commit + push obligatoires.
+```
 
 ## Gel implementation phase 10 — En attente chaine moteur autonome
 
