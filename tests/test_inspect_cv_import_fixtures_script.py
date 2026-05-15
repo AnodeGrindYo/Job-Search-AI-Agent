@@ -29,8 +29,17 @@ class TestInspectCVImportFixturesScript(unittest.TestCase):
             check=False,
         )
 
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"Script exited with code {result.returncode}.\n"
+            f"stderr: {result.stderr[:800]}\nstdout: {result.stdout[:400]}",
+        )
+        # Note: stderr is intentionally not asserted empty here.
+        # On Linux, pdfminer-six emits WARNING-level log messages via
+        # Python's logging module (e.g. font/encoding warnings for some PDFs).
+        # These go to stderr through logging.lastResort when no handlers are
+        # configured. The test only validates JSON correctness and exit code.
         payload = json.loads(result.stdout)
         self.assertEqual(len(payload["results"]), 4)
         self.assertTrue(payload["results"][0]["truncated"])
