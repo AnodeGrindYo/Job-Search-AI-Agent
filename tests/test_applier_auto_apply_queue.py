@@ -1,4 +1,4 @@
-"""Email auto-apply queue tests for EVO-0026-C."""
+"""Auto-apply queue tests."""
 
 from __future__ import annotations
 
@@ -9,9 +9,16 @@ import unittest
 from pathlib import Path
 
 from app.applier.adapters.email import EmailApplicationDraft, EmailTransportResult
-from app.applier.queue import list_email_application_queue, run_email_auto_apply_queue
+from app.applier.adapters.webform import WebformApplicationDraft, WebformTransportResult
+from app.applier.queue import (
+    list_auto_apply_queue,
+    list_email_application_queue,
+    run_auto_apply_queue,
+    run_email_auto_apply_queue,
+)
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence import create_application_target, create_form_template
 from app.db.persistence.applications import create_application
 from app.qualification.profile import upsert_profile
 
@@ -80,6 +87,50 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
 
         self.assertEqual(len(queued), 2)
 
+    def test_multichannel_queue_includes_ready_webforms(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="ats",
+            apply_url="https://ats.example.test/apply",
+        )
+        create_form_template(
+            self.connection,
+            platform="ats",
+            source_url="https://ats.example.test/apply",
+            form_signature="ats:ready",
+            learned=True,
+            fields=[
+                {
+                    "name": "email",
+                    "label": "Email",
+                    "input_type": "email",
+                    "required": True,
+                },
+            ],
+            mapping={
+                "email": {
+                    "target_source": "user_profile",
+                    "target_path": "email",
+                    "reason": "identity_email_field",
+                },
+            },
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="ats",
+            cover_letter_body="Hello",
+        )
+
+        queued = list_auto_apply_queue(self.connection)
+
+        self.assertEqual([item.application_id for item in queued], [application.id])
+        self.assertEqual(queued[0].channel, "webform")
+        self.assertEqual(queued[0].recipient, "https://ats.example.test/apply")
+
     def test_dry_run_does_not_send_or_mutate(self) -> None:
         self._seed_company(1, "jobs@example.com")
         application_id = self._seed_draft(1)
@@ -143,6 +194,125 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
         ).fetchone()[0]
         self.assertEqual(status, "sent")
 
+    def test_webform_transport_records_attempt_and_marks_sent(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="ats",
+            apply_url="https://ats.example.test/apply",
+        )
+        create_form_template(
+            self.connection,
+            platform="ats",
+            source_url="https://ats.example.test/apply",
+            form_signature="ats:submit",
+            learned=True,
+            fields=[
+                {
+                    "name": "email",
+                    "label": "Email",
+                    "input_type": "email",
+                    "required": True,
+                },
+            ],
+            mapping={
+                "email": {
+                    "target_source": "user_profile",
+                    "target_path": "email",
+                    "reason": "identity_email_field",
+                },
+            },
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="ats",
+            cover_letter_body="Hello",
+        )
+        transport = RecordingWebformTransport()
+
+        result = run_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=transport,
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["selected"], 1)
+        self.assertEqual(result["channels"], {"email": 0, "webform": 1})
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(len(transport.drafts), 1)
+        attempt = self.connection.execute(
+            """
+            SELECT channel, recipient, status, provider_message_id
+            FROM application_send_attempts
+            WHERE application_id = ?;
+            """,
+            (application.id,),
+        ).fetchone()
+        self.assertEqual(
+            attempt,
+            ("webform", "https://ats.example.test/apply", "sent", "webform-msg"),
+        )
+        status = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (application.id,),
+        ).fetchone()[0]
+        self.assertEqual(status, "sent")
+
+    def test_missing_webform_transport_skips_without_audit_mutation(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="ats",
+            apply_url="https://ats.example.test/apply",
+        )
+        create_form_template(
+            self.connection,
+            platform="ats",
+            source_url="https://ats.example.test/apply",
+            form_signature="ats:no-transport",
+            learned=True,
+            fields=[
+                {"name": "email", "label": "Email", "input_type": "email", "required": True},
+            ],
+            mapping={
+                "email": {
+                    "target_source": "user_profile",
+                    "target_path": "email",
+                    "reason": "identity_email_field",
+                },
+            },
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="ats",
+            cover_letter_body="Hello",
+        )
+
+        result = run_auto_apply_queue(
+            self.connection,
+            limit=None,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+        )
+
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["reason"], "webform transport not configured")
+        attempts = self.connection.execute(
+            "SELECT COUNT(*) FROM application_send_attempts WHERE application_id = ?;",
+            (application.id,),
+        ).fetchone()[0]
+        self.assertEqual(attempts, 0)
+
 
 class RecordingTransport:
     def __init__(self) -> None:
@@ -151,6 +321,15 @@ class RecordingTransport:
     def send(self, draft: EmailApplicationDraft) -> EmailTransportResult:
         self.drafts.append(draft)
         return EmailTransportResult(provider_message_id=f"msg-{draft.application_id}")
+
+
+class RecordingWebformTransport:
+    def __init__(self) -> None:
+        self.drafts: list[WebformApplicationDraft] = []
+
+    def submit(self, draft: WebformApplicationDraft) -> WebformTransportResult:
+        self.drafts.append(draft)
+        return WebformTransportResult(provider_message_id="webform-msg")
 
 
 if __name__ == "__main__":

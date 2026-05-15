@@ -1,9 +1,4 @@
-"""Bounded application send queue for the autopilot.
-
-The queue stays bounded: select eligible draft applications for the dispatcher
-selected channel, cap them per cycle, and delegate the actual send to the
-injected transport for the implemented channel.
-"""
+"""Bounded application send queue for the autopilot."""
 
 from __future__ import annotations
 
@@ -18,6 +13,13 @@ from app.applier.adapters.email import (
     build_email_send_preflight,
     send_email_application,
 )
+from app.applier.adapters.webform import (
+    WEBFORM_CHANNEL,
+    WebformSendResult,
+    WebformTransport,
+    build_webform_send_preflight,
+    send_webform_application,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +28,11 @@ class QueuedApplication:
     company_id: int
     job_opening_id: int | None
     channel: str
-    recipient_email: str
+    recipient: str
+
+    @property
+    def recipient_email(self) -> str:
+        return self.recipient
 
 
 def list_email_application_queue(
@@ -79,12 +85,156 @@ def list_email_application_queue(
                 company_id=int(row[1]),
                 job_opening_id=row[2],
                 channel=decision.channel,
-                recipient_email=preflight.draft.recipient_email,
+                recipient=preflight.draft.recipient_email,
             )
         )
         if limit is not None and len(queued) >= limit:
             break
     return tuple(queued)
+
+
+def list_auto_apply_queue(
+    connection: sqlite3.Connection,
+    *,
+    limit: int | None = None,
+) -> tuple[QueuedApplication, ...]:
+    """Return draft applications eligible for any implemented send channel."""
+
+    if limit is not None and limit <= 0:
+        return ()
+
+    rows = connection.execute(
+        """
+        SELECT
+            a.id,
+            a.company_id,
+            a.job_opening_id
+        FROM applications a
+        WHERE a.status = 'draft'
+          AND a.cover_letter_body IS NOT NULL
+          AND a.cover_letter_body != ''
+          AND NOT EXISTS (
+              SELECT 1
+              FROM application_send_attempts asa
+              WHERE asa.application_id = a.id
+                AND asa.channel IN ('email', 'webform')
+                AND asa.status = 'sent'
+          )
+        ORDER BY a.id ASC;
+        """,
+    ).fetchall()
+    queued: list[QueuedApplication] = []
+    for row in rows:
+        application_id = int(row[0])
+        decision = select_application_channel(connection, application_id)
+        if not decision.ready or decision.channel is None:
+            continue
+
+        recipient: str | None = None
+        if decision.channel == EMAIL_CHANNEL:
+            preflight = build_email_send_preflight(connection, application_id)
+            if not preflight.ready or preflight.draft is None:
+                continue
+            recipient = preflight.draft.recipient_email
+        elif decision.channel == WEBFORM_CHANNEL:
+            preflight = build_webform_send_preflight(connection, application_id)
+            if not preflight.ready or preflight.draft is None:
+                continue
+            recipient = preflight.draft.apply_url
+        else:
+            continue
+
+        queued.append(
+            QueuedApplication(
+                application_id=application_id,
+                company_id=int(row[1]),
+                job_opening_id=row[2],
+                channel=decision.channel,
+                recipient=recipient,
+            )
+        )
+        if limit is not None and len(queued) >= limit:
+            break
+    return tuple(queued)
+
+
+def run_auto_apply_queue(
+    connection: sqlite3.Connection,
+    *,
+    limit: int | None,
+    dry_run: bool,
+    email_transport: EmailTransport | None,
+    webform_transport: WebformTransport | None,
+) -> dict[str, object]:
+    """Process the bounded multi-channel queue for one worker cycle."""
+
+    queued = list_auto_apply_queue(connection, limit=limit)
+    summary: dict[str, object] = {
+        "status": "dry_run" if dry_run else "ok",
+        "selected": len(queued),
+        "channels": {
+            EMAIL_CHANNEL: sum(1 for item in queued if item.channel == EMAIL_CHANNEL),
+            WEBFORM_CHANNEL: sum(1 for item in queued if item.channel == WEBFORM_CHANNEL),
+        },
+        "sent": 0,
+        "failed": 0,
+        "blocked": 0,
+        "skipped": 0,
+        "application_ids": [item.application_id for item in queued],
+    }
+
+    if dry_run or not queued:
+        return summary
+
+    if email_transport is None and any(item.channel == EMAIL_CHANNEL for item in queued):
+        summary["status"] = "skipped"
+        summary["reason"] = "email transport not configured"
+        return summary
+    if webform_transport is None and any(item.channel == WEBFORM_CHANNEL for item in queued):
+        summary["status"] = "skipped"
+        summary["reason"] = "webform transport not configured"
+        return summary
+
+    send_results: list[EmailSendResult | WebformSendResult] = []
+    for item in queued:
+        if item.channel == EMAIL_CHANNEL:
+            if email_transport is None:  # pragma: no cover - guarded above
+                continue
+            result = send_email_application(
+                connection,
+                item.application_id,
+                transport=email_transport,
+            )
+        elif item.channel == WEBFORM_CHANNEL:
+            if webform_transport is None:  # pragma: no cover - guarded above
+                continue
+            result = send_webform_application(
+                connection,
+                item.application_id,
+                transport=webform_transport,
+            )
+        else:  # pragma: no cover - dispatcher guards implemented channels
+            continue
+        send_results.append(result)
+        if result.status == "sent":
+            summary["sent"] = int(summary["sent"]) + 1
+        elif result.status == "failed":
+            summary["failed"] = int(summary["failed"]) + 1
+        elif result.status == "blocked":
+            summary["blocked"] = int(summary["blocked"]) + 1
+        elif result.status == "skipped":
+            summary["skipped"] = int(summary["skipped"]) + 1
+
+    summary["results"] = [
+        {
+            "application_id": result.application_id,
+            "channel": result.channel,
+            "status": result.status,
+            "issues": [issue.code for issue in result.issues],
+        }
+        for result in send_results
+    ]
+    return summary
 
 
 def run_email_auto_apply_queue(
@@ -94,7 +244,7 @@ def run_email_auto_apply_queue(
     dry_run: bool,
     transport: EmailTransport | None,
 ) -> dict[str, object]:
-    """Process the bounded email queue for one worker cycle."""
+    """Process the bounded email-only queue for compatibility callers."""
 
     queued = list_email_application_queue(connection, limit=limit)
     summary: dict[str, object] = {

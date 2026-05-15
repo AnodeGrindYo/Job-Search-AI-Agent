@@ -872,12 +872,12 @@ class TestAutoApplyStep(_BaseAutopilotTest):
         from app.workers.continuous import _run_step_auto_apply
         self.assertTrue(callable(_run_step_auto_apply))
 
-    def test_step_calls_email_queue_with_budget_limit(self):
+    def test_step_calls_auto_apply_queue_with_budget_limit(self):
         from app.workers.continuous import _run_step_auto_apply
 
         mock_result = {"status": "dry_run", "selected": 2, "sent": 0}
 
-        with patch("app.applier.queue.run_email_auto_apply_queue", return_value=mock_result) as mock_fn:
+        with patch("app.applier.queue.run_auto_apply_queue", return_value=mock_result) as mock_fn:
             conn = connect_database(self.sqlite_path)
             try:
                 budget = CycleBudget(max_auto_applications=2)
@@ -889,7 +889,8 @@ class TestAutoApplyStep(_BaseAutopilotTest):
             mock_fn.assert_called_once()
             self.assertEqual(mock_fn.call_args.kwargs["limit"], 2)
             self.assertTrue(mock_fn.call_args.kwargs["dry_run"])
-            self.assertIsNone(mock_fn.call_args.kwargs["transport"])
+            self.assertIsNone(mock_fn.call_args.kwargs["email_transport"])
+            self.assertIsNone(mock_fn.call_args.kwargs["webform_transport"])
 
 
 # ===========================================================================

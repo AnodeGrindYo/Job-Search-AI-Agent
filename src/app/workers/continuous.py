@@ -409,15 +409,16 @@ def _build_smtp_transport_from_environment():
 
 
 def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
-    """Step 9: process the bounded email auto-apply queue (EVO-0026)."""
-    from app.applier.queue import run_email_auto_apply_queue
+    """Step 9: process the bounded auto-apply queue."""
+    from app.applier.queue import run_auto_apply_queue
 
-    transport = None if dry_run else _build_smtp_transport_from_environment()
-    return run_email_auto_apply_queue(
+    email_transport = None if dry_run else _build_smtp_transport_from_environment()
+    return run_auto_apply_queue(
         connection,
         limit=budget.max_auto_applications,
         dry_run=dry_run,
-        transport=transport,
+        email_transport=email_transport,
+        webform_transport=None,
     )
 
 
