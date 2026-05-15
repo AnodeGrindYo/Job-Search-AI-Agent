@@ -1,7 +1,7 @@
 # EVO-0076 - Webform ATS dans autopilot
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 14
 - Branch: feature/evo-0076-webform-ats-autopilot
 - Depends on: EVO-0026, EVO-0038
@@ -74,12 +74,18 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Le dispatcher peut retourner un canal webform pret ou bloque avec raison explicite.
-- [ ] La queue autopilot inclut les candidatures webform sans casser les emails.
-- [ ] Les tentatives webform sont tracees dans `application_send_attempts`.
-- [ ] Le `dry_run` ne produit aucun effet externe.
-- [ ] Tests unittest cibles dispatcher/queue/worker ajoutes.
-- [ ] `python dev.py validate` passe.
+- [x] Le dispatcher peut retourner un canal webform pret ou bloque avec raison explicite.
+- [x] La queue autopilot inclut les candidatures webform sans casser les emails.
+- [x] Les tentatives webform sont tracees dans `application_send_attempts`.
+- [x] Le `dry_run` ne produit aucun effet externe.
+- [x] Tests unittest cibles dispatcher/queue/worker ajoutes.
+- [x] `python dev.py validate` passe.
 
 ## Work log
-(en attente d'execution)
+- 2026-05-15 implementation commit `2217c4b`:
+  - `src/app/applier/adapters/webform.py` added as an injectable webform adapter on top of existing deterministic form fill plans; no browser or network submission happens without an injected transport.
+  - Dispatcher now supports `email` first, then `webform`, with `api` remaining deferred for EVO-0077.
+  - Queue/autopilot now has a multichannel path (`run_auto_apply_queue`) while preserving the email-only compatibility wrapper.
+  - Webform attempts are recorded in `application_send_attempts` with `channel='webform'`; successful webform sends mark the application sent and set `contact_used` to the apply URL.
+  - Targeted validation passed: `.\.venv\Scripts\python.exe -m unittest tests.test_applier_dispatcher tests.test_applier_auto_apply_queue tests.test_workflow_autopilot.TestAutoApplyStep tests.test_server_applications_send -v`.
+  - Full validation passed: `.\.venv\Scripts\python.exe dev.py validate` (2339 tests OK, UI bundle build OK, smoke check OK, tracking and branch governance OK).
