@@ -1,12 +1,12 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 76 (14 phases, 0 -> 13)
-- Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
-- Dernier item complete : INIT-0101 DONE - documentation exhaustive des commandes; docs/commands.md couvre les 5 commandes dev.py, les 75 commandes fastjobcrawler, scripts, UI, CI, unittest fallback; .\.venv\Scripts\python.exe dev.py validate vert; commit cfe41f8; branch feature/init-0101-command-reference-documentation
-- Item en cours (autorité d'exécution) : INIT-0101 command reference documentation
-- Prochain prompt executable (PRIORITE) : INIT-0101 document every current repository command surface
-- Branche autorisée pour l'item en cours : feature/init-0101-command-reference-documentation
+- Items totaux : 79 (15 phases, 0 -> 14)
+- Phase active : phase 14 - candidature industrielle multicanal et priorisation
+- Dernier item complete : EVO-0075 DONE - phase 13 complete, enrichissement profil par CV, dialogue skills, et recherche web diplomes/formations
+- Item en cours (autorité d'exécution) : EVO-0076 webform ATS dans autopilot
+- Prochain prompt executable (PRIORITE) : EVO-0076 brancher le canal webform ATS existant dans dispatcher, queue et autopilot avec audit DB borne
+- Branche autorisée pour l'item en cours : feature/evo-0076-webform-ats-autopilot
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
@@ -77,6 +77,7 @@
 - **GEL IMPLEMENTATION EVO-0050+ (re-priorisation 2026-05-02)** : EVO-0050 a EVO-0065 sont GEL IMPLEMENTATION. Aucun scaffold Godot, aucun code jeu, aucun asset import concret, aucune scene, aucun packaging tant que la chaine moteur autonome n'est pas fermee. L'ecran Campagnes presuppose envoi + relance + detection qui n'existent pas du tout dans le code. Ordre d'execution obligatoire avant de rouvrir EVO-0050 : (1) migration identite schema user_profile (first_name, last_name, email, phone, address), (2) INIT-0067 corps lettre persiste en DB, (3) EVO-0025 complet avec wire-up persistence, (4) INIT-0066 pause/resume API, (5) EVO-0026 envoi SMTP+webform, (6) EVO-0027 relance+detection. Condition de degel : EVO-0026 est DONE et au moins un envoi reel a ete trace en DB locale. Les contrats phase 10 (09a-11a, INIT-0083 a INIT-0097) sont valides et a conserver — applicables des que le moteur est autonome.
 - **PHASE 12 GITHUB SKILLS (priorite 2026-05-12)** : EVO-0066 a EVO-0072 sont PRIORITAIRES avant toute reprise du moteur autonome ou de la chaine phase 10. Pas d'UI React (interface = jeu Godot). Ordre d'execution : EVO-0066 (DB) → EVO-0067 (extraction) → EVO-0068 (API) → EVO-0069 (CLI) → EVO-0070/EVO-0071 (optionnel) → EVO-0072 (LLM optionnel). Voir docs/github_skills_integration_report.md.
 - **PHASE 13 ENRICHISSEMENT PROFIL (PLANNED)** : EVO-0073 a EVO-0075 couvrent trois vecteurs complementaires d'enrichissement du profil de competences. EVO-0073 (markitdown CV import) et EVO-0074 (dialogue LLM interactif) peuvent etre executes en parallele apres disponibilite du schema user_profile. EVO-0075 (recherche web diplomes/formations via Crawl4AI) peut demarrer apres EVO-0074 ou EVO-0073 pour disposer des formations declarees. Aucun de ces items ne modifie l'autorite d'execution courante (EVO-0066) ; ils sont planifies apres la cloture de la phase 12. Prerequis commun : schema user_profile (INIT-0098 DONE).
+- **PHASE 14 CANDIDATURE INDUSTRIELLE MULTICANAL (ACTIVE)** : EVO-0076 a EVO-0079 transforment l'autopilot email-only en chaine de volume ordonnee et multicanal. EVO-0076 branche le webform ATS existant dans dispatcher/queue/autopilot. EVO-0077 ajoute les API directes comme canal distinct. EVO-0078 introduit une priorisation skills->offre avant entree en queue de candidature, sans filtre exclusif. EVO-0079 leve le goulot crawl mono-URL/source pour produire un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -105,6 +106,9 @@
 - **ENGINE READINESS GAP (audit 2026-05-02)** : la machine autopilot s'arrete a la generation (decouverte + qualification + CV + lettre). Elle ne sait pas envoyer, relancer, ni detecter une reponse. `EVO-0026` (envoi) et `EVO-0027` (relance + detection) sont 100% absents du code. L'ecran Campagnes du jeu Godot n'a aucune donnee reelle a afficher tant que ces items ne sont pas implémentes. Voir `docs/evolution/13_engine_reality_check_audit.md` pour la preuve code par code.
 - **IDENTITE DB** : gap historique clos par INIT-0098. `user_profile` contient maintenant les champs d'identité nécessaires ; ne pas conserver l'ancien diagnostic comme état courant.
 - **PERSISTENCE DE LETTRE** : gap historique clos par INIT-0067 puis EVO-0025. `applications.cover_letter_body` existe ; ce point ne doit plus apparaître comme un blocage actif.
+- **PHASE 14 / CANAUX DE CANDIDATURE** : inspection 2026-05-15 confirme que `src/app/applier/dispatcher.py` ne supporte que `email` (`SUPPORTED_CHANNELS = (EMAIL_CHANNEL,)`) et marque `webform` + `api` comme deferred. `src/app/applier/queue.py` et `_run_step_auto_apply` dans `src/app/workers/continuous.py` appellent uniquement `run_email_auto_apply_queue`.
+- **PHASE 14 / PRIORISATION** : inspection 2026-05-15 confirme que le scoring actuel trie surtout par titre/localisation (`src/app/scoring/scorer.py`) et que `src/app/crawlers/run_sources.py` appelle `score_job_opening(raw_title, raw_loc)` sans competences utilisateur. `query_openings_pending_letters()` trie par `relevance_score DESC`, mais il n'existe pas de priorisation explicite skills->offre avant entree en queue de candidature.
+- **PHASE 14 / VOLUME CRAWL** : inspection 2026-05-15 confirme que `run_crawl_sources()` selectionne les sources eligibles puis fetch une seule `root_url` par source; la pagination reste metadata/planning (`pagination_expectation`) et non execution concrete. Les sources seed sont nombreuses, mais le crawler effectif reste borne par mono-URL/source et par les limites de cycle.
 
 ## Gel implementation phase 10 — En attente chaine moteur autonome
 
@@ -374,6 +378,10 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0065 | Desktop packaging, launcher, and distribution path | 10 | PLANNED | - | - |
 | EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
 | EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |
+| EVO-0076 | Webform ATS dans autopilot | 14 | PLANNED | feature/evo-0076-webform-ats-autopilot | - |
+| EVO-0077 | API directes de candidature | 14 | PLANNED | feature/evo-0077-direct-application-apis | - |
+| EVO-0078 | Priorisation skills vers offres | 14 | PLANNED | feature/evo-0078-skills-offer-prioritization | - |
+| EVO-0079 | Crawl volume industriel | 14 | PLANNED | feature/evo-0079-industrial-crawl-volume | - |
 
 ## Support items
 
