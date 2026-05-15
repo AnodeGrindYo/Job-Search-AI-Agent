@@ -354,6 +354,27 @@ class TestPortfolioMiner(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(any(row["skill"] == "LLM" for row in persisted_skills))
 
+    def test_run_sync_wrapper_persists_skills_and_repos(self):
+        """run_sync() is a thin asyncio.run wrapper — verify it produces the same
+        structured output and persists to the DB without any network calls."""
+        miner = PortfolioMiner(
+            "alice",
+            "token",
+            max_repos=5,
+            github_client=FakeGithubClient(),
+        )
+
+        result = miner.run_sync(self.conn)
+
+        self.assertEqual(result["username"], "alice")
+        self.assertEqual(result["repo_count"], 1)
+        self.assertGreaterEqual(result["skill_count"], 5)
+        persisted_skills = get_github_skills(self.conn)
+        persisted_repos = get_github_repos(self.conn)
+        self.assertTrue(any(row["skill"] == "FastAPI" for row in persisted_skills))
+        self.assertEqual(persisted_repos[0]["repo_name"], "fastapi-ml-platform")
+        self.assertIn("Python", persisted_repos[0]["languages_json"])
+
 
 if __name__ == "__main__":
     unittest.main()
