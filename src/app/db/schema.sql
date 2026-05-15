@@ -593,6 +593,7 @@ CREATE TABLE IF NOT EXISTS user_skills (
     years_experience REAL,
     context_notes TEXT,
     confidence REAL NOT NULL DEFAULT 1.0,
+    evidence_url TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -611,4 +612,16 @@ CREATE TABLE IF NOT EXISTS profile_dialogue_log (
     question TEXT NOT NULL,
     raw_answer TEXT NOT NULL,
     facts_extracted TEXT
+);
+
+-- Audit journal for diploma/formation web research sessions (EVO-0075).
+-- One row per diploma searched.  urls_crawled and skills_extracted are JSON arrays.
+CREATE TABLE IF NOT EXISTS diploma_research_log (
+    id INTEGER PRIMARY KEY,
+    diploma_name TEXT NOT NULL,
+    school TEXT NOT NULL DEFAULT '',
+    searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    urls_crawled TEXT NOT NULL DEFAULT '[]',
+    skills_extracted TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'pending'
 );

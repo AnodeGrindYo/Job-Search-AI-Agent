@@ -79,7 +79,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -448,6 +448,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "years_experience",
         "context_notes",
         "confidence",
+        "evidence_url",
         "created_at",
         "updated_at",
     ),
@@ -458,6 +459,15 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "question",
         "raw_answer",
         "facts_extracted",
+    ),
+    "diploma_research_log": (
+        "id",
+        "diploma_name",
+        "school",
+        "searched_at",
+        "urls_crawled",
+        "skills_extracted",
+        "status",
     ),
 }
 
@@ -548,6 +558,13 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
         [
             ("github_username", "TEXT"),
             ("github_token", "TEXT"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
+        "user_skills",
+        [
+            ("evidence_url", "TEXT"),
         ],
     )
 

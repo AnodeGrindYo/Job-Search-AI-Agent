@@ -1394,6 +1394,18 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.profile_enrich import handle_profile_enrich_skills
     profile_enrich_skills.set_defaults(handler=handle_profile_enrich_skills)
 
+    profile_research_diplomas = profile_subparsers.add_parser(
+        "research-diplomas",
+        help="Crawl the web for declared diplomas/formations and enrich the skill profile.",
+    )
+    profile_research_diplomas.add_argument(
+        "--model",
+        default=None,
+        help="Ollama model name for skill extraction (default: from config).",
+    )
+    from app.cli.profile_research_diplomas import handle_profile_research_diplomas
+    profile_research_diplomas.set_defaults(handler=handle_profile_research_diplomas)
+
     return parser
 
 
