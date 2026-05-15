@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 75 (14 phases, 0 -> 13)
 - Phase active : phase 13 - enrichissement profil (apres cloture phase 12 GitHub skills)
-- Dernier item complete : EVO-0074 DONE - dialogue interactif LLM pour extraction competences; user_skills + profile_dialogue_log tables; CLI `profile enrich-skills`; SCHEMA_VERSION 22; 2305 tests OK; python dev.py validate vert; commit 2ef98dc; branch feature/evo-0074-interactive-skills-dialogue
-- Item en cours (autorité d'exécution) : EVO-0075 - recherche web diplomes/formations via Crawl4AI
-- Prochain prompt executable (PRIORITE) : EVO-0075 - enrichir le profil en crawlant les pages de diplomes et formations declarees via Crawl4AI
-- Branche autorisée pour l'item en cours : feature/evo-0075-education-crawl
+- Dernier item complete : EVO-0075 DONE - recherche web diplomes/formations via Crawl4AI; diploma_researcher.py + diploma_research_log table + evidence_url sur user_skills; CLI `profile research-diplomas`; SCHEMA_VERSION 23; 2335 tests OK; python dev.py validate vert; commit 3b400dc; branch feature/evo-0075-education-crawl
+- Item en cours (autorité d'exécution) : (aucun — EVO-0075 est le dernier item de la phase 13)
+- Prochain prompt executable (PRIORITE) : (a definir — phase 13 complete)
+- Branche autorisée pour l'item en cours : (aucune)
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
