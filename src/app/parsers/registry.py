@@ -6,6 +6,7 @@ New parsers should be added here when a source-specific implementation exists.
 """
 from .aijobs_com import parse_aijobs_com
 from .aijobs_tech import parse_aijobs_tech
+from .generic_ats_parser import parse_generic_ats
 from .remoterocketship import parse_remoterocketship
 from .weworkremotely import parse_weworkremotely
 
@@ -22,6 +23,9 @@ _REGISTRY: dict = {
     "remote rocketship": parse_remoterocketship,
     "aijobs.com": parse_aijobs_com,
     "we work remotely": parse_weworkremotely,
+    # Generic ATS/careers fallback parser — used for promoted sources whose
+    # domain matches a known ATS pattern or has no specific parser available.
+    "generic_ats_parser": parse_generic_ats,
 }
 
 # Source types that should be parsed with the LLM extraction pipeline
@@ -29,12 +33,29 @@ _REGISTRY: dict = {
 _LLM_PARSEABLE_SOURCE_TYPES = frozenset({"company_careers"})
 
 
-def get_parser_for_source(source_name: str):
-    """Return the parser function for the given source name, or None if unsupported."""
+def get_parser_for_source(source_name: str, *, parser_name: str | None = None):
+    """Return the parser function for the given source name, or None if unsupported.
+
+    Parameters
+    ----------
+    source_name:
+        The ``source_name`` field of the source registry record.
+    parser_name:
+        Optional ``parser_name`` field from the source registry record.
+        Used as a fallback lookup key when ``source_name`` does not match
+        any registered parser.  This allows promoted sources whose name is
+        their domain (e.g. ``"mycompany.fr"``) to be resolved to a generic
+        parser via the ``parser_name`` DB column.
+    """
     normalized = source_name.strip().lower()
     if normalized in _AIJOBS_TECH_COMPATIBLE_SOURCES:
         return parse_aijobs_tech
-    return _REGISTRY.get(normalized)
+    result = _REGISTRY.get(normalized)
+    if result is not None:
+        return result
+    if parser_name:
+        return _REGISTRY.get(parser_name.strip().lower())
+    return None
 
 
 def is_llm_parseable_source(source_type: str) -> bool:

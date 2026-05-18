@@ -388,9 +388,98 @@ def run_discovery(
     )
 
 
+# ---------------------------------------------------------------------------
+# Promotion quality filter helpers
+# ---------------------------------------------------------------------------
+
+# Patterns that identify individual job-posting pages (not listing roots).
+_INDIVIDUAL_JOB_PAGE_RE = re.compile(
+    # Path segment that is a job-ID slug: e.g. /jobs/senior-dev-12345 or /job/987
+    r"/(job|offer|offre|position|posting|vacancy|emploi|annonce|opening)s?/[^/]{3,}"
+    # Apply pages
+    r"|/apply(-now)?(/|$)"
+    r"|/application(/|$)"
+    # Common query-string job-ID parameters
+    r"|[?&](jid|jobId|job_id|gh_jid|lever-job-id|recruitingCategoryId)=",
+    re.IGNORECASE,
+)
+
+# Patterns that look like genuine listing-root URLs (allowed through even if
+# they contain words like "jobs" or "careers").
+_LISTING_ROOT_DOMAIN_RE = re.compile(
+    r"^https?://(careers|jobs|talent|emploi|recrutement|work)\.",
+    re.IGNORECASE,
+)
+
+_LISTING_ROOT_PATH_RE = re.compile(
+    r"/(careers|jobs|emploi|recrutement|join-us|hiring|offres?-d-emploi?)/?$",
+    re.IGNORECASE,
+)
+
+
+def _is_individual_job_page_url(url: str) -> tuple[bool, str]:
+    """Return ``(should_reject, reason)``.
+
+    ``True`` means the URL points to an individual job-posting page rather
+    than a job-listing root and should be filtered out during bulk promotion.
+    """
+    if not url:
+        return False, ""
+    # Allow explicitly root-looking patterns even if they contain job keywords
+    if _LISTING_ROOT_DOMAIN_RE.match(url) or _LISTING_ROOT_PATH_RE.search(url):
+        return False, ""
+    if _INDIVIDUAL_JOB_PAGE_RE.search(url):
+        return True, f"individual job page URL pattern matched: {url}"
+    return False, ""
+
+
+# Ordered table: (domain_fragment, parser_name).  First match wins.
+_DOMAIN_PARSER_MAP: tuple[tuple[str, str], ...] = (
+    ("workday.com", "generic_ats_parser"),
+    ("greenhouse.io", "generic_ats_parser"),
+    ("lever.co", "generic_ats_parser"),
+    ("smartrecruiters.com", "generic_ats_parser"),
+    ("welcometothejungle.com", "generic_ats_parser"),
+    ("jobvite.com", "generic_ats_parser"),
+    ("icims.com", "generic_ats_parser"),
+    ("taleo.net", "generic_ats_parser"),
+    ("successfactors.com", "generic_ats_parser"),
+    ("breezy.hr", "generic_ats_parser"),
+    ("recruitee.com", "generic_ats_parser"),
+    ("teamtailor.com", "generic_ats_parser"),
+    ("ashbyhq.com", "generic_ats_parser"),
+    ("bamboohr.com", "generic_ats_parser"),
+    ("notion.so", "generic_ats_parser"),
+    ("join.com", "generic_ats_parser"),
+    ("linkedin.com", "generic_ats_parser"),
+    ("apec.fr", "generic_ats_parser"),
+    ("indeed.com", "generic_ats_parser"),
+    ("hellowork.com", "generic_ats_parser"),
+    ("wttj.co", "generic_ats_parser"),
+    ("careers-page.com", "generic_ats_parser"),
+)
+
+
+def _assign_parser_by_domain(url: str) -> str:
+    """Return the ``parser_name`` to assign for a promoted source URL.
+
+    All domains map to ``"generic_ats_parser"`` either via the explicit table
+    or as a universal fallback, ensuring every promoted source gets a working
+    parser entry.
+    """
+    url_lower = url.lower()
+    for domain, parser_name in _DOMAIN_PARSER_MAP:
+        if domain in url_lower:
+            return parser_name
+    return "generic_ats_parser"
+
+
 def promote_candidate_to_source(
     connection,
     candidate_id: int,
+    *,
+    parser_name: str | None = None,
+    status: str = "pending",
 ) -> dict:
     """Promote a source candidate to the source registry.
 
@@ -493,7 +582,8 @@ def promote_candidate_to_source(
         source_type=source_type,
         root_url=candidate.discovered_url,
         access_mode=candidate.access_mode_candidate or "html",
-        status="pending",
+        status=status,
+        parser_name=parser_name,
         notes=f"Promoted from source candidate {candidate.id}",
     )
     mark_candidate_promoted(connection, candidate_id, new_source.id)
@@ -660,6 +750,19 @@ def bulk_promote_candidates(
             })
             continue
 
+        # Quality filter: reject individual job-posting page URLs
+        reject, reject_reason = _is_individual_job_page_url(candidate.discovered_url)
+        if reject:
+            candidates_rejected += 1
+            details.append({
+                "candidate_id": candidate.id,
+                "action": "rejected",
+                "reason": reject_reason,
+                "priority_score": priority_map[candidate.id].priority_score,
+                "priority_band": priority_map[candidate.id].priority_band,
+            })
+            continue
+
         # Dedupe against existing sources
         candidate_dedupe = normalize_url_for_dedupe(candidate.discovered_url)
         if candidate_dedupe in existing_urls:
@@ -678,6 +781,8 @@ def bulk_promote_candidates(
             candidate.source_type_candidate
         )
         source_name = candidate.source_name or candidate.domain or "unknown"
+        # Assign parser and status for this source
+        assigned_parser = _assign_parser_by_domain(candidate.discovered_url)
 
         if dry_run:
             if candidate.duplicate_of_source_id is not None:
@@ -691,6 +796,7 @@ def bulk_promote_candidates(
                     "confidence_score": candidate.confidence_score,
                     "priority_score": priority_map[candidate.id].priority_score,
                     "priority_band": priority_map[candidate.id].priority_band,
+                    "assigned_parser": assigned_parser,
                 })
                 continue
             details.append({
@@ -702,12 +808,19 @@ def bulk_promote_candidates(
                 "confidence_score": candidate.confidence_score,
                 "priority_score": priority_map[candidate.id].priority_score,
                 "priority_band": priority_map[candidate.id].priority_band,
+                "assigned_parser": assigned_parser,
             })
             continue
 
-        # Actually promote
+        # Actually promote — assign parser_name and set status to active so
+        # the new source is immediately crawl-eligible.
         try:
-            result = promote_candidate_to_source(connection, candidate.id)
+            result = promote_candidate_to_source(
+                connection,
+                candidate.id,
+                parser_name=assigned_parser,
+                status="active",
+            )
         except ValueError as exc:
             candidates_rejected += 1
             details.append({
@@ -847,7 +960,7 @@ def build_catalog_summary(connection) -> dict:
         ):
             remote_friendly_count += 1
 
-        has_parser = get_parser_for_source(src.source_name) is not None
+        has_parser = get_parser_for_source(src.source_name, parser_name=src.parser_name) is not None
         if has_parser:
             parseable_count += 1
         is_crawl_eligible = (

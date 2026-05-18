@@ -139,7 +139,10 @@ def run_crawl_sources(
             continue
         if not src.root_url:
             continue
-        has_css_parser = resolve_parser(src.source_name) is not None
+        has_css_parser = (
+            resolve_parser(src.source_name) is not None
+            or (src.parser_name is not None and resolve_parser(src.parser_name) is not None)
+        )
         # LLM extraction: company_careers uses specialized parser,
         # all other sources use the generic LLM extractor as fallback.
         can_use_llm = enable_llm_extraction and not has_css_parser
@@ -163,7 +166,9 @@ def run_crawl_sources(
 
     for registered_source in eligible:
         src = registered_source.definition
-        parser = resolve_parser(src.source_name)
+        parser = resolve_parser(src.source_name) or (
+            resolve_parser(src.parser_name) if src.parser_name is not None else None
+        )
         use_llm = parser is None and enable_llm_extraction
         # Determine which LLM path: specialized careers parser or generic extractor
         use_llm_careers = (
