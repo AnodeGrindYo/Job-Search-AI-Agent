@@ -65,6 +65,7 @@ def run_active_discovery(
     dry_run: bool = False,
     verbose: bool = False,
     feedback=None,
+    query_seeds: list[str] | tuple[str, ...] | None = None,
     discovery_session_id: str | None = None,
 ) -> ActiveDiscoveryReport:
     """Run the full active discovery pipeline.
@@ -89,6 +90,8 @@ def run_active_discovery(
         max_results_per_query: Maximum results per search query.
         min_relevance: Minimum LLM relevance score to persist a candidate.
         dry_run: If True, skip persistence entirely.
+        query_seeds: Optional explicit search queries. When provided, these
+            replace LLM query generation and make discovery profile-driven.
 
     Returns:
         ActiveDiscoveryReport with full pipeline statistics.
@@ -116,26 +119,30 @@ def run_active_discovery(
     context = build_registry_context(list(sources))
     _log(f"       {context.total_sources} sources, {len(context.known_domains)} known domains")
 
-    # --- Step 2: Generate search queries via LLM ---
-    _log(f"[2/6] Generating search queries via LLM ({model})...")
-    try:
-        queries = generate_discovery_queries(
-            context, model=model, generate_fn=generate_fn, feedback=feedback,
-        )
-    except Exception as exc:
-        _log(f"       ERROR: {exc}")
-        errors.append(f"Query generation failed: {exc}")
-        return ActiveDiscoveryReport(
-            queries_generated=0,
-            queries_searched=0,
-            urls_found=0,
-            urls_classified=0,
-            candidates_persisted=0,
-            candidates_skipped=0,
-            errors=tuple(errors),
-            candidates=(),
-            discovery_session_id=discovery_session_id,
-        )
+    # --- Step 2: Generate or inject search queries ---
+    if query_seeds is not None:
+        _log("[2/6] Loading profile-derived search queries...")
+        queries = [str(query).strip() for query in query_seeds if str(query).strip()]
+    else:
+        _log(f"[2/6] Generating search queries via LLM ({model})...")
+        try:
+            queries = generate_discovery_queries(
+                context, model=model, generate_fn=generate_fn, feedback=feedback,
+            )
+        except Exception as exc:
+            _log(f"       ERROR: {exc}")
+            errors.append(f"Query generation failed: {exc}")
+            return ActiveDiscoveryReport(
+                queries_generated=0,
+                queries_searched=0,
+                urls_found=0,
+                urls_classified=0,
+                candidates_persisted=0,
+                candidates_skipped=0,
+                errors=tuple(errors),
+                candidates=(),
+                discovery_session_id=discovery_session_id,
+            )
 
     if limit_queries is not None and limit_queries > 0:
         queries = queries[:limit_queries]
@@ -149,7 +156,7 @@ def run_active_discovery(
 
     # Build reformulation closure when LLM is available
     _reformulate_fn = None
-    if generate_fn is not None:
+    if generate_fn is not None and query_seeds is None:
         def _reformulate_fn(failed_query: str) -> list[str]:
             _log(f"       → Reformulating: {failed_query!r}")
             alts = reformulate_query(
@@ -199,7 +206,7 @@ def run_active_discovery(
     rescue_queries_generated = 0
     rescue_urls_found = 0
 
-    if generate_fn is not None:
+    if generate_fn is not None and query_seeds is None:
         _log("[4/6] Post-cycle reflection — generating rescue queries...")
 
         # Build summary of what the initial search found

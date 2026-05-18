@@ -299,6 +299,28 @@ class TestRunActiveDiscoveryLimitQueries(unittest.TestCase):
         # Should have searched at most 2 queries
         self.assertLessEqual(report.queries_searched, 2)
 
+    def test_query_seeds_bypass_llm_generation(self):
+        generate_fn = MagicMock(side_effect=RuntimeError("should not be called"))
+        searched_urls: list[str] = []
+
+        def fetch_fn(url):
+            searched_urls.append(url)
+            return '<a class="result__a" href="https://profile-site.com/jobs">Profile Site</a>'
+
+        report = run_active_discovery(
+            [],
+            generate_fn=generate_fn,
+            fetch_fn=fetch_fn,
+            classify_fn=_fake_classify_fn,
+            query_seeds=["profile driven query", "remote python board"],
+            delay_seconds=0,
+            dry_run=True,
+        )
+
+        generate_fn.assert_not_called()
+        self.assertEqual(report.queries_generated, 2)
+        self.assertGreater(len(searched_urls), 0)
+
 
 # ---------------------------------------------------------------------------
 # Test: Empty sources

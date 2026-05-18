@@ -2316,7 +2316,10 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
         record_discovery_execution,
         utc_now_iso,
     )
+    from app.sources.profile_query_builder import build_profile_discovery_queries
     from app.sources.quality_tracking import build_yield_feedback
+    from app.cv_profile import get_cv_profile
+    from app.qualification.profile import get_profile
     from app.db.persistence.source_candidates import upsert_source_candidate
     from app.db.persistence.sources_registry import list_sources
 
@@ -2329,6 +2332,9 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
     try:
         sources = list_sources(connection)
         feedback = build_yield_feedback(connection)
+        profile = get_profile(connection)
+        cv_profile = get_cv_profile(connection)
+        profile_queries = build_profile_discovery_queries(profile, cv_profile)
 
         def persist_fn(**kwargs):
             record, created = upsert_source_candidate(connection, **kwargs)
@@ -2343,6 +2349,7 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
             dry_run=getattr(args, "dry_run", False),
             verbose=getattr(args, "verbose", False),
             feedback=feedback,
+            query_seeds=profile_queries,
             discovery_session_id=discovery_session_id,
         )
 

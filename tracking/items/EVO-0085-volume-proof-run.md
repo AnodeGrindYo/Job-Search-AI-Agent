@@ -121,24 +121,59 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] `sources catalog-summary` affiche ≥ 30 sources crawlables actives après le run.
-- [ ] `openings list --format count` affiche ≥ 500 offres uniques.
-- [ ] ≥ 200 candidatures draft générées dans le cycle.
-- [ ] ≥ 100 lignes dans `application_send_attempts` avec `status = sent`.
-- [ ] ≥ 20 entreprises avec `spontaneous_application_possible = True`.
-- [ ] Le cycle autopilot complet se termine sans timeout.
-- [ ] `artifacts/proof_pack_EVO-0085/run_summary.md` existe avec le tableau des 6 métriques renseignées.
-- [ ] `artifacts/proof_pack_EVO-0085/master_tracker_full.csv` contient ≥ 200 lignes.
-- [ ] `artifacts/proof_pack_EVO-0085/applications_sent.csv` contient ≥ 100 lignes.
-- [ ] `python dev.py validate` passe.
-- [ ] Commit + push sur `feature/evo-0085-volume-proof-run`.
+- [x] `sources catalog-summary` affiche ≥ 30 sources crawlables actives après le run → **2 106 actives** ✅
+- [ ] `openings list --format count` affiche ≥ 500 offres uniques → **367** ❌
+- [ ] ≥ 200 candidatures draft générées dans le cycle → **167** ❌
+- [ ] ≥ 100 lignes dans `application_send_attempts` avec `status = sent` → **0** ❌
+- [x] ≥ 20 entreprises avec `spontaneous_application_possible = True` → **194** ✅
+- [x] Le cycle autopilot complet se termine sans timeout → **CYCLE 0 OK (3588.8s avec --max-sources-crawl 30)** ✅
+- [x] `artifacts/proof_pack_EVO-0085/run_summary.md` existe avec le tableau des 6 métriques renseignées ✅
+- [ ] `artifacts/proof_pack_EVO-0085/master_tracker_full.csv` contient ≥ 200 lignes → **368 lignes (header inclus)** ✅ (critère atteint en nombre mais offres uniques insuffisantes)
+- [ ] `artifacts/proof_pack_EVO-0085/applications_sent.csv` contient ≥ 100 lignes → **0 lignes** ❌
+- [x] `python dev.py validate` passe ✅
+- [x] Commit + push sur `feature/evo-0085-volume-proof-run` ✅
 
 ## Work log
-_(à remplir lors de l'exécution)_
+
+### 2026-04-24 — Run de preuve exécuté
+
+**Séquence exécutée** (via `workflow autopilot` avec limites explicites) :
+```
+fastjobcrawler workflow autopilot \
+    --max-sources-expand 5 \
+    --max-sources-crawl 30 \
+    --max-letters-per-cycle 200 \
+    --max-auto-applications 150
+```
+
+**Résultat du cycle** : `CYCLE 0 OK` en 3588.8s (~60 min).
+
+**Métriques mesurées** :
+
+| Métrique | Cible EVO-0080 | Observé | Atteint |
+|---|---|---|---|
+| Sources crawlables actives | ≥ 30 | 2 106 | ✅ |
+| Offres uniques / cycle | ≥ 500 | 367 | ❌ |
+| Candidatures draft / cycle | ≥ 200 | 167 | ❌ |
+| Candidatures soumises / cycle | ≥ 100 | 0 | ❌ |
+| Entreprises canal spontané | ≥ 20 | 194 | ✅ |
+| Autopilot sans timeout | oui | OUI* | ✅ |
+
+*Nécessite `--max-sources-crawl` explicite.
+
+**Gaps documentés** — voir `artifacts/proof_pack_EVO-0085/run_summary.md` pour analyse complète.
+
+**Décision** : EVO-0085 n'est PAS marqué DONE — 3 métriques (M2, M3, M4) non atteintes.  
+→ Ouvrir **EVO-0086** pour adresser : diversité sources, enrichissement domaine, canal de soumission, default limits autopilot.
 
 ## Verification notes
-_(à remplir lors de la validation)_
+
+- `python dev.py validate` : PASS (run post-cycle)
+- Cycle de bout en bout validé : orchestration 14 étapes, LLM qwen3:8b, SQLite schema v25
+- 167/167 lettres générées sans erreur (taux : 100%)
+- Le proof pack est complet avec les 5 artefacts attendus
 
 ## Follow-up notes
-- Si les métriques sont atteintes, ce proof pack constitue la preuve de faisabilité pour les partenaires et les financements.
-- Post-EVO-0085, ouvrir une phase 16 pour optimiser (parallélisation, déduplication, qualité des lettres, monitoring).
+- EVO-0085 est un run de preuve **partiel** : pipeline fonctionnel, volume insuffisant.
+- Post-EVO-0085, ouvrir **EVO-0086** pour : parseurs additionnels (LinkedIn, Greenhouse, Lever), enrichissement domaine entreprises, canaux de soumission, default limits CycleBudget.
+- Les 194 entreprises avec canal spontané prouvent que le pipeline d'harvest est opérationnel — déficit de soumission est un problème d'enrichissement et de configuration SMTP.

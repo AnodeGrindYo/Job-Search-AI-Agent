@@ -187,6 +187,15 @@ Scan des offres, rétro-alimentation des entreprises depuis les URLs d'offres, i
 fastjobcrawler companies sync-from-openings
 ```
 
+**CLI companies import-csv** ✅  
+Importe en masse des entreprises depuis un fichier CSV et enregistre automatiquement les sources careers associées. Mapping de colonnes configurable, valeurs par défaut (ville : Toulouse, type : ESN), option `--skip-sources`.
+
+```powershell
+fastjobcrawler companies import-csv --csv-file entreprises.csv
+fastjobcrawler companies import-csv --csv-file entreprises.csv --default-city Toulouse --default-type ESN
+fastjobcrawler companies import-csv --csv-file entreprises.csv --skip-sources
+```
+
 **INIT-0032 — CLI openings export** ✅  
 Export des offres vers CSV ou JSON avec filtres et ordre déterministe.
 
@@ -228,6 +237,14 @@ Synchronisation complète des offres vers Google Sheets.
 
 ```powershell
 fastjobcrawler openings sync-sheet
+```
+
+**CLI companies sync-sheet** ✅  
+Synchronise le registre des entreprises vers une feuille Google Sheets. Filtres optionnels par type d'entreprise (`--company-type`), présence toulousaine (`--has-toulouse-presence`) et limite de volume.
+
+```powershell
+fastjobcrawler companies sync-sheet --spreadsheet-id <ID>
+fastjobcrawler companies sync-sheet --spreadsheet-id <ID> --worksheet-name companies --company-type ESN
 ```
 
 **INIT-0038 — CLI workflow refresh-to-sheets** ✅  
@@ -887,10 +904,13 @@ fastjobcrawler db init
 # 2. Configurer le profil (UI ou CLI)
 # http://localhost:8420/onboarding
 
-# 3. Sources
-fastjobcrawler sources seed
-fastjobcrawler sources discover-candidates
-fastjobcrawler sources promote-candidates
+# 3. Sources — hardcodées + découverte autonome LLM
+fastjobcrawler sources seed                  # charger les sources curatorées
+fastjobcrawler sources discover-active       # découverte autonome : LLM génère des requêtes,
+                                             # cherche sur DuckDuckGo, classe les URLs trouvées,
+                                             # persiste les nouvelles sources candidates
+fastjobcrawler sources discover-candidates   # harvesting par suivi de liens depuis les seeds
+fastjobcrawler sources promote-candidates    # valider et promouvoir les candidates vers le registre
 
 # 4. Crawler les offres
 fastjobcrawler crawl run
@@ -906,7 +926,18 @@ fastjobcrawler workflow autopilot --max-auto-applications 5
 fastjobcrawler workflow refresh-to-sheets
 ```
 
-### Ce que le moteur fait de manière autonome (EVO-0024 à EVO-0027)
+### Ce que le moteur fait de manière autonome
+
+**Découverte autonome de sources (INIT-0061)**
+
+0. Génère des requêtes de recherche ciblées via LLM local (Ollama/Qwen3)
+0. Interroge DuckDuckGo pour trouver des job boards et sites employeurs inconnus
+0. Classe chaque URL découverte via LLM : type de site, pertinence, géographie, domaine
+0. Persiste les nouvelles sources candidates pour revue et promotion
+
+> Le moteur n'est pas limité aux sources hardcodées — il peut trouver un job board qui n'existe dans aucune seed.
+
+**Candidatures et suivi (EVO-0024 à EVO-0027)**
 
 1. Qualifie chaque offre contre le profil utilisateur
 2. Génère une lettre de motivation personnalisée par LLM local
