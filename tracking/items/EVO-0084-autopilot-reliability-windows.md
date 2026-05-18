@@ -1,9 +1,10 @@
 # EVO-0084 - Fiabilité autopilot Windows : limites bornées + encodage + root-dir lettre
 
 ## Metadata
-- Status: NOT STARTED
+- Status: DONE
 - Phase: 15
 - Branch: feature/evo-0084-autopilot-reliability-windows
+- Commit: b7b032f
 - Depends on: EVO-0080
 - Related docs: tracking/items/EVO-0080-product-scaling-diagnostic.md, tracking/items/EVO-MASTER.md
 
@@ -95,19 +96,29 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] `sources promote-candidates --limit 0` crée 0 nouvelle source en DB.
-- [ ] `sources harvest-discovery` ne bloque pas sur une source lente (timeout par source fonctionne sur Windows).
-- [ ] Aucune `UnicodeEncodeError` sur stdout sous Windows lors d'un cycle avec des offres contenant des accents ou emojis.
-- [ ] `--root-dir` CLI lettre utilise le bon chemin DB.
-- [ ] Tests `test_promote_candidates_limit.py`, `test_harvest_source_timeout.py`, `test_windows_encoding.py`, `test_letter_root_dir.py` passent.
-- [ ] `python dev.py validate` passe.
-- [ ] Commit + push sur `feature/evo-0084-autopilot-reliability-windows`.
+- [x] `sources promote-candidates --limit 0` crée 0 nouvelle source en DB.
+- [x] `sources harvest-discovery` ne bloque pas sur une source lente (timeout par source fonctionne sur Windows).
+- [x] Aucune `UnicodeEncodeError` sur stdout sous Windows lors d'un cycle avec des offres contenant des accents ou emojis.
+- [x] `--root-dir` CLI lettre utilise le bon chemin DB.
+- [x] Tests `test_promote_candidates_limit.py`, `test_harvest_source_timeout.py`, `test_windows_encoding.py`, `test_letter_root_dir.py` passent.
+- [x] `python dev.py validate` passe.
+- [x] Commit + push sur `feature/evo-0084-autopilot-reliability-windows`.
 
 ## Work log
-_(à remplir lors de l'exécution)_
+- discovery.py: fixed `bulk_promote_candidates` — `if limit is not None and limit > 0:` → `if limit is not None:`
+- main.py: fixed `handle_sources_harvest_discovery` — same limit guard fix; added `--source-timeout-seconds` arg (default 120)
+- harvest.py: added `source_timeout_seconds` param + `_timed_fetch` helper using `ThreadPoolExecutor` with `shutdown(wait=False)` (Windows-safe, avoids blocking on hung threads)
+- main.py: added UTF-8 stdout/stderr reconfiguration in `main()` guarded by `sys.platform == "win32"`
+- workflow_generate_letters.py: `load_config()` → `load_config(args.root_dir)`
+- workflow_convert_letters_pdf.py: `load_config()` → `load_config(args.root_dir)`
+- 14 new tests across 4 files
 
 ## Verification notes
-_(à remplir lors de la validation)_
+- 2465 tests passing (skipped=9), exit code 0 confirmed
+- +14 new tests vs EVO-0083 baseline (2451)
+- All 4 new test files are silent (no stderr noise)
+- commit b7b032f pushed to feature/evo-0084-autopilot-reliability-windows
 
 ## Follow-up notes
-- Si d'autres sources de timeout ou d'encodage sont découvertes, les traiter dans cet item ou ouvrir un suivi spécifique.
+- If other timeout or encoding sources are discovered, handle them in a dedicated tracked item.
+- EVO-0085 (proof run) is now unblocked on Windows.
