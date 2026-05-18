@@ -1,7 +1,7 @@
 # EVO-0086 - Découverte de sources pilotée par le profil utilisateur
 
 ## Metadata
-- Status: IN_PROGRESS
+- Status: DONE
 - Phase: 16
 - Branch: feature/evo-0086-profile-driven-source-discovery
 - Depends on: EVO-0085
@@ -99,7 +99,7 @@ VALIDATION :
 - [x] `discover-active` lit le profil DB et passe les requêtes profil-dérivées.
 - [x] Profil vide → fallback vers les requêtes génériques.
 - [x] Tests unitaires offline couvrant tous les cas profil.
-- [ ] `python dev.py validate` passe.
+- [x] `python dev.py validate` passe.
 
 ## Work log
 
@@ -114,4 +114,5 @@ VALIDATION :
 ## Verification notes
 
 - `.\.venv\Scripts\python.exe -m unittest tests.test_profile_query_builder tests.test_active_discovery -v` : OK, 28 tests.
-- `python dev.py validate` : à lancer avant clôture.
+- `.\.venv\Scripts\python.exe dev.py validate` : OK, 2471 tests, 9 skipped, UI bundle build OK, bootstrap smoke OK.
+- Commit implementation: `1ee24c9`.

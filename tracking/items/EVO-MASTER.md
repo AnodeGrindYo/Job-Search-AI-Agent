@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 89 (17 phases, 0 -> 16) [EVO-0086 à EVO-0089 ajoutés 2026-05-19]
 - Phase active : phase 16 - sources autonomes orientees profil
-- Dernier item complete : EVO-0084 DONE - fiabilite autopilot Windows : limit=0, source timeout, UTF-8 encoding, --root-dir lettre (2465 tests OK, commit b7b032f, 2026-05-19); EVO-0085 preuve volume partielle executee, non-DONE car 3 metriques non atteintes
-- Item en cours (autorité d'exécution) : EVO-0086 - decouverte de sources pilotee par le profil utilisateur
-- Prochain prompt executable (PRIORITE) : EVO-0086 — copier le prompt depuis tracking/items/EVO-0086-profile-driven-source-discovery.md section "Prompt executable" et executer sur la branche feature/evo-0086-profile-driven-source-discovery
-- Branche autorisée pour l'item en cours : feature/evo-0086-profile-driven-source-discovery
+- Dernier item complete : EVO-0086 DONE - decouverte de sources pilotee par le profil utilisateur (2471 tests OK + UI build OK, commit 1ee24c9, 2026-05-19)
+- Item en cours (autorité d'exécution) : EVO-0087 - parseurs HTML prioritaires
+- Prochain prompt executable (PRIORITE) : EVO-0087 — copier le prompt depuis tracking/items/EVO-0087-high-priority-parsers.md section "Prompt executable" et executer sur la branche feature/evo-0087-high-priority-parsers
+- Branche autorisée pour l'item en cours : feature/evo-0087-high-priority-parsers
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
