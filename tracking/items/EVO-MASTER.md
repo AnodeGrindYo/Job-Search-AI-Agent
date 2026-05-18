@@ -1,12 +1,12 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 79 (15 phases, 0 -> 14)
-- Phase active : phase 14 - candidature industrielle multicanal et priorisation
-- Dernier item complete : EVO-0079 DONE - crawl volume industriel avec pagination bornee
-- Item en cours (autorité d'exécution) : EVO-0079 DONE - aucun nouvel item executable n'est autorise tant qu'un prochain item concret n'est pas defini ici
-- Prochain prompt executable (PRIORITE) : A DEFINIR - aucun nouvel item executable n'est autorise apres EVO-0079 dans ce tracker
-- Branche autorisée pour l'item en cours : feature/evo-0079-industrial-crawl-volume
+- Items totaux : 85 (16 phases, 0 -> 15) [EVO-0080 à EVO-0085 ajoutés 2026-05-18]
+- Phase active : phase 15 - scaling candidature autonome
+- Dernier item complete : EVO-0080 DONE - diagnostic scaling chaine candidature (5 gaps documentes, sous-items EVO-0081 a EVO-0085 definis)
+- Item en cours (autorité d'exécution) : EVO-0081 - activation sources ATS : qualite promotion + parser generique + chemin activation
+- Prochain prompt executable (PRIORITE) : EVO-0081 — copier le prompt depuis tracking/items/EVO-0081-ats-source-activation.md section "Prompt executable" et executer sur la branche feature/evo-0081-ats-source-activation
+- Branche autorisée pour l'item en cours : feature/evo-0081-ats-source-activation
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
@@ -78,6 +78,7 @@
 - **PHASE 12 GITHUB SKILLS (priorite 2026-05-12)** : EVO-0066 a EVO-0072 sont PRIORITAIRES avant toute reprise du moteur autonome ou de la chaine phase 10. Pas d'UI React (interface = jeu Godot). Ordre d'execution : EVO-0066 (DB) → EVO-0067 (extraction) → EVO-0068 (API) → EVO-0069 (CLI) → EVO-0070/EVO-0071 (optionnel) → EVO-0072 (LLM optionnel). Voir docs/github_skills_integration_report.md.
 - **PHASE 13 ENRICHISSEMENT PROFIL (PLANNED)** : EVO-0073 a EVO-0075 couvrent trois vecteurs complementaires d'enrichissement du profil de competences. EVO-0073 (markitdown CV import) et EVO-0074 (dialogue LLM interactif) peuvent etre executes en parallele apres disponibilite du schema user_profile. EVO-0075 (recherche web diplomes/formations via Crawl4AI) peut demarrer apres EVO-0074 ou EVO-0073 pour disposer des formations declarees. Aucun de ces items ne modifie l'autorite d'execution courante (EVO-0066) ; ils sont planifies apres la cloture de la phase 12. Prerequis commun : schema user_profile (INIT-0098 DONE).
 - **PHASE 14 CANDIDATURE INDUSTRIELLE MULTICANAL (ACTIVE)** : EVO-0076 a EVO-0079 transforment l'autopilot email-only en chaine de volume ordonnee et multicanal. EVO-0076 branche le webform ATS existant dans dispatcher/queue/autopilot. EVO-0077 ajoute les API directes comme canal distinct. EVO-0078 introduit une priorisation skills->offre avant entree en queue de candidature, sans filtre exclusif. Le score skills sert uniquement a classer/ordonner/prioriser les candidatures possibles ; il ne doit jamais reduire le nombre de candidatures generees, mises en queue, ou envoyees. EVO-0079 leve le goulot crawl mono-URL/source pour produire un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
+- **PHASE 15 SCALING CANDIDATURE AUTONOME (ACTIVE)** : EVO-0080 a EVO-0085 couvrent les 5 gaps identifies entre l'etat courant (7 sources actives, 259 offres, 0 candidatures soumises) et la promesse produit (>=30 sources, >=500 offres, >=200 drafts, >=100 soumises). Ordre obligatoire : EVO-0081 (sources ATS) -> EVO-0082 (enrichissement entreprises) -> EVO-0083 (throughput generation) -> EVO-0084 (fiabilite autopilot Windows) -> EVO-0085 (run de preuve volume). Cibles mesurees dans EVO-0085 : 6 metriques simultanees sur runtime propre. EVO-0080 est DONE (diagnostic seul). EVO-0081 est l'item en cours.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
