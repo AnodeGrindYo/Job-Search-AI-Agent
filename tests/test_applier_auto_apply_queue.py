@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from app.applier.adapters.api import DirectApiApplicationDraft, DirectApiTransportResult
 from app.applier.adapters.email import EmailApplicationDraft, EmailTransportResult
 from app.applier.adapters.webform import WebformApplicationDraft, WebformTransportResult
 from app.applier.queue import (
@@ -131,6 +132,29 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
         self.assertEqual(queued[0].channel, "webform")
         self.assertEqual(queued[0].recipient, "https://ats.example.test/apply")
 
+    def test_multichannel_queue_includes_ready_api_targets(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+
+        queued = list_auto_apply_queue(self.connection)
+
+        self.assertEqual([item.application_id for item in queued], [application.id])
+        self.assertEqual(queued[0].channel, "api")
+        self.assertEqual(queued[0].recipient, "https://api.example.test/applications")
+
     def test_dry_run_does_not_send_or_mutate(self) -> None:
         self._seed_company(1, "jobs@example.com")
         application_id = self._seed_draft(1)
@@ -239,11 +263,12 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
             dry_run=False,
             email_transport=None,
             webform_transport=transport,
+            api_transport=None,
         )
 
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["selected"], 1)
-        self.assertEqual(result["channels"], {"email": 0, "webform": 1})
+        self.assertEqual(result["channels"], {"email": 0, "webform": 1, "api": 0})
         self.assertEqual(result["sent"], 1)
         self.assertEqual(len(transport.drafts), 1)
         attempt = self.connection.execute(
@@ -303,6 +328,7 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
             dry_run=False,
             email_transport=None,
             webform_transport=None,
+            api_transport=None,
         )
 
         self.assertEqual(result["status"], "skipped")
@@ -312,6 +338,173 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
             (application.id,),
         ).fetchone()[0]
         self.assertEqual(attempts, 0)
+
+    def test_api_transport_records_attempt_and_marks_sent(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+        transport = RecordingApiTransport()
+
+        result = run_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=transport,
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["selected"], 1)
+        self.assertEqual(result["channels"], {"email": 0, "webform": 0, "api": 1})
+        self.assertEqual(result["sent"], 1)
+        self.assertEqual(len(transport.drafts), 1)
+        self.assertEqual(transport.drafts[0].method, "POST")
+        attempt = self.connection.execute(
+            """
+            SELECT channel, recipient, status, provider_message_id
+            FROM application_send_attempts
+            WHERE application_id = ?;
+            """,
+            (application.id,),
+        ).fetchone()
+        self.assertEqual(
+            attempt,
+            ("api", "https://api.example.test/applications", "sent", "api-msg"),
+        )
+        status = self.connection.execute(
+            "SELECT status FROM applications WHERE id = ?;",
+            (application.id,),
+        ).fetchone()[0]
+        self.assertEqual(status, "sent")
+
+    def test_missing_api_transport_skips_without_audit_mutation(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+
+        result = run_auto_apply_queue(
+            self.connection,
+            limit=None,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=None,
+        )
+
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["reason"], "api transport not configured")
+        attempts = self.connection.execute(
+            "SELECT COUNT(*) FROM application_send_attempts WHERE application_id = ?;",
+            (application.id,),
+        ).fetchone()[0]
+        self.assertEqual(attempts, 0)
+
+    def test_api_transport_failure_is_audited(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+
+        result = run_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=FailingApiTransport(),
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["failed"], 1)
+        attempt = self.connection.execute(
+            """
+            SELECT channel, status, error_code, error_message
+            FROM application_send_attempts
+            WHERE application_id = ?;
+            """,
+            (application.id,),
+        ).fetchone()
+        self.assertEqual(attempt, ("api", "failed", "RuntimeError", "api refused"))
+
+    def test_api_successful_attempt_is_idempotent(self) -> None:
+        self._seed_company(1, None)
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+        transport = RecordingApiTransport()
+
+        first = run_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=transport,
+        )
+        second = run_auto_apply_queue(
+            self.connection,
+            limit=1,
+            dry_run=False,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=transport,
+        )
+
+        self.assertEqual(first["sent"], 1)
+        self.assertEqual(second["selected"], 0)
+        self.assertEqual(len(transport.drafts), 1)
+        attempts = self.connection.execute(
+            "SELECT COUNT(*) FROM application_send_attempts WHERE application_id = ?;",
+            (application.id,),
+        ).fetchone()[0]
+        self.assertEqual(attempts, 1)
 
 
 class RecordingTransport:
@@ -330,6 +523,20 @@ class RecordingWebformTransport:
     def submit(self, draft: WebformApplicationDraft) -> WebformTransportResult:
         self.drafts.append(draft)
         return WebformTransportResult(provider_message_id="webform-msg")
+
+
+class RecordingApiTransport:
+    def __init__(self) -> None:
+        self.drafts: list[DirectApiApplicationDraft] = []
+
+    def submit(self, draft: DirectApiApplicationDraft) -> DirectApiTransportResult:
+        self.drafts.append(draft)
+        return DirectApiTransportResult(provider_message_id="api-msg")
+
+
+class FailingApiTransport:
+    def submit(self, draft: DirectApiApplicationDraft) -> DirectApiTransportResult:
+        raise RuntimeError("api refused")
 
 
 if __name__ == "__main__":

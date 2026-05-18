@@ -66,7 +66,7 @@ class ApplicationDispatcherTests(unittest.TestCase):
         self.assertEqual(decision.channel, "email")
         self.assertEqual(decision.reason, "email_preflight_ready")
         self.assertEqual(decision.issues, ())
-        self.assertEqual(decision.deferred_channels, (API_CHANNEL,))
+        self.assertEqual(decision.deferred_channels, ())
 
     def test_selects_webform_when_email_is_blocked_and_form_plan_is_ready(self) -> None:
         self._seed_company(email=None)
@@ -115,7 +115,33 @@ class ApplicationDispatcherTests(unittest.TestCase):
         self.assertEqual(decision.channel, WEBFORM_CHANNEL)
         self.assertEqual(decision.reason, "webform_preflight_ready")
         self.assertEqual(decision.issues, ())
-        self.assertEqual(decision.deferred_channels, (API_CHANNEL,))
+        self.assertEqual(decision.deferred_channels, ())
+
+    def test_selects_api_when_email_and_webform_are_blocked_and_contract_is_ready(self) -> None:
+        self._seed_company(email=None)
+        self._seed_sender_profile()
+        target = create_application_target(
+            self.connection,
+            company_id=1,
+            apply_type="api",
+            apply_url="https://api.example.test/applications",
+            api_contract_json='{"method": "POST"}',
+        )
+        application = create_application(
+            self.connection,
+            company_id=1,
+            application_target_id=target.id,
+            application_type="api",
+            cover_letter_body="Hello",
+        )
+
+        decision = select_application_channel(self.connection, application.id)
+
+        self.assertTrue(decision.ready)
+        self.assertEqual(decision.channel, API_CHANNEL)
+        self.assertEqual(decision.reason, "api_preflight_ready")
+        self.assertEqual(decision.issues, ())
+        self.assertEqual(decision.deferred_channels, ())
 
     def test_blocks_when_no_supported_channel_is_ready(self) -> None:
         self._seed_company(email=None)
@@ -134,12 +160,14 @@ class ApplicationDispatcherTests(unittest.TestCase):
             {issue.code for issue in decision.issues},
             {
                 "missing_apply_url",
+                "missing_api_contract",
+                "missing_api_endpoint",
                 "missing_cover_letter_body",
                 "missing_recipient_email",
                 "missing_sender_email",
             },
         )
-        self.assertEqual(decision.deferred_channels, (API_CHANNEL,))
+        self.assertEqual(decision.deferred_channels, ())
 
 
 if __name__ == "__main__":

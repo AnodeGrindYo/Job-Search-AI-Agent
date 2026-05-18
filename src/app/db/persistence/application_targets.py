@@ -16,6 +16,7 @@ APPLICATION_TARGET_COLUMNS = (
     "contact_name",
     "confidence_score",
     "recommended_action",
+    "api_contract_json",
     "discovered_at",
     "validated_at",
 )
@@ -34,6 +35,7 @@ class ApplicationTargetRecord:
     contact_name: str | None
     confidence_score: float | None
     recommended_action: str | None
+    api_contract_json: str | None
     discovered_at: str
     validated_at: str | None
 
@@ -49,8 +51,9 @@ class ApplicationTargetRecord:
             contact_name=row[6],
             confidence_score=row[7],
             recommended_action=row[8],
-            discovered_at=row[9],
-            validated_at=row[10],
+            api_contract_json=row[9],
+            discovered_at=row[10],
+            validated_at=row[11],
         )
 
 
@@ -152,6 +155,7 @@ def create_application_target(
     contact_name: str | None = None,
     confidence_score: float | None = None,
     recommended_action: str | None = None,
+    api_contract_json: str | None = None,
     discovered_at: str | None = None,
     validated_at: str | None = None,
 ) -> ApplicationTargetRecord:
@@ -166,10 +170,11 @@ def create_application_target(
             contact_name,
             confidence_score,
             recommended_action,
+            api_contract_json,
             discovered_at,
             validated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?);
         """,
         (
             company_id,
@@ -180,6 +185,7 @@ def create_application_target(
             contact_name,
             confidence_score,
             recommended_action,
+            api_contract_json,
             discovered_at,
             validated_at,
         ),
@@ -201,6 +207,7 @@ def upsert_application_target(
     contact_name: str | None = None,
     confidence_score: float | None = None,
     recommended_action: str | None = None,
+    api_contract_json: str | None = None,
     discovered_at: str | None = None,
     validated_at: str | None = None,
 ) -> ApplicationTargetRecord:
@@ -223,6 +230,7 @@ def upsert_application_target(
             contact_name=contact_name,
             confidence_score=confidence_score,
             recommended_action=recommended_action,
+            api_contract_json=api_contract_json,
             discovered_at=discovered_at,
             validated_at=validated_at,
         )
@@ -236,6 +244,7 @@ def upsert_application_target(
             contact_name = ?,
             confidence_score = ?,
             recommended_action = ?,
+            api_contract_json = ?,
             discovered_at = COALESCE(?, discovered_at),
             validated_at = ?
         WHERE id = ?;
@@ -246,6 +255,7 @@ def upsert_application_target(
             contact_name,
             confidence_score,
             recommended_action,
+            api_contract_json,
             discovered_at,
             validated_at,
             existing.id,

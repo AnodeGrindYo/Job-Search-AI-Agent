@@ -419,6 +419,7 @@ def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
         dry_run=dry_run,
         email_transport=email_transport,
         webform_transport=None,
+        api_transport=None,
     )
 
 

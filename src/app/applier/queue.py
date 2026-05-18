@@ -6,6 +6,13 @@ import sqlite3
 from dataclasses import dataclass
 
 from app.applier.dispatcher import select_application_channel
+from app.applier.adapters.api import (
+    API_CHANNEL,
+    ApiSendResult,
+    DirectApiTransport,
+    build_api_send_preflight,
+    send_api_application,
+)
 from app.applier.adapters.email import (
     EMAIL_CHANNEL,
     EmailSendResult,
@@ -117,7 +124,7 @@ def list_auto_apply_queue(
               SELECT 1
               FROM application_send_attempts asa
               WHERE asa.application_id = a.id
-                AND asa.channel IN ('email', 'webform')
+                AND asa.channel IN ('email', 'webform', 'api')
                 AND asa.status = 'sent'
           )
         ORDER BY a.id ASC;
@@ -141,6 +148,11 @@ def list_auto_apply_queue(
             if not preflight.ready or preflight.draft is None:
                 continue
             recipient = preflight.draft.apply_url
+        elif decision.channel == API_CHANNEL:
+            preflight = build_api_send_preflight(connection, application_id)
+            if not preflight.ready or preflight.draft is None:
+                continue
+            recipient = preflight.draft.endpoint_url
         else:
             continue
 
@@ -165,6 +177,7 @@ def run_auto_apply_queue(
     dry_run: bool,
     email_transport: EmailTransport | None,
     webform_transport: WebformTransport | None,
+    api_transport: DirectApiTransport | None,
 ) -> dict[str, object]:
     """Process the bounded multi-channel queue for one worker cycle."""
 
@@ -175,6 +188,7 @@ def run_auto_apply_queue(
         "channels": {
             EMAIL_CHANNEL: sum(1 for item in queued if item.channel == EMAIL_CHANNEL),
             WEBFORM_CHANNEL: sum(1 for item in queued if item.channel == WEBFORM_CHANNEL),
+            API_CHANNEL: sum(1 for item in queued if item.channel == API_CHANNEL),
         },
         "sent": 0,
         "failed": 0,
@@ -194,8 +208,12 @@ def run_auto_apply_queue(
         summary["status"] = "skipped"
         summary["reason"] = "webform transport not configured"
         return summary
+    if api_transport is None and any(item.channel == API_CHANNEL for item in queued):
+        summary["status"] = "skipped"
+        summary["reason"] = "api transport not configured"
+        return summary
 
-    send_results: list[EmailSendResult | WebformSendResult] = []
+    send_results: list[EmailSendResult | WebformSendResult | ApiSendResult] = []
     for item in queued:
         if item.channel == EMAIL_CHANNEL:
             if email_transport is None:  # pragma: no cover - guarded above
@@ -212,6 +230,14 @@ def run_auto_apply_queue(
                 connection,
                 item.application_id,
                 transport=webform_transport,
+            )
+        elif item.channel == API_CHANNEL:
+            if api_transport is None:  # pragma: no cover - guarded above
+                continue
+            result = send_api_application(
+                connection,
+                item.application_id,
+                transport=api_transport,
             )
         else:  # pragma: no cover - dispatcher guards implemented channels
             continue

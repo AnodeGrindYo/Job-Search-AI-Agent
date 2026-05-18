@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS application_targets (
     contact_name TEXT,
     confidence_score REAL,
     recommended_action TEXT,
+    api_contract_json TEXT,
     discovered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     validated_at TEXT,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,

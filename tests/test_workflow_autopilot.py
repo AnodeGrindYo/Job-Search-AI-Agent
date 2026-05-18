@@ -891,6 +891,7 @@ class TestAutoApplyStep(_BaseAutopilotTest):
             self.assertTrue(mock_fn.call_args.kwargs["dry_run"])
             self.assertIsNone(mock_fn.call_args.kwargs["email_transport"])
             self.assertIsNone(mock_fn.call_args.kwargs["webform_transport"])
+            self.assertIsNone(mock_fn.call_args.kwargs["api_transport"])
 
 
 # ===========================================================================

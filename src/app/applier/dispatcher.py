@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
+from app.applier.adapters.api import API_CHANNEL, ApiPreflightIssue, build_api_send_preflight
 from app.applier.adapters.email import EMAIL_CHANNEL, EmailPreflightIssue, build_email_send_preflight
 from app.applier.adapters.webform import (
     WEBFORM_CHANNEL,
@@ -12,11 +13,10 @@ from app.applier.adapters.webform import (
     build_webform_send_preflight,
 )
 
-API_CHANNEL = "api"
-SUPPORTED_CHANNELS = (EMAIL_CHANNEL, WEBFORM_CHANNEL)
-DEFERRED_CHANNELS = (API_CHANNEL,)
+SUPPORTED_CHANNELS = (EMAIL_CHANNEL, WEBFORM_CHANNEL, API_CHANNEL)
+DEFERRED_CHANNELS: tuple[str, ...] = ()
 
-ChannelIssue = EmailPreflightIssue | WebformPreflightIssue
+ChannelIssue = EmailPreflightIssue | WebformPreflightIssue | ApiPreflightIssue
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +36,8 @@ def select_application_channel(
     """Select the best available send channel for an application.
 
     Email stays first because it is cheaper and fully automated. Webform is
-    selected only when email is blocked and a deterministic form plan is ready.
+    selected when email is blocked and a deterministic form plan is ready. API
+    is selected only after those local-first channels are blocked.
     """
 
     email_preflight = build_email_send_preflight(connection, application_id)
@@ -59,10 +60,20 @@ def select_application_channel(
             issues=(),
         )
 
+    api_preflight = build_api_send_preflight(connection, application_id)
+    if api_preflight.ready:
+        return ChannelDecision(
+            application_id=application_id,
+            channel=API_CHANNEL,
+            ready=True,
+            reason="api_preflight_ready",
+            issues=(),
+        )
+
     return ChannelDecision(
         application_id=application_id,
         channel=None,
         ready=False,
         reason="no_supported_channel_ready",
-        issues=(*email_preflight.issues, *webform_preflight.issues),
+        issues=(*email_preflight.issues, *webform_preflight.issues, *api_preflight.issues),
     )
