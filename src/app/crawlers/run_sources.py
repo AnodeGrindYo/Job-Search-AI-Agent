@@ -198,7 +198,6 @@ def run_crawl_sources(
                         source_errors.append(f"fetch_failed: {crawl_url}")
                         continue
 
-                    source_pages_succeeded += 1
                     total_crawled += 1
 
                     if use_llm_careers:
@@ -220,6 +219,7 @@ def run_crawl_sources(
                     if listing_limit is not None:
                         jobs = jobs[:listing_limit]
 
+                    source_pages_succeeded += 1
                     page_parsed = len(jobs)
                     source_parsed += page_parsed
                     total_parsed += page_parsed
@@ -281,6 +281,8 @@ def run_crawl_sources(
                             source_persisted += 1
                 except Exception as exc:
                     source_had_exception = True
+                    if parser_type == "none":
+                        parser_type = "unknown"
                     source_pages_failed += 1
                     source_errors.append(f"{crawl_url}: {exc}")
 
