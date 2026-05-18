@@ -1,7 +1,7 @@
 # EVO-0078 - Priorisation skills vers offres
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 14
 - Branch: feature/evo-0078-skills-offer-prioritization
 - Depends on: EVO-0073, EVO-0074, EVO-0075
@@ -76,12 +76,19 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Un score de priorisation skills/offre existe avec raisons auditables.
-- [ ] La generation de candidatures et/ou la queue utilise ce score pour l'ordre.
-- [ ] Aucun candidat eligible n'est supprime par le score.
-- [ ] Un test prouve que le tri change l'ordre sans changer le nombre de candidatures.
-- [ ] Absence de seuil bloquant ou filtre exclusif lie au score skills.
-- [ ] `python dev.py validate` passe.
+- [x] Un score de priorisation skills/offre existe avec raisons auditables.
+- [x] La generation de candidatures et/ou la queue utilise ce score pour l'ordre.
+- [x] Aucun candidat eligible n'est supprime par le score.
+- [x] Un test prouve que le tri change l'ordre sans changer le nombre de candidatures.
+- [x] Absence de seuil bloquant ou filtre exclusif lie au score skills.
+- [x] `python dev.py validate` passe.
 
 ## Work log
-(en attente d'execution)
+- 2026-05-18: Ajout de `src/app/applier/skill_priority.py` pour collecter les signaux skills locaux (`user_profile`, `cv_profile`, `github_skills`, `user_skills`) et produire un score d'ordre avec raisons auditables.
+- 2026-05-18: `query_openings_pending_letters()` trie les ouvertures eligibles par score skills puis `relevance_score`, sans changer les conditions d'eligibilite.
+- 2026-05-18: `list_auto_apply_queue()` trie les drafts prets par score skills apres preflight canal, sans supprimer les drafts eligibles.
+- 2026-05-18: Tests ajoutes pour la collecte/scoring, le tri de generation de lettres et le tri de queue avec preuve "no drop / same candidate count".
+- 2026-05-18: Commit code `9dfdef9` (`EVO-0078 prioritize applications by skills`).
+- 2026-05-18: Validation cible OK: `.\.venv\Scripts\python.exe -m unittest tests.test_applier_skill_priority tests.test_applier_letter_engine tests.test_applier_auto_apply_queue -v` (36 tests).
+- 2026-05-18: Validation cible OK: `.\.venv\Scripts\python.exe -m unittest tests.test_applier_candidate_generation_step -v` (9 tests).
+- 2026-05-18: Validation repo OK: `.\.venv\Scripts\python.exe dev.py validate`.
