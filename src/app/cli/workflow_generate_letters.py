@@ -26,7 +26,7 @@ def handle_workflow_generate_letters(args: argparse.Namespace) -> int:
     from app.db import bootstrap_from_config, connect_database
     from app.llm.motivation_writer import run_motivation_pipeline
 
-    config = load_config()
+    config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
     connection = connect_database(sqlite_path)
 

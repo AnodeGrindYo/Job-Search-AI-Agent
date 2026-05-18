@@ -685,6 +685,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="Discover candidates without persisting them.",
     )
+    sources_harvest_discovery.add_argument(
+        "--source-timeout-seconds",
+        type=int,
+        default=120,
+        help="Per-fetch timeout in seconds before skipping a source (default: 120).",
+    )
     sources_harvest_discovery.set_defaults(handler=handle_sources_harvest_discovery)
 
     # --- expand-registry ---
@@ -2193,7 +2199,7 @@ def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
                 if src.root_url:
                     source_urls.append((src.id, src.root_url))
 
-        if limit_sources is not None and limit_sources > 0:
+        if limit_sources is not None:
             source_urls = source_urls[:limit_sources]
 
         seed_urls = getattr(args, "seed_urls", None) or []
@@ -2251,6 +2257,7 @@ def handle_sources_harvest_discovery(args: argparse.Namespace) -> int:
             include_external_domains=include_external,
             dry_run=getattr(args, "dry_run", False),
             discovery_session_id=discovery_session_id,
+            source_timeout_seconds=getattr(args, "source_timeout_seconds", 120),
         )
 
         output = asdict(report)
@@ -2410,6 +2417,17 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # Ensure stdout/stderr use UTF-8 on Windows to prevent UnicodeEncodeError
+    # when printing non-ASCII content (e.g. French job titles) in cp1252 locales.
+    if sys.platform == "win32":
+        try:
+            if hasattr(sys.stdout, "reconfigure"):
+                sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            if hasattr(sys.stderr, "reconfigure"):
+                sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
     parser = build_parser()
     # Normalize argv so --root-dir is always at the front (if present)
     import shlex

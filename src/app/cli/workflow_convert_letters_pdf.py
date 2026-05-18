@@ -21,7 +21,7 @@ def handle_workflow_convert_letters_pdf(args: argparse.Namespace) -> int:
     from app.config import load_config
     from app.llm.letter_pdf import convert_letters_dir
 
-    config = load_config()
+    config = load_config(args.root_dir)
     letters_dir = config.paths.data_dir / "letters"
 
     if not letters_dir.exists():

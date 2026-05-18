@@ -679,7 +679,7 @@ def bulk_promote_candidates(
             ),
         )
     )
-    if limit is not None and limit > 0:
+    if limit is not None:
         candidates = candidates[:limit]
 
     # Build a set of existing source root_urls for fast dedupe

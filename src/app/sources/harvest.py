@@ -8,6 +8,8 @@ persists them into source_candidates with dedupe and evidence.
 
 from __future__ import annotations
 
+import concurrent.futures
+import logging
 import re
 from dataclasses import asdict, dataclass
 from typing import Callable
@@ -17,6 +19,8 @@ from app.db.persistence.source_candidates import (
     extract_domain,
     normalize_url_for_dedupe,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -550,6 +554,7 @@ def run_harvest(
     include_external_domains: bool = True,
     dry_run: bool = False,
     discovery_session_id: str | None = None,
+    source_timeout_seconds: int | None = None,
 ) -> tuple[HarvestReport, list[HarvestCandidate]]:
     """Execute a bounded harvest discovery run.
 
@@ -584,6 +589,29 @@ def run_harvest(
     all_candidates: list[HarvestCandidate] = []
     seen_urls: set[str] = set()
 
+    def _timed_fetch(url: str) -> str | None:
+        """Wrap fetch_fn with an optional per-call timeout (Windows-safe).
+
+        Uses a non-blocking executor shutdown to avoid waiting for hung threads
+        after a timeout — the background thread may linger until its own
+        network timeout expires, but it will not block the main pipeline.
+        """
+        if source_timeout_seconds is None:
+            return fetch_fn(url)
+        _executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        try:
+            _future = _executor.submit(fetch_fn, url)
+            try:
+                return _future.result(timeout=source_timeout_seconds)
+            except concurrent.futures.TimeoutError:
+                logger.warning(
+                    "harvest fetch timeout after %ds: %s", source_timeout_seconds, url
+                )
+                errors.append(f"fetch_timeout:{url}")
+                return None
+        finally:
+            _executor.shutdown(wait=False)
+
     # Combine all seed pages to fetch
     pages_to_fetch: list[tuple[int | None, str]] = []
     for source_id, url in source_urls:
@@ -595,10 +623,11 @@ def run_harvest(
         if limit_pages is not None and pages_fetched >= limit_pages:
             break
 
-        html = fetch_fn(page_url)
+        html = _timed_fetch(page_url)
         if html is None:
             pages_failed += 1
-            errors.append(f"fetch_failed:{page_url}")
+            if f"fetch_timeout:{page_url}" not in errors:
+                errors.append(f"fetch_failed:{page_url}")
             continue
 
         pages_fetched += 1
@@ -652,7 +681,7 @@ def run_harvest(
                 continue
 
             seen_urls.add(follow_target.normalized_url)
-            follow_html = fetch_fn(follow_target.url)
+            follow_html = _timed_fetch(follow_target.url)
             if follow_html is not None:
                 follow_targets_fetched += 1
                 pages_fetched += 1
