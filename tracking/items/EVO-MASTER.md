@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 85 (16 phases, 0 -> 15) [EVO-0080 à EVO-0085 ajoutés 2026-05-18]
 - Phase active : phase 15 - scaling candidature autonome
-- Dernier item complete : EVO-0082 DONE - enrichissement entreprises viable : careers_url + canaux de candidature spontanee (2404 tests OK, commit ebdb7d6, 2026-05-18)
-- Item en cours (autorité d'exécution) : EVO-0083 - throughput generation candidatures : budget cycle + skip + mesure
-- Prochain prompt executable (PRIORITE) : EVO-0083 — copier le prompt depuis tracking/items/EVO-0083-candidate-generation-throughput.md section "Prompt executable" et executer sur la branche feature/evo-0083-candidate-generation-throughput
-- Branche autorisée pour l'item en cours : feature/evo-0083-candidate-generation-throughput
+- Dernier item complete : EVO-0083 DONE - throughput generation candidatures : budget cycle + skip + mesure (2451 tests OK, commit 92d1057, 2026-05-19)
+- Item en cours (autorité d'exécution) : EVO-0084 - fiabilite autopilot Windows
+- Prochain prompt executable (PRIORITE) : EVO-0084 — copier le prompt depuis tracking/items/EVO-0084-autopilot-windows-reliability.md section "Prompt executable" et executer sur la branche feature/evo-0084-autopilot-windows-reliability
+- Branche autorisée pour l'item en cours : feature/evo-0084-autopilot-windows-reliability
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.

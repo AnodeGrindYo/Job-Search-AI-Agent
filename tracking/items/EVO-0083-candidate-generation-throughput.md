@@ -1,7 +1,7 @@
 # EVO-0083 - Throughput génération candidatures : budget cycle + skip + mesure
 
 ## Metadata
-- Status: NOT STARTED
+- Status: DONE
 - Phase: 15
 - Branch: feature/evo-0083-candidate-generation-throughput
 - Depends on: EVO-0081 (besoin de ≥ 200 offres disponibles pour mesurer réellement)
