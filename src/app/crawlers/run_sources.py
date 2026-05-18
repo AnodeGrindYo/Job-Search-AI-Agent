@@ -21,8 +21,63 @@ from __future__ import annotations
 import json
 import sqlite3
 from typing import Callable
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 FetchFn = Callable[[str], str | None]
+ParserLookupFn = Callable[[str], Callable[[str], list[dict]] | None]
+
+
+def _normalize_positive_limit(value: int | None) -> int | None:
+    if value is None:
+        return None
+    try:
+        normalized = int(value)
+    except (TypeError, ValueError):
+        return None
+    return normalized if normalized > 0 else None
+
+
+def _replace_query_param(url: str, name: str, value: str) -> str:
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    replaced = False
+    updated_pairs: list[tuple[str, str]] = []
+    for key, existing_value in pairs:
+        if key.lower() == name.lower():
+            updated_pairs.append((key, value))
+            replaced = True
+        else:
+            updated_pairs.append((key, existing_value))
+    if not replaced:
+        updated_pairs.append((name, value))
+    return urlunsplit(
+        (
+            parts.scheme,
+            parts.netloc,
+            parts.path,
+            urlencode(updated_pairs, doseq=True),
+            parts.fragment,
+        )
+    )
+
+
+def _crawl_urls_for_source(
+    *,
+    root_url: str,
+    pagination_expectation: str,
+    page_limit: int | None,
+) -> tuple[str, ...]:
+    """Return a bounded crawl frontier for one source."""
+    normalized_limit = _normalize_positive_limit(page_limit)
+    if normalized_limit is None or normalized_limit <= 1:
+        return (root_url,)
+    if pagination_expectation != "numbered_pages":
+        return (root_url,)
+
+    urls = [root_url]
+    for page_number in range(2, normalized_limit + 1):
+        urls.append(_replace_query_param(root_url, "page", str(page_number)))
+    return tuple(dict.fromkeys(urls))
 
 
 def run_crawl_sources(
@@ -33,6 +88,9 @@ def run_crawl_sources(
     source_ids: list[int] | None = None,
     dry_run: bool = False,
     enable_llm_extraction: bool = False,
+    page_limit: int | None = None,
+    links_per_page_limit: int | None = None,
+    parser_lookup: ParserLookupFn | None = None,
 ) -> dict:
     """Crawl registered sources and persist discovered openings.
 
@@ -46,6 +104,11 @@ def run_crawl_sources(
             are processed via LLM extraction.  ``company_careers`` sources
             use the specialised careers parser; all other types use the
             generic LLM job extractor (requires a running Ollama instance).
+        page_limit: Maximum pages to fetch per source for supported pagination
+            shapes.  ``None`` preserves the historical single-page behavior.
+        links_per_page_limit: Maximum parsed listings to keep per fetched page.
+        parser_lookup: Optional parser registry override, mainly for tests and
+            CLI compatibility seams.
 
     Returns:
         Summary dict with total_selected, total_crawled, total_parsed,
@@ -53,7 +116,6 @@ def run_crawl_sources(
     """
     from app.db.persistence.companies import upsert_company
     from app.db.persistence.job_openings import upsert_job_opening
-    from app.db.persistence.sources_registry import list_sources
     from app.parsers.registry import get_parser_for_source, is_llm_parseable_source
     from app.scoring.normalizer import (
         infer_remote_type,
@@ -62,26 +124,30 @@ def run_crawl_sources(
         normalize_title,
     )
     from app.scoring.scorer import score_job_opening
+    from app.sources import SourceRegistryRepository
 
     # Select sources that have a status suitable for crawling
-    all_sources = list_sources(connection)
+    repository = SourceRegistryRepository(connection)
+    all_sources = repository.list_sources()
+    resolve_parser = parser_lookup or get_parser_for_source
 
     # Filter to active sources with parsers (CSS or LLM)
     eligible = []
-    for src in all_sources:
-        if source_ids is not None and src.id not in source_ids:
+    for registered_source in all_sources:
+        src = registered_source.definition
+        if source_ids is not None and registered_source.source_id not in source_ids:
             continue
         if not src.root_url:
             continue
-        has_css_parser = get_parser_for_source(src.source_name) is not None
+        has_css_parser = resolve_parser(src.source_name) is not None
         # LLM extraction: company_careers uses specialized parser,
         # all other sources use the generic LLM extractor as fallback.
         can_use_llm = enable_llm_extraction and not has_css_parser
         if not has_css_parser and not can_use_llm:
             continue
-        if src.status not in (None, "active", "seed", "discovered", "promoted"):
+        if src.status not in (None, "active", "seed", "pending", "discovered", "promoted"):
             continue
-        eligible.append(src)
+        eligible.append(registered_source)
 
     if max_sources is not None and max_sources > 0:
         eligible = eligible[:max_sources]
@@ -93,8 +159,11 @@ def run_crawl_sources(
     total_persisted = 0
     source_summaries: list[dict] = []
 
-    for src in eligible:
-        parser = get_parser_for_source(src.source_name)
+    listing_limit = _normalize_positive_limit(links_per_page_limit)
+
+    for registered_source in eligible:
+        src = registered_source.definition
+        parser = resolve_parser(src.source_name)
         use_llm = parser is None and enable_llm_extraction
         # Determine which LLM path: specialized careers parser or generic extractor
         use_llm_careers = (
@@ -105,117 +174,153 @@ def run_crawl_sources(
         if parser is None and not use_llm:
             continue  # already filtered, but defensive
 
+        crawl_urls = _crawl_urls_for_source(
+            root_url=src.root_url or "",
+            pagination_expectation=registered_source.crawl_planning.pagination_expectation,
+            page_limit=page_limit,
+        )
+        source_pages_attempted = 0
+        source_pages_succeeded = 0
+        source_pages_failed = 0
+        source_parsed = 0
+        source_persisted = 0
+        source_errors: list[str] = []
+        source_had_exception = False
+        parser_type = "none"
+
         try:
-            html = fetch_fn(src.root_url)
-            if html is None:
-                source_summaries.append({
-                    "source_id": src.id,
-                    "source_name": src.source_name,
-                    "status": "fetch_failed",
-                    "parser_type": "none",
-                    "parsed": 0,
-                    "persisted": 0,
-                })
-                total_failed += 1
-                continue
-
-            total_crawled += 1
-
-            if use_llm_careers:
-                from app.parsers.llm_careers import (
-                    parse_careers_page,
-                    simplify_html_for_llm,
-                )
-                simplified = simplify_html_for_llm(html)
-                jobs = parse_careers_page(simplified, src.source_name)
-                parser_type = "llm_careers"
-            elif use_llm_generic:
-                from app.parsers.llm_job_extractor import extract_jobs
-                jobs = extract_jobs(html, src.source_name)
-                parser_type = "llm_generic"
-            else:
-                jobs = parser(html)
-                parser_type = "css"
-            source_parsed = len(jobs)
-            total_parsed += source_parsed
-
-            source_persisted = 0
-            if not dry_run:
-                for job in jobs:
-                    company_raw: str = job.get("company") or ""
-                    if not company_raw.strip():
-                        continue
-                    canonical_name = company_raw.strip().lower()
-                    company_record = upsert_company(
-                        connection,
-                        name=company_raw.strip(),
-                        canonical_name=canonical_name,
-                    )
-                    connection.commit()
-
-                    canonical_url: str | None = job.get("url") or None
-                    raw_title: str = job.get("title") or ""
-                    if not raw_title.strip():
-                        continue
-                    if canonical_url is None:
+            for crawl_url in crawl_urls:
+                source_pages_attempted += 1
+                try:
+                    html = fetch_fn(crawl_url)
+                    if html is None:
+                        source_pages_failed += 1
+                        source_errors.append(f"fetch_failed: {crawl_url}")
                         continue
 
-                    raw_loc: str | None = job.get("location") or None
-                    norm_title = normalize_title(raw_title.strip())
-                    norm_loc = normalize_location(raw_loc)
-                    remote_type = infer_remote_type(raw_title, raw_loc)
-                    seniority = infer_seniority(raw_title)
-                    score, reasons, rejections = score_job_opening(raw_title, raw_loc)
-                    reasons_json = json.dumps(reasons) if reasons else None
-                    rejections_json = json.dumps(rejections) if rejections else None
-                    description_text = job.get("description") or job.get("snippet") or None
-                    description_source = job.get("description_source") or (
-                        "listing_snippet" if description_text else None
-                    )
+                    source_pages_succeeded += 1
+                    total_crawled += 1
 
-                    upsert_job_opening(
-                        connection,
-                        company_id=company_record.id,
-                        source_id=src.id,
-                        raw_title=raw_title.strip(),
-                        normalized_title=norm_title,
-                        raw_location=raw_loc,
-                        normalized_location=norm_loc,
-                        remote_type=remote_type,
-                        canonical_url=canonical_url,
-                        salary_raw=job.get("salary") or None,
-                        published_at=job.get("published") or None,
-                        description_text=description_text,
-                        description_source=description_source,
-                        relevance_score=score,
-                        seniority_hint=seniority,
-                        relevance_reasons=reasons_json,
-                        rejection_reasons=rejections_json,
-                        status="discovered",
-                    )
-                    connection.commit()
-                    source_persisted += 1
+                    if use_llm_careers:
+                        from app.parsers.llm_careers import (
+                            parse_careers_page,
+                            simplify_html_for_llm,
+                        )
+                        simplified = simplify_html_for_llm(html)
+                        jobs = parse_careers_page(simplified, src.source_name)
+                        parser_type = "llm_careers"
+                    elif use_llm_generic:
+                        from app.parsers.llm_job_extractor import extract_jobs
+                        jobs = extract_jobs(html, src.source_name)
+                        parser_type = "llm_generic"
+                    else:
+                        jobs = parser(html)
+                        parser_type = "css"
+
+                    if listing_limit is not None:
+                        jobs = jobs[:listing_limit]
+
+                    page_parsed = len(jobs)
+                    source_parsed += page_parsed
+                    total_parsed += page_parsed
+
+                    if not dry_run:
+                        for job in jobs:
+                            company_raw: str = job.get("company") or ""
+                            if not company_raw.strip():
+                                continue
+                            canonical_name = company_raw.strip().lower()
+                            company_record = upsert_company(
+                                connection,
+                                name=company_raw.strip(),
+                                canonical_name=canonical_name,
+                            )
+                            connection.commit()
+
+                            canonical_url: str | None = job.get("url") or None
+                            raw_title: str = job.get("title") or ""
+                            if not raw_title.strip():
+                                continue
+                            if canonical_url is None:
+                                continue
+
+                            raw_loc: str | None = job.get("location") or None
+                            norm_title = normalize_title(raw_title.strip())
+                            norm_loc = normalize_location(raw_loc)
+                            remote_type = infer_remote_type(raw_title, raw_loc)
+                            seniority = infer_seniority(raw_title)
+                            score, reasons, rejections = score_job_opening(raw_title, raw_loc)
+                            reasons_json = json.dumps(reasons) if reasons else None
+                            rejections_json = json.dumps(rejections) if rejections else None
+                            description_text = job.get("description") or job.get("snippet") or None
+                            description_source = job.get("description_source") or (
+                                "listing_snippet" if description_text else None
+                            )
+
+                            upsert_job_opening(
+                                connection,
+                                company_id=company_record.id,
+                                source_id=registered_source.source_id,
+                                raw_title=raw_title.strip(),
+                                normalized_title=norm_title,
+                                raw_location=raw_loc,
+                                normalized_location=norm_loc,
+                                remote_type=remote_type,
+                                canonical_url=canonical_url,
+                                salary_raw=job.get("salary") or None,
+                                published_at=job.get("published") or None,
+                                description_text=description_text,
+                                description_source=description_source,
+                                relevance_score=score,
+                                seniority_hint=seniority,
+                                relevance_reasons=reasons_json,
+                                rejection_reasons=rejections_json,
+                                status="discovered",
+                            )
+                            connection.commit()
+                            source_persisted += 1
+                except Exception as exc:
+                    source_had_exception = True
+                    source_pages_failed += 1
+                    source_errors.append(f"{crawl_url}: {exc}")
 
             total_persisted += source_persisted
+            if source_pages_succeeded == 0:
+                status = "error" if source_had_exception else "fetch_failed"
+                total_failed += 1
+            elif source_pages_failed > 0:
+                status = "partial"
+            else:
+                status = "ok"
             source_summaries.append({
-                "source_id": src.id,
+                "source_id": registered_source.source_id,
                 "source_name": src.source_name,
-                "status": "ok",
+                "status": status,
                 "parser_type": parser_type,
+                "pagination_expectation": registered_source.crawl_planning.pagination_expectation,
+                "pages_attempted": source_pages_attempted,
+                "pages_succeeded": source_pages_succeeded,
+                "pages_failed": source_pages_failed,
                 "parsed": source_parsed,
                 "persisted": source_persisted,
+                "errors": source_errors,
             })
 
         except Exception as exc:
             total_failed += 1
             source_summaries.append({
-                "source_id": src.id,
+                "source_id": registered_source.source_id,
                 "source_name": src.source_name,
                 "status": "error",
                 "parser_type": "unknown",
                 "error": str(exc),
+                "pagination_expectation": registered_source.crawl_planning.pagination_expectation,
+                "pages_attempted": source_pages_attempted,
+                "pages_succeeded": source_pages_succeeded,
+                "pages_failed": source_pages_failed,
                 "parsed": 0,
                 "persisted": 0,
+                "errors": source_errors,
             })
 
     return {

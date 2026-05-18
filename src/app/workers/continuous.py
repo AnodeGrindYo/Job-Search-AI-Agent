@@ -255,6 +255,8 @@ def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
         max_sources=budget.max_sources_to_crawl,
         dry_run=dry_run,
         enable_llm_extraction=True,
+        page_limit=budget.page_limit,
+        links_per_page_limit=budget.links_per_page_limit,
     )
 
 

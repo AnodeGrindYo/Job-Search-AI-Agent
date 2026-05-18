@@ -5,7 +5,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.persistence import (
     SourceCandidateRecord,
@@ -102,6 +102,8 @@ class SourceCrawlPayload(BaseModel):
 
     dry_run: bool = False
     enable_llm_extraction: bool = False
+    page_limit: int | None = Field(default=None, ge=1)
+    links_per_page_limit: int | None = Field(default=None, ge=1)
 
 
 class SourcePlanningPayload(BaseModel):
@@ -769,6 +771,8 @@ def crawl_source_now(
         source_ids=[source_id],
         dry_run=payload.dry_run,
         enable_llm_extraction=payload.enable_llm_extraction,
+        page_limit=payload.page_limit,
+        links_per_page_limit=payload.links_per_page_limit,
     )
     summary["requested_source_id"] = source_id
     return {"data": summary}

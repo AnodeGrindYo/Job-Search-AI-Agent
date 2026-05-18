@@ -250,6 +250,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Execute multi-source crawl and persist job openings.",
     )
     add_crawl_target_selection_arguments(crawl_run_parser)
+    crawl_run_parser.add_argument(
+        "--page-limit",
+        type=int,
+        default=None,
+        help="Max pages per source for supported pagination shapes.",
+    )
+    crawl_run_parser.add_argument(
+        "--links-per-page-limit",
+        type=int,
+        default=None,
+        help="Max parsed listings retained per fetched page.",
+    )
     from app.cli.crawl_run import handle_crawl_run
     crawl_run_parser.set_defaults(handler=handle_crawl_run)
 
