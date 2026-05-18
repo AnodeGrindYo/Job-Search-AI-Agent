@@ -1,7 +1,7 @@
 # EVO-0079 - Crawl volume industriel
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 14
 - Branch: feature/evo-0079-industrial-crawl-volume
 - Depends on: EVO-0029
@@ -69,12 +69,21 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Le crawl peut executer une pagination/fan-out borne pour sources compatibles.
-- [ ] Les limites par cycle/source empechent un crawl non borne.
-- [ ] Le resume de crawl expose pages, offres parsees, offres persistees et erreurs.
-- [ ] Les tests couvrent pagination, limites, erreurs et non-regression mono-page.
-- [ ] Aucun changement de canal candidature ni de scoring skills/offres.
-- [ ] `python dev.py validate` passe.
+- [x] Le crawl peut executer une pagination/fan-out borne pour sources compatibles.
+- [x] Les limites par cycle/source empechent un crawl non borne.
+- [x] Le resume de crawl expose pages, offres parsees, offres persistees et erreurs.
+- [x] Les tests couvrent pagination, limites, erreurs et non-regression mono-page.
+- [x] Aucun changement de canal candidature ni de scoring skills/offres.
+- [x] `python dev.py validate` passe.
 
 ## Work log
-(en attente d'execution)
+- 2026-05-18: Ajout d'un fan-out borne pour `pagination_expectation=numbered_pages` dans `run_crawl_sources`; `page_limit=None` conserve le comportement mono-page historique.
+- 2026-05-18: Ajout d'une limite `links_per_page_limit` appliquee aux listings retenus par page.
+- 2026-05-18: Le resume par source expose `pagination_expectation`, `pages_attempted`, `pages_succeeded`, `pages_failed`, `parsed`, `persisted` et `errors`.
+- 2026-05-18: `workflow autopilot`, `workflow run-continuously`, `crawl run` et `POST /sources/{id}/crawl` peuvent transmettre les limites de pagination.
+- 2026-05-18: `src/app/cli/crawl_run.py` reutilise le runner commun `run_crawl_sources` pour eviter deux chemins de persistence divergents.
+- 2026-05-18: Tests ajoutes dans `tests/test_crawl_run_pagination.py` pour pagination, limites, erreur partielle et non-regression mono-page.
+- 2026-05-18: Commit code `6877601` (`EVO-0079 add bounded crawl pagination`).
+- 2026-05-18: Commit correctif `3b7b4a8` (`EVO-0079 preserve crawl extraction error status`) apres validation full initiale: les erreurs d'extraction LLM restent des erreurs source auditables.
+- 2026-05-18: Validation cible OK: `.\.venv\Scripts\python.exe -m unittest tests.test_crawl_run_pagination tests.test_workflow_autopilot tests.test_crawl_run tests.test_crawl_run_scoring tests.test_server_sources_candidates -v` (72 tests).
+- 2026-05-18: Validation repo OK: `.\.venv\Scripts\python.exe dev.py validate`.
