@@ -1161,6 +1161,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_run_cont.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
     workflow_run_cont.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
     workflow_run_cont.add_argument("--max-motivation-letters", type=int, default=None, help="Max motivation letters to generate per cycle.")
+    workflow_run_cont.add_argument("--max-letters-per-cycle", type=int, default=None, help="Max letters to generate per cycle (budget cap with cooldown skip).")
     workflow_run_cont.add_argument("--max-auto-applications", type=int, default=None, help="Max email applications to auto-send per cycle.")
     from app.cli.workflow_run_continuously import handle_workflow_run_continuously
     workflow_run_cont.set_defaults(handler=handle_workflow_run_continuously)
@@ -1193,6 +1194,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_autopilot.add_argument("--links-per-page-limit", type=int, default=None, help="Max links per page in expansion step.")
     workflow_autopilot.add_argument("--min-confidence", type=float, default=0.0, help="Minimum confidence threshold (default: 0.0).")
     workflow_autopilot.add_argument("--max-motivation-letters", type=int, default=None, help="Max motivation letters to generate per cycle.")
+    workflow_autopilot.add_argument("--max-letters-per-cycle", type=int, default=None, help="Max letters to generate per cycle (budget cap with cooldown skip).")
     workflow_autopilot.add_argument("--max-auto-applications", type=int, default=None, help="Max email applications to auto-send per cycle.")
     workflow_autopilot.add_argument("--verbose", "-v", action="store_true", default=False, help="Print step-by-step progress to stderr.")
     from app.cli.workflow_autopilot import handle_workflow_autopilot

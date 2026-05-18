@@ -50,6 +50,7 @@ class CycleBudget:
     max_companies_to_harvest: int | None = None
     max_companies_to_build_intelligence: int | None = None
     max_motivation_letters: int | None = None
+    max_letters_per_cycle: int | None = None
     max_auto_applications: int | None = None
     max_followup_dispatches: int | None = None
     page_limit: int | None = None
@@ -317,48 +318,88 @@ def _run_step_company_intelligence(connection, budget: CycleBudget, dry_run: boo
 
 
 def _run_step_candidate_generation(connection, budget: CycleBudget, dry_run: bool):
-    """Step 8: generate and persist cover letters via DB-backed letter engine (EVO-0025)."""
+    """Step 8: generate and persist cover letters via DB-backed letter engine (EVO-0025/EVO-0083)."""
+    import datetime as _dt
+
     from app.applier.letter_engine import (
+        count_openings_eligible,
         generate_and_persist_letter,
         query_openings_pending_letters,
     )
 
-    pending_ids = query_openings_pending_letters(
-        connection, limit=budget.max_motivation_letters
-    )
+    t0 = time.monotonic()
+
+    # Total eligible (no cooldown, no budget) — used for metrics reporting
+    offers_eligible = count_openings_eligible(connection)
+
+    # Candidates after 24h cooldown filter
+    after_cooldown = query_openings_pending_letters(connection, cooldown_hours=24)
+    letters_skipped_cooldown = offers_eligible - len(after_cooldown)
+
+    # Apply budget cap
+    budget_limit = budget.max_letters_per_cycle
+    if budget_limit is not None and budget_limit < len(after_cooldown):
+        letters_skipped_budget = len(after_cooldown) - budget_limit
+        to_process = after_cooldown[:budget_limit]
+    else:
+        letters_skipped_budget = 0
+        to_process = after_cooldown
 
     if dry_run:
         return {
             "status": "dry_run",
-            "pending": len(pending_ids),
-            "generated": 0,
+            "offers_eligible": offers_eligible,
+            "letters_generated": 0,
+            "letters_failed": 0,
+            "letters_skipped_cooldown": letters_skipped_cooldown,
+            "letters_skipped_budget": letters_skipped_budget,
+            "elapsed_seconds": round(time.monotonic() - t0, 3),
         }
 
-    if not pending_ids:
-        return {"status": "ok", "pending": 0, "generated": 0, "errors": 0}
+    if not to_process:
+        return {
+            "status": "ok",
+            "offers_eligible": offers_eligible,
+            "letters_generated": 0,
+            "letters_failed": 0,
+            "letters_skipped_cooldown": letters_skipped_cooldown,
+            "letters_skipped_budget": letters_skipped_budget,
+            "elapsed_seconds": round(time.monotonic() - t0, 3),
+        }
 
     reporter = _current_reporter
     if reporter and reporter._enabled:
-        reporter.detail(f"Processing {len(pending_ids)} pending letter target(s)...")
+        reporter.detail(f"Processing {len(to_process)} pending letter target(s)...")
 
-    generated = 0
-    errors = 0
-    for opening_id in pending_ids:
+    now_ts = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    letters_generated = 0
+    letters_failed = 0
+
+    for opening_id in to_process:
         try:
             generate_and_persist_letter(connection, opening_id=opening_id)
-            generated += 1
+            letters_generated += 1
             if reporter and reporter._enabled:
                 reporter.detail(f"[green]OK[/] opening #{opening_id}")
         except Exception as exc:  # noqa: BLE001
-            errors += 1
+            letters_failed += 1
             if reporter and reporter._enabled:
                 reporter.detail(f"[red]FAIL[/] opening #{opening_id}: {exc}")
+            # Record attempt timestamp so cooldown prevents immediate retry
+            connection.execute(
+                "UPDATE job_openings SET letter_generation_attempted_at = ? WHERE id = ?;",
+                (now_ts, opening_id),
+            )
+            connection.commit()
 
     return {
         "status": "ok",
-        "pending": len(pending_ids),
-        "generated": generated,
-        "errors": errors,
+        "offers_eligible": offers_eligible,
+        "letters_generated": letters_generated,
+        "letters_failed": letters_failed,
+        "letters_skipped_cooldown": letters_skipped_cooldown,
+        "letters_skipped_budget": letters_skipped_budget,
+        "elapsed_seconds": round(time.monotonic() - t0, 3),
     }
 
 

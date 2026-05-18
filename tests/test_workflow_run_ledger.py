@@ -145,11 +145,11 @@ class TestSchemaBootstrap(unittest.TestCase):
             conn.close()
 
     def test_schema_version_matches_current_foundation(self):
-        self.assertEqual(SCHEMA_VERSION, 24)
+        self.assertEqual(SCHEMA_VERSION, 25)
         conn = connect_database(self.sqlite_path)
         try:
             row = conn.execute("PRAGMA user_version;").fetchone()
-            self.assertEqual(row[0], 24)
+            self.assertEqual(row[0], 25)
         finally:
             conn.close()
 

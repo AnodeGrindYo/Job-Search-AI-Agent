@@ -1,4 +1,4 @@
-"""Tests for _run_step_candidate_generation (EVO-0025-B).
+"""Tests for _run_step_candidate_generation (EVO-0025-B / EVO-0083).
 
 Verifies the pipeline step in continuous.py that drives DB-backed letter
 generation via letter_engine.generate_and_persist_letter.
@@ -12,6 +12,22 @@ from unittest.mock import MagicMock, patch
 from app.workers.continuous import CycleBudget, _run_step_candidate_generation
 
 
+def _patch_letter_engine(eligible=0, pending=None):
+    """Return a context-manager stack patching count_openings_eligible and
+    query_openings_pending_letters with sensible defaults."""
+    from contextlib import ExitStack
+    stack = ExitStack()
+    stack.enter_context(patch(
+        "app.applier.letter_engine.count_openings_eligible",
+        return_value=eligible,
+    ))
+    stack.enter_context(patch(
+        "app.applier.letter_engine.query_openings_pending_letters",
+        return_value=pending if pending is not None else [],
+    ))
+    return stack
+
+
 class TestRunStepCandidateGenerationEmpty(unittest.TestCase):
     """No pending openings — step should return ok with zero counts."""
 
@@ -19,43 +35,36 @@ class TestRunStepCandidateGenerationEmpty(unittest.TestCase):
         conn = MagicMock()
         budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[],
-        ):
+        with _patch_letter_engine(eligible=0, pending=[]):
             result = _run_step_candidate_generation(conn, budget, dry_run=False)
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["pending"], 0)
-        self.assertEqual(result["generated"], 0)
-        self.assertEqual(result["errors"], 0)
+        self.assertEqual(result["offers_eligible"], 0)
+        self.assertEqual(result["letters_generated"], 0)
+        self.assertEqual(result["letters_failed"], 0)
 
 
 class TestRunStepCandidateGenerationDryRun(unittest.TestCase):
-    """dry_run=True — no letters generated, pending count returned."""
+    """dry_run=True — no letters generated, metrics returned."""
 
-    def test_dry_run_returns_pending_count(self):
+    def test_dry_run_returns_metrics(self):
         conn = MagicMock()
         budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[10, 20, 30],
-        ):
+        with _patch_letter_engine(eligible=3, pending=[10, 20, 30]):
             result = _run_step_candidate_generation(conn, budget, dry_run=True)
 
         self.assertEqual(result["status"], "dry_run")
-        self.assertEqual(result["pending"], 3)
-        self.assertEqual(result["generated"], 0)
+        self.assertEqual(result["offers_eligible"], 3)
+        self.assertEqual(result["letters_generated"], 0)
+        self.assertEqual(result["letters_failed"], 0)
+        self.assertIn("elapsed_seconds", result)
 
     def test_dry_run_does_not_call_generate(self):
         conn = MagicMock()
         budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[1],
-        ), patch(
+        with _patch_letter_engine(eligible=1, pending=[1]), patch(
             "app.applier.letter_engine.generate_and_persist_letter"
         ) as mock_gen:
             _run_step_candidate_generation(conn, budget, dry_run=True)
@@ -72,29 +81,23 @@ class TestRunStepCandidateGenerationSuccess(unittest.TestCase):
 
         fake_result = {"application_id": 99, "cover_letter_body": "Dear ..."}
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[5, 6, 7],
-        ), patch(
+        with _patch_letter_engine(eligible=3, pending=[5, 6, 7]), patch(
             "app.applier.letter_engine.generate_and_persist_letter",
             return_value=fake_result,
         ) as mock_gen:
             result = _run_step_candidate_generation(conn, budget, dry_run=False)
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["pending"], 3)
-        self.assertEqual(result["generated"], 3)
-        self.assertEqual(result["errors"], 0)
+        self.assertEqual(result["offers_eligible"], 3)
+        self.assertEqual(result["letters_generated"], 3)
+        self.assertEqual(result["letters_failed"], 0)
         self.assertEqual(mock_gen.call_count, 3)
 
     def test_generate_called_with_correct_opening_ids(self):
         conn = MagicMock()
         budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[42, 43],
-        ), patch(
+        with _patch_letter_engine(eligible=2, pending=[42, 43]), patch(
             "app.applier.letter_engine.generate_and_persist_letter",
             return_value={"application_id": 1, "cover_letter_body": "x"},
         ) as mock_gen:
@@ -102,6 +105,26 @@ class TestRunStepCandidateGenerationSuccess(unittest.TestCase):
 
         calls = [c.kwargs["opening_id"] for c in mock_gen.call_args_list]
         self.assertEqual(calls, [42, 43])
+
+    def test_result_has_all_six_throughput_fields(self):
+        conn = MagicMock()
+        budget = CycleBudget()
+
+        with _patch_letter_engine(eligible=1, pending=[1]), patch(
+            "app.applier.letter_engine.generate_and_persist_letter",
+            return_value={"application_id": 1, "cover_letter_body": "x"},
+        ):
+            result = _run_step_candidate_generation(conn, budget, dry_run=False)
+
+        for field in (
+            "offers_eligible",
+            "letters_generated",
+            "letters_failed",
+            "letters_skipped_cooldown",
+            "letters_skipped_budget",
+            "elapsed_seconds",
+        ):
+            self.assertIn(field, result, f"missing field: {field}")
 
 
 class TestRunStepCandidateGenerationErrors(unittest.TestCase):
@@ -119,67 +142,92 @@ class TestRunStepCandidateGenerationErrors(unittest.TestCase):
                 raise RuntimeError("LLM timeout")
             return {"application_id": opening_id * 10, "cover_letter_body": "ok"}
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[1, 2, 3],
-        ), patch(
+        with _patch_letter_engine(eligible=3, pending=[1, 2, 3]), patch(
             "app.applier.letter_engine.generate_and_persist_letter",
             side_effect=_gen_side_effect,
         ):
             result = _run_step_candidate_generation(conn, budget, dry_run=False)
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["pending"], 3)
-        self.assertEqual(result["generated"], 2)
-        self.assertEqual(result["errors"], 1)
+        self.assertEqual(result["offers_eligible"], 3)
+        self.assertEqual(result["letters_generated"], 2)
+        self.assertEqual(result["letters_failed"], 1)
 
     def test_all_errors_still_returns_ok_status(self):
         conn = MagicMock()
         budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[1],
-        ), patch(
+        with _patch_letter_engine(eligible=1, pending=[1]), patch(
             "app.applier.letter_engine.generate_and_persist_letter",
             side_effect=RuntimeError("connection refused"),
         ):
             result = _run_step_candidate_generation(conn, budget, dry_run=False)
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["generated"], 0)
-        self.assertEqual(result["errors"], 1)
+        self.assertEqual(result["letters_generated"], 0)
+        self.assertEqual(result["letters_failed"], 1)
 
-
-class TestRunStepCandidateGenerationBudget(unittest.TestCase):
-    """Budget limit is passed to query_openings_pending_letters."""
-
-    def test_budget_max_passed_to_query(self):
+    def test_failed_opening_recorded_as_attempted(self):
+        """On failure, letter_generation_attempted_at is written to DB."""
         conn = MagicMock()
-        budget = CycleBudget(max_motivation_letters=5)
+        budget = CycleBudget()
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[],
-        ) as mock_query, patch(
+        with _patch_letter_engine(eligible=1, pending=[7]), patch(
             "app.applier.letter_engine.generate_and_persist_letter",
-            return_value={"application_id": 1, "cover_letter_body": "x"},
+            side_effect=RuntimeError("timeout"),
         ):
             _run_step_candidate_generation(conn, budget, dry_run=False)
 
-        mock_query.assert_called_once_with(conn, limit=5)
+        # conn.execute should have been called with the UPDATE statement
+        calls = [str(c) for c in conn.execute.call_args_list]
+        self.assertTrue(
+            any("letter_generation_attempted_at" in c for c in calls),
+            "Expected UPDATE with letter_generation_attempted_at after failure",
+        )
 
-    def test_budget_none_passed_as_none(self):
+
+class TestRunStepCandidateGenerationBudgetCap(unittest.TestCase):
+    """max_letters_per_cycle caps the number of letters generated."""
+
+    def test_budget_zero_generates_nothing(self):
         conn = MagicMock()
-        budget = CycleBudget(max_motivation_letters=None)
+        budget = CycleBudget(max_letters_per_cycle=0)
 
-        with patch(
-            "app.applier.letter_engine.query_openings_pending_letters",
-            return_value=[],
-        ) as mock_query:
-            _run_step_candidate_generation(conn, budget, dry_run=False)
+        with _patch_letter_engine(eligible=5, pending=[1, 2, 3, 4, 5]), patch(
+            "app.applier.letter_engine.generate_and_persist_letter",
+        ) as mock_gen:
+            result = _run_step_candidate_generation(conn, budget, dry_run=False)
 
-        mock_query.assert_called_once_with(conn, limit=None)
+        mock_gen.assert_not_called()
+        self.assertEqual(result["letters_generated"], 0)
+        self.assertEqual(result["letters_skipped_budget"], 5)
+
+    def test_budget_caps_generation(self):
+        conn = MagicMock()
+        budget = CycleBudget(max_letters_per_cycle=2)
+
+        with _patch_letter_engine(eligible=5, pending=[1, 2, 3, 4, 5]), patch(
+            "app.applier.letter_engine.generate_and_persist_letter",
+            return_value={"application_id": 1, "cover_letter_body": "x"},
+        ) as mock_gen:
+            result = _run_step_candidate_generation(conn, budget, dry_run=False)
+
+        self.assertEqual(mock_gen.call_count, 2)
+        self.assertEqual(result["letters_generated"], 2)
+        self.assertEqual(result["letters_skipped_budget"], 3)
+
+    def test_budget_none_processes_all(self):
+        conn = MagicMock()
+        budget = CycleBudget(max_letters_per_cycle=None)
+
+        with _patch_letter_engine(eligible=3, pending=[1, 2, 3]), patch(
+            "app.applier.letter_engine.generate_and_persist_letter",
+            return_value={"application_id": 1, "cover_letter_body": "x"},
+        ) as mock_gen:
+            result = _run_step_candidate_generation(conn, budget, dry_run=False)
+
+        self.assertEqual(mock_gen.call_count, 3)
+        self.assertEqual(result["letters_skipped_budget"], 0)
 
 
 if __name__ == "__main__":

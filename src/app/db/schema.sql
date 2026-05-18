@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS job_openings (
     relevance_reasons TEXT,
     rejection_reasons TEXT,
     status TEXT NOT NULL DEFAULT 'discovered',
+    letter_generation_attempted_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE,

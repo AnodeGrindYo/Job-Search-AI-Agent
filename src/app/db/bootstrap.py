@@ -11,6 +11,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "seniority_hint",
             "relevance_reasons",
             "rejection_reasons",
+            "letter_generation_attempted_at",
         },
         "source_candidates": {
             "llm_score", "llm_reasoning", "llm_site_type",
@@ -79,7 +80,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -131,6 +132,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "relevance_reasons",
         "rejection_reasons",
         "status",
+        "letter_generation_attempted_at",
     ),
     "application_targets": (
         "id",
@@ -488,6 +490,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("seniority_hint", "TEXT"),
             ("relevance_reasons", "TEXT"),
             ("rejection_reasons", "TEXT"),
+            ("letter_generation_attempted_at", "TEXT"),
         ],
     )
     _migrate_table_columns(

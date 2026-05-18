@@ -36,6 +36,7 @@ def handle_workflow_autopilot(args: argparse.Namespace) -> int:
         max_companies_to_harvest=getattr(args, "max_companies_harvest", None),
         max_companies_to_build_intelligence=getattr(args, "max_companies_intelligence", None),
         max_motivation_letters=getattr(args, "max_motivation_letters", None),
+        max_letters_per_cycle=getattr(args, "max_letters_per_cycle", None),
         max_auto_applications=getattr(args, "max_auto_applications", None),
         page_limit=getattr(args, "page_limit", None),
         links_per_page_limit=getattr(args, "links_per_page_limit", None),

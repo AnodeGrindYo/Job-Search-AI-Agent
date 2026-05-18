@@ -357,15 +357,41 @@ def _upsert_application_letter(
 # Pipeline query helper
 # ---------------------------------------------------------------------------
 
+def count_openings_eligible(connection: sqlite3.Connection) -> int:
+    """Return the count of openings eligible for letter generation.
+
+    Criteria (same as :func:`query_openings_pending_letters` without cooldown):
+    - ``relevance_score > 0``
+    - No existing ``cover_letter_body`` in ``applications`` for this opening
+    """
+    row = connection.execute(
+        """
+        SELECT COUNT(*) FROM job_openings jo
+        WHERE jo.relevance_score > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM applications a
+            WHERE a.job_opening_id = jo.id
+              AND a.cover_letter_body IS NOT NULL
+              AND a.cover_letter_body != ''
+          )
+        """
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
 def query_openings_pending_letters(
     connection: sqlite3.Connection,
     limit: int | None = None,
+    cooldown_hours: int | None = None,
 ) -> list[int]:
     """Return opening IDs that need a letter generated.
 
     Criteria:
     - ``relevance_score > 0`` (targeted by qualification step)
     - No existing ``cover_letter_body`` in ``applications`` for this opening
+    - If *cooldown_hours* is given, openings with a recent failed attempt
+      (``letter_generation_attempted_at`` within the last *cooldown_hours* hours)
+      are excluded.
 
     Results are ordered by skill priority first, then ``relevance_score DESC``.
     Skill priority is non-blocking: it never changes which openings are eligible.
@@ -375,7 +401,14 @@ def query_openings_pending_letters(
         score_opening_skill_priority,
     )
 
-    sql = """
+    cooldown_clause = ""
+    if cooldown_hours is not None:
+        cooldown_clause = (
+            f"  AND (jo.letter_generation_attempted_at IS NULL"
+            f"   OR jo.letter_generation_attempted_at < datetime('now', '-{int(cooldown_hours)} hours'))"
+        )
+
+    sql = f"""
         SELECT
             jo.id,
             jo.raw_title,
@@ -394,6 +427,7 @@ def query_openings_pending_letters(
               AND a.cover_letter_body IS NOT NULL
               AND a.cover_letter_body != ''
           )
+        {cooldown_clause}
         ORDER BY jo.relevance_score DESC, jo.id
     """
     rows = connection.execute(sql).fetchall()
