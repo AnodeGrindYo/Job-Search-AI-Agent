@@ -3,10 +3,10 @@
 ## Etat courant
 - Items totaux : 85 (16 phases, 0 -> 15) [EVO-0080 à EVO-0085 ajoutés 2026-05-18]
 - Phase active : phase 15 - scaling candidature autonome
-- Dernier item complete : EVO-0080 DONE - diagnostic scaling chaine candidature (5 gaps documentes, sous-items EVO-0081 a EVO-0085 definis)
-- Item en cours (autorité d'exécution) : EVO-0081 - activation sources ATS : qualite promotion + parser generique + chemin activation
-- Prochain prompt executable (PRIORITE) : EVO-0081 — copier le prompt depuis tracking/items/EVO-0081-ats-source-activation.md section "Prompt executable" et executer sur la branche feature/evo-0081-ats-source-activation
-- Branche autorisée pour l'item en cours : feature/evo-0081-ats-source-activation
+- Dernier item complete : EVO-0081 DONE - activation sources ATS : filtre qualite promotion + generic_ats_parser + regle domain→parser_name (2404 tests OK, commit 3449f07, 2026-05-18)
+- Item en cours (autorité d'exécution) : EVO-0082 - enrichissement entreprises viable : careers_url + canaux de candidature spontanee
+- Prochain prompt executable (PRIORITE) : EVO-0082 — copier le prompt depuis tracking/items/EVO-0082-company-enrichment-viable.md section "Prompt executable" et executer sur la branche feature/evo-0082-company-enrichment-viable
+- Branche autorisée pour l'item en cours : feature/evo-0082-company-enrichment-viable
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
