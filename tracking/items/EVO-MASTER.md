@@ -5,8 +5,8 @@
 - Phase active : phase 15 - scaling candidature autonome
 - Dernier item complete : EVO-0084 DONE - fiabilite autopilot Windows : limit=0, source timeout, UTF-8 encoding, --root-dir lettre (2465 tests OK, commit b7b032f, 2026-05-19)
 - Item en cours (autorité d'exécution) : EVO-0085 - run de preuve volume
-- Prochain prompt executable (PRIORITE) : EVO-0085 — copier le prompt depuis tracking/items/EVO-0085-proof-run-volume.md section "Prompt executable" et executer sur la branche feature/evo-0085-proof-run-volume
-- Branche autorisée pour l'item en cours : feature/evo-0085-proof-run-volume
+- Prochain prompt executable (PRIORITE) : EVO-0085 — copier le prompt depuis tracking/items/EVO-0085-volume-proof-run.md section "Prompt executable" et executer sur la branche feature/evo-0085-volume-proof-run
+- Branche autorisée pour l'item en cours : feature/evo-0085-volume-proof-run
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
