@@ -803,6 +803,28 @@ def _run_llm_analysis(
 
     Returns a dict with llm_* keys on success, empty dict on failure or skip.
     """
+    # Fetch existing intelligence as evidence
+    from app.db.persistence.company_intelligence import (
+        get_company_intelligence_by_company_id,
+    )
+    existing = get_company_intelligence_by_company_id(connection, company.id)
+
+    # Skip with explicit reason if no crawled evidence is available
+    has_crawled_evidence = existing is not None and any([
+        existing.technical_signals,
+        existing.ai_signals,
+        existing.data_signals,
+        existing.software_signals,
+        existing.hiring_signals,
+        existing.local_presence_details,
+    ])
+    if not has_crawled_evidence:
+        logger.info(
+            "LLM analysis skipped for company %s (id=%d): no crawled evidence available",
+            company.canonical_name, company.id,
+        )
+        return {"llm_skipped_reason": "no_crawled_evidence"}
+
     # Skip LLM for low-relevance companies
     max_heuristic = max(
         snapshot.ai_data_relevance_score,
@@ -811,7 +833,11 @@ def _run_llm_analysis(
         snapshot.france_relevance_score,
     )
     if max_heuristic < 0.3:
-        return {}
+        logger.info(
+            "LLM analysis skipped for company %s (id=%d): max_heuristic=%.2f < 0.3",
+            company.canonical_name, company.id, max_heuristic,
+        )
+        return {"llm_skipped_reason": f"low_heuristic:{max_heuristic:.2f}"}
 
     from app.llm.company_analyst import analyze_company
 
@@ -840,19 +866,15 @@ def _run_llm_analysis(
         for o in openings
     ]
 
-    # Fetch existing intelligence as evidence
-    from app.db.persistence.company_intelligence import (
-        get_company_intelligence_by_company_id,
-    )
-    existing = get_company_intelligence_by_company_id(connection, company.id)
-    evidence = None
-    if existing is not None:
-        evidence = {
-            "technical_signals": existing.technical_signals,
-            "ai_signals": existing.ai_signals,
-            "hiring_signals": existing.hiring_signals,
-            "local_presence_details": existing.local_presence_details,
-        }
+    # Pass all available crawled evidence fields to the LLM context
+    evidence = {
+        "technical_signals": existing.technical_signals,
+        "ai_signals": existing.ai_signals,
+        "data_signals": existing.data_signals,
+        "software_signals": existing.software_signals,
+        "hiring_signals": existing.hiring_signals,
+        "local_presence_details": existing.local_presence_details,
+    }
 
     try:
         analysis = analyze_company(
@@ -963,6 +985,9 @@ def run_intelligence_pipeline(
                 connection, company, snapshot,
                 generate_fn=generate_fn, model=model,
             )
+
+        # Strip internal control keys before persistence
+        llm_fields.pop("llm_skipped_reason", None)
 
         persist_snapshot(connection, snapshot, **llm_fields)
         built_ids.append(company.id)

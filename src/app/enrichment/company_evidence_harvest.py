@@ -143,6 +143,21 @@ _LINK_RE = re.compile(
 )
 _TAG_RE = re.compile(r"<[^>]+>")
 
+# Email extraction patterns
+_MAILTO_RE = re.compile(
+    r'mailto:([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})',
+    re.IGNORECASE,
+)
+_RECRUITMENT_EMAIL_RE = re.compile(
+    r'\b(?:recrutement|recruitment|rh|hr|jobs?|careers?|contact|talent'
+    r'|candidatures?|apply|emploi)\b[^@\s]*@[a-zA-Z0-9._\-]+\.[a-zA-Z]{2,}',
+    re.IGNORECASE,
+)
+_EMAIL_RE = re.compile(
+    r'\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b',
+    re.IGNORECASE,
+)
+
 
 def _extract_links(html: str, base_url: str, limit: int = 200) -> list[tuple[str, str]]:
     """Extract (absolute_url, anchor_text) from HTML, up to limit."""
@@ -152,8 +167,10 @@ def _extract_links(html: str, base_url: str, limit: int = 200) -> list[tuple[str
         if len(results) >= limit:
             break
         href = match.group(1).strip()
-        if not href or href.startswith("#") or href.startswith("mailto:") or href.startswith("javascript:"):
+        if not href or href.startswith("#") or href.startswith("javascript:"):
             continue
+        if href.startswith("mailto:"):
+            continue  # emails handled separately via _extract_emails
         absolute = urljoin(base_url, href)
         lower = absolute.lower()
         if lower in seen:
@@ -184,11 +201,13 @@ class CompanyEvidenceResult:
     data_signals_found: list[str] = field(default_factory=list)
     software_signals_found: list[str] = field(default_factory=list)
     hiring_signals_found: list[str] = field(default_factory=list)
+    emails_found: list[str] = field(default_factory=list)
     official_domain_confirmed: bool = False
     best_known_careers_url: str | None = None
     best_known_application_url: str | None = None
     best_known_spontaneous_url: str | None = None
     best_known_contact_or_form_url: str | None = None
+    best_known_email: str | None = None
     extraction_notes: list[str] = field(default_factory=list)
     harvested_at: str = ""
 
@@ -306,6 +325,7 @@ class PageSignals:
     data_matches: tuple[str, ...] = ()
     software_matches: tuple[str, ...] = ()
     hiring_matches: tuple[str, ...] = ()
+    emails_found: tuple[str, ...] = ()
     discovered_careers_links: tuple[str, ...] = ()
     discovered_application_links: tuple[str, ...] = ()
     discovered_spontaneous_links: tuple[str, ...] = ()
@@ -316,6 +336,43 @@ class PageSignals:
 
 def _unique_matches(pattern: re.Pattern[str], text: str) -> tuple[str, ...]:
     return tuple(sorted(set(m.group(0) for m in pattern.finditer(text))))
+
+
+def _extract_emails(html: str) -> tuple[str, ...]:
+    """Extract email addresses from HTML, preferring recruitment-related ones.
+
+    Checks mailto: links first, then falls back to text-pattern matches.
+    Recruitment-keyword emails are returned before generic ones.
+    """
+    # Extract from mailto: links (most reliable source)
+    mailto_emails: list[str] = [
+        m.group(1).lower().strip() for m in _MAILTO_RE.finditer(html)
+    ]
+
+    # Extract from plain text (stripped of tags)
+    text = _TAG_RE.sub(" ", html)
+    text_emails: list[str] = [
+        m.group(0).lower().strip() for m in _EMAIL_RE.finditer(text)
+    ]
+
+    # Merge, preferring mailto: results; deduplicate preserving order
+    seen: set[str] = set()
+    result: list[str] = []
+    for email in mailto_emails + text_emails:
+        if email and email not in seen:
+            seen.add(email)
+            result.append(email)
+
+    # Prefer recruitment-related emails first
+    recruitment: list[str] = []
+    generic: list[str] = []
+    for email in result:
+        if _RECRUITMENT_EMAIL_RE.search(email):
+            recruitment.append(email)
+        else:
+            generic.append(email)
+
+    return tuple(recruitment + generic)
 
 
 def analyze_page(url: str, html: str | None) -> PageSignals:
@@ -366,6 +423,8 @@ def analyze_page(url: str, html: str | None) -> PageSignals:
         if _is_contact_url(link_url):
             contact_links.append(link_url)
 
+    emails = _extract_emails(html)
+
     return PageSignals(
         url=url,
         fetched=True,
@@ -388,6 +447,7 @@ def analyze_page(url: str, html: str | None) -> PageSignals:
         data_matches=_unique_matches(_DATA_RE, text),
         software_matches=_unique_matches(_SOFTWARE_RE, text),
         hiring_matches=_unique_matches(_HIRING_RE, text),
+        emails_found=emails[:10],
         discovered_careers_links=tuple(careers_links[:20]),
         discovered_application_links=tuple(application_links[:20]),
         discovered_spontaneous_links=tuple(spontaneous_links[:10]),
@@ -493,6 +553,20 @@ def aggregate_evidence(
     result.application_pages_found = _dedupe(all_application)
     result.spontaneous_application_pages_found = _dedupe(all_spontaneous)
     result.ats_domains_found = sorted(ats_domains)
+
+    # Email aggregation: collect all emails across pages, prefer recruitment ones
+    all_emails: list[str] = []
+    seen_emails: set[str] = set()
+    for ps in page_signals:
+        for email in ps.emails_found:
+            if email not in seen_emails:
+                seen_emails.add(email)
+                all_emails.append(email)
+    # Sort: recruitment emails first
+    recruitment_emails = [e for e in all_emails if _RECRUITMENT_EMAIL_RE.search(e)]
+    generic_emails = [e for e in all_emails if e not in recruitment_emails]
+    result.emails_found = (recruitment_emails + generic_emails)[:10]
+    result.best_known_email = result.emails_found[0] if result.emails_found else None
 
     # Best URL selection
     result.best_known_careers_url = _pick_best(result.careers_pages_found, company_domain)
@@ -706,19 +780,20 @@ def update_company_from_evidence(
     company_id: int,
     evidence: CompanyEvidenceResult,
 ) -> None:
-    """Update the company record with best known URLs from evidence.
+    """Update the company record with best known URLs/email from evidence.
 
     Only fills in fields that are currently NULL to avoid overwriting
     user-curated data.
     """
     row = connection.execute(
-        "SELECT careers_url, spontaneous_application_url, ats_type FROM companies WHERE id = ?;",
+        "SELECT careers_url, spontaneous_application_url, ats_type,"
+        " spontaneous_application_email FROM companies WHERE id = ?;",
         (company_id,),
     ).fetchone()
     if row is None:
         return
 
-    current_careers, current_spontaneous, current_ats = row
+    current_careers, current_spontaneous, current_ats, current_email = row
     updates: list[str] = []
     params: list[object] = []
 
@@ -730,6 +805,13 @@ def update_company_from_evidence(
         updates.append("spontaneous_application_url = ?")
         params.append(evidence.best_known_spontaneous_url)
         updates.append("spontaneous_application_possible = 1")
+
+    if not current_email and evidence.best_known_email:
+        updates.append("spontaneous_application_email = ?")
+        params.append(evidence.best_known_email)
+        # Also mark spontaneous as possible if we found a contact email
+        if "spontaneous_application_possible = 1" not in updates:
+            updates.append("spontaneous_application_possible = 1")
 
     if not current_ats and evidence.ats_domains_found:
         updates.append("ats_type = ?")
@@ -753,6 +835,38 @@ FetcherFn = Callable[[str], str | None]
 def _null_fetcher(url: str) -> str | None:
     """Default fetcher that always returns None (no network)."""
     return None
+
+
+def simple_http_fetcher(url: str, *, timeout: int = 15) -> str | None:
+    """Fetch a URL and return HTML, or None on any failure.
+
+    Uses urllib.request with a browser-like User-Agent.
+    Limits read to 500 KB to avoid memory issues on large pages.
+    Returns None for non-HTML responses or any network/HTTP error.
+    """
+    import urllib.error
+    import urllib.request
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (compatible; FastJobCrawler/1.0)"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7",
+    }
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            content_type = resp.headers.get("Content-Type", "")
+            if "text/" not in content_type:
+                return None
+            charset = "utf-8"
+            if "charset=" in content_type:
+                charset = content_type.split("charset=")[-1].strip().split(";")[0].strip()
+            raw = resp.read(500_000)
+            return raw.decode(charset, errors="replace")
+    except Exception:
+        return None
 
 
 def harvest_company_evidence(

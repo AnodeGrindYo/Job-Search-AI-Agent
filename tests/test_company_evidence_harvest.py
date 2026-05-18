@@ -1416,7 +1416,7 @@ class TestCLIHarvestIntelligence(_EvidenceTestBase):
             self._insert_company(
                 name=f"Co{i}", canonical_name=f"co-{i}", domain=f"co{i}.com"
             )
-        result = self._run_cli("--limit", "2")
+        result = self._run_cli("--limit", "2", "--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output["total_selected"], 2)

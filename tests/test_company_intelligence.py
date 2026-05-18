@@ -17,6 +17,7 @@ from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.companies import CompanyRecord, get_company_by_id
 from app.db.persistence.company_intelligence import (
     get_company_intelligence_by_company_id,
+    upsert_company_intelligence,
 )
 from app.enrichment.company_intelligence import (
     CompanyIntelligenceSnapshot,
@@ -148,6 +149,15 @@ class _IntelligenceTestBase(unittest.TestCase):
         )
         self.connection.commit()
         return cursor.lastrowid
+
+    def _insert_intelligence_signals(self, company_id, *, technical_signals="Python, FastAPI"):
+        """Insert a company_intelligence row with minimal crawled evidence."""
+        upsert_company_intelligence(
+            self.connection,
+            company_id=company_id,
+            technical_signals=technical_signals,
+        )
+        self.connection.commit()
 
     def _build_snapshot(self, company_id):
         company = get_company_by_id(self.connection, company_id)
@@ -1060,6 +1070,9 @@ class TestRunLlmAnalysis(_IntelligenceTestBase):
 
         # Company with no signals at all → all scores 0 → threshold < 0.3
         cid = self._insert_company(canonical_name="boring-co")
+        # Insert crawled evidence so the has_crawled_evidence check passes;
+        # the heuristic score check (< 0.3) should still prevent LLM from running.
+        self._insert_intelligence_signals(cid)
         company = get_company_by_id(self.connection, cid)
         snap = self._build_snapshot(cid)
 
@@ -1071,8 +1084,8 @@ class TestRunLlmAnalysis(_IntelligenceTestBase):
         result = _run_llm_analysis(
             self.connection, company, snap, generate_fn=fake_gen,
         )
-        self.assertEqual(result, {})
         self.assertEqual(len(called), 0, "generate_fn should not be called")
+        self.assertNotIn("llm_summary_activity", result)
 
     def test_calls_llm_above_threshold(self):
         from app.enrichment.company_intelligence import _run_llm_analysis
@@ -1086,6 +1099,8 @@ class TestRunLlmAnalysis(_IntelligenceTestBase):
         self._insert_opening(
             cid, raw_title="ML Engineer", raw_location="Toulouse",
         )
+        # Provide crawled evidence so the has_crawled_evidence guard passes
+        self._insert_intelligence_signals(cid, technical_signals="Python, PyTorch")
         company = get_company_by_id(self.connection, cid)
         snap = self._build_snapshot(cid)
         # Verify threshold is met
@@ -1128,6 +1143,8 @@ class TestRunLlmAnalysis(_IntelligenceTestBase):
             toulouse_relevance_score=0.8,
         )
         self._insert_opening(cid, raw_title="Dev", raw_location="Toulouse")
+        # Provide crawled evidence so the has_crawled_evidence guard passes
+        self._insert_intelligence_signals(cid)
         company = get_company_by_id(self.connection, cid)
         snap = self._build_snapshot(cid)
 
@@ -1175,6 +1192,8 @@ class TestPipelineSkipLlm(_IntelligenceTestBase):
         self._insert_opening(
             cid, raw_title="ML Engineer", raw_location="Toulouse",
         )
+        # Provide crawled evidence so _run_llm_analysis has signals to pass to LLM
+        self._insert_intelligence_signals(cid, technical_signals="ML, Python, PyTorch")
 
         calls = []
         def fake_gen(prompt, model="qwen3:8b"):

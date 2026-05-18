@@ -8,7 +8,11 @@ import sys
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
-from app.enrichment.company_evidence_harvest import run_evidence_harvest_pipeline
+from app.enrichment.company_evidence_harvest import (
+    _null_fetcher,
+    run_evidence_harvest_pipeline,
+    simple_http_fetcher,
+)
 
 
 def handle_companies_harvest_intelligence(args: argparse.Namespace) -> int:
@@ -26,6 +30,8 @@ def handle_companies_harvest_intelligence(args: argparse.Namespace) -> int:
         include_source_urls = getattr(args, "include_source_urls", False)
         dry_run = getattr(args, "dry_run", False)
 
+        fetcher = _null_fetcher if dry_run else simple_http_fetcher
+
         result = run_evidence_harvest_pipeline(
             connection,
             company_id=company_id,
@@ -36,6 +42,7 @@ def handle_companies_harvest_intelligence(args: argparse.Namespace) -> int:
             include_opening_urls=include_opening_urls,
             include_source_urls=include_source_urls,
             dry_run=dry_run,
+            fetcher=fetcher,
         )
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0

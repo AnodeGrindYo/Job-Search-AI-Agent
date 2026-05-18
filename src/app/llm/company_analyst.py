@@ -96,6 +96,10 @@ def _build_company_context(
             parts.append(f"\nTechnical signals: {evidence['technical_signals'][:500]}")
         if evidence.get("ai_signals"):
             parts.append(f"AI signals: {evidence['ai_signals'][:300]}")
+        if evidence.get("data_signals"):
+            parts.append(f"Data signals: {evidence['data_signals'][:300]}")
+        if evidence.get("software_signals"):
+            parts.append(f"Software signals: {evidence['software_signals'][:300]}")
         if evidence.get("hiring_signals"):
             parts.append(f"Hiring signals: {evidence['hiring_signals'][:300]}")
         if evidence.get("local_presence_details"):
