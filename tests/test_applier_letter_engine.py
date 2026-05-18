@@ -23,6 +23,7 @@ from app.applier.letter_engine import (
     _FASTJOBCRAWLER_EVIDENCE,
     build_user_context_from_db,
     generate_and_persist_letter,
+    query_openings_pending_letters,
 )
 
 
@@ -197,6 +198,91 @@ class TestBuildUserContextFromDb(_LetterEngineTestBase):
         self.assertIn("repo-2", ctx)
         self.assertNotIn("repo-1", ctx)
         self.assertNotIn("repo-0", ctx)
+
+
+class TestQueryOpeningsPendingLetters(_LetterEngineTestBase):
+    def _seed_ranked_opening(
+        self,
+        *,
+        opening_id: int,
+        company_id: int,
+        title: str,
+        relevance_score: float,
+        description_text: str,
+    ) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO job_openings (
+                id, company_id, raw_title, relevance_score, description_text
+            )
+            VALUES (?, ?, ?, ?, ?);
+            """,
+            (opening_id, company_id, title, relevance_score, description_text),
+        )
+        self.connection.commit()
+
+    def test_skill_priority_reorders_without_dropping_openings(self) -> None:
+        from app.qualification.profile import upsert_profile
+
+        self._seed_company(1, "PythonCorp")
+        self._seed_company(2, "SalesCorp")
+        self._seed_company(3, "SqliteCorp")
+        self._seed_ranked_opening(
+            opening_id=1,
+            company_id=1,
+            title="Python backend developer",
+            relevance_score=0.2,
+            description_text="Build local automation with FastAPI.",
+        )
+        self._seed_ranked_opening(
+            opening_id=2,
+            company_id=2,
+            title="Account executive",
+            relevance_score=0.9,
+            description_text="Sales operations role.",
+        )
+        self._seed_ranked_opening(
+            opening_id=3,
+            company_id=3,
+            title="SQLite tooling engineer",
+            relevance_score=0.4,
+            description_text="Maintain local database workflows.",
+        )
+        upsert_profile(
+            self.connection,
+            skills_required=["Python", "FastAPI"],
+            skills_nice_to_have=["SQLite"],
+        )
+
+        pending = query_openings_pending_letters(self.connection)
+
+        self.assertEqual(pending, [1, 3, 2])
+        self.assertCountEqual(pending, [1, 2, 3])
+
+    def test_skill_priority_limit_applies_after_reordering(self) -> None:
+        from app.qualification.profile import upsert_profile
+
+        self._seed_company(1, "PythonCorp")
+        self._seed_company(2, "SalesCorp")
+        self._seed_ranked_opening(
+            opening_id=1,
+            company_id=1,
+            title="Python backend developer",
+            relevance_score=0.2,
+            description_text="Build FastAPI services.",
+        )
+        self._seed_ranked_opening(
+            opening_id=2,
+            company_id=2,
+            title="Account executive",
+            relevance_score=0.9,
+            description_text="Sales operations role.",
+        )
+        upsert_profile(self.connection, skills_required=["Python", "FastAPI"])
+
+        pending = query_openings_pending_letters(self.connection, limit=1)
+
+        self.assertEqual(pending, [1])
 
 
 # ---------------------------------------------------------------------------

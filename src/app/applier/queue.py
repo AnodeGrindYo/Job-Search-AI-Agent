@@ -6,6 +6,10 @@ import sqlite3
 from dataclasses import dataclass
 
 from app.applier.dispatcher import select_application_channel
+from app.applier.skill_priority import (
+    collect_user_skill_signals,
+    get_opening_skill_priority,
+)
 from app.applier.adapters.api import (
     API_CHANNEL,
     ApiSendResult,
@@ -36,6 +40,8 @@ class QueuedApplication:
     job_opening_id: int | None
     channel: str
     recipient: str
+    skill_priority_score: float = 0.0
+    skill_priority_reasons: tuple[str, ...] = ()
 
     @property
     def recipient_email(self) -> str:
@@ -130,6 +136,7 @@ def list_auto_apply_queue(
         ORDER BY a.id ASC;
         """,
     ).fetchall()
+    skill_signals = collect_user_skill_signals(connection)
     queued: list[QueuedApplication] = []
     for row in rows:
         application_id = int(row[0])
@@ -156,6 +163,11 @@ def list_auto_apply_queue(
         else:
             continue
 
+        skill_priority = get_opening_skill_priority(
+            connection,
+            row[2],
+            skill_signals=skill_signals,
+        )
         queued.append(
             QueuedApplication(
                 application_id=application_id,
@@ -163,10 +175,19 @@ def list_auto_apply_queue(
                 job_opening_id=row[2],
                 channel=decision.channel,
                 recipient=recipient,
+                skill_priority_score=skill_priority.score,
+                skill_priority_reasons=skill_priority.reasons,
             )
         )
-        if limit is not None and len(queued) >= limit:
-            break
+    queued.sort(
+        key=lambda item: (
+            item.skill_priority_score,
+            -item.application_id,
+        ),
+        reverse=True,
+    )
+    if limit is not None:
+        queued = queued[:limit]
     return tuple(queued)
 
 

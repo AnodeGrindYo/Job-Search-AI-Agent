@@ -68,6 +68,41 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
         )
         return application.id
 
+    def _seed_opening(
+        self,
+        *,
+        opening_id: int,
+        company_id: int,
+        title: str,
+        description_text: str,
+    ) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO job_openings (
+                id, company_id, raw_title, description_text, relevance_score, status
+            )
+            VALUES (?, ?, ?, ?, 1.0, 'qualified');
+            """,
+            (opening_id, company_id, title, description_text),
+        )
+        self.connection.commit()
+
+    def _seed_targeted_draft(
+        self,
+        *,
+        company_id: int,
+        opening_id: int,
+        body: str = "Hello",
+    ) -> int:
+        application = create_application(
+            self.connection,
+            company_id=company_id,
+            job_opening_id=opening_id,
+            application_type="targeted",
+            cover_letter_body=body,
+        )
+        return application.id
+
     def test_queue_selects_ready_drafts_only(self) -> None:
         self._seed_company(1, "jobs1@example.com")
         self._seed_company(2, None)
@@ -505,6 +540,55 @@ class EmailAutoApplyQueueTests(unittest.TestCase):
             (application.id,),
         ).fetchone()[0]
         self.assertEqual(attempts, 1)
+
+    def test_auto_apply_queue_prioritizes_skill_matches_without_dropping_ready_drafts(self) -> None:
+        upsert_profile(self.connection, skills_required=["Python", "FastAPI"])
+        self._seed_company(1, "jobs1@example.com")
+        self._seed_company(2, "jobs2@example.com")
+        self._seed_opening(
+            opening_id=1,
+            company_id=1,
+            title="Sales coordinator",
+            description_text="Coordinate business operations.",
+        )
+        self._seed_opening(
+            opening_id=2,
+            company_id=2,
+            title="Python backend developer",
+            description_text="Build FastAPI automation services.",
+        )
+        first_id = self._seed_targeted_draft(company_id=1, opening_id=1)
+        second_id = self._seed_targeted_draft(company_id=2, opening_id=2)
+
+        queued = list_auto_apply_queue(self.connection)
+
+        self.assertEqual([item.application_id for item in queued], [second_id, first_id])
+        self.assertEqual(len(queued), 2)
+        self.assertGreater(queued[0].skill_priority_score, queued[1].skill_priority_score)
+        self.assertIn("matched_skills=FastAPI, Python", queued[0].skill_priority_reasons)
+
+    def test_auto_apply_queue_limit_applies_after_skill_reordering(self) -> None:
+        upsert_profile(self.connection, skills_required=["Python"])
+        self._seed_company(1, "jobs1@example.com")
+        self._seed_company(2, "jobs2@example.com")
+        self._seed_opening(
+            opening_id=1,
+            company_id=1,
+            title="Operations analyst",
+            description_text="Spreadsheet reporting.",
+        )
+        self._seed_opening(
+            opening_id=2,
+            company_id=2,
+            title="Python developer",
+            description_text="Backend automation role.",
+        )
+        self._seed_targeted_draft(company_id=1, opening_id=1)
+        second_id = self._seed_targeted_draft(company_id=2, opening_id=2)
+
+        queued = list_auto_apply_queue(self.connection, limit=1)
+
+        self.assertEqual([item.application_id for item in queued], [second_id])
 
 
 class RecordingTransport:

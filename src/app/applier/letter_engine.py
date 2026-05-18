@@ -367,11 +367,25 @@ def query_openings_pending_letters(
     - ``relevance_score > 0`` (targeted by qualification step)
     - No existing ``cover_letter_body`` in ``applications`` for this opening
 
-    Results are ordered by ``relevance_score DESC`` so highest-priority
-    openings are processed first.
+    Results are ordered by skill priority first, then ``relevance_score DESC``.
+    Skill priority is non-blocking: it never changes which openings are eligible.
     """
+    from app.applier.skill_priority import (
+        collect_user_skill_signals,
+        score_opening_skill_priority,
+    )
+
     sql = """
-        SELECT jo.id
+        SELECT
+            jo.id,
+            jo.raw_title,
+            jo.normalized_title,
+            jo.raw_location,
+            jo.normalized_location,
+            jo.description_text,
+            jo.seniority_hint,
+            jo.relevance_reasons,
+            jo.relevance_score
         FROM job_openings jo
         WHERE jo.relevance_score > 0
           AND NOT EXISTS (
@@ -382,10 +396,23 @@ def query_openings_pending_letters(
           )
         ORDER BY jo.relevance_score DESC, jo.id
     """
-    if limit is not None and limit > 0:
-        sql += f" LIMIT {int(limit)}"
     rows = connection.execute(sql).fetchall()
-    return [row[0] for row in rows]
+    skill_signals = collect_user_skill_signals(connection)
+    ordered = sorted(
+        rows,
+        key=lambda row: (
+            score_opening_skill_priority(
+                " ".join(str(value) for value in row[1:8] if value is not None),
+                skill_signals,
+            ).score,
+            float(row[8] or 0.0),
+            -int(row[0]),
+        ),
+        reverse=True,
+    )
+    if limit is not None and limit > 0:
+        ordered = ordered[: int(limit)]
+    return [int(row[0]) for row in ordered]
 
 
 # ---------------------------------------------------------------------------
