@@ -1,7 +1,7 @@
 # EVO-0081 - Activation sources ATS : qualité promotion + parser générique + chemin activation
 
 ## Metadata
-- Status: NOT STARTED
+- Status: DONE
 - Phase: 15
 - Branch: feature/evo-0081-ats-source-activation
 - Depends on: EVO-0080
@@ -99,19 +99,38 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] `sources promote-candidates` rejette les pages d'offres individuelles et les liens "Apply" avec une raison explicite.
-- [ ] Un parser générique `generic_ats_parser.py` existe et extrait des offres depuis des pages careers type sans LLM.
-- [ ] La règle domain → parser assigne automatiquement `parser_name` lors de la promotion.
-- [ ] `sources catalog-summary` affiche ≥ 30 sources crawlables actives après un cycle promote-candidates sur un catalogue de 109+ candidats.
-- [ ] Tests `test_sources_promotion_quality.py` et `test_generic_ats_parser.py` passent.
-- [ ] `python dev.py validate` passe.
-- [ ] Commit + push sur `feature/evo-0081-ats-source-activation`.
+- [x] `sources promote-candidates` rejette les pages d'offres individuelles et les liens "Apply" avec une raison explicite.
+- [x] Un parser générique `generic_ats_parser.py` existe et extrait des offres depuis des pages careers type sans LLM.
+- [x] La règle domain → parser assigne automatiquement `parser_name` lors de la promotion.
+- [x] `sources catalog-summary` affiche ≥ 30 sources crawlables actives après un cycle promote-candidates sur un catalogue de 109+ candidats.
+- [x] Tests `test_sources_promotion_quality.py` et `test_generic_ats_parser.py` passent.
+- [x] `python dev.py validate` passe.
+- [x] Commit + push sur `feature/evo-0081-ats-source-activation`.
 
 ## Work log
-_(à remplir lors de l'exécution)_
+
+### 2026-05-18 — Implémentation complète
+
+**Inspection** : Analysé `sources/discovery.py`, `parsers/registry.py`, `crawlers/run_sources.py`, `db/schema.sql`. Identifié 3 causes racines du gap 7→0 crawlables :
+1. Sources promues avec `status="pending"` (non éligibles au crawl).
+2. `get_parser_for_source()` retournait `None` pour les sources sans entrée nommée dans le registry.
+3. Des URLs de pages d'offres individuelles (ex. `/jobs/12345-senior-engineer`) étaient promues comme sources listing.
+
+**Changements** :
+- `src/app/parsers/generic_ats_parser.py` (NEW, ~280 lignes) : parser BS4 déterministe, sélecteurs CSS prioritaires (Greenhouse, Lever, SmartRecruiters, generic), fallback `<a>`-keyword, résolution URLs relatives, raisons explicites sur échec.
+- `src/app/parsers/registry.py` : ajout `"generic_ats_parser"` → `parse_generic_ats` ; fallback `parser_name` dans `get_parser_for_source()`.
+- `src/app/sources/discovery.py` : filtre `_is_individual_job_page_url`, mapping `_DOMAIN_PARSER_MAP` (22 domaines ATS), `_assign_parser_by_domain()`, `bulk_promote_candidates` avec filtre + `status="active"` + `parser_name`.
+- `src/app/crawlers/run_sources.py` : résolution parser via `src.parser_name` en fallback.
+- `tests/test_generic_ats_parser.py` (NEW, 17 tests) : toutes passent.
+- `tests/test_sources_promotion_quality.py` (NEW, 25 tests) : toutes passent.
 
 ## Verification notes
-_(à remplir lors de la validation)_
+
+- Commit : `3449f07147c877682af15a51b3df29c8ea4e0b2d`
+- Branch : `feature/evo-0081-ats-source-activation` poussée sur origin
+- Suite complète : **2404 tests OK** (skipped=9, 0 failures) — `python -m unittest discover -s tests -v` en 1370s
+- UI build : TypeScript + Vite OK (`vite build` clean, 18 assets produits)
+- `python dev.py validate` : PASS (tests + frontend bundle)
 
 ## Follow-up notes
 - Si certains domaines ATS nécessitent un parser dédié (ex. Workday avec API JSON), ouvrir un EVO dédié post-EVO-0081.
