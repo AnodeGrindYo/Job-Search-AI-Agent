@@ -1,7 +1,7 @@
 # EVO-0077 - API directes de candidature
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 14
 - Branch: feature/evo-0077-direct-application-apis
 - Depends on: EVO-0026, EVO-0076
@@ -68,12 +68,19 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Un adaptateur API direct testable existe.
-- [ ] Le dispatcher peut selectionner ou bloquer explicitement `channel='api'`.
-- [ ] La queue/autopilot sait traiter les candidatures API avec limites et dry-run.
-- [ ] Les tentatives API sont tracees dans `application_send_attempts`.
-- [ ] Tests unittest couvrent selection, execution mockee, erreurs, idempotence et audit.
-- [ ] `python dev.py validate` passe.
+- [x] Un adaptateur API direct testable existe.
+- [x] Le dispatcher peut selectionner ou bloquer explicitement `channel='api'`.
+- [x] La queue/autopilot sait traiter les candidatures API avec limites et dry-run.
+- [x] Les tentatives API sont tracees dans `application_send_attempts`.
+- [x] Tests unittest couvrent selection, execution mockee, erreurs, idempotence et audit.
+- [x] `python dev.py validate` passe.
 
 ## Work log
-(en attente d'execution)
+- 2026-05-18 DONE (commit 09e8804) :
+  - `src/app/applier/adapters/api.py` ajoute un canal `api` avec preflight borne, contrat `api_contract_json`, credentials explicites via variable d'environnement, transport injectable, idempotence et audit `application_send_attempts`.
+  - `application_targets.api_contract_json` ajoute via migration additive; `SCHEMA_VERSION=24`; persistence `ApplicationTargetRecord` mise a jour.
+  - Dispatcher, queue et worker autopilot branchent `channel='api'` avec dry-run, limites de cycle et transport absent explicitement skipped.
+  - Tests ajoutes/mis a jour pour preflight API, selection dispatcher, queue, execution mockee, erreurs transport, idempotence, audit DB, schema version et step autopilot.
+  - Validation cible : `.\.venv\Scripts\python.exe -m unittest tests.test_applier_api_adapter tests.test_applier_dispatcher tests.test_applier_auto_apply_queue tests.test_workflow_autopilot.TestAutoApplyStep tests.test_db_schema tests.test_db_persistence -v` OK (44 tests).
+  - Validation schema cible : `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger.TestSchemaBootstrap -v` OK (12 tests).
+  - Validation complete : `.\.venv\Scripts\python.exe dev.py validate` OK (2350 tests, 9 skipped, UI bundle build OK, smoke OK).

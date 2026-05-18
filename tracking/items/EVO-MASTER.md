@@ -3,14 +3,14 @@
 ## Etat courant
 - Items totaux : 79 (15 phases, 0 -> 14)
 - Phase active : phase 14 - candidature industrielle multicanal et priorisation
-- Dernier item complete : EVO-0076 DONE - webform ATS branche dans dispatcher, queue et autopilot avec audit DB borne
-- Item en cours (autorité d'exécution) : EVO-0077 API directes de candidature
-- Prochain prompt executable (PRIORITE) : EVO-0077 ajouter le canal API directe distinct avec adaptateur injectable, queue, autopilot et audit DB borne
-- Branche autorisée pour l'item en cours : feature/evo-0077-direct-application-apis
+- Dernier item complete : EVO-0077 DONE - API directes de candidature avec adaptateur injectable, queue, autopilot et audit DB borne
+- Item en cours (autorité d'exécution) : EVO-0078 Priorisation skills vers offres
+- Prochain prompt executable (PRIORITE) : EVO-0078 ajouter une priorisation skills->offres avant entree en queue sans filtrage exclusif
+- Branche autorisée pour l'item en cours : feature/evo-0078-skills-offer-prioritization
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
-- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (EVO-0073); test live GitHub public opt-in conserve (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`) mais non relance pour EVO-0073; smoke API GitHub reel precedent conserve comme reference EVO-0072.
+- Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (EVO-0077, 2350 tests, 9 skipped, UI bundle build OK, smoke OK); test live GitHub public opt-in conserve (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`) mais non relance pour EVO-0077; smoke API GitHub reel precedent conserve comme reference EVO-0072.
 - Validation : INIT-0098 DONE 2026-05-02 — schema.sql, profile.py, bootstrap.py, test_qualification.py mis a jour; additive migration safe; SCHEMA_VERSION 17
 - Validation INIT-0084-A (2026-05-02) : 09a topology+ownership contract created, committed d48c4e2
 - Validation INIT-0084-B (2026-05-02) : 09b HTTP bridge contract created; covers 5-screen endpoint surface, 5 failure classes, per-screen fallback, 12 interdictions, stub contract, constraint guard mapping; grounded in actual backend routes
@@ -379,7 +379,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0044 | Modele freemium | 11 | PLANNED | - | - |
 | EVO-0045 | Quotas et metriques usage | 11 | PLANNED | - | - |
 | EVO-0076 | Webform ATS dans autopilot | 14 | DONE | feature/evo-0076-webform-ats-autopilot | 2217c4b |
-| EVO-0077 | API directes de candidature | 14 | PLANNED | feature/evo-0077-direct-application-apis | - |
+| EVO-0077 | API directes de candidature | 14 | DONE | feature/evo-0077-direct-application-apis | 09e8804 |
 | EVO-0078 | Priorisation skills vers offres | 14 | PLANNED | feature/evo-0078-skills-offer-prioritization | - |
 | EVO-0079 | Crawl volume industriel | 14 | PLANNED | feature/evo-0079-industrial-crawl-volume | - |
 
