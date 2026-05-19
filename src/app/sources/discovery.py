@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Callable
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 from app.db.persistence.source_candidates import (
     extract_domain,
@@ -435,6 +435,11 @@ def _is_individual_job_page_url(url: str) -> tuple[bool, str]:
 
 # Ordered table: (domain_fragment, parser_name).  First match wins.
 _DOMAIN_PARSER_MAP: tuple[tuple[str, str], ...] = (
+    ("boards.greenhouse.io", "greenhouse_api"),
+    ("job-boards.greenhouse.io", "greenhouse_api"),
+    ("jobs.lever.co", "lever_api"),
+    ("jobs.eu.lever.co", "lever_api"),
+    ("jobs.ashbyhq.com", "ashby_api"),
     ("workday.com", "generic_ats_parser"),
     ("greenhouse.io", "generic_ats_parser"),
     ("lever.co", "generic_ats_parser"),
@@ -460,6 +465,44 @@ _DOMAIN_PARSER_MAP: tuple[tuple[str, str], ...] = (
 )
 
 
+def _first_path_segment(url: str) -> str | None:
+    parsed = urlparse(url)
+    segment = parsed.path.strip("/").split("/", 1)[0].strip()
+    return segment or None
+
+
+def _with_query(url: str, query: str) -> str:
+    separator = "&" if "?" in url else "?"
+    return url if query in url else f"{url}{separator}{query}"
+
+
+def _build_promoted_root_url(discovered_url: str, parser_name: str) -> str:
+    """Return the crawl URL to store for a promoted source."""
+    if parser_name == "greenhouse_api":
+        slug = _first_path_segment(discovered_url)
+        if slug:
+            return (
+                "https://boards-api.greenhouse.io/v1/boards/"
+                f"{quote(slug)}/jobs?content=true"
+            )
+    if parser_name == "lever_api":
+        parsed = urlparse(discovered_url)
+        slug = _first_path_segment(discovered_url)
+        if slug:
+            host = "api.eu.lever.co" if parsed.hostname == "jobs.eu.lever.co" else "api.lever.co"
+            return f"https://{host}/v0/postings/{quote(slug)}?mode=json"
+    if parser_name == "ashby_api":
+        slug = _first_path_segment(discovered_url)
+        if slug:
+            return (
+                "https://api.ashbyhq.com/posting-api/job-board/"
+                f"{quote(slug)}?includeCompensation=true"
+            )
+    if parser_name in {"greenhouse_api", "lever_api", "ashby_api"}:
+        return _with_query(discovered_url, "mode=json")
+    return discovered_url
+
+
 def _assign_parser_by_domain(url: str) -> str:
     """Return the ``parser_name`` to assign for a promoted source URL.
 
@@ -479,6 +522,8 @@ def promote_candidate_to_source(
     candidate_id: int,
     *,
     parser_name: str | None = None,
+    root_url: str | None = None,
+    access_mode: str | None = None,
     status: str = "pending",
 ) -> dict:
     """Promote a source candidate to the source registry.
@@ -548,13 +593,14 @@ def promote_candidate_to_source(
 
     source_type = map_candidate_type_to_source_type(candidate.source_type_candidate)
     source_name = candidate.source_name or candidate.domain or "unknown"
+    promoted_root_url = root_url or candidate.discovered_url
 
     # Check if source already exists with same lookup key
     existing = get_source_by_lookup_key(
         connection,
         source_name=source_name,
         source_type=source_type,
-        root_url=candidate.discovered_url,
+        root_url=promoted_root_url,
     )
     if existing is not None:
         # Idempotent: link candidate to existing source
@@ -565,10 +611,11 @@ def promote_candidate_to_source(
             "promoted_source_id": existing.id,
         }
 
+    promoted_dedupe_key = normalize_url_for_dedupe(promoted_root_url)
     for source in list_sources(connection):
         if not source.root_url:
             continue
-        if normalize_url_for_dedupe(source.root_url) == candidate.dedupe_key:
+        if normalize_url_for_dedupe(source.root_url) == promoted_dedupe_key:
             mark_candidate_promoted(connection, candidate_id, source.id)
             return {
                 "action": "linked_existing",
@@ -580,8 +627,8 @@ def promote_candidate_to_source(
         connection,
         source_name=source_name,
         source_type=source_type,
-        root_url=candidate.discovered_url,
-        access_mode=candidate.access_mode_candidate or "html",
+        root_url=promoted_root_url,
+        access_mode=access_mode or candidate.access_mode_candidate or "html",
         status=status,
         parser_name=parser_name,
         notes=f"Promoted from source candidate {candidate.id}",
@@ -763,8 +810,13 @@ def bulk_promote_candidates(
             })
             continue
 
-        # Dedupe against existing sources
-        candidate_dedupe = normalize_url_for_dedupe(candidate.discovered_url)
+        # Dedupe against the actual crawl root that would be registered.
+        assigned_parser = _assign_parser_by_domain(candidate.discovered_url)
+        promoted_root_url = _build_promoted_root_url(
+            candidate.discovered_url,
+            assigned_parser,
+        )
+        candidate_dedupe = normalize_url_for_dedupe(promoted_root_url)
         if candidate_dedupe in existing_urls:
             candidates_skipped_existing += 1
             details.append({
@@ -781,8 +833,6 @@ def bulk_promote_candidates(
             candidate.source_type_candidate
         )
         source_name = candidate.source_name or candidate.domain or "unknown"
-        # Assign parser and status for this source
-        assigned_parser = _assign_parser_by_domain(candidate.discovered_url)
 
         if dry_run:
             if candidate.duplicate_of_source_id is not None:
@@ -792,7 +842,7 @@ def bulk_promote_candidates(
                     "promoted_source_id": candidate.duplicate_of_source_id,
                     "source_name": source_name,
                     "source_type": source_type,
-                    "root_url": candidate.discovered_url,
+                    "root_url": promoted_root_url,
                     "confidence_score": candidate.confidence_score,
                     "priority_score": priority_map[candidate.id].priority_score,
                     "priority_band": priority_map[candidate.id].priority_band,
@@ -804,7 +854,7 @@ def bulk_promote_candidates(
                 "action": "would_promote",
                 "source_name": source_name,
                 "source_type": source_type,
-                "root_url": candidate.discovered_url,
+                "root_url": promoted_root_url,
                 "confidence_score": candidate.confidence_score,
                 "priority_score": priority_map[candidate.id].priority_score,
                 "priority_band": priority_map[candidate.id].priority_band,
@@ -815,10 +865,17 @@ def bulk_promote_candidates(
         # Actually promote — assign parser_name and set status to active so
         # the new source is immediately crawl-eligible.
         try:
+            promoted_access_mode = (
+                "api"
+                if assigned_parser in {"greenhouse_api", "lever_api", "ashby_api"}
+                else None
+            )
             result = promote_candidate_to_source(
                 connection,
                 candidate.id,
                 parser_name=assigned_parser,
+                root_url=promoted_root_url,
+                access_mode=promoted_access_mode,
                 status="active",
             )
         except ValueError as exc:

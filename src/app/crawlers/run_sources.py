@@ -219,7 +219,10 @@ def run_crawl_sources(
                         parser_type = "llm_generic"
                     else:
                         jobs = parser(html)
-                        parser_type = "css"
+                        if src.parser_name in {"greenhouse_api", "lever_api", "ashby_api"}:
+                            parser_type = "api"
+                        else:
+                            parser_type = "css"
 
                     if listing_limit is not None:
                         jobs = jobs[:listing_limit]

@@ -98,15 +98,19 @@ class TestIsIndividualJobPageUrl(unittest.TestCase):
 
 class TestAssignParserByDomain(unittest.TestCase):
 
-    def test_greenhouse_returns_generic_ats(self):
+    def test_greenhouse_returns_native_api_parser(self):
         result = _assign_parser_by_domain(
             "https://boards.greenhouse.io/mycompany"
         )
-        self.assertEqual(result, "generic_ats_parser")
+        self.assertEqual(result, "greenhouse_api")
 
-    def test_lever_returns_generic_ats(self):
+    def test_lever_returns_native_api_parser(self):
         result = _assign_parser_by_domain("https://jobs.lever.co/acme")
-        self.assertEqual(result, "generic_ats_parser")
+        self.assertEqual(result, "lever_api")
+
+    def test_ashby_returns_native_api_parser(self):
+        result = _assign_parser_by_domain("https://jobs.ashbyhq.com/acme")
+        self.assertEqual(result, "ashby_api")
 
     def test_workday_returns_generic_ats(self):
         result = _assign_parser_by_domain(
@@ -228,14 +232,17 @@ class TestBulkPromotionQualityFilter(unittest.TestCase):
     def test_individual_job_page_is_rejected_in_bulk_promotion(self):
         from app.sources.discovery import bulk_promote_candidates
         conn = self._make_db()
-        self._insert_promotable_candidate(conn, "https://acme.com/jobs/senior-dev-99999")
-        result = bulk_promote_candidates(conn, promotable_only=True)
-        self.assertEqual(result.candidates_promoted, 0)
-        self.assertEqual(result.candidates_rejected, 1)
-        self.assertTrue(
-            any("individual job page" in d.get("reason", "") for d in result.details),
-            f"Expected rejection reason not found in details: {result.details}",
-        )
+        try:
+            self._insert_promotable_candidate(conn, "https://acme.com/jobs/senior-dev-99999")
+            result = bulk_promote_candidates(conn, promotable_only=True)
+            self.assertEqual(result.candidates_promoted, 0)
+            self.assertEqual(result.candidates_rejected, 1)
+            self.assertTrue(
+                any("individual job page" in d.get("reason", "") for d in result.details),
+                f"Expected rejection reason not found in details: {result.details}",
+            )
+        finally:
+            conn.close()
 
     def test_listing_root_is_promoted_with_active_status(self):
         """A careers listing root should be promoted with status=active and parser_name set."""
@@ -243,34 +250,69 @@ class TestBulkPromotionQualityFilter(unittest.TestCase):
         from app.sources.discovery import bulk_promote_candidates
 
         conn = self._make_db()
-        self._insert_promotable_candidate(
-            conn,
-            "https://careers.acme.com",
-            source_name="acme careers",
-        )
-        result = bulk_promote_candidates(conn, promotable_only=True)
-        self.assertGreaterEqual(result.candidates_promoted, 1)
+        try:
+            self._insert_promotable_candidate(
+                conn,
+                "https://careers.acme.com",
+                source_name="acme careers",
+            )
+            result = bulk_promote_candidates(conn, promotable_only=True)
+            self.assertGreaterEqual(result.candidates_promoted, 1)
 
-        sources = list_sources(conn)
-        promoted = [s for s in sources if s.root_url == "https://careers.acme.com"]
-        self.assertEqual(len(promoted), 1)
-        self.assertEqual(promoted[0].status, "active")
-        self.assertEqual(promoted[0].parser_name, "generic_ats_parser")
+            sources = list_sources(conn)
+            promoted = [s for s in sources if s.root_url == "https://careers.acme.com"]
+            self.assertEqual(len(promoted), 1)
+            self.assertEqual(promoted[0].status, "active")
+            self.assertEqual(promoted[0].parser_name, "generic_ats_parser")
+        finally:
+            conn.close()
 
     def test_dry_run_includes_assigned_parser(self):
         """dry_run=True should include assigned_parser in would_promote details."""
         from app.sources.discovery import bulk_promote_candidates
 
         conn = self._make_db()
-        self._insert_promotable_candidate(
-            conn,
-            "https://boards.greenhouse.io/techcorp",
-            source_name="techcorp greenhouse",
-        )
-        result = bulk_promote_candidates(conn, promotable_only=True, dry_run=True)
-        would_promote = [d for d in result.details if d.get("action") == "would_promote"]
-        self.assertEqual(len(would_promote), 1)
-        self.assertEqual(would_promote[0].get("assigned_parser"), "generic_ats_parser")
+        try:
+            self._insert_promotable_candidate(
+                conn,
+                "https://boards.greenhouse.io/techcorp",
+                source_name="techcorp greenhouse",
+            )
+            result = bulk_promote_candidates(conn, promotable_only=True, dry_run=True)
+            would_promote = [d for d in result.details if d.get("action") == "would_promote"]
+            self.assertEqual(len(would_promote), 1)
+            self.assertEqual(would_promote[0].get("assigned_parser"), "greenhouse_api")
+            self.assertEqual(
+                would_promote[0].get("root_url"),
+                "https://boards-api.greenhouse.io/v1/boards/techcorp/jobs?content=true",
+            )
+        finally:
+            conn.close()
+
+    def test_native_ats_source_is_promoted_with_api_root_and_access_mode(self):
+        from app.db.persistence.sources_registry import list_sources
+        from app.sources.discovery import bulk_promote_candidates
+
+        conn = self._make_db()
+        try:
+            self._insert_promotable_candidate(
+                conn,
+                "https://jobs.lever.co/acme",
+                source_name="acme lever",
+            )
+            result = bulk_promote_candidates(conn, promotable_only=True)
+            self.assertEqual(result.candidates_promoted, 1)
+
+            sources = list_sources(conn)
+            self.assertEqual(len(sources), 1)
+            self.assertEqual(sources[0].parser_name, "lever_api")
+            self.assertEqual(sources[0].access_mode, "api")
+            self.assertEqual(
+                sources[0].root_url,
+                "https://api.lever.co/v0/postings/acme?mode=json",
+            )
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

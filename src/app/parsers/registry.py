@@ -6,8 +6,11 @@ New parsers should be added here when a source-specific implementation exists.
 """
 from .aijobs_com import parse_aijobs_com
 from .aijobs_tech import parse_aijobs_tech
+from .ashby_api_parser import parse_ashby_api
 from .generic_ats_parser import parse_generic_ats
+from .greenhouse_api_parser import parse_greenhouse_api
 from .indeed_fr_parser import parse_indeed_fr
+from .lever_api_parser import parse_lever_api
 from .remoteok_parser import parse_remoteok
 from .remotive_parser import parse_remotive
 from .remoterocketship import parse_remoterocketship
@@ -27,11 +30,14 @@ _AIJOBS_TECH_COMPATIBLE_SOURCES = frozenset(
 _REGISTRY: dict = {
     "remote rocketship": parse_remoterocketship,
     "aijobs.com": parse_aijobs_com,
+    "ashby_api": parse_ashby_api,
+    "greenhouse_api": parse_greenhouse_api,
     "ai_jobs_net": parse_aijobs_tech,
     "ai_jobs_net_search": parse_aijobs_tech,
     "indeed france": parse_indeed_fr,
     "indeed_fr": parse_indeed_fr,
     "indeed_fr_search": parse_indeed_fr,
+    "lever_api": parse_lever_api,
     "remoteok": parse_remoteok,
     "remoteok_dev": parse_remoteok,
     "remotive": parse_remotive,
