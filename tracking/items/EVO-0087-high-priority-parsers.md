@@ -137,3 +137,4 @@ VALIDATION :
 
 - `.\.venv\Scripts\python.exe -m unittest tests.test_high_priority_parsers tests.test_source_seed tests.test_aijobs_com_parser tests.test_aijobs_tech_parser tests.test_generic_ats_parser tests.test_weworkremotely_parser -v` : OK, 69 tests.
 - `.\.venv\Scripts\python.exe dev.py validate` : OK, 2483 tests, 9 skipped, UI bundle build OK, bootstrap smoke OK.
+- Implementation commit: `1a9ac14`.

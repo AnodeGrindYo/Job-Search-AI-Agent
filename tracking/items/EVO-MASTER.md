@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 89 (17 phases, 0 -> 16) [EVO-0086 à EVO-0089 ajoutés 2026-05-19]
 - Phase active : phase 16 - sources autonomes orientees profil
-- Dernier item complete : EVO-0087 DONE - parseurs HTML prioritaires et activation des sources pending (2483 tests OK + UI build OK, commit pending current branch, 2026-05-19)
+- Dernier item complete : EVO-0087 DONE - parseurs HTML prioritaires et activation des sources pending (2483 tests OK + UI build OK, commit 1a9ac14, 2026-05-19)
 - Item en cours (autorité d'exécution) : EVO-0088 - adaptateurs API ATS natifs
 - Prochain prompt executable (PRIORITE) : EVO-0088 — copier le prompt depuis tracking/items/EVO-0088-ats-api-adapters.md section "Prompt executable" et executer sur la branche feature/evo-0088-ats-api-adapters
 - Branche autorisée pour l'item en cours : feature/evo-0088-ats-api-adapters
