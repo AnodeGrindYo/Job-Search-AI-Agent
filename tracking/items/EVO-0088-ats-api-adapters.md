@@ -1,7 +1,7 @@
 # EVO-0088 - Adaptateurs API ATS natifs : Greenhouse, Lever, Ashby
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 16
 - Branch: feature/evo-0088-ats-api-adapters
 - Depends on: EVO-0087
@@ -119,9 +119,27 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] `greenhouse_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
-- [ ] `lever_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
-- [ ] `ashby_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
-- [ ] Auto-détection ATS dans promotion_quality : Greenhouse/Lever/Ashby URLs → bon parser_name.
-- [ ] Aucune régression sur les parseurs HTML existants.
-- [ ] `python dev.py validate` passe.
+- [x] `greenhouse_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
+- [x] `lever_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
+- [x] `ashby_api_parser.py` implémenté, testé (fixtures JSON), enregistré.
+- [x] Auto-détection ATS dans promotion_quality : Greenhouse/Lever/Ashby URLs → bon parser_name.
+- [x] Aucune régression sur les parseurs HTML existants.
+- [x] `python dev.py validate` passe.
+
+## Work log
+
+### 2026-05-19 - Implementation slice
+
+- Ajout des parseurs JSON offline `greenhouse_api`, `lever_api`, `ashby_api`.
+- Enregistrement des parseurs API dans `src/app/parsers/registry.py`.
+- Détection de domaines ATS natifs lors de la promotion : Greenhouse, Lever, Ashby.
+- Conversion des URLs de job boards ATS vers leurs endpoints API publics officiels avant insertion dans `sources_registry.root_url`.
+- Marquage des sources promues ATS natives avec `access_mode="api"`.
+- `run_crawl_sources` reporte `parser_type="api"` pour ces parseurs.
+
+## Verification notes
+
+- `.\.venv\Scripts\python.exe -m unittest tests.test_greenhouse_api_parser tests.test_lever_api_parser tests.test_ashby_api_parser tests.test_sources_promotion_quality tests.test_high_priority_parsers tests.test_aijobs_com_parser tests.test_aijobs_tech_parser tests.test_generic_ats_parser -v` : OK, 81 tests.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_sources_promote_candidates tests.test_source_candidates_persistence tests.test_crawl_run -v` : OK, 67 tests.
+- `.\.venv\Scripts\python.exe dev.py validate` : OK on final closure state.
+- Implementation commit: `f414da7`.
