@@ -152,6 +152,7 @@ These are admin/local API gap items. They are not prerequisites for the first `g
 - 2026-05-19: inventoried FastAPI route tree from `create_app().routes`.
 - 2026-05-19: classified CLI parity by business capability, consent risk, and game-facing relevance.
 - 2026-05-19: created follow-up gaps EVO-0097 through EVO-0100.
+- 2026-05-19: audit committed as `fafee00`.
 
 ## Verification notes
 

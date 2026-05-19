@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0096 DONE - local API and CLI parity audit (validation tracking OK, commit pending, 2026-05-19)
+- Dernier item complete : EVO-0096 DONE - local API and CLI parity audit (validation tracking OK, commit fafee00, 2026-05-19)
 - Item en cours (autorité d'exécution) : EVO-0091 - game state snapshot API
 - Prochain prompt executable (PRIORITE) : EVO-0091 — copier le prompt depuis tracking/items/EVO-0091-game-state-snapshot-api.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
@@ -391,7 +391,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0093 | Game WebSocket events | 17 | PLANNED | dev | - |
 | EVO-0094 | Game session and consent API | 17 | PLANNED | dev | - |
 | EVO-0095 | Game bridge contract harness | 17 | PLANNED | dev | - |
-| EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | pending |
+| EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | fafee00 |
 | EVO-0097 | Local reporting and export API parity | 17 | PLANNED | dev | - |
 | EVO-0098 | Local sources, crawl, and discovery API parity | 17 | PLANNED | dev | - |
 | EVO-0099 | Local company and profile enrichment API parity | 17 | PLANNED | dev | - |
