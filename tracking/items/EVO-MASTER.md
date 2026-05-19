@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 96 (18 phases, 0 -> 17) [EVO-0090 à EVO-0096 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0090 DONE - game API bridge contract (validation tracking OK, commit fe48eeb, 2026-05-19)
+- Dernier item complete : EVO-0090 DONE - game API bridge contract (validation locale OK, commits fe48eeb, cd91e96, 23f4e1d, 2026-05-19)
 - Item en cours (autorité d'exécution) : EVO-0096 - local API and CLI parity audit
 - Prochain prompt executable (PRIORITE) : EVO-0096 — copier le prompt depuis tracking/items/EVO-0096-local-api-cli-parity-audit.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
