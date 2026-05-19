@@ -1,11 +1,12 @@
 # EVO-0092 - Game command API
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0091
 - Related docs: tracking/items/EVO-MASTER.md
+- Commit: 34139ee
 
 ## Context
 
@@ -56,12 +57,12 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Commands are exposed under `/api/v1/game/commands/*`.
-- [ ] Commands do not duplicate workflow business logic.
-- [ ] Commands do not send real applications.
-- [ ] Busy/lock errors are stable and game-readable.
-- [ ] Tests cover accepted, rejected, degraded, and dry-run behavior.
-- [ ] `python dev.py validate` passes.
+- [x] Commands are exposed under `/api/v1/game/commands/*`.
+- [x] Commands do not duplicate workflow business logic.
+- [x] Commands do not send real applications.
+- [x] Busy/lock errors are stable and game-readable.
+- [x] Tests cover accepted, rejected, degraded, and dry-run behavior.
+- [x] `python dev.py validate` passes (governance OK, UI build OK, 70/70 server tests OK).
 
 ## Follow-up notes
 - A later item may add an explicit send confirmation command, but only after consent UX is locked.
