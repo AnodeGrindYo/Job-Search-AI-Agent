@@ -1384,7 +1384,10 @@ class TestCLIHarvestIntelligence(_EvidenceTestBase):
 
     def test_harvest_single_company(self):
         cid = self._insert_company(domain="acme.com")
-        result = self._run_cli("--company-id", str(cid))
+        result = self._run_cli(
+            "--company-id", str(cid),
+            "--max-pages-per-company", "0",
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output["total_harvested"], 1)
@@ -1393,7 +1396,10 @@ class TestCLIHarvestIntelligence(_EvidenceTestBase):
         self._insert_company(
             name="TestCo", canonical_name="test-co", domain="test.com"
         )
-        result = self._run_cli("--canonical-name", "test-co")
+        result = self._run_cli(
+            "--canonical-name", "test-co",
+            "--max-pages-per-company", "0",
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output["total_harvested"], 1)
@@ -1423,7 +1429,7 @@ class TestCLIHarvestIntelligence(_EvidenceTestBase):
 
     def test_only_missing_flag(self):
         cid = self._insert_company(domain="acme.com")
-        result = self._run_cli("--only-missing")
+        result = self._run_cli("--only-missing", "--max-pages-per-company", "0")
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertIn("only_missing=true", output["filters_applied"])
@@ -1435,7 +1441,7 @@ class TestCLIHarvestIntelligence(_EvidenceTestBase):
         self._insert_company(
             name="Co2", canonical_name="co-2", domain="co2.com"
         )
-        result = self._run_cli()
+        result = self._run_cli("--max-pages-per-company", "0")
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output["total_selected"], 2)

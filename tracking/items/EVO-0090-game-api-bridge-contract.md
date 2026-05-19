@@ -216,12 +216,14 @@ VALIDATION :
 - 2026-05-19: kept Godot implementation and packaging explicitly out of scope.
 - 2026-05-19: tracking close commit `fe48eeb` (`docs(tracking): close EVO-0090 game API contract`).
 - 2026-05-19: stabilized the GitHub skills API background extraction test after CI exposed a race between skill and repo commits; commit `23f4e1d`.
+- 2026-05-19: stabilized company evidence harvest CLI tests by making subprocess coverage explicitly offline through `--max-pages-per-company 0`.
 
 ## Verification notes
 
 - 2026-05-19: `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> OK.
 - 2026-05-19: `.\.venv\Scripts\python.exe dev.py validate` -> OK, 2504 tests, 9 skipped, UI build OK.
 - 2026-05-19: GitHub Actions run `26103956926` failed before the test stabilization commit on `test_extract_starts_background_miner_from_profile`; rerun required after push.
+- 2026-05-19: GitHub Actions run `26108292222` failed before the offline CLI test stabilization on `test_company_evidence_harvest` subprocess network timeouts; rerun required after push.
 
 ## Follow-up notes
 - Implementation must continue with EVO-0096 before EVO-0091 if full local API parity remains a product requirement.
