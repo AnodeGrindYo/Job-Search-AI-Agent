@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 89 (17 phases, 0 -> 16) [EVO-0086 à EVO-0089 ajoutés 2026-05-19]
 - Phase active : phase 16 - sources autonomes orientees profil
-- Dernier item complete : EVO-0088 DONE - adaptateurs API ATS natifs Greenhouse, Lever, Ashby (validation finale OK, commit f414da7, 2026-05-19)
-- Item en cours (autorité d'exécution) : EVO-0089 - rotation intelligente et couverture garantie des sources
-- Prochain prompt executable (PRIORITE) : EVO-0089 — copier le prompt depuis tracking/items/EVO-0089-source-rotation-coverage.md section "Prompt executable" et executer sur la branche feature/evo-0089-source-rotation-coverage
+- Dernier item complete : EVO-0089 DONE - rotation intelligente et couverture garantie des sources (validation finale OK, implementation commit 21c19af, 2026-05-19)
+- Item en cours (autorité d'exécution) : EVO-0089 DONE - phase 16 terminee, aucun nouvel item suivant autorise dans ce tracker
+- Prochain prompt executable (PRIORITE) : EVO-0089 DONE - definir explicitement un nouvel item dans EVO-MASTER.md avant tout nouveau travail
 - Branche autorisée pour l'item en cours : feature/evo-0089-source-rotation-coverage
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.

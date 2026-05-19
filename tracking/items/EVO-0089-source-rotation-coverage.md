@@ -1,7 +1,7 @@
 # EVO-0089 - Rotation intelligente et couverture garantie des sources
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 16
 - Branch: feature/evo-0089-source-rotation-coverage
 - Depends on: EVO-0087, EVO-0088
@@ -99,10 +99,26 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Sélection `run_crawl_sources` triée par `(last_checked_at IS NULL DESC, yield_score DESC, source_id ASC)`.
-- [ ] `consecutive_empty_crawls` incrémenté/réinitialisé après chaque crawl.
-- [ ] Sources non-seed inactivées automatiquement après 3 crawls vides consécutifs.
-- [ ] Sources seed protégées de l'inactivation automatique.
-- [ ] Commande `fastjobcrawler sources coverage-report` disponible.
-- [ ] Tests de rotation et lifecycle verts sans régression.
-- [ ] `python dev.py validate` passe.
+- [x] Sélection `run_crawl_sources` triée par `(last_checked_at IS NULL DESC, yield_score DESC, source_id ASC)`.
+- [x] `consecutive_empty_crawls` incrémenté/réinitialisé après chaque crawl réussi.
+- [x] Sources non-seed inactivées automatiquement après 3 crawls vides consécutifs.
+- [x] Sources seed protégées de l'inactivation automatique.
+- [x] Commande `fastjobcrawler sources coverage-report` disponible.
+- [x] Tests de rotation et lifecycle verts sans régression.
+- [x] `python dev.py validate` passe.
+
+## Work log
+
+- 2026-05-19: implemented source rotation before `max_sources` slicing in `src/app/crawlers/run_sources.py`.
+- 2026-05-19: added `sources_registry.consecutive_empty_crawls`, additive bootstrap migration, and lifecycle persistence helper.
+- 2026-05-19: added crawl lifecycle updates for successful crawls only; fetch failures do not increment the empty-crawl counter.
+- 2026-05-19: added `fastjobcrawler sources coverage-report` with JSON/table output.
+- 2026-05-19: fixed server source aggregate serialization offsets after extending `SourceRecord`.
+- 2026-05-19: implementation commit `21c19af` (`feat(crawl): EVO-0089 rotate sources and track lifecycle`).
+
+## Verification notes
+
+- 2026-05-19: `.\.venv\Scripts\python.exe -m unittest tests.test_crawl_run_rotation tests.test_source_lifecycle tests.test_sources_coverage_report tests.test_db_schema tests.test_source_registry tests.test_source_quality_tracking tests.test_crawl_run tests.test_crawl_run_pagination tests.test_crawl_run_scoring tests.test_sources_promotion_quality tests.test_sources_promote_candidates tests.test_source_candidates_persistence tests.test_llm_promotion_logic tests.test_promote_candidates_limit tests.test_planner -v` -> OK, 206 tests.
+- 2026-05-19: `.\.venv\Scripts\python.exe dev.py validate` initial run timed out after 1200s and surfaced 4 failures; fixed schema version expectation and server source aggregate offsets.
+- 2026-05-19: `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates tests.test_workflow_run_ledger.TestSchemaBootstrap -v` -> OK, 31 tests.
+- 2026-05-19: final `.\.venv\Scripts\python.exe dev.py validate` -> OK, 2504 tests, 9 skipped, UI bundle build OK, smoke check OK.
