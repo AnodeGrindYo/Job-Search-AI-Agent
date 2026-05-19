@@ -3,7 +3,7 @@
 ## Metadata
 - Status: DONE
 - Phase: 17
-- Branch: feature/evo-0090-game-api-contract
+- Branch: dev
 - Depends on: EVO-0013, EVO-0089, INIT-0099
 - Related docs: tracking/items/EVO-MASTER.md, docs/architecture.md, docs/development.md
 
@@ -215,11 +215,13 @@ VALIDATION :
 - 2026-05-19: added follow-up item EVO-0096 for CLI parity audit and gap plan.
 - 2026-05-19: kept Godot implementation and packaging explicitly out of scope.
 - 2026-05-19: tracking close commit `fe48eeb` (`docs(tracking): close EVO-0090 game API contract`).
+- 2026-05-19: stabilized the GitHub skills API background extraction test after CI exposed a race between skill and repo commits.
 
 ## Verification notes
 
 - 2026-05-19: `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> OK.
-- 2026-05-19: `.\.venv\Scripts\python.exe dev.py validate` -> pending after tracking update.
+- 2026-05-19: `.\.venv\Scripts\python.exe dev.py validate` -> OK, 2504 tests, 9 skipped, UI build OK.
+- 2026-05-19: GitHub Actions run `26103956926` failed before the test stabilization commit on `test_extract_starts_background_miner_from_profile`; rerun required after push.
 
 ## Follow-up notes
 - Implementation must continue with EVO-0096 before EVO-0091 if full local API parity remains a product requirement.

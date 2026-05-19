@@ -186,7 +186,12 @@ class GithubSkillsAPITests(unittest.TestCase):
             self.assertEqual(payload["status"], "queued")
             self.assertEqual(payload["username"], "octocat")
             self.assertNotIn("ghp_secret", response.text)
-            self._wait_until(lambda: len(get_github_skills(self.connection)) == 1)
+            self._wait_until(
+                lambda: (
+                    len(get_github_skills(self.connection)) == 1
+                    and len(get_github_repos(self.connection)) == 1
+                )
+            )
 
         self.assertEqual(
             calls,
