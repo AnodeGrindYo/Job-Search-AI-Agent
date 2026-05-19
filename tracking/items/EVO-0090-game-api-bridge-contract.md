@@ -216,7 +216,7 @@ VALIDATION :
 - 2026-05-19: kept Godot implementation and packaging explicitly out of scope.
 - 2026-05-19: tracking close commit `fe48eeb` (`docs(tracking): close EVO-0090 game API contract`).
 - 2026-05-19: stabilized the GitHub skills API background extraction test after CI exposed a race between skill and repo commits; commit `23f4e1d`.
-- 2026-05-19: stabilized company evidence harvest CLI tests by making subprocess coverage explicitly offline through `--max-pages-per-company 0`.
+- 2026-05-19: stabilized company evidence harvest CLI tests by making subprocess coverage explicitly offline through `--max-pages-per-company 0`; commit `4f75b49`.
 
 ## Verification notes
 
