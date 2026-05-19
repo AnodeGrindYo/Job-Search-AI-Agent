@@ -3,7 +3,7 @@
 ## Metadata
 - Status: PLANNED
 - Phase: 17
-- Branch: feature/evo-0092-game-command-api
+- Branch: dev
 - Depends on: EVO-0091
 - Related docs: tracking/items/EVO-MASTER.md
 
@@ -33,7 +33,7 @@ Each command must call existing workflow/service paths where possible, return bo
 
 ```markdown
 ITEM : EVO-0092 - Game command API
-BRANCHE AUTORISEE : feature/evo-0092-game-command-api
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Ajouter une surface de commandes game-facing qui déclenche uniquement des actions sûres du moteur local.
 

@@ -3,7 +3,7 @@
 ## Metadata
 - Status: PLANNED
 - Phase: 17
-- Branch: feature/evo-0094-game-session-consent-api
+- Branch: dev
 - Depends on: EVO-0091, EVO-0092
 - Related docs: tracking/items/EVO-MASTER.md
 
@@ -39,7 +39,7 @@ The API should expose:
 
 ```markdown
 ITEM : EVO-0094 - Game session and consent API
-BRANCHE AUTORISEE : feature/evo-0094-game-session-consent-api
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Ajouter l'état de session/consentement nécessaire pour un client jeu packagé local-first.
 

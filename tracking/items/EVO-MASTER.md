@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 96 (18 phases, 0 -> 17) [EVO-0090 à EVO-0096 ajoutés 2026-05-19]
+- Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0090 DONE - game API bridge contract (validation locale OK, commits fe48eeb, cd91e96, 23f4e1d, 4f75b49, 2026-05-19)
-- Item en cours (autorité d'exécution) : EVO-0096 - local API and CLI parity audit
-- Prochain prompt executable (PRIORITE) : EVO-0096 — copier le prompt depuis tracking/items/EVO-0096-local-api-cli-parity-audit.md section "Prompt executable" et executer sur la branche dev
+- Dernier item complete : EVO-0096 DONE - local API and CLI parity audit (validation tracking OK, commit pending, 2026-05-19)
+- Item en cours (autorité d'exécution) : EVO-0091 - game state snapshot API
+- Prochain prompt executable (PRIORITE) : EVO-0091 — copier le prompt depuis tracking/items/EVO-0091-game-state-snapshot-api.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -80,7 +80,7 @@
 - **PHASE 14 CANDIDATURE INDUSTRIELLE MULTICANAL (ACTIVE)** : EVO-0076 a EVO-0079 transforment l'autopilot email-only en chaine de volume ordonnee et multicanal. EVO-0076 branche le webform ATS existant dans dispatcher/queue/autopilot. EVO-0077 ajoute les API directes comme canal distinct. EVO-0078 introduit une priorisation skills->offre avant entree en queue de candidature, sans filtre exclusif. Le score skills sert uniquement a classer/ordonner/prioriser les candidatures possibles ; il ne doit jamais reduire le nombre de candidatures generees, mises en queue, ou envoyees. EVO-0079 leve le goulot crawl mono-URL/source pour produire un volume d'offres compatible avec des centaines/milliers de candidatures par cycle.
 - **PHASE 15 SCALING CANDIDATURE AUTONOME (ACTIVE)** : EVO-0080 a EVO-0085 couvrent les 5 gaps identifies entre l'etat courant (7 sources actives, 259 offres, 0 candidatures soumises) et la promesse produit (>=30 sources, >=500 offres, >=200 drafts, >=100 soumises). Ordre obligatoire : EVO-0081 (sources ATS) -> EVO-0082 (enrichissement entreprises) -> EVO-0083 (throughput generation) -> EVO-0084 (fiabilite autopilot Windows) -> EVO-0085 (run de preuve volume). Cibles mesurees dans EVO-0085 : 6 metriques simultanees sur runtime propre. EVO-0080 est DONE (diagnostic seul). EVO-0081 est l'item en cours.
 - **PHASE 16 SOURCES AUTONOMES ORIENTEES PROFIL (ACTIVE)** : EVO-0086 a EVO-0089 implementent la couche de decouverte de sources entierement pilotee par le profil utilisateur, la couverture exhaustive de parseurs, les adaptateurs API ATS natifs (Greenhouse/Lever/Ashby) et la rotation intelligente des sources. Objectif : pour tout profil stocke en DB (target_roles, skills_required, skills_nice_to_have, onsite_zones, remote_level), toutes les sources pertinentes sont decouvertes et activees automatiquement sans liste hardcodee specifique a un utilisateur. Ordre suggere : EVO-0086 (profil -> requetes de decouverte) -> EVO-0087 (parseurs HTML prioritaires : RemoteOK, Remotive, Indeed.fr, WTTJ) -> EVO-0088 (adaptateurs JSON ATS : Greenhouse, Lever, Ashby) -> EVO-0089 (rotation last_checked_at IS NULL + yield_score + inactivation automatique + coverage-report). Ces items ne debloquent pas le gel EVO-0050+.
-- **PHASE 17 GAME API FOUNDATION (ACTIVE)** : EVO-0090 a EVO-0096 preparent la couche API locale destinee a un futur client Godot top-down packagable. Objectif : exposer une surface game-facing stable au-dessus du moteur FastAPI existant, tout en garantissant que les fonctionnalites CLI significatives disposent d'une API locale/admin ou d'une exemption explicite. Ordre obligatoire : EVO-0090 (contrat bridge + inventaire), EVO-0096 (audit parite CLI -> API locale/admin), EVO-0091 (`GET /api/v1/game/state`), EVO-0092 (commandes game-facing sûres), EVO-0093 (projection WebSocket `game`), EVO-0094 (session/consentement local), EVO-0095 (harness contractuel simulant Godot). Cette phase ne debloque pas le gel EVO-0050+ et ne cree aucun scaffold Godot.
+- **PHASE 17 GAME API FOUNDATION (ACTIVE)** : EVO-0090 a EVO-0100 preparent la couche API locale destinee a un futur client Godot top-down packagable. Objectif : exposer une surface game-facing stable au-dessus du moteur FastAPI existant, tout en garantissant que les fonctionnalites CLI significatives disposent d'une API locale/admin ou d'une exemption explicite. Ordre obligatoire : EVO-0090 (contrat bridge + inventaire), EVO-0096 (audit parite CLI -> API locale/admin), EVO-0091 (`GET /api/v1/game/state`), EVO-0092 (commandes game-facing sûres), EVO-0093 (projection WebSocket `game`), EVO-0094 (session/consentement local), EVO-0095 (harness contractuel simulant Godot). Gaps admin/local planifies apres la facade jeu : EVO-0097 (reporting/export), EVO-0098 (sources/crawl/discovery), EVO-0099 (company/profile enrichment), EVO-0100 (workflow composites/artifacts). Cette phase ne debloque pas le gel EVO-0050+ et ne cree aucun scaffold Godot.
 
 ## Gaps techniques a ne pas oublier
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
@@ -385,6 +385,17 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0077 | API directes de candidature | 14 | DONE | feature/evo-0077-direct-application-apis | 09e8804 |
 | EVO-0078 | Priorisation skills vers offres | 14 | DONE | feature/evo-0078-skills-offer-prioritization | 9dfdef9 |
 | EVO-0079 | Crawl volume industriel | 14 | DONE | feature/evo-0079-industrial-crawl-volume | 6877601, 3b7b4a8 |
+| EVO-0090 | Game API bridge contract | 17 | DONE | dev | fe48eeb, cd91e96, 23f4e1d, 4f75b49 |
+| EVO-0091 | Game state snapshot API | 17 | PLANNED | dev | - |
+| EVO-0092 | Game command API | 17 | PLANNED | dev | - |
+| EVO-0093 | Game WebSocket events | 17 | PLANNED | dev | - |
+| EVO-0094 | Game session and consent API | 17 | PLANNED | dev | - |
+| EVO-0095 | Game bridge contract harness | 17 | PLANNED | dev | - |
+| EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | pending |
+| EVO-0097 | Local reporting and export API parity | 17 | PLANNED | dev | - |
+| EVO-0098 | Local sources, crawl, and discovery API parity | 17 | PLANNED | dev | - |
+| EVO-0099 | Local company and profile enrichment API parity | 17 | PLANNED | dev | - |
+| EVO-0100 | Local workflow composite and artifact API parity | 17 | PLANNED | dev | - |
 
 ## Support items
 

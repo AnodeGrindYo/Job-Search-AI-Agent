@@ -3,8 +3,8 @@
 ## Metadata
 - Status: PLANNED
 - Phase: 17
-- Branch: feature/evo-0091-game-state-snapshot-api
-- Depends on: EVO-0090
+- Branch: dev
+- Depends on: EVO-0090, EVO-0096
 - Related docs: tracking/items/EVO-MASTER.md
 
 ## Context
@@ -47,7 +47,7 @@ The snapshot maps real backend state to game-readable concepts without inventing
 
 ```markdown
 ITEM : EVO-0091 - Game state snapshot API
-BRANCHE AUTORISEE : feature/evo-0091-game-state-snapshot-api
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Ajouter `GET /api/v1/game/state`, un snapshot stable et compact pour le futur client Godot.
 

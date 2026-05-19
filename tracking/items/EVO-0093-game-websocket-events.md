@@ -3,7 +3,7 @@
 ## Metadata
 - Status: PLANNED
 - Phase: 17
-- Branch: feature/evo-0093-game-websocket-events
+- Branch: dev
 - Depends on: EVO-0091, EVO-0092
 - Related docs: tracking/items/EVO-MASTER.md
 
@@ -37,7 +37,7 @@ Add a game-facing WebSocket projection:
 
 ```markdown
 ITEM : EVO-0093 - Game WebSocket events
-BRANCHE AUTORISEE : feature/evo-0093-game-websocket-events
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Ajouter une projection WebSocket orientée jeu pour que Godot reçoive des événements stables et peu couplés aux détails backend.
 

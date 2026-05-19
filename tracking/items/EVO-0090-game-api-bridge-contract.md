@@ -178,7 +178,7 @@ The first Godot vertical slice should need only:
 CONTEXTE : Tu travailles sur FastJobCrawler. Lis AGENTS.md, docs/architecture.md, docs/testing_conventions.md, docs/git_workflow.md et docs/development.md avant toute action.
 
 ITEM : EVO-0090 - Game API bridge contract
-BRANCHE AUTORISEE : feature/evo-0090-game-api-contract
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Définir le contrat API local qui permettra à un futur client Godot top-down de piloter le moteur réel de recherche d'emploi sans se coupler à toute la surface admin FastAPI.
 

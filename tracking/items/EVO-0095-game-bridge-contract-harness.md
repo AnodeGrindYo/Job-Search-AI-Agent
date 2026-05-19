@@ -3,7 +3,7 @@
 ## Metadata
 - Status: PLANNED
 - Phase: 17
-- Branch: feature/evo-0095-game-bridge-contract-harness
+- Branch: dev
 - Depends on: EVO-0091, EVO-0092, EVO-0093, EVO-0094
 - Related docs: tracking/items/EVO-MASTER.md
 
@@ -33,7 +33,7 @@ This can be implemented as unittest server tests and/or a small internal test cl
 
 ```markdown
 ITEM : EVO-0095 - Game bridge contract harness
-BRANCHE AUTORISEE : feature/evo-0095-game-bridge-contract-harness
+BRANCHE AUTORISEE : dev
 
 OBJECTIF : Ajouter une validation contractuelle qui simule le futur client Godot sans créer de projet Godot.
 
