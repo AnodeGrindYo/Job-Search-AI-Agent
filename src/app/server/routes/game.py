@@ -10,6 +10,7 @@ This endpoint never triggers workflows or writes to the database.
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 from typing import Any
 
@@ -18,7 +19,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.qualification.profile import UserProfileRecord, get_profile
-from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
+from app.server.dependencies import get_db, get_event_bus, get_runtime_config, get_workflow_controller
+from app.server.services import EventBus
+from app.server.websocket.events import EventType
 from app.workers.continuous import WorkerConfig, is_stop_requested, read_lock
 
 router = APIRouter(tags=["game"])
@@ -26,6 +29,11 @@ router = APIRouter(tags=["game"])
 # Profile fields that determine player readiness
 _IDENTITY_FIELDS = ("first_name", "last_name", "email", "phone")
 _PREFERENCE_FIELDS = ("onsite_zones", "remote_level", "skills_required")
+
+
+def _emit_sync(event_bus: EventBus, event_type: EventType, data: dict[str, Any]) -> None:
+    """Emit a game event from a synchronous route handler via a transient event loop."""
+    asyncio.run(event_bus.emit(event_type, data))
 
 
 # ---------------------------------------------------------------------------
@@ -317,9 +325,15 @@ def game_command_scan(
     payload: _GameCommandPayload,
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
+    event_bus: EventBus = Depends(get_event_bus),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a job-board scan (crawl_openings step)."""
-    return _run_step_command("scan", "crawl_openings", payload, connection, workflow_controller)
+    result = _run_step_command("scan", "crawl_openings", payload, connection, workflow_controller)
+    if isinstance(result, dict):
+        _emit_sync(event_bus, EventType.GAME_SCAN_STARTED, {"dry_run": payload.dry_run})
+        _emit_sync(event_bus, EventType.GAME_SCAN_COMPLETED, {"dry_run": payload.dry_run, "result": result.get("result")})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "scan"})
+    return result
 
 
 @router.post("/game/commands/qualify", response_model=None)
@@ -327,9 +341,14 @@ def game_command_qualify(
     payload: _GameCommandPayload,
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
+    event_bus: EventBus = Depends(get_event_bus),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a qualification pass (qualification step)."""
-    return _run_step_command("qualify", "qualification", payload, connection, workflow_controller)
+    result = _run_step_command("qualify", "qualification", payload, connection, workflow_controller)
+    if isinstance(result, dict):
+        _emit_sync(event_bus, EventType.GAME_OPPORTUNITY_FOUND, {"dry_run": payload.dry_run, "result": result.get("result")})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "qualify"})
+    return result
 
 
 @router.post("/game/commands/build-drafts", response_model=None)
@@ -337,19 +356,26 @@ def game_command_build_drafts(
     payload: _GameCommandPayload,
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
+    event_bus: EventBus = Depends(get_event_bus),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger draft generation (candidate_generation step)."""
-    return _run_step_command("build-drafts", "candidate_generation", payload, connection, workflow_controller)
+    result = _run_step_command("build-drafts", "candidate_generation", payload, connection, workflow_controller)
+    if isinstance(result, dict):
+        _emit_sync(event_bus, EventType.GAME_DRAFT_CREATED, {"dry_run": payload.dry_run, "result": result.get("result")})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "build-drafts"})
+    return result
 
 
 @router.post("/game/commands/pause", response_model=None)
 def game_command_pause(
     workflow_controller: Any = Depends(get_workflow_controller),
+    event_bus: EventBus = Depends(get_event_bus),
 ) -> "dict[str, Any] | JSONResponse":
     """Request the running worker to pause gracefully."""
     result = workflow_controller.pause()
     if result["status"] == "no_worker":
         return _game_no_worker_response()
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "pause"})
     return {"status": "accepted", "command": "pause"}
 
 
@@ -357,12 +383,14 @@ def game_command_pause(
 def game_command_resume(
     payload: _GameCommandPayload,
     workflow_controller: Any = Depends(get_workflow_controller),
+    event_bus: EventBus = Depends(get_event_bus),
 ) -> "dict[str, Any] | JSONResponse":
     """Resume (re-start) the worker in once mode."""
     config = WorkerConfig(mode="once", dry_run=payload.dry_run)
     result = workflow_controller.start(config)
     if result["status"] == "rejected":
         return _game_busy_response()
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "resume"})
     return {"status": "accepted", "command": "resume", "dry_run": payload.dry_run}
 
 

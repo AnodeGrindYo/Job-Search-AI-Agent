@@ -10,6 +10,7 @@ class EventChannel(str, Enum):
     APPLICATIONS = "applications"
     INTERVIEWS = "interviews"
     LEARNING = "learning"
+    GAME = "game"
 
 
 class EventType(str, Enum):
@@ -55,6 +56,15 @@ class EventType(str, Enum):
     APPLICATION_UPDATED = "application.updated"
     PRIORITY_CHANGED = "priority.changed"
 
+    # Game projections (Godot-facing, stable)
+    GAME_STATE_CHANGED = "game.state.changed"
+    GAME_SCAN_STARTED = "game.scan.started"
+    GAME_SCAN_COMPLETED = "game.scan.completed"
+    GAME_OPPORTUNITY_FOUND = "game.opportunity.found"
+    GAME_DRAFT_CREATED = "game.draft.created"
+    GAME_APPLICATION_STATUS_CHANGED = "game.application.status_changed"
+    GAME_MACHINE_DEGRADED = "game.machine.degraded"
+
 
 EVENT_CHANNEL_BY_TYPE: dict[EventType, EventChannel] = {
     EventType.CYCLE_STARTED: EventChannel.WORKFLOW,
@@ -85,6 +95,13 @@ EVENT_CHANNEL_BY_TYPE: dict[EventType, EventChannel] = {
     EventType.NEW_FORM_LEARNED: EventChannel.LEARNING,
     EventType.APPLICATION_UPDATED: EventChannel.APPLICATIONS,
     EventType.PRIORITY_CHANGED: EventChannel.APPLICATIONS,
+    EventType.GAME_STATE_CHANGED: EventChannel.GAME,
+    EventType.GAME_SCAN_STARTED: EventChannel.GAME,
+    EventType.GAME_SCAN_COMPLETED: EventChannel.GAME,
+    EventType.GAME_OPPORTUNITY_FOUND: EventChannel.GAME,
+    EventType.GAME_DRAFT_CREATED: EventChannel.GAME,
+    EventType.GAME_APPLICATION_STATUS_CHANGED: EventChannel.GAME,
+    EventType.GAME_MACHINE_DEGRADED: EventChannel.GAME,
 }
 
 
