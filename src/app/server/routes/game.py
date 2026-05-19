@@ -14,10 +14,12 @@ import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from app.qualification.profile import UserProfileRecord, get_profile
-from app.server.dependencies import get_db, get_runtime_config
-from app.workers.continuous import is_stop_requested, read_lock
+from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
+from app.workers.continuous import WorkerConfig, is_stop_requested, read_lock
 
 router = APIRouter(tags=["game"])
 
@@ -236,6 +238,136 @@ def _is_degraded(
 
 # ---------------------------------------------------------------------------
 # Route
+# ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Game commands
+# ---------------------------------------------------------------------------
+
+
+class _GameCommandPayload(BaseModel):
+    dry_run: bool = False
+
+
+def _game_busy_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "status": "busy",
+            "code": "GAME_WORKER_BUSY",
+            "message": "Worker is already running.",
+        },
+    )
+
+
+def _game_no_worker_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "status": "error",
+            "code": "GAME_NO_WORKER",
+            "message": "No worker is running.",
+        },
+    )
+
+
+def _game_step_failed_response(command: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "code": "GAME_STEP_FAILED",
+            "command": command,
+            "message": message,
+        },
+    )
+
+
+def _make_step_config(dry_run: bool) -> WorkerConfig:
+    return WorkerConfig(mode="once", dry_run=dry_run)
+
+
+def _run_step_command(
+    command: str,
+    step_name: str,
+    payload: _GameCommandPayload,
+    connection: sqlite3.Connection,
+    workflow_controller: Any,
+) -> "dict[str, Any] | JSONResponse":
+    result = workflow_controller.run_step(
+        connection,
+        step_name=step_name,
+        config=_make_step_config(payload.dry_run),
+    )
+    if result["status"] == "rejected":
+        return _game_busy_response()
+    if result["status"] == "error":
+        return _game_step_failed_response(command, result.get("error", "Unknown error"))
+    return {
+        "status": "accepted",
+        "command": command,
+        "dry_run": payload.dry_run,
+        "result": result.get("result"),
+    }
+
+
+@router.post("/game/commands/scan", response_model=None)
+def game_command_scan(
+    payload: _GameCommandPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+    workflow_controller: Any = Depends(get_workflow_controller),
+) -> "dict[str, Any] | JSONResponse":
+    """Trigger a job-board scan (crawl_openings step)."""
+    return _run_step_command("scan", "crawl_openings", payload, connection, workflow_controller)
+
+
+@router.post("/game/commands/qualify", response_model=None)
+def game_command_qualify(
+    payload: _GameCommandPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+    workflow_controller: Any = Depends(get_workflow_controller),
+) -> "dict[str, Any] | JSONResponse":
+    """Trigger a qualification pass (qualification step)."""
+    return _run_step_command("qualify", "qualification", payload, connection, workflow_controller)
+
+
+@router.post("/game/commands/build-drafts", response_model=None)
+def game_command_build_drafts(
+    payload: _GameCommandPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+    workflow_controller: Any = Depends(get_workflow_controller),
+) -> "dict[str, Any] | JSONResponse":
+    """Trigger draft generation (candidate_generation step)."""
+    return _run_step_command("build-drafts", "candidate_generation", payload, connection, workflow_controller)
+
+
+@router.post("/game/commands/pause", response_model=None)
+def game_command_pause(
+    workflow_controller: Any = Depends(get_workflow_controller),
+) -> "dict[str, Any] | JSONResponse":
+    """Request the running worker to pause gracefully."""
+    result = workflow_controller.pause()
+    if result["status"] == "no_worker":
+        return _game_no_worker_response()
+    return {"status": "accepted", "command": "pause"}
+
+
+@router.post("/game/commands/resume", response_model=None)
+def game_command_resume(
+    payload: _GameCommandPayload,
+    workflow_controller: Any = Depends(get_workflow_controller),
+) -> "dict[str, Any] | JSONResponse":
+    """Resume (re-start) the worker in once mode."""
+    config = WorkerConfig(mode="once", dry_run=payload.dry_run)
+    result = workflow_controller.start(config)
+    if result["status"] == "rejected":
+        return _game_busy_response()
+    return {"status": "accepted", "command": "resume", "dry_run": payload.dry_run}
+
+
+# ---------------------------------------------------------------------------
+# Game state snapshot
 # ---------------------------------------------------------------------------
 
 
