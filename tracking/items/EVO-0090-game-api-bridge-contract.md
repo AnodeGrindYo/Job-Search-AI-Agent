@@ -214,7 +214,7 @@ VALIDATION :
 - 2026-05-19: clarified architecture split between local/admin API parity and Godot game-facing facade.
 - 2026-05-19: added follow-up item EVO-0096 for CLI parity audit and gap plan.
 - 2026-05-19: kept Godot implementation and packaging explicitly out of scope.
-- 2026-05-19: tracking close commit `73a3b11` (`docs(tracking): close EVO-0090 game API contract`).
+- 2026-05-19: tracking close commit `fe48eeb` (`docs(tracking): close EVO-0090 game API contract`).
 
 ## Verification notes
 
