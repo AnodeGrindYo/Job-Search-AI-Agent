@@ -19,6 +19,7 @@ from app.server.routes.sources import (
 from app.server.routes.workflow import router as workflow_router
 from app.server.routes.onboarding import router as onboarding_router
 from app.server.routes.followup import router as followup_router
+from app.server.routes.game import router as game_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
@@ -38,5 +39,6 @@ api_router.include_router(candidates_router)
 api_router.include_router(workflow_router)
 api_router.include_router(onboarding_router)
 api_router.include_router(followup_router)
+api_router.include_router(game_router)
 
 __all__ = ["api_router"]
