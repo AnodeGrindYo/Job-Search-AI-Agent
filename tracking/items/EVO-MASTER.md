@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0092 DONE - game command API (scan/qualify/build-drafts/pause/resume) + 20 tests; governance OK, UI build OK, 70/70 server tests OK; commit 34139ee, 2026-05-19
-- Item en cours (autorité d'exécution) : EVO-0093 - game WebSocket events
-- Prochain prompt executable (PRIORITE) : EVO-0093 — copier le prompt depuis tracking/items/EVO-0093-game-websocket-events.md section "Prompt executable" et executer sur la branche dev
+- Dernier item complete : EVO-0093 DONE - game WebSocket channel (GAME = "game") + 7 game event types + emit from all 5 command handlers + 29 tests; governance OK, UI build OK, 70/70 server tests OK; commit 6971616, 2026-05-22
+- Item en cours (autorité d'exécution) : EVO-0094 - game session and consent API
+- Prochain prompt executable (PRIORITE) : EVO-0094 — copier le prompt depuis tracking/items/EVO-0094-game-session-consent-api.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -388,7 +388,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0090 | Game API bridge contract | 17 | DONE | dev | fe48eeb, cd91e96, 23f4e1d, 4f75b49 |
 | EVO-0091 | Game state snapshot API | 17 | DONE | dev | commit 7454cbc, 2026-05-19 |
 | EVO-0092 | Game command API | 17 | DONE | dev | commit 34139ee |
-| EVO-0093 | Game WebSocket events | 17 | PLANNED | dev | - |
+| EVO-0093 | Game WebSocket events | 17 | DONE | dev | 6971616 |
 | EVO-0094 | Game session and consent API | 17 | PLANNED | dev | - |
 | EVO-0095 | Game bridge contract harness | 17 | PLANNED | dev | - |
 | EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | fafee00 |

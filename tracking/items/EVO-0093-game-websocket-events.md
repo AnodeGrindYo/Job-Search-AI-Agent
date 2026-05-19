@@ -1,11 +1,12 @@
 # EVO-0093 - Game WebSocket events
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0091, EVO-0092
 - Related docs: tracking/items/EVO-MASTER.md
+- Commit: 6971616
 
 ## Context
 
@@ -59,11 +60,19 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Game channel exists or is explicitly documented as a projection.
-- [ ] Godot-relevant event types are stable and tested.
-- [ ] Existing WebSocket channels remain compatible.
-- [ ] Tests cover subscription, filtering, and payload shape.
-- [ ] `python dev.py validate` passes.
+- [x] Game channel exists or is explicitly documented as a projection.
+- [x] Godot-relevant event types are stable and tested.
+- [x] Existing WebSocket channels remain compatible.
+- [x] Tests cover subscription, filtering, and payload shape.
+- [x] `python dev.py validate` passes.
+
+## Verification notes
+- Added `GAME = "game"` to `EventChannel` enum in `src/app/server/websocket/events.py`.
+- Defined 7 stable game event types: `GAME_STATE_CHANGED`, `GAME_SCAN_STARTED`, `GAME_SCAN_COMPLETED`, `GAME_OPPORTUNITY_FOUND`, `GAME_DRAFT_CREATED`, `GAME_APPLICATION_STATUS_CHANGED`, `GAME_MACHINE_DEGRADED`.
+- All 7 mapped to `EventChannel.GAME` in `EVENT_CHANNEL_BY_TYPE`.
+- Emit calls added to all 5 command handlers (scan, qualify, build-drafts, pause, resume) in `src/app/server/routes/game.py`. No emission on busy/error paths.
+- `tests/test_server_game_websocket.py`: 29 tests — subscription, event delivery, channel isolation, command-to-event emission.
+- Validation: 70 tests OK, governance EXIT:0, UI build OK (commit 6971616, pushed to dev).
 
 ## Follow-up notes
 - The game should use HTTP for commands and WebSocket only for live state changes.
