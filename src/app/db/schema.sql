@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS sources_registry (
     openings_extracted_count INTEGER DEFAULT 0,
     openings_relevant_count INTEGER DEFAULT 0,
     yield_score REAL,
-    last_yield_computed_at TEXT
+    last_yield_computed_at TEXT,
+    consecutive_empty_crawls INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_sources_registry_status

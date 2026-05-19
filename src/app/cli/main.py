@@ -581,6 +581,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sources_catalog_summary.set_defaults(handler=handle_sources_catalog_summary)
 
+    sources_coverage_report = sources_subparsers.add_parser(
+        "coverage-report",
+        help="Show source crawl coverage and lifecycle metrics.",
+    )
+    sources_coverage_report.add_argument(
+        "--format",
+        choices=("json", "table"),
+        default="json",
+        help="Output format.",
+    )
+    sources_coverage_report.set_defaults(handler=handle_sources_coverage_report)
+
     sources_discover_active = sources_subparsers.add_parser(
         "discover-active",
         help="Run LLM-driven active discovery: generate search queries, web-search, classify, persist.",
@@ -2306,6 +2318,52 @@ def handle_sources_catalog_summary(args: argparse.Namespace) -> int:
         connection.close()
 
     print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
+
+
+def handle_sources_coverage_report(args: argparse.Namespace) -> int:
+    from app.sources.coverage_report import build_source_coverage_report
+
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    connection = connect_database(sqlite_path)
+
+    try:
+        report = build_source_coverage_report(connection)
+    finally:
+        connection.close()
+
+    if args.format == "table":
+        print(f"total_sources\t{report['total_sources']}")
+        print(f"active_sources\t{report['active_sources']}")
+        print(f"never_crawled_sources\t{report['never_crawled_sources']}")
+        print(f"crawled_last_7_days_sources\t{report['crawled_last_7_days_sources']}")
+        print("top_10_sources_by_yield_score")
+        for source in report["top_10_sources_by_yield_score"]:
+            print(
+                "\t".join(
+                    [
+                        str(source["source_id"]),
+                        str(source["source_name"]),
+                        str(source["yield_score"]),
+                        str(source["root_url"] or ""),
+                    ]
+                )
+            )
+        print("auto_inactivated_sources")
+        for source in report["auto_inactivated_sources"]:
+            print(
+                "\t".join(
+                    [
+                        str(source["source_id"]),
+                        str(source["source_name"]),
+                        str(source["consecutive_empty_crawls"]),
+                        str(source["root_url"] or ""),
+                    ]
+                )
+            )
+    else:
+        print(json.dumps(report, indent=2, sort_keys=True))
     return 0
 
 

@@ -71,6 +71,7 @@ def _make_db_with_candidates(n: int) -> sqlite3.Connection:
             openings_extracted_count INTEGER,
             openings_relevant_count INTEGER,
             yield_score REAL,
+            consecutive_empty_crawls INTEGER NOT NULL DEFAULT 0,
             last_yield_computed_at TEXT
         )
     """)

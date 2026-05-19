@@ -180,11 +180,12 @@ def _serialize_source_row(
     connection: sqlite3.Connection,
     row: tuple[object, ...],
 ) -> dict[str, object]:
-    source = SourceRecord.from_row(row[: len(SourceRecord.__dataclass_fields__)])
+    source_column_count = len(SOURCE_COLUMNS)
+    source = SourceRecord.from_row(row[:source_column_count])
     record = asdict(source)
-    record["openings_count"] = int(row[16])
-    record["promoted_candidates_count"] = int(row[17])
-    record["has_planning_override"] = bool(row[18])
+    record["openings_count"] = int(row[source_column_count])
+    record["promoted_candidates_count"] = int(row[source_column_count + 1])
+    record["has_planning_override"] = bool(row[source_column_count + 2])
     return record
 
 

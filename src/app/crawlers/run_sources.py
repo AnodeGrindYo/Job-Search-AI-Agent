@@ -20,11 +20,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from typing import Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 FetchFn = Callable[[str], str | None]
 ParserLookupFn = Callable[[str], Callable[[str], list[dict]] | None]
+
+
+_API_PARSER_NAMES = frozenset({"greenhouse_api", "lever_api", "ashby_api"})
 
 
 def _normalize_positive_limit(value: int | None) -> int | None:
@@ -80,6 +84,38 @@ def _crawl_urls_for_source(
     return tuple(dict.fromkeys(urls))
 
 
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _source_rotation_metadata(
+    connection: sqlite3.Connection,
+    source_ids: list[int],
+) -> dict[int, tuple[str | None, float | None]]:
+    if not source_ids:
+        return {}
+    placeholders = ", ".join("?" for _ in source_ids)
+    rows = connection.execute(
+        f"""
+        SELECT id, last_checked_at, yield_score
+        FROM sources_registry
+        WHERE id IN ({placeholders});
+        """,
+        tuple(source_ids),
+    ).fetchall()
+    return {int(row[0]): (row[1], row[2]) for row in rows}
+
+
+def _rotation_key(
+    source_id: int,
+    metadata: dict[int, tuple[str | None, float | None]],
+) -> tuple[int, float, int]:
+    last_checked_at, yield_score = metadata.get(source_id, (None, None))
+    freshness_rank = 0 if last_checked_at is None else 1
+    yield_rank = -(float(yield_score) if yield_score is not None else -1.0)
+    return (freshness_rank, yield_rank, source_id)
+
+
 def run_crawl_sources(
     connection: sqlite3.Connection,
     *,
@@ -116,6 +152,7 @@ def run_crawl_sources(
     """
     from app.db.persistence.companies import upsert_company
     from app.db.persistence.job_openings import upsert_job_opening
+    from app.db.persistence.sources_registry import update_source_crawl_lifecycle
     from app.parsers.registry import get_parser_for_source, is_llm_parseable_source
     from app.scoring.normalizer import (
         infer_remote_type,
@@ -151,6 +188,18 @@ def run_crawl_sources(
         if src.status not in (None, "active", "seed", "pending", "discovered", "promoted"):
             continue
         eligible.append(registered_source)
+
+    rotation_metadata = _source_rotation_metadata(
+        connection,
+        [registered_source.source_id for registered_source in eligible],
+    )
+    eligible = sorted(
+        eligible,
+        key=lambda registered_source: _rotation_key(
+            registered_source.source_id,
+            rotation_metadata,
+        ),
+    )
 
     if max_sources is not None and max_sources > 0:
         eligible = eligible[:max_sources]
@@ -219,7 +268,7 @@ def run_crawl_sources(
                         parser_type = "llm_generic"
                     else:
                         jobs = parser(html)
-                        if src.parser_name in {"greenhouse_api", "lever_api", "ashby_api"}:
+                        if src.parser_name in _API_PARSER_NAMES:
                             parser_type = "api"
                         else:
                             parser_type = "css"
@@ -295,6 +344,15 @@ def run_crawl_sources(
                     source_errors.append(f"{crawl_url}: {exc}")
 
             total_persisted += source_persisted
+            lifecycle_record = None
+            if not dry_run and source_pages_succeeded > 0:
+                lifecycle_record = update_source_crawl_lifecycle(
+                    connection,
+                    registered_source.source_id,
+                    parsed_count=source_parsed,
+                    checked_at=_utc_now_iso(),
+                )
+                connection.commit()
             if source_pages_succeeded == 0:
                 status = "error" if source_had_exception else "fetch_failed"
                 total_failed += 1
@@ -313,6 +371,16 @@ def run_crawl_sources(
                 "pages_failed": source_pages_failed,
                 "parsed": source_parsed,
                 "persisted": source_persisted,
+                "consecutive_empty_crawls": (
+                    lifecycle_record.consecutive_empty_crawls
+                    if lifecycle_record is not None
+                    else None
+                ),
+                "auto_inactivated": (
+                    lifecycle_record is not None
+                    and lifecycle_record.status == "inactive"
+                    and src.status != "inactive"
+                ),
                 "errors": source_errors,
             })
 

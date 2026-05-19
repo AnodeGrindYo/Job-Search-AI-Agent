@@ -23,6 +23,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "sources_registry": {
             "openings_extracted_count", "openings_relevant_count",
             "yield_score", "last_yield_computed_at",
+            "consecutive_empty_crawls",
         },
         "company_intelligence": {
             "llm_summary_activity", "llm_positioning_angle",
@@ -80,7 +81,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 25
+SCHEMA_VERSION = 26
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -186,6 +187,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "openings_relevant_count",
         "yield_score",
         "last_yield_computed_at",
+        "consecutive_empty_crawls",
     ),
     "source_crawl_planning_overrides": (
         "source_id",
@@ -521,6 +523,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("openings_relevant_count", "INTEGER DEFAULT 0"),
             ("yield_score", "REAL"),
             ("last_yield_computed_at", "TEXT"),
+            ("consecutive_empty_crawls", "INTEGER NOT NULL DEFAULT 0"),
         ],
     )
     _migrate_table_columns(

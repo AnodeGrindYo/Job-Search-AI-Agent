@@ -24,6 +24,7 @@ SOURCE_COLUMNS = (
     "openings_relevant_count",
     "yield_score",
     "last_yield_computed_at",
+    "consecutive_empty_crawls",
 )
 
 SOURCE_SELECT = ", ".join(SOURCE_COLUMNS)
@@ -61,6 +62,7 @@ class SourceRecord:
     openings_relevant_count: int
     yield_score: float | None
     last_yield_computed_at: str | None
+    consecutive_empty_crawls: int
 
     @classmethod
     def from_row(cls, row: tuple[object, ...]) -> "SourceRecord":
@@ -81,6 +83,7 @@ class SourceRecord:
             openings_relevant_count=row[13] if row[13] is not None else 0,
             yield_score=row[14],
             last_yield_computed_at=row[15],
+            consecutive_empty_crawls=row[16] if row[16] is not None else 0,
         )
 
 
@@ -475,6 +478,7 @@ def update_source_partial(
         "last_checked_at",
         "next_check_at",
         "notes",
+        "consecutive_empty_crawls",
     }
     unknown_fields = sorted(set(updates) - allowed_fields)
     if unknown_fields:
@@ -494,6 +498,7 @@ def update_source_partial(
         "last_checked_at": source.last_checked_at,
         "next_check_at": source.next_check_at,
         "notes": source.notes,
+        "consecutive_empty_crawls": source.consecutive_empty_crawls,
     }
     normalized.update(updates)
 
@@ -528,6 +533,16 @@ def update_source_partial(
         if not 0.0 <= normalized["success_rate"] <= 1.0:
             raise ValueError("success_rate must be between 0.0 and 1.0")
 
+    if normalized["consecutive_empty_crawls"] is not None:
+        try:
+            normalized["consecutive_empty_crawls"] = int(
+                normalized["consecutive_empty_crawls"]
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("consecutive_empty_crawls must be non-negative") from exc
+        if normalized["consecutive_empty_crawls"] < 0:
+            raise ValueError("consecutive_empty_crawls must be non-negative")
+
     connection.execute(
         """
         UPDATE sources_registry
@@ -542,7 +557,8 @@ def update_source_partial(
             success_rate = ?,
             last_checked_at = ?,
             next_check_at = ?,
-            notes = ?
+            notes = ?,
+            consecutive_empty_crawls = ?
         WHERE id = ?;
         """,
         (
@@ -557,6 +573,7 @@ def update_source_partial(
             normalized["last_checked_at"],
             normalized["next_check_at"],
             normalized["notes"],
+            normalized["consecutive_empty_crawls"],
             source_id,
         ),
     )
@@ -593,3 +610,39 @@ def update_source_yield(
             source_id,
         ),
     )
+
+
+def update_source_crawl_lifecycle(
+    connection: sqlite3.Connection,
+    source_id: int,
+    *,
+    parsed_count: int,
+    checked_at: str,
+    inactive_threshold: int = 3,
+) -> SourceRecord | None:
+    """Update freshness and empty-crawl lifecycle metadata for one source."""
+    source = get_source_by_id(connection, source_id)
+    if source is None:
+        return None
+
+    if parsed_count > 0:
+        empty_count = 0
+    else:
+        empty_count = source.consecutive_empty_crawls + 1
+
+    status = source.status
+    seed_protected = source.status == "seed" or source.source_type == "seed"
+    if empty_count >= inactive_threshold and not seed_protected:
+        status = "inactive"
+
+    connection.execute(
+        """
+        UPDATE sources_registry
+        SET last_checked_at = ?,
+            consecutive_empty_crawls = ?,
+            status = ?
+        WHERE id = ?;
+        """,
+        (checked_at, empty_count, status, source_id),
+    )
+    return get_source_by_id(connection, source_id)

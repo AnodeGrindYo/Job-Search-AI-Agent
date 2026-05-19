@@ -38,6 +38,7 @@ CREATE TABLE sources_registry (
     last_yield_computed_at TEXT,
     openings_extracted_count INTEGER DEFAULT 0,
     openings_relevant_count INTEGER DEFAULT 0,
+    consecutive_empty_crawls INTEGER NOT NULL DEFAULT 0,
     last_checked_at TEXT,
     next_check_at TEXT
 );
