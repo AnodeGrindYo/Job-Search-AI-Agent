@@ -3,7 +3,7 @@
 ## Etat courant
 - Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0094 DONE - game session/consent endpoints + game-only JSON preferences + explicit send permission gate + 14 tests; governance OK, UI build OK, validation complete; commit pending, 2026-05-19
+- Dernier item complete : EVO-0094 DONE - game session/consent endpoints + game-only JSON preferences + explicit send permission gate + 14 tests; governance OK, UI build OK, validation complete; commit a1c4cd2, 2026-05-19
 - Item en cours (autorité d'exécution) : EVO-0095 - game bridge contract harness
 - Prochain prompt executable (PRIORITE) : EVO-0095 — copier le prompt depuis tracking/items/EVO-0095-game-bridge-contract-harness.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
@@ -389,7 +389,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0091 | Game state snapshot API | 17 | DONE | dev | commit 7454cbc, 2026-05-19 |
 | EVO-0092 | Game command API | 17 | DONE | dev | commit 34139ee |
 | EVO-0093 | Game WebSocket events | 17 | DONE | dev | 6971616 |
-| EVO-0094 | Game session and consent API | 17 | DONE | dev | pending |
+| EVO-0094 | Game session and consent API | 17 | DONE | dev | a1c4cd2 |
 | EVO-0095 | Game bridge contract harness | 17 | PLANNED | dev | - |
 | EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | fafee00 |
 | EVO-0097 | Local reporting and export API parity | 17 | PLANNED | dev | - |
