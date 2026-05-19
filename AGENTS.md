@@ -65,19 +65,19 @@ The agent MUST NOT leave the repository in a degraded or misleading state.
 * Never infer the next work item from phase order, file recency, or roadmap richness.
 * The only authoritative next-item fields are in `tracking/items/EVO-MASTER.md`: current execution item, next executable prompt, and allowed branch.
 * When the master tracker says a track is frozen, prompt-catalog entries for that track are design input only, not implementation authority.
-* `feature/init-0042-universal-onboarding` is a historical integration branch and MUST NOT be reused for new work.
 * Tracking item identifiers are globally unique. Duplicate `EVO-XXXX`, `INIT-XXXX`, or `DISC-XXXX` files are forbidden.
-* Branch ids are globally unique for new work. Reusing an existing item id for a different branch slug is forbidden unless that collision is explicitly listed as legacy history in `tracking/branch_governance.json`.
 * Run the repo-native tracking and branch governance validation before claiming the repo state is coherent.
 
 ---
 
 ## Git workflow rules
 
-* Never commit directly to `main`.
-* Always work in a feature branch.
+* The repository uses a two-branch model: `main` (stable, released) and `dev` (daily working branch).
+* Never commit directly to `main`. All day-to-day work goes to `dev`.
+* `dev` is the primary working branch. EVO items, INIT items, and DISC items are implemented directly on `dev` unless a complex isolated experiment requires a short-lived local branch.
+* Short-lived local branches (e.g. `local/evo-0066-experiment`) are tolerated for complex isolation but must be merged back to `dev` and deleted once done.
 * Never auto-merge.
-* Never rewrite published history.
+* Never rewrite published history. Never force-push `main` or `dev`.
 * Prefer follow-up commits over destructive history rewriting.
 * Never leave the working branch degraded after a demo or experiment.
 
@@ -284,9 +284,10 @@ If the change matters, it must leave a record.
 * Completed work must be pushed, not only committed locally. No “done” state is allowed without validation, commit(s), and push.
 * Agents must check `git status` and current branch before and after non-trivial work. The current branch, commit status, and push status must be reported truthfully in the final report.
 * Tracking items must reference related commits. Every meaningful implementation step must map to an explicit tracked item.
-* Use bounded feature/* or fix/* branches and clear, descriptive commit messages referencing the tracking item. Never commit directly to `main`.
+* Work directly on `dev`. Use clear, descriptive commit messages referencing the tracking item. Never commit directly to `main`.
 * Never leave work only locally modified; Git hygiene is part of every task. Never auto-merge or rewrite published history. Prefer follow-up commits over destructive history rewriting.
-* All PRs and CI runs must be traceable to their corresponding tracking items and commits for full auditability.
+* Merge `dev` into `main` only when the state is validated and stable. No PRs are required for this merge but `python dev.py validate` must be green.
+* CI runs on `main` and `dev`. All pushes to either branch must remain green.
 * If work spans multiple bounded edits, prefer multiple small commits over a single large one.
 * The final report for any tracked item must state: current branch, whether commits were created, whether changes were pushed, and what validation was run.
 

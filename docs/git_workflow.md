@@ -1,17 +1,25 @@
 # Git Workflow
 
-## Branching
+## Branch model
+The repository uses a **two-branch model**:
+
+| Branch | Role |
+|--------|------|
+| `main`  | Stable, released state. Only fast-forward merged from `dev` when validated. |
+| `dev`   | Daily working branch. All EVO/INIT/DISC items are implemented here. |
+
+Short-lived local branches (e.g. `local/evo-0066-experiment`) are tolerated for complex isolated experiments but must be merged back to `dev` and deleted once done. They are never pushed to remote.
+
+## Branching rules
 - Never commit directly to `main`.
-- Always work in a fresh, bounded `feature/*` or `fix/*` branch dedicated to one tracked item.
-- Do not reopen or reuse historical parking branches for unrelated work.
-- `feature/init-0042-universal-onboarding` is historical read-only context, not a valid new-work branch.
+- All day-to-day work (EVO, INIT, DISC items) goes directly on `dev`.
+- Never force-push `main` or `dev`.
+- Never reopen or reuse historical parking branches for unrelated work.
 
-## Canonical branch names
-- `EVO-XXXX` -> `feature/evo-xxxx-<slug>` or `fix/evo-xxxx-<slug>`
-- `INIT-XXXX` -> `feature/init-xxxx-<slug>` or `fix/init-xxxx-<slug>`
-- `DISC-XXXX` -> `feature/disc-xxxx-<slug>` or `fix/disc-xxxx-<slug>`
-
-A new branch must not reuse an existing item id with a different slug unless that collision is explicitly documented as legacy history in `tracking/branch_governance.json`.
+## Merging `dev` into `main`
+- Only when `python dev.py validate` is green on `dev`.
+- Fast-forward merge is preferred (`git merge --ff-only dev` from `main`).
+- Push both `main` and `dev` after merge.
 
 ## Commit and Push Discipline
 - Every meaningful implementation step must produce at least one commit.
@@ -24,11 +32,11 @@ A new branch must not reuse an existing item id with a different slug unless tha
 - Report the current branch, commit status, and push status truthfully.
 - Never leave work only locally modified.
 - Never auto-merge or rewrite published history.
+- Prefer follow-up commits over destructive history rewriting.
 
-## Pull Requests and CI
-- All changes must go through a pull request targeting `main`.
-- CI must pass before merging.
-- Branch must be up to date with `main` before merge.
+## CI
+- CI runs on `main` and `dev`. Both branches must remain green.
+- `python dev.py validate` must be green before any merge to `main`.
 
 ## Tracking and governance
 - The next executable item comes only from `tracking/items/EVO-MASTER.md`, not from phase order.

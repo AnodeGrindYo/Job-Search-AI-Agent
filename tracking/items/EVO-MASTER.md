@@ -5,9 +5,9 @@
 - Phase active : phase 17 - game API foundation
 - Dernier item complete : EVO-0090 DONE - game API bridge contract (validation tracking OK, commit fe48eeb, 2026-05-19)
 - Item en cours (autorité d'exécution) : EVO-0096 - local API and CLI parity audit
-- Prochain prompt executable (PRIORITE) : EVO-0096 — copier le prompt depuis tracking/items/EVO-0096-local-api-cli-parity-audit.md section "Prompt executable" et executer sur la branche feature/evo-0096-local-api-cli-parity-audit
-- Branche autorisée pour l'item en cours : feature/evo-0096-local-api-cli-parity-audit
-- Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding
+- Prochain prompt executable (PRIORITE) : EVO-0096 — copier le prompt depuis tracking/items/EVO-0096-local-api-cli-parity-audit.md section "Prompt executable" et executer sur la branche dev
+- Branche autorisée pour l'item en cours : dev
+- Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
 - EVO-0050 a EVO-0065 : GEL IMPLEMENTATION — aucun code jeu/Godot tant que le gate "envoi réel tracé en DB" n'est pas levé explicitement ici.
 - Tests : `.\.venv\Scripts\python.exe dev.py validate` vert (EVO-0079, validation repo complete); tests cibles EVO-0079 verts: `.\.venv\Scripts\python.exe -m unittest tests.test_crawl_run_pagination tests.test_workflow_autopilot tests.test_crawl_run tests.test_crawl_run_scoring tests.test_server_sources_candidates -v` (72 tests); test live GitHub public opt-in conserve (`FASTJOBCRAWLER_RUN_LIVE_GITHUB_TESTS=1`) mais non relance pour EVO-0079; smoke API GitHub reel precedent conserve comme reference EVO-0072.

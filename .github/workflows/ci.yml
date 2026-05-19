@@ -4,9 +4,7 @@ on:
   push:
     branches:
       - main
-      - chore/*
-      - feature/*
-      - fix/*
+      - dev
   pull_request:
     branches:
       - main
