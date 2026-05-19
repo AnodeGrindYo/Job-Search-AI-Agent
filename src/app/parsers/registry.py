@@ -7,8 +7,12 @@ New parsers should be added here when a source-specific implementation exists.
 from .aijobs_com import parse_aijobs_com
 from .aijobs_tech import parse_aijobs_tech
 from .generic_ats_parser import parse_generic_ats
+from .indeed_fr_parser import parse_indeed_fr
+from .remoteok_parser import parse_remoteok
+from .remotive_parser import parse_remotive
 from .remoterocketship import parse_remoterocketship
 from .weworkremotely import parse_weworkremotely
+from .wttj_parser import parse_wttj
 
 # Sources sharing identical HTML structure with aijobs_tech (same job-listing
 # selectors), treated as separate entries for source tracking purposes.
@@ -16,13 +20,26 @@ _AIJOBS_TECH_COMPATIBLE_SOURCES = frozenset(
     {
         "aijobs.tech",
         "aijobs.net",
+        "ai-jobs.net",
     }
 )
 
 _REGISTRY: dict = {
     "remote rocketship": parse_remoterocketship,
     "aijobs.com": parse_aijobs_com,
+    "ai_jobs_net": parse_aijobs_tech,
+    "ai_jobs_net_search": parse_aijobs_tech,
+    "indeed france": parse_indeed_fr,
+    "indeed_fr": parse_indeed_fr,
+    "indeed_fr_search": parse_indeed_fr,
+    "remoteok": parse_remoteok,
+    "remoteok_dev": parse_remoteok,
+    "remotive": parse_remotive,
+    "remotive_softwaredev": parse_remotive,
     "we work remotely": parse_weworkremotely,
+    "welcome to the jungle": parse_wttj,
+    "welcometothejungle": parse_wttj,
+    "wttj_jobs": parse_wttj,
     # Generic ATS/careers fallback parser — used for promoted sources whose
     # domain matches a known ATS pattern or has no specific parser available.
     "generic_ats_parser": parse_generic_ats,

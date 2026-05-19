@@ -504,6 +504,33 @@ class SourceSeedTests(unittest.TestCase):
             self.assertIsNotNone(definition.root_url)
             self.assertIsNotNone(get_parser_for_source(definition.source_name))
 
+    def test_evo_0087_high_priority_sources_are_active_and_parseable(self) -> None:
+        from app.parsers.registry import get_parser_for_source
+
+        expected = {
+            "Welcome to the Jungle": "welcometothejungle",
+            "AI-Jobs.net": "ai_jobs_net",
+            "RemoteOK": "remoteok",
+            "Remotive": "remotive",
+            "Indeed France": "indeed_fr",
+        }
+        definitions = {
+            definition.source_name: definition
+            for definition in CURATED_SOURCE_DEFINITIONS
+        }
+
+        for source_name, parser_name in expected.items():
+            with self.subTest(source_name=source_name):
+                definition = definitions[source_name]
+                self.assertEqual(definition.status, "active")
+                self.assertEqual(definition.parser_name, parser_name)
+                self.assertIsNotNone(
+                    get_parser_for_source(
+                        definition.source_name,
+                        parser_name=definition.parser_name,
+                    )
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

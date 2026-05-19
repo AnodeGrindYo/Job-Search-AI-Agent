@@ -1,7 +1,7 @@
 # EVO-0087 - Parseurs haute priorité et activation des sources pending
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 16
 - Branch: feature/evo-0087-high-priority-parsers
 - Depends on: EVO-0086
@@ -115,10 +115,25 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Parseur RemoteOK implémenté, testé, enregistré, source seed activée.
-- [ ] Parseur Remotive implémenté, testé, enregistré, source seed activée.
-- [ ] Parseur Indeed.fr implémenté, testé, enregistré (retour vide propre si blocage).
-- [ ] Parseur WTTJ implémenté, testé, enregistré, source seed activée.
-- [ ] AI-Jobs.net : alias ou parseur dédié, enregistré, source seed activée.
-- [ ] Tests unitaires offline avec fixtures HTML statiques pour chaque parseur.
-- [ ] `python dev.py validate` passe.
+- [x] Parseur RemoteOK implémenté, testé, enregistré, source seed activée.
+- [x] Parseur Remotive implémenté, testé, enregistré, source seed activée.
+- [x] Parseur Indeed.fr implémenté, testé, enregistré (retour vide propre si blocage).
+- [x] Parseur WTTJ implémenté, testé, enregistré, source seed activée.
+- [x] AI-Jobs.net : alias ou parseur dédié, enregistré, source seed activée.
+- [x] Tests unitaires offline avec fixtures HTML statiques pour chaque parseur.
+- [x] `python dev.py validate` passe.
+
+## Work log
+
+### 2026-05-19 - Implementation slice
+
+- Ajout de parseurs HTML offline pour RemoteOK, Remotive, Indeed France et Welcome to the Jungle.
+- Alias `AI-Jobs.net` branché sur le parseur compatible `aijobs_tech`.
+- Enregistrement registry par `source_name` et `parser_name` pour les nouveaux parseurs.
+- Activation des seeds ciblées : RemoteOK, Remotive, Indeed France, Welcome to the Jungle, AI-Jobs.net.
+- Tests offline ajoutés dans `tests/test_high_priority_parsers.py` et couverture seed ajoutée dans `tests/test_source_seed.py`.
+
+## Verification notes
+
+- `.\.venv\Scripts\python.exe -m unittest tests.test_high_priority_parsers tests.test_source_seed tests.test_aijobs_com_parser tests.test_aijobs_tech_parser tests.test_generic_ats_parser tests.test_weworkremotely_parser -v` : OK, 69 tests.
+- `.\.venv\Scripts\python.exe dev.py validate` : OK, 2483 tests, 9 skipped, UI bundle build OK, bootstrap smoke OK.
