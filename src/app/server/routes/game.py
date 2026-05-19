@@ -11,12 +11,14 @@ This endpoint never triggers workflows or writes to the database.
 from __future__ import annotations
 
 import asyncio
+import json
 import sqlite3
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.qualification.profile import UserProfileRecord, get_profile
 from app.server.dependencies import get_db, get_event_bus, get_runtime_config, get_workflow_controller
@@ -29,11 +31,111 @@ router = APIRouter(tags=["game"])
 # Profile fields that determine player readiness
 _IDENTITY_FIELDS = ("first_name", "last_name", "email", "phone")
 _PREFERENCE_FIELDS = ("onsite_zones", "remote_level", "skills_required")
+_GAME_PREFERENCES_FILENAME = "game_preferences.json"
+
+_DEFAULT_SESSION_PREFERENCES: dict[str, Any] = {
+    "first_launch": True,
+    "mode": "demo",
+}
+_DEFAULT_CONSENT_PREFERENCES: dict[str, Any] = {
+    "automation_permission": False,
+    "send_permission": False,
+    "real_data_permission": False,
+}
 
 
 def _emit_sync(event_bus: EventBus, event_type: EventType, data: dict[str, Any]) -> None:
     """Emit a game event from a synchronous route handler via a transient event loop."""
     asyncio.run(event_bus.emit(event_type, data))
+
+
+def _game_preferences_path(runtime_config: Any) -> Path:
+    return Path(runtime_config.paths.data_dir) / _GAME_PREFERENCES_FILENAME
+
+
+def _default_game_preferences() -> dict[str, Any]:
+    return {
+        "session": dict(_DEFAULT_SESSION_PREFERENCES),
+        "consent": dict(_DEFAULT_CONSENT_PREFERENCES),
+    }
+
+
+def _read_game_preferences(runtime_config: Any) -> dict[str, Any]:
+    path = _game_preferences_path(runtime_config)
+    defaults = _default_game_preferences()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return defaults
+    if not isinstance(raw, dict):
+        return defaults
+
+    session = raw.get("session")
+    consent = raw.get("consent")
+    if isinstance(session, dict):
+        defaults["session"].update(
+            {
+                key: value
+                for key, value in session.items()
+                if key in _DEFAULT_SESSION_PREFERENCES
+            }
+        )
+    if isinstance(consent, dict):
+        defaults["consent"].update(
+            {
+                key: value
+                for key, value in consent.items()
+                if key in _DEFAULT_CONSENT_PREFERENCES
+            }
+        )
+    if defaults["session"]["mode"] not in {"demo", "real"}:
+        defaults["session"]["mode"] = "demo"
+    for key in _DEFAULT_CONSENT_PREFERENCES:
+        defaults["consent"][key] = bool(defaults["consent"][key])
+    defaults["session"]["first_launch"] = bool(defaults["session"]["first_launch"])
+    if not defaults["consent"]["automation_permission"]:
+        defaults["consent"]["send_permission"] = False
+    return defaults
+
+
+def _write_game_preferences(runtime_config: Any, preferences: dict[str, Any]) -> None:
+    path = _game_preferences_path(runtime_config)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(preferences, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _serialize_game_session(runtime_config: Any, preferences: dict[str, Any]) -> dict[str, Any]:
+    session = preferences["session"]
+    consent = preferences["consent"]
+    return {
+        "first_launch": bool(session["first_launch"]),
+        "mode": session["mode"],
+        "demo_mode": session["mode"] == "demo",
+        "real_mode": session["mode"] == "real",
+        "automation_permission": bool(consent["automation_permission"]),
+        "send_permission": bool(consent["send_permission"]),
+        "real_data_permission": bool(consent["real_data_permission"]),
+        "local_data": {
+            "visible": True,
+            "data_dir": str(runtime_config.paths.data_dir),
+            "preferences_path": str(_game_preferences_path(runtime_config)),
+        },
+        "game_preferences_reset_available": True,
+    }
+
+
+def _serialize_game_consent(preferences: dict[str, Any]) -> dict[str, Any]:
+    consent = preferences["consent"]
+    return {
+        "automation_permission": bool(consent["automation_permission"]),
+        "send_permission": bool(consent["send_permission"]),
+        "real_data_permission": bool(consent["real_data_permission"]),
+        "send_requires_explicit_consent": True,
+        "automation_requires_explicit_consent": True,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -258,6 +360,33 @@ class _GameCommandPayload(BaseModel):
     dry_run: bool = False
 
 
+class _GameSessionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    first_launch: bool | None = None
+    mode: Literal["demo", "real"] | None = None
+    reset_game_preferences: bool = False
+
+
+class _GameConsentPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    automation_permission: bool | None = None
+    send_permission: bool | None = None
+    real_data_permission: bool | None = None
+
+
+def _invalid_game_consent_response(message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "status": "error",
+            "code": "INVALID_GAME_CONSENT",
+            "message": message,
+        },
+    )
+
+
 def _game_busy_response() -> JSONResponse:
     return JSONResponse(
         status_code=409,
@@ -294,6 +423,77 @@ def _game_step_failed_response(command: str, message: str) -> JSONResponse:
 
 def _make_step_config(dry_run: bool) -> WorkerConfig:
     return WorkerConfig(mode="once", dry_run=dry_run)
+
+
+# ---------------------------------------------------------------------------
+# Game session and consent
+# ---------------------------------------------------------------------------
+
+
+@router.get("/game/session")
+def get_game_session(
+    runtime_config: Any = Depends(get_runtime_config),
+) -> dict[str, Any]:
+    """Return local game session preferences and visibility metadata."""
+    preferences = _read_game_preferences(runtime_config)
+    return _serialize_game_session(runtime_config, preferences)
+
+
+@router.put("/game/session", response_model=None)
+def put_game_session(
+    payload: _GameSessionPayload,
+    runtime_config: Any = Depends(get_runtime_config),
+    event_bus: EventBus = Depends(get_event_bus),
+) -> dict[str, Any]:
+    """Update or reset game-only session preferences without mutating core data."""
+    if payload.reset_game_preferences:
+        preferences = _default_game_preferences()
+    else:
+        preferences = _read_game_preferences(runtime_config)
+    if payload.first_launch is not None:
+        preferences["session"]["first_launch"] = payload.first_launch
+    if payload.mode is not None:
+        preferences["session"]["mode"] = payload.mode
+    _write_game_preferences(runtime_config, preferences)
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "session"})
+    return _serialize_game_session(runtime_config, preferences)
+
+
+@router.get("/game/consent")
+def get_game_consent(
+    runtime_config: Any = Depends(get_runtime_config),
+) -> dict[str, Any]:
+    """Return explicit local permissions required by a packaged game client."""
+    preferences = _read_game_preferences(runtime_config)
+    return _serialize_game_consent(preferences)
+
+
+@router.put("/game/consent", response_model=None)
+def put_game_consent(
+    payload: _GameConsentPayload,
+    runtime_config: Any = Depends(get_runtime_config),
+    event_bus: EventBus = Depends(get_event_bus),
+) -> dict[str, Any] | JSONResponse:
+    """Update explicit consent flags for automation and real sending."""
+    preferences = _read_game_preferences(runtime_config)
+    consent = preferences["consent"]
+
+    if payload.automation_permission is not None:
+        consent["automation_permission"] = payload.automation_permission
+        if not payload.automation_permission:
+            consent["send_permission"] = False
+    if payload.real_data_permission is not None:
+        consent["real_data_permission"] = payload.real_data_permission
+    if payload.send_permission is not None:
+        if payload.send_permission and not consent["automation_permission"]:
+            return _invalid_game_consent_response(
+                "send_permission requires automation_permission."
+            )
+        consent["send_permission"] = payload.send_permission
+
+    _write_game_preferences(runtime_config, preferences)
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "consent"})
+    return _serialize_game_consent(preferences)
 
 
 def _run_step_command(

@@ -1,7 +1,7 @@
 # EVO-0094 - Game session and consent API
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0091, EVO-0092
@@ -60,12 +60,26 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Game session endpoint exists.
-- [ ] Consent endpoint exists.
-- [ ] Demo/real mode is explicit.
-- [ ] Send permission cannot be silently enabled by unrelated commands.
-- [ ] Tests cover default, update, persistence, and invalid payloads.
-- [ ] `python dev.py validate` passes.
+- [x] Game session endpoint exists.
+- [x] Consent endpoint exists.
+- [x] Demo/real mode is explicit.
+- [x] Send permission cannot be silently enabled by unrelated commands.
+- [x] Tests cover default, update, persistence, and invalid payloads.
+- [x] `python dev.py validate` passes.
+
+## Verification notes
+- Added `GET /api/v1/game/session` and `PUT /api/v1/game/session`.
+- Added `GET /api/v1/game/consent` and `PUT /api/v1/game/consent`.
+- Game-only preferences persist in `runtime_config.paths.data_dir / "game_preferences.json"`; reset only rewrites these preferences and does not delete or mutate the SQLite database.
+- Session state exposes `first_launch`, explicit `demo`/`real` mode booleans, consent summary, and local data directory visibility.
+- Consent state defaults to all permissions disabled. `send_permission=true` is rejected unless `automation_permission=true`, and disabling automation also disables send permission.
+- Existing game commands do not alter send permission.
+- Added `tests/test_server_game_session.py` with 14 tests covering defaults, updates, persistence, reset, invalid payloads, and command isolation.
+- Validation:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_server_game_session -v`: 14 tests OK.
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_server_game_state tests.test_server_game_commands tests.test_server_game_websocket tests.test_server_game_session -v`: 81 tests OK.
+  - First `.\.venv\Scripts\python.exe dev.py validate` attempt timed out after 20 minutes without usable result.
+  - Relaunched `.\.venv\Scripts\python.exe dev.py validate`: tracking/governance OK, UI build OK, smoke OK, 2585 tests OK, 9 skipped.
 
 ## Follow-up notes
 - This item prepares packaging trust boundaries without implementing packaging.
