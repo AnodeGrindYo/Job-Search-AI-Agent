@@ -6,7 +6,7 @@
 - Branch: dev
 - Depends on: INIT-0102
 - Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md, docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md
-- Commits: pending
+- Commits: 79d6ec2
 
 ## MCP / skills exacts a utiliser
 - Game Mechanics Designer — `https://mcpmarket.com/tools/skills/game-mechanics-designer`
