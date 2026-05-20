@@ -5,7 +5,7 @@
 - Phase: support / RPG Maker MZ UIUX track
 - Branch: dev
 - Depends on: INIT-0101 command reference documentation and RPG Maker UIUX docs bundle integration
-- Commits: 7751b49
+- Commits: b10fb7d
 - Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md
 
 ## MCP / skills exacts a utiliser
