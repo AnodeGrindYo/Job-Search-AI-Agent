@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.server.routes.admin_reporting import router as admin_reporting_router
 from app.server.routes.applications import router as applications_router
 from app.server.routes.companies import router as companies_router
 from app.server.routes.cv import router as cv_router
@@ -23,6 +24,7 @@ from app.server.routes.game import router as game_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
+api_router.include_router(admin_reporting_router)
 api_router.include_router(applications_router)
 api_router.include_router(companies_router)
 api_router.include_router(cv_router)
