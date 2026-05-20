@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ UIUX; INIT-0101 déjà occupé par la documentation des commandes]
 - Phase active : support - RPG Maker MZ UIUX tracking and prototype preparation
-- Dernier item complete : INIT-0101 DONE - command reference documentation; RPG Maker MZ UIUX docs/evolution/16-18 and INIT-0102..INIT-0111 added; prompt catalog/roadmap/memory updated; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0102 - RPG Maker MZ skill map and execution rules
-- Prochain prompt executable (PRIORITE) : INIT-0102-A - inventory and lock the exact MCP/skills pack before any implementation
+- Dernier item complete : INIT-0102 DONE - RPG Maker MZ skill map and execution rules; exact MCP/skills pack, MCP-vs-skill boundary, item mapping, usage checklist, and anti-patterns locked; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0103 - RPG Maker MZ product interface blueprint
+- Prochain prompt executable (PRIORITE) : INIT-0103-A - consolidate game mechanics into an implementable product interface blueprint
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -439,7 +439,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
-| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ UIUX track | DONE | dev | 7751b49 |
 | INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
 | INIT-0104 | Building map scenes and room layout contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
 | INIT-0105 | Characters, NPCs, and dialogue contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
