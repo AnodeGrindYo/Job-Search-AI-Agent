@@ -30,3 +30,17 @@ This item creates admin/local API parity without exposing raw enrichment control
 
 - Planned item only; no implementation yet.
 
+## Prompt executable
+
+```text
+Implement EVO-0099 on branch dev.
+
+Scope:
+- Add bounded local/admin API parity for company and profile enrichment CLI-only capabilities identified by EVO-0096.
+- Cover company CSV import, sync-from-openings, company intelligence build/harvest batch operations, CV file import, profile skills enrichment, and diploma research where suitable for non-interactive API use.
+- Preserve existing `/profile`, `/cv`, `/github`, and onboarding route behavior.
+- Require explicit consent for LLM calls, network research, token-consuming operations, and file imports.
+- Keep enrichment, persistence, and parsing logic in existing service layers, not route handlers.
+- Add focused unittest coverage.
+- Run repository-native validation before claiming completion.
+```
