@@ -128,10 +128,11 @@ class DevWorkflowTests(unittest.TestCase):
             shutil.rmtree(smoke_root, ignore_errors=True)
 
         try:
-            with patch('dev.run_test_command', return_value=0):
-                with patch('dev.run_ui_build', return_value=0):
-                    with redirect_stdout(buffer):
-                        exit_code = dev.main(['validate'])
+            with patch('dev.run_tracking_governance_check', return_value=0):
+                with patch('dev.run_test_command', return_value=0):
+                    with patch('dev.run_ui_build', return_value=0):
+                        with redirect_stdout(buffer):
+                            exit_code = dev.main(['validate'])
 
             output = buffer.getvalue()
             self.assertEqual(exit_code, 0)
