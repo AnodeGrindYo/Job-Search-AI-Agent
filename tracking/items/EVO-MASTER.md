@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ UIUX; INIT-0101 déjà occupé par la documentation des commandes]
 - Phase active : support - RPG Maker MZ UIUX tracking and prototype preparation
-- Dernier item complete : INIT-0102 DONE - RPG Maker MZ skill map and execution rules; exact MCP/skills pack, MCP-vs-skill boundary, item mapping, usage checklist, and anti-patterns locked; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0103 - RPG Maker MZ product interface blueprint
-- Prochain prompt executable (PRIORITE) : INIT-0103-A - consolidate game mechanics into an implementable product interface blueprint
+- Dernier item complete : INIT-0103 DONE - RPG Maker MZ product interface blueprint; seven mechanics, interface loop, information channels, consent rules, and INIT-0104 handoff locked; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0104 - Building map scenes and room layout contract
+- Prochain prompt executable (PRIORITE) : INIT-0104-A - define the compact FastJobCrawler building floor plan
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -60,6 +60,7 @@
 - [16 RPG Maker MZ UIUX skill map](../../../docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md)
 - [17 RPG Maker MZ interface implementation contract](../../../docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md)
 - [18 RPG Maker MZ prompt catalog addendum](../../../docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md)
+- [19 RPG Maker MZ product interface blueprint](../../../docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md)
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -440,7 +441,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
 | INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ UIUX track | DONE | dev | b10fb7d |
-| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ UIUX track | DONE | dev | pending |
 | INIT-0104 | Building map scenes and room layout contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
 | INIT-0105 | Characters, NPCs, and dialogue contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
 | INIT-0106 | HUD, menus, overlays, and notifications contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
