@@ -862,3 +862,22 @@ Rationale:
 - asset import must not outrun pipeline/import rules,
 - visual/gameplay validation must not be retrofitted only at the end,
 - mobile and pairing remain downstream of desktop authority.
+
+## Phase 10 addendum - RPG Maker MZ UIUX prototype lane
+
+A bounded RPG Maker MZ prototype lane is added after phase 17 game API foundation completion. It exists to make the FastJobCrawler building interface playable quickly while preserving the backend as source of truth and without deleting the historical Godot contracts.
+
+Execution order:
+
+1. `INIT-0102` - skill map and execution rules
+2. `INIT-0103` - product interface blueprint
+3. `INIT-0104` - building map/scenes/layout contract
+4. `INIT-0105` - characters/NPC/dialogue contract
+5. `INIT-0106` - HUD/menus/overlays/notifications contract
+6. `INIT-0107` - API to RPG Maker data/event/switch contract
+7. `INIT-0108` - assets/spritesheets/tilesets/animation/collision contract
+8. `INIT-0109` - playable vertical slice RPG Maker MZ
+9. `INIT-0110` - human-visible validation/regression/playtest contract
+10. `INIT-0111` - cutover decision: prototype-only, tool lane, or final engine pivot
+
+The required MCP/skills pack is locked in `docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md`.

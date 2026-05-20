@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
-- Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0100 DONE - local workflow composite and artifact API parity; 5 composite/artifact routes added (workflow_composite.py); 16 new tests (test_workflow_composite_api.py); 2633 tests OK; commit bd87339, 2026-05-20
-- Item en cours (autorité d'exécution) : PHASE 17 COMPLETE — tous les items EVO-0090 à EVO-0100 sont DONE; prochain item à définir
-- Prochain prompt executable (PRIORITE) : définir le prochain item en dehors de la phase 17 (consulter le backlog ou créer EVO-0101)
+- Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ UIUX; INIT-0101 déjà occupé par la documentation des commandes]
+- Phase active : support - RPG Maker MZ UIUX tracking and prototype preparation
+- Dernier item complete : INIT-0101 DONE - command reference documentation; RPG Maker MZ UIUX docs/evolution/16-18 and INIT-0102..INIT-0111 added; prompt catalog/roadmap/memory updated; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0102 - RPG Maker MZ skill map and execution rules
+- Prochain prompt executable (PRIORITE) : INIT-0102-A - inventory and lock the exact MCP/skills pack before any implementation
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -30,6 +30,9 @@
 - Les seuls champs qui autorisent le prochain travail sont les trois lignes d'autorité d'exécution en tête de ce fichier.
 - Ne jamais déduire le prochain item du plus grand numéro de phase, d'un prompt riche du catalogue, ou d'un doc phase 10 récemment modifié.
 - La chaîne `EVO-0050` à `EVO-0065` reste gelée pour l'implémentation. Les docs phase 10 sont du contexte de design uniquement tant que le présent fichier ne lève pas explicitement le gel.
+- La voie RPG Maker MZ UIUX est une voie de prototype/interface bornee. Elle ne degele pas automatiquement la chaine `EVO-0050` à `EVO-0065` et ne supprime pas les contrats historiques Godot.
+- `INIT-0102` à `INIT-0111` doivent etre executes dans l'ordre, sauf correction explicite du present fichier.
+- Aucun item RPG Maker MZ ne peut declencher d'action externe reelle sans passer par les consentements `/api/v1/game/consent` et les dry-runs/previews prevus.
 - `feature/init-0042-universal-onboarding` est une branche historique de parking/intégration. Elle reste utile en lecture, mais elle est interdite pour tout nouveau travail.
 - Les collisions d'identifiants de branches déjà présentes dans l'historique sont documentées dans `tracking/branch_governance.json`; elles ne doivent jamais servir de modèle pour de nouvelles branches.
 
@@ -54,6 +57,9 @@
 - [11 Pipeline assets et import phase 10](../../../docs/evolution/11_phase10_asset_pipeline_and_import.md)
 - [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
 - [13 Reality check audit moteur autonome](../../../docs/evolution/13_engine_reality_check_audit.md) — audit 2026-05-02, base du gel EVO-0050+
+- [16 RPG Maker MZ UIUX skill map](../../../docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md)
+- [17 RPG Maker MZ interface implementation contract](../../../docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md)
+- [18 RPG Maker MZ prompt catalog addendum](../../../docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md)
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -433,3 +439,13 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
+| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0104 | Building map scenes and room layout contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0105 | Characters, NPCs, and dialogue contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0106 | HUD, menus, overlays, and notifications contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0107 | API to RPG Maker data/event/switch contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0108 | Assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0109 | Playable vertical slice RPG Maker MZ | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0110 | Human-visible validation regression playtest contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0111 | RPG Maker MZ to final engine cutover decision | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
