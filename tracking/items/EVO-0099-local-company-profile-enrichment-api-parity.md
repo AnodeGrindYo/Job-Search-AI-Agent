@@ -1,11 +1,12 @@
 # EVO-0099 - Local company and profile enrichment API parity
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0096
 - Related docs: tracking/items/EVO-0096-local-api-cli-parity-audit.md, docs/commands.md
+- Commit: 30e90d5
 
 ## Context
 
@@ -28,7 +29,11 @@ This item creates admin/local API parity without exposing raw enrichment control
 
 ## Verification notes
 
-- Planned item only; no implementation yet.
+- Implemented on branch `dev`, commit `30e90d5`.
+- `dev.py validate`: 2633 tests, 0 failures, OK (skipped=9), exit code 0.
+- New routes added to `src/app/server/routes/companies.py` and `src/app/server/routes/profile.py`.
+- `sync_companies_from_openings()` service function extracted from CLI handler in `src/app/cli/companies/sync_from_openings.py`.
+- 15 tests in `tests/test_companies_enrichment_api.py`, 10 tests in `tests/test_profile_enrichment_api.py`.
 
 ## Prompt executable
 
