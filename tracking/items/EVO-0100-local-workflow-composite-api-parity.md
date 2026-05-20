@@ -1,11 +1,12 @@
 # EVO-0100 - Local workflow composite and artifact API parity
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0096
 - Related docs: tracking/items/EVO-0096-local-api-cli-parity-audit.md, docs/commands.md
+- Commit: bd87339
 
 ## Context
 
@@ -28,5 +29,14 @@ This item is local/admin API parity. The Godot facade should expose only safe hi
 
 ## Verification notes
 
-- Planned item only; no implementation yet.
+- 5 new composite routes implemented in `src/app/server/routes/workflow_composite.py`:
+  - POST /workflow/composite/company-to-sheet
+  - POST /workflow/composite/opening-to-sheet
+  - POST /workflow/composite/refresh-to-sheets
+  - POST /workflow/artifacts/generate-letters
+  - POST /workflow/artifacts/convert-letters-pdf
+- Router registered in `src/app/server/routes/__init__.py`.
+- 16 tests added in `tests/test_workflow_composite_api.py` — all pass.
+- `python dev.py validate`: 2633 tests OK (skipped=9), UI build green, smoke check OK.
+- Commit: bd87339 on dev, pushed to origin.
 

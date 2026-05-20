@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0099 DONE - local company and profile enrichment API parity; 4 company routes + 3 profile routes added; 25 new tests (test_companies_enrichment_api.py, test_profile_enrichment_api.py); 2633 tests OK; commit 30e90d5, 2026-05-20
-- Item en cours (autorité d'exécution) : EVO-0100 - workflow composite and artifact API parity
-- Prochain prompt executable (PRIORITE) : EVO-0100 — copier le prompt depuis tracking/items/EVO-0100*.md section "Prompt executable" et executer sur la branche dev
+- Dernier item complete : EVO-0100 DONE - local workflow composite and artifact API parity; 5 composite/artifact routes added (workflow_composite.py); 16 new tests (test_workflow_composite_api.py); 2633 tests OK; commit bd87339, 2026-05-20
+- Item en cours (autorité d'exécution) : PHASE 17 COMPLETE — tous les items EVO-0090 à EVO-0100 sont DONE; prochain item à définir
+- Prochain prompt executable (PRIORITE) : définir le prochain item en dehors de la phase 17 (consulter le backlog ou créer EVO-0101)
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -395,7 +395,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0097 | Local reporting and export API parity | 17 | DONE | dev | 8a95606 |
 | EVO-0098 | Local sources, crawl, and discovery API parity | 17 | DONE | dev | 974ce9f |
 | EVO-0099 | Local company and profile enrichment API parity | 17 | DONE | dev | 30e90d5 |
-| EVO-0100 | Local workflow composite and artifact API parity | 17 | PLANNED | dev | - |
+| EVO-0100 | Local workflow composite and artifact API parity | 17 | DONE | dev | bd87339 |
 
 ## Support items
 
