@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.cli.companies.import_csv import import_companies_from_rows
+from app.cli.companies.sync_from_openings import sync_companies_from_openings
 from app.db.persistence import (
     COMPANY_COLUMNS,
     CompanyRecord,
@@ -17,6 +19,11 @@ from app.db.persistence import (
     update_company_partial,
 )
 from app.db.persistence.job_openings import JOB_OPENING_SELECT
+from app.enrichment.company_evidence_harvest import (
+    run_evidence_harvest_pipeline,
+    simple_http_fetcher,
+)
+from app.enrichment.company_intelligence import run_intelligence_pipeline
 from app.server.dependencies import get_db
 
 
@@ -450,3 +457,152 @@ def list_company_applications(
         return _company_not_found(company_id)
     data = [asdict(record) for record in list_applications_for_company(connection, company_id)]
     return {"data": data}
+
+
+# ---------------------------------------------------------------------------
+# Admin / enrichment endpoints — EVO-0099
+# ---------------------------------------------------------------------------
+
+
+class CompanyImportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rows: list[dict[str, str]]
+    name_col: str = "Entreprise"
+    city_col: str | None = "Commune (à préciser)"
+    type_col: str | None = "Type"
+    url_col: str | None = "Lien candidature / carrière"
+    default_city: str = "Toulouse"
+    default_type: str = "ESN"
+    register_sources: bool = True
+
+
+@router.post("/companies/import")
+def import_companies(
+    payload: CompanyImportPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Import companies from a JSON rows payload (CSV-row equivalent).
+
+    No external network or LLM calls are made.  The rows are upserted
+    into the local database directly.
+    """
+    result = import_companies_from_rows(
+        connection,
+        payload.rows,
+        name_col=payload.name_col,
+        city_col=payload.city_col,
+        type_col=payload.type_col,
+        url_col=payload.url_col,
+        default_city=payload.default_city,
+        default_type=payload.default_type,
+        register_sources=payload.register_sources,
+    )
+    return result
+
+
+@router.post("/companies/sync-from-openings")
+def sync_companies_from_openings_route(
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Backfill company domain fields derived from linked job opening URLs.
+
+    Derives a domain from the first known posting URL for each company
+    that has linked openings but no domain set.  Writes directly to the
+    local database.  No external network or LLM calls are made.
+    """
+    return sync_companies_from_openings(connection)
+
+
+class CompanyBatchBuildPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_id: int | None = None
+    canonical_name: str | None = None
+    only_missing: bool = False
+    limit: int | None = Field(default=None, ge=1, le=1000)
+    skip_llm: bool = True
+    confirm: bool = False
+
+
+@router.post("/companies/batch/build-intelligence")
+def batch_build_intelligence(
+    payload: CompanyBatchBuildPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Batch-build LLM company intelligence records.
+
+    Requires ``confirm=true`` when ``skip_llm=false`` because the
+    operation issues LLM calls that consume tokens.
+    """
+    if not payload.skip_llm and not payload.confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "LLM calls require explicit consent: set confirm=true "
+                    "to proceed with skip_llm=false."
+                ),
+                "code": "LLM_CONSENT_REQUIRED",
+            },
+        )
+    result = run_intelligence_pipeline(
+        connection,
+        company_id=payload.company_id,
+        canonical_name=payload.canonical_name,
+        only_missing=payload.only_missing,
+        limit=payload.limit,
+        skip_llm=payload.skip_llm,
+    )
+    return result
+
+
+class CompanyBatchHarvestPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_id: int | None = None
+    canonical_name: str | None = None
+    only_missing: bool = False
+    limit: int | None = Field(default=None, ge=1, le=1000)
+    max_pages_per_company: int = Field(default=10, ge=1, le=100)
+    include_opening_urls: bool = False
+    include_source_urls: bool = False
+    dry_run: bool = True
+    confirm: bool = False
+
+
+@router.post("/companies/batch/harvest-intelligence")
+def batch_harvest_intelligence(
+    payload: CompanyBatchHarvestPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Batch-harvest company evidence pages for intelligence building.
+
+    Requires ``confirm=true`` when ``dry_run=false`` because the
+    operation issues real HTTP requests to external company websites.
+    """
+    if not payload.dry_run and not payload.confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "Network fetch requires explicit consent: set confirm=true "
+                    "to proceed with dry_run=false."
+                ),
+                "code": "NETWORK_CONSENT_REQUIRED",
+            },
+        )
+    fetcher = simple_http_fetcher if not payload.dry_run else None
+    result = run_evidence_harvest_pipeline(
+        connection,
+        company_id=payload.company_id,
+        canonical_name=payload.canonical_name,
+        only_missing=payload.only_missing,
+        limit=payload.limit,
+        max_pages_per_company=payload.max_pages_per_company,
+        include_opening_urls=payload.include_opening_urls,
+        include_source_urls=payload.include_source_urls,
+        dry_run=payload.dry_run,
+        fetcher=fetcher,
+    )
+    return result

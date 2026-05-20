@@ -8,6 +8,9 @@ GET  /api/v1/qualification/rejected   -> rejected openings
 GET  /api/v1/qualification/summary    -> legacy lightweight counters
 GET  /api/v1/qualification/stats      -> richer qualification counters and rates
 POST /api/v1/qualification/run        -> trigger qualification step (dry_run aware)
+GET  /api/v1/profile/skill-gaps       -> non-interactive skill-gap analysis
+POST /api/v1/profile/import-cv        -> import CV markdown text into local profile
+POST /api/v1/profile/research-diplomas -> web research on declared diplomas
 """
 
 from __future__ import annotations
@@ -18,12 +21,18 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
+from app.profile.cv_importer import (
+    apply_extracted_profile_fields,
+    extract_profile_fields,
+)
+from app.profile.diploma_researcher import research_all_diplomas
+from app.profile.skills_dialogue import analyse_profile_gaps
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.qualification.qualifier import qualify_openings
-from app.server.dependencies import get_db
+from app.server.dependencies import get_db, get_runtime_config
 
 
 router = APIRouter(tags=["profile"])
@@ -246,3 +255,157 @@ def run_qualification(payload: QualificationRunPayload, db=Depends(get_db)):
     conn = db
     result = qualify_openings(conn, dry_run=payload.dry_run)
     return JSONResponse(content=result, status_code=200)
+
+
+# ---------------------------------------------------------------------------
+# Profile enrichment endpoints — EVO-0099
+# ---------------------------------------------------------------------------
+
+
+@router.get("/profile/skill-gaps")
+def get_skill_gaps(db=Depends(get_db)):
+    """Return the list of skill-gap domain keys from the local profile.
+
+    Non-interactive — analyses the existing profile data without LLM calls
+    or external network access.
+    """
+    gaps = analyse_profile_gaps(db)
+    return JSONResponse(
+        content={"skill_gaps": gaps, "count": len(gaps)},
+        status_code=200,
+    )
+
+
+class CVImportPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cv_text: str
+    overwrite: bool = False
+    skip_llm: bool = True
+    model: str | None = None
+    confirm: bool = False
+
+
+@router.post("/profile/import-cv")
+def import_cv(
+    payload: CVImportPayload,
+    db=Depends(get_db),
+    config=Depends(get_runtime_config),
+):
+    """Extract profile fields from CV markdown text and persist them.
+
+    Requires ``confirm=true`` when ``skip_llm=false`` because the
+    operation issues an LLM call that consumes tokens.  When
+    ``skip_llm=true`` (default) no LLM call is made and the payload is
+    returned as a dry preview only.
+    """
+    if not payload.skip_llm and not payload.confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "LLM extraction requires explicit consent: set confirm=true "
+                    "to proceed with skip_llm=false."
+                ),
+                "code": "LLM_CONSENT_REQUIRED",
+            },
+        )
+
+    if payload.skip_llm:
+        return JSONResponse(
+            content={
+                "dry_run": True,
+                "message": "skip_llm=true: LLM extraction skipped, no profile changes made.",
+                "fields_updated": [],
+                "skills_found": 0,
+                "warnings": [],
+            },
+            status_code=200,
+        )
+
+    model_name = payload.model or config.llm.primary_model
+
+    def llm_fn(prompt: str) -> str:
+        from app.llm.ollama_client import generate
+        return generate(prompt, model=model_name, temperature=0.3)
+
+    fields = extract_profile_fields(payload.cv_text, llm_fn)
+    result = apply_extracted_profile_fields(db, fields, overwrite=payload.overwrite)
+    return JSONResponse(
+        content={
+            "fields_updated": result.fields_updated,
+            "skills_found": result.skills_found,
+            "warnings": result.warnings,
+        },
+        status_code=200,
+    )
+
+
+class DiplomaResearchPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dry_run: bool = True
+    model: str | None = None
+    confirm: bool = False
+
+
+@router.post("/profile/research-diplomas")
+def research_diplomas(
+    payload: DiplomaResearchPayload,
+    db=Depends(get_db),
+    config=Depends(get_runtime_config),
+):
+    """Research declared diplomas via web search and LLM skill extraction.
+
+    Requires ``confirm=true`` when ``dry_run=false`` because the operation
+    issues real HTTP requests and LLM calls.  When ``dry_run=true``
+    (default) returns profile education entries without performing any
+    network or LLM operations.
+    """
+    if not payload.dry_run and not payload.confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "Diploma research requires explicit consent: set confirm=true "
+                    "to proceed with dry_run=false."
+                ),
+                "code": "RESEARCH_CONSENT_REQUIRED",
+            },
+        )
+
+    if payload.dry_run:
+        return JSONResponse(
+            content={
+                "dry_run": True,
+                "diplomas_processed": 0,
+                "skills_added": 0,
+                "sources": [],
+                "warnings": ["dry_run=true: no research was performed."],
+            },
+            status_code=200,
+        )
+
+    model_name = payload.model or config.llm.primary_model
+
+    def llm_fn(prompt: str) -> str:
+        from app.llm.ollama_client import generate
+        return generate(prompt, model=model_name, temperature=0.3)
+
+    report = research_all_diplomas(db, llm_fn)
+    return JSONResponse(
+        content={
+            "diplomas_processed": report.diplomas_processed,
+            "skills_added": report.skills_added,
+            "sources": [
+                {
+                    "url": s.url,
+                    "title": s.title,
+                    "skills_found": s.skills_found,
+                }
+                for s in report.sources
+            ],
+            "warnings": report.warnings,
+        },
+        status_code=200,
+    )
