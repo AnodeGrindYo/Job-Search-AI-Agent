@@ -1,7 +1,7 @@
 # EVO-0095 - Game bridge contract harness
 
 ## Metadata
-- Status: PLANNED
+- Status: DONE
 - Phase: 17
 - Branch: dev
 - Depends on: EVO-0091, EVO-0092, EVO-0093, EVO-0094
@@ -55,11 +55,22 @@ VALIDATION :
 ```
 
 ## Acceptance criteria
-- [ ] Harness covers snapshot + command + WebSocket.
-- [ ] Harness can run without Godot installed.
-- [ ] Stable payload keys are asserted.
-- [ ] Degraded state is covered.
-- [ ] `python dev.py validate` passes.
+- [x] Harness covers snapshot + command + WebSocket.
+- [x] Harness can run without Godot installed.
+- [x] Stable payload keys are asserted.
+- [x] Degraded state is covered.
+- [x] `python dev.py validate` passes.
+
+## Verification notes
+- Added `tests/test_game_bridge_contract.py`.
+- The harness documents and validates the future Godot smoke path:
+  `GET /api/v1/game/session` -> `GET /api/v1/game/consent` -> `GET /api/v1/game/state` -> subscribe `/ws` channel `game` -> `POST /api/v1/game/commands/scan` -> consume game events.
+- The harness uses FastAPI `TestClient` only; no Godot runtime, browser automation, Steam integration, or external network is required.
+- Stable payload key assertions cover session, consent, state sections, accepted command responses, busy errors, step-failure errors, and consent errors.
+- Degraded empty-runtime state is covered and remains game-readable.
+- Validation:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_game_bridge_contract -v`: 7 tests OK.
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_server_game_state tests.test_server_game_commands tests.test_server_game_websocket tests.test_server_game_session tests.test_game_bridge_contract -v`: 88 tests OK.
 
 ## Follow-up notes
 - Successful closure of this item is the practical handoff point to revisit the Godot scaffold gate.
