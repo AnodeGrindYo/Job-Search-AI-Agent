@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 (18 phases, 0 -> 17) [EVO-0090 à EVO-0100 ajoutés 2026-05-19]
 - Phase active : phase 17 - game API foundation
-- Dernier item complete : EVO-0095 DONE - game bridge contract harness simulating Godot session/consent/state/command/WebSocket loop + degraded/error contracts; 7 harness tests OK, 88 game tests OK; commit cdcc290, 2026-05-20
-- Item en cours (autorité d'exécution) : EVO-0097 - local reporting and export API parity
-- Prochain prompt executable (PRIORITE) : EVO-0097 — copier le prompt depuis tracking/items/EVO-0097-local-reporting-export-api-parity.md section "Prompt executable" et executer sur la branche dev
+- Dernier item complete : EVO-0097 DONE - local/admin reporting and export API parity for master tracker, proof pack, applications/openings/companies exports, and Sheets projections with explicit consent gates; targeted reporting/API tests OK; commit 8a95606, 2026-05-20
+- Item en cours (autorité d'exécution) : EVO-0098 - local sources, crawl, and discovery API parity
+- Prochain prompt executable (PRIORITE) : EVO-0098 — copier le prompt depuis tracking/items/EVO-0098-local-sources-crawl-discovery-api-parity.md section "Prompt executable" et executer sur la branche dev
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -392,7 +392,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | EVO-0094 | Game session and consent API | 17 | DONE | dev | a1c4cd2 |
 | EVO-0095 | Game bridge contract harness | 17 | DONE | dev | cdcc290 |
 | EVO-0096 | Local API and CLI parity audit | 17 | DONE | dev | fafee00 |
-| EVO-0097 | Local reporting and export API parity | 17 | PLANNED | dev | - |
+| EVO-0097 | Local reporting and export API parity | 17 | DONE | dev | 8a95606 |
 | EVO-0098 | Local sources, crawl, and discovery API parity | 17 | PLANNED | dev | - |
 | EVO-0099 | Local company and profile enrichment API parity | 17 | PLANNED | dev | - |
 | EVO-0100 | Local workflow composite and artifact API parity | 17 | PLANNED | dev | - |
