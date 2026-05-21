@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: CURRENT
+- Status: PLANNED
 - Phase: support / RPG Maker MZ agentic command-center track
 - Branch: dev
 - Depends on: INIT-0104, INIT-0106, INIT-0107, INIT-0108

@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: DONE / CORRECTED
+- Status: CURRENT / REWORK FROM AGENTIC CORRECTION
 - Phase: support / RPG Maker MZ agentic command-center track
 - Branch: dev
 - Depends on: INIT-0102
@@ -55,15 +55,15 @@ La revue humaine doit être réservée aux exceptions, aux risques, aux seuils f
 
 ## Acceptance criteria
 
-- [x] Le blueprint explique que FastJobCrawler traite des centaines de candidatures par campagne.
-- [x] Toutes les salles principales sont command-center oriented.
-- [x] La validation humaine est batch/exception/policy-driven.
-- [x] INIT-0104 et INIT-0109 reçoivent des consignes d'implémentation corrigées.
+- [ ] Le blueprint explique que FastJobCrawler traite des centaines de candidatures par campagne.
+- [ ] Toutes les salles principales sont command-center oriented.
+- [ ] La validation humaine est batch/exception/policy-driven.
+- [ ] INIT-0104 et INIT-0109 reçoivent des consignes d'implémentation corrigées.
 
 ## Correction notes
 
-- INIT-0103 reste l'item historique deja execute, mais son autorite de conception est corrigee par le bundle agentique.
-- La suite ne doit pas revenir a un blueprint large : `EVO-MASTER.md` pointe vers `INIT-0109-A`.
+- INIT-0103 reste l'item historique deja execute, mais son autorite de conception doit etre reprise depuis la correction agentique.
+- La suite ne doit pas sauter directement a `INIT-0109-A` tant que la nouvelle version de `INIT-0103` n'a pas ete consolidee et cloturee proprement.
 
 
 

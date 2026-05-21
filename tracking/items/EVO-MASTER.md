@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ agentic command-center; INIT-0101 déjà occupé par la documentation des commandes]
 - Phase active : support / RPG Maker MZ agentic command-center correction and prototype preparation
-- Dernier item complete : INIT-0103 DONE - agentic command-center product interface blueprint corrected to campaign-first, batch-first, policy-first, exception-review gameplay; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0109 - Playable vertical slice RPG Maker MZ agentic command center
-- Prochain prompt executable (PRIORITE) : INIT-0109-A - implement first playable agentic command-center vertical slice
+- Dernier item complete : INIT-0102 DONE - RPG Maker MZ skill map and execution rules corrected to campaign-first, batch-first, policy-first, exception-review gameplay; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0103 - RPG Maker MZ product interface blueprint, industrial agentic correction
+- Prochain prompt executable (PRIORITE) : INIT-0103-A - consolidate industrial agentic campaign-first product interface blueprint
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -31,7 +31,7 @@
 - Ne jamais déduire le prochain item du plus grand numéro de phase, d'un prompt riche du catalogue, ou d'un doc phase 10 récemment modifié.
 - La chaîne `EVO-0050` à `EVO-0065` reste gelée pour l'implémentation. Les docs phase 10 sont du contexte de design uniquement tant que le présent fichier ne lève pas explicitement le gel.
 - La voie RPG Maker MZ agentic command-center est une voie de prototype/interface bornee. Elle ne degele pas automatiquement la chaine `EVO-0050` à `EVO-0065` et ne supprime pas les contrats historiques Godot.
-- `INIT-0102` à `INIT-0111` doivent respecter le cadrage agentique corrige. La presente correction autorise le prochain item executable `INIT-0109-A` pour eviter une nouvelle passe large de planification.
+- `INIT-0102` à `INIT-0111` doivent respecter le cadrage agentique corrige. La reprise doit partir de la nouvelle version de `INIT-0103` avant toute implementation verticale.
 - FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiee. Le gameplay represente une IA agentique industrielle de recherche d'emploi : campagnes, agents, lots, regles, seuils, exceptions, pipeline, observabilite, apprentissage et preuves.
 - Le flux normal ne doit jamais exiger que le joueur valide les candidatures une par une. Toute boucle principale offre -> CV -> lettre -> validation -> envoi unitaire est hors scope et doit etre corrigee avant implementation.
 - Aucun item RPG Maker MZ ne peut declencher d'action externe reelle sans passer par les consentements `/api/v1/game/consent` et les dry-runs/previews prevus.
@@ -445,12 +445,12 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
 | INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | b10fb7d, e637dcb |
-| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | 79d6ec2, e637dcb |
+| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | CURRENT / REWORK FROM AGENTIC CORRECTION | dev | 79d6ec2, e637dcb |
 | INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
-| INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | CURRENT | dev | e637dcb |
+| INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
 | INIT-0110 | Volume, batch, exception and human-visible validation contract | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
 | INIT-0111 | RPG Maker MZ to final engine cutover decision after agentic prototype | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |

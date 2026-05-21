@@ -1,7 +1,7 @@
 # Evolution Progress Memory
 
 ## Current state
-- Current execution item: INIT-0109-A Playable RPG Maker MZ agentic command-center vertical slice
+- Current execution item: INIT-0103-A RPG Maker MZ product interface blueprint, industrial agentic correction
 - Allowed execution branch: dev
 - Current phase: support / RPG Maker MZ agentic command-center correction and prototype preparation
 - Historical branch to keep read-only: feature/init-0042-universal-onboarding
@@ -13,11 +13,12 @@
 - The RPG Maker MZ UIUX tracking bundle is integrated from INIT-0102 through INIT-0111 because INIT-0101 was already occupied.
 - The support chain INIT-0102..INIT-0111 now defines the RPG Maker MZ agentic command-center lane.
 - INIT-0102 was committed, then corrected by the agentic bundle: the skill map now forbids manual one-application-at-a-time gameplay and centers campaigns, batches, policies, agents, exceptions, pipeline metrics, and proof packs.
-- INIT-0103 was committed, then corrected by the agentic bundle: `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md` now locks the industrial command-center product interface.
-- INIT-0104..INIT-0108 were corrected as implementation constraints for the command-center slice rather than more broad planning.
+- INIT-0103 was committed, then corrected by the agentic bundle, but it must be re-opened as the current item so the project resumes from the corrected industrial command-center blueprint.
+- INIT-0104..INIT-0108 were corrected as downstream constraints for the future command-center slice, not as authority to skip INIT-0103.
 
 ## What remains
-- Execute INIT-0109-A to implement the first real command-center vertical slice: compact map, campaign console, agent operations board, pipeline floor, exception queue, observability placeholder, proof archive, and consent/safety console.
+- Execute INIT-0103-A to consolidate the corrected industrial agentic campaign-first product interface blueprint.
+- Do not execute INIT-0109-A until INIT-0103 is cleanly closed from the corrected framing.
 - Keep the phase 10 implementation freeze and consent boundaries explicit until EVO-MASTER says otherwise.
 
 ## Blockers
@@ -25,7 +26,7 @@
 - The repository still contains legacy branch collisions (`INIT-0042`, `INIT-0072`, `INIT-0026`) that must be treated as historical exceptions only.
 
 ## Next prompt
-- Execute `INIT-0109-A`: implement first playable agentic command-center vertical slice.
+- Execute `INIT-0103-A`: consolidate industrial agentic campaign-first product interface blueprint.
 
 ## Validation snapshot
 - Last full repository validation recorded in tracking before this governance repair proposal: `python dev.py validate` -> 2197 tests OK + UI bundle build OK + smoke check OK.
