@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ UIUX; INIT-0101 déjà occupé par la documentation des commandes]
-- Phase active : support - RPG Maker MZ UIUX tracking and prototype preparation
-- Dernier item complete : INIT-0103 DONE - RPG Maker MZ product interface blueprint; seven mechanics, interface loop, information channels, consent rules, and INIT-0104 handoff locked; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0104 - Building map scenes and room layout contract
-- Prochain prompt executable (PRIORITE) : INIT-0104-A - define the compact FastJobCrawler building floor plan
+- Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ agentic command-center; INIT-0101 déjà occupé par la documentation des commandes]
+- Phase active : support / RPG Maker MZ agentic command-center correction and prototype preparation
+- Dernier item complete : INIT-0103 DONE - agentic command-center product interface blueprint corrected to campaign-first, batch-first, policy-first, exception-review gameplay; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0109 - Playable vertical slice RPG Maker MZ agentic command center
+- Prochain prompt executable (PRIORITE) : INIT-0109-A - implement first playable agentic command-center vertical slice
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -30,8 +30,10 @@
 - Les seuls champs qui autorisent le prochain travail sont les trois lignes d'autorité d'exécution en tête de ce fichier.
 - Ne jamais déduire le prochain item du plus grand numéro de phase, d'un prompt riche du catalogue, ou d'un doc phase 10 récemment modifié.
 - La chaîne `EVO-0050` à `EVO-0065` reste gelée pour l'implémentation. Les docs phase 10 sont du contexte de design uniquement tant que le présent fichier ne lève pas explicitement le gel.
-- La voie RPG Maker MZ UIUX est une voie de prototype/interface bornee. Elle ne degele pas automatiquement la chaine `EVO-0050` à `EVO-0065` et ne supprime pas les contrats historiques Godot.
-- `INIT-0102` à `INIT-0111` doivent etre executes dans l'ordre, sauf correction explicite du present fichier.
+- La voie RPG Maker MZ agentic command-center est une voie de prototype/interface bornee. Elle ne degele pas automatiquement la chaine `EVO-0050` à `EVO-0065` et ne supprime pas les contrats historiques Godot.
+- `INIT-0102` à `INIT-0111` doivent respecter le cadrage agentique corrige. La presente correction autorise le prochain item executable `INIT-0109-A` pour eviter une nouvelle passe large de planification.
+- FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiee. Le gameplay represente une IA agentique industrielle de recherche d'emploi : campagnes, agents, lots, regles, seuils, exceptions, pipeline, observabilite, apprentissage et preuves.
+- Le flux normal ne doit jamais exiger que le joueur valide les candidatures une par une. Toute boucle principale offre -> CV -> lettre -> validation -> envoi unitaire est hors scope et doit etre corrigee avant implementation.
 - Aucun item RPG Maker MZ ne peut declencher d'action externe reelle sans passer par les consentements `/api/v1/game/consent` et les dry-runs/previews prevus.
 - `feature/init-0042-universal-onboarding` est une branche historique de parking/intégration. Elle reste utile en lecture, mais elle est interdite pour tout nouveau travail.
 - Les collisions d'identifiants de branches déjà présentes dans l'historique sont documentées dans `tracking/branch_governance.json`; elles ne doivent jamais servir de modèle pour de nouvelles branches.
@@ -58,9 +60,11 @@
 - [12 Validation visuelle/gameplay phase 10](../../../docs/evolution/12_phase10_visual_gameplay_validation.md)
 - [13 Reality check audit moteur autonome](../../../docs/evolution/13_engine_reality_check_audit.md) — audit 2026-05-02, base du gel EVO-0050+
 - [16 RPG Maker MZ UIUX skill map](../../../docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md)
-- [17 RPG Maker MZ interface implementation contract](../../../docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md)
+- [17 RPG Maker MZ industrial agentic gameplay contract](../../../docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md)
 - [18 RPG Maker MZ prompt catalog addendum](../../../docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md)
 - [19 RPG Maker MZ product interface blueprint](../../../docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md)
+- [Agentic command center gameplay spec](../../../docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md)
+- [RPG Maker MZ agentic UIUX direction](../../../docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md)
 
 ## Continuite inter-chats
 - Memoire de session : `memories/session/evo-progress.md`
@@ -440,13 +444,13 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
-| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ UIUX track | DONE | dev | b10fb7d |
-| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ UIUX track | DONE | dev | 79d6ec2 |
-| INIT-0104 | Building map scenes and room layout contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0105 | Characters, NPCs, and dialogue contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0106 | HUD, menus, overlays, and notifications contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0107 | API to RPG Maker data/event/switch contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0108 | Assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0109 | Playable vertical slice RPG Maker MZ | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0110 | Human-visible validation regression playtest contract | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
-| INIT-0111 | RPG Maker MZ to final engine cutover decision | support / RPG Maker MZ UIUX track | PLANNED | dev | - |
+| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | b10fb7d, pending |
+| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | 79d6ec2, pending |
+| INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
+| INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
+| INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
+| INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
+| INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
+| INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | CURRENT | dev | pending |
+| INIT-0110 | Volume, batch, exception and human-visible validation contract | support / RPG Maker MZ agentic command-center track | PLANNED | dev | pending |
+| INIT-0111 | RPG Maker MZ to final engine cutover decision after agentic prototype | support / RPG Maker MZ agentic command-center track | PLANNED | dev | pending |

@@ -1,5 +1,9 @@
 # 17 - Phase 10 RPG Maker MZ interface implementation contract
 
+> Superseded by `docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md`.
+> This document is retained only as historical context. It must not be used as execution authority for
+> the RPG Maker MZ lane because it predates the campaign-first, batch-first, exception-based correction.
+
 ## 1. Intention
 
 Le prototype RPG Maker MZ doit rendre FastJobCrawler jouable sous forme de batiment top-down. Le joueur marche dans un espace fonctionnel ou chaque piece correspond a une partie de l'automatisation reelle.

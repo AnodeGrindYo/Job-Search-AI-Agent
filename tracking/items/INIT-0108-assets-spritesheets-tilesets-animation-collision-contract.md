@@ -1,68 +1,72 @@
-# INIT-0108 - Assets, spritesheets, tilesets, animation and collision contract
+# INIT-0108 - Command-center assets, spritesheets, tilesets, animation and collision contract
 
 ## Metadata
-- Status: PLANNED
-- Phase: support / RPG Maker MZ UIUX track
-- Branch: dev
-- Depends on: INIT-0104, INIT-0105
-- Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md
 
-## MCP / skills exacts a utiliser
+- Status: CORRECTED CONSTRAINT
+- Phase: support / RPG Maker MZ agentic command-center track
+- Branch: dev
+- Depends on: INIT-0104, INIT-0105, INIT-0106
+- Commits: pending
+- Related docs:
+  - `tracking/items/EVO-MASTER.md`
+  - `docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md`
+  - `docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md`
+  - `docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md`
+  - `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md`
+  - `docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md`
+  - `docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md`
+
+
+## MCP / skills exacts à utiliser
+
 - RPG Maker MZ MCP server — `https://mcpmarket.com/server/rpg-maker-mz`
 - 2D Game Development — `https://mcpmarket.com/tools/skills/2d-game-development`
+- Game Mechanics Designer — `https://mcpmarket.com/tools/skills/game-mechanics-designer`
+- Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
+- Game Design Architect — `https://mcpmarket.com/tools/skills/game-design-architect`
+- Game Design Research — `https://mcpmarket.com/tools/skills/game-design-research`
 
-## Context
 
-Cet item appartient a la voie RPG Maker MZ UI/UX. Il utilise les specifications produites pour FastJobCrawler : batiment top-down, pieces metier, personnages employes de bureau, menus lisibles, notifications hierarchisees, consentements explicites et branchement sur la couche `/api/v1/game/*`.
+
+## Correction critique de cadrage
+
+FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiée.
+FastJobCrawler est une machine agentique de prospection et candidature industrielle.
+
+Le joueur ne doit pas traiter les candidatures une par une dans le flux normal.
+Le flux normal est : stratégie -> campagne -> lots -> agents -> supervision -> exceptions -> apprentissage -> preuves.
+
+Règle absolue : l'interface peut permettre le contrôle fin, mais elle ne doit jamais imposer une validation humaine candidature par candidature pour les cas de routine.
+La revue humaine doit être réservée aux exceptions, aux risques, aux seuils faibles, aux conflits de règles et aux cas à forte valeur.
+
 
 ## Scope
 
-- Definir spritesheets employes de bureau, personnages, portraits, tilesets, props, objets interactifs, collisions et animations.
-- Integrer les contraintes issues des prototypes spritesheet : pixel-art crisp, fond transparent, grille parametrable, hitboxes propres, preview jouable.
-- Definir budget d'animations par personnage/piece.
-
+- Définir assets pour command center : consoles, pipeline, agents, écrans, racks, archives, consent gates.
+- Définir sprites employés/agents de bureau compatibles top-down.
+- Définir animations de débit, queues, erreurs, alertes, preuves.
+- Définir collisions/hitboxes de meubles et consoles.
 
 ## Out of scope
 
-- Pas de damier comme faux fond transparent.
-- Pas de personnages remplaces par erreur.
-- Pas de spritesheets inutilisables en runtime.
-
+- Pas de spritesheet inutilisable avec faux damier.
+- Pas de personnage remplacé ou style incohérent.
+- Pas d'animations décoratives qui contredisent l'état pipeline.
 
 ## Acceptance criteria
 
-- [ ] Chaque asset a dimensions, grille, nommage, animation et usage runtime.
-- [ ] Les collisions/hitboxes sont decrites.
-- [ ] Les frames sont testables dans un previewer.
-- [ ] Les objets interactifs ont etats normal/hover/active/blocked.
+- [ ] Chaque asset a usage, taille, grille, animation, collision.
+- [ ] Les consoles interactives sont lisibles.
+- [ ] Les états normal/active/blocked/error sont définis.
+- [ ] Les assets servent le command center, pas une agence d'emploi.
+
 
 
 ## Prompt executable
 
 ```markdown
-ITEM : INIT-0108 - Assets, spritesheets, tilesets, animation and collision contract
-BRANCHE AUTORISEE : dev
-Utilise 2D Game Development et RPG Maker MZ MCP server. Verrouille assets/spritesheets/tilesets/collisions/animations. Docs only.
+ITEM: INIT-0108-A — define command-center asset, tileset, spritesheet, animation and collision contract
+BRANCH: dev
+Use RPG Maker MZ MCP server and 2D Game Development.
+Create asset contract for industrial agentic command center, pipeline floor and batch exception UX.
 ```
-
-## Prompt slices
-
-### A - asset inventory
-Lister familles et dimensions.
-
-### B - animation/collision rules
-Definir frames, FPS, hitboxes.
-
-### C - import validation
-Definir preview et tests visuels.
-
-
-## Work log
-- Item cree pour rendre executable la voie UI/UX RPG Maker MZ sans deriver vers un dashboard decoratif ni vers un RPG fantasy generique.
-
-## Verification notes
-- Tant que l'item est un contrat/design, validation docs/tracking uniquement.
-- Quand l'item devient implementation, ajouter une validation humaine visible, pas seulement des tests techniques.
-
-## Follow-up notes
-Feeds vertical slice and visual validation.

@@ -867,6 +867,20 @@ Rationale:
 
 A bounded RPG Maker MZ prototype lane is added after phase 17 game API foundation completion. It exists to make the FastJobCrawler building interface playable quickly while preserving the backend as source of truth and without deleting the historical Godot contracts.
 
+### Agentic command-center correction
+
+The RPG Maker MZ lane is corrected to represent FastJobCrawler as an industrial agentic command center,
+not a manual gamified job-search flow. The prototype must be campaign-first, batch-first, policy-first,
+agent-supervision-first, exception-review-based, proof/archive-oriented, and industrial-scale by default.
+The player must not be required to approve hundreds of applications one by one in normal operation.
+
+Correction order:
+
+1. Correct product/gameplay authority to campaign-first industrial automation.
+2. Build a compact command-center map, not manual job-search rooms.
+3. Implement the first playable slice around campaign dry-run, agent board, pipeline board, exception queue, observability and proof archive.
+4. Validate that the player understands batch automation and does not expect to process applications one by one.
+
 Execution order:
 
 1. `INIT-0102` - skill map and execution rules

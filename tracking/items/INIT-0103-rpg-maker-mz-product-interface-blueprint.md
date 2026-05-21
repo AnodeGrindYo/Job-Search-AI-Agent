@@ -1,76 +1,77 @@
-# INIT-0103 - RPG Maker MZ product interface blueprint
+# INIT-0103 - RPG Maker MZ product interface blueprint — industrial agentic correction
 
 ## Metadata
-- Status: DONE
-- Phase: support / RPG Maker MZ UIUX track
+
+- Status: DONE / CORRECTED
+- Phase: support / RPG Maker MZ agentic command-center track
 - Branch: dev
 - Depends on: INIT-0102
-- Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md, docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md
-- Commits: 79d6ec2
+- Commits: 79d6ec2, pending
+- Related docs:
+  - `tracking/items/EVO-MASTER.md`
+  - `docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md`
+  - `docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md`
+  - `docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md`
+  - `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md`
+  - `docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md`
+  - `docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md`
 
-## MCP / skills exacts a utiliser
+
+## MCP / skills exacts à utiliser
+
+- RPG Maker MZ MCP server — `https://mcpmarket.com/server/rpg-maker-mz`
+- 2D Game Development — `https://mcpmarket.com/tools/skills/2d-game-development`
 - Game Mechanics Designer — `https://mcpmarket.com/tools/skills/game-mechanics-designer`
 - Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
 - Game Design Architect — `https://mcpmarket.com/tools/skills/game-design-architect`
 - Game Design Research — `https://mcpmarket.com/tools/skills/game-design-research`
 
-## Context
 
-Cet item appartient a la voie RPG Maker MZ UI/UX. Il utilise les specifications produites pour FastJobCrawler : batiment top-down, pieces metier, personnages employes de bureau, menus lisibles, notifications hierarchisees, consentements explicites et branchement sur la couche `/api/v1/game/*`.
+
+## Correction critique de cadrage
+
+FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiée.
+FastJobCrawler est une machine agentique de prospection et candidature industrielle.
+
+Le joueur ne doit pas traiter les candidatures une par une dans le flux normal.
+Le flux normal est : stratégie -> campagne -> lots -> agents -> supervision -> exceptions -> apprentissage -> preuves.
+
+Règle absolue : l'interface peut permettre le contrôle fin, mais elle ne doit jamais imposer une validation humaine candidature par candidature pour les cas de routine.
+La revue humaine doit être réservée aux exceptions, aux risques, aux seuils faibles, aux conflits de règles et aux cas à forte valeur.
+
 
 ## Scope
 
-- Convertir les mecanismes deja definis en blueprint implementeur : espace, temps, objets, actions, regles, competence, chance.
-- Definir la boucle principale `observer -> choisir -> comprendre -> agir -> feedback -> notification -> nouvel etat`.
-- Definir les canaux d'information : spatial, visuel, textuel, numerique, sonore/haptique, journal.
-
+- Consolider le blueprint produit corrigé.
+- Définir l'interface comme command center d'agents autonomes.
+- Remplacer les unités centrales offre/candidature par campagne/lot/règle/exception/agent/pipeline.
+- Définir la boucle produit : doctrine -> campagne -> pipeline -> exceptions batch -> apprentissage -> preuves.
 
 ## Out of scope
 
-- Pas de map RPG Maker concrete.
-- Pas d'assets.
-- Pas de code.
-
+- Pas de prototype jouable dans cet item.
+- Pas d'écran centré sur une liste d'offres comme boucle principale.
+- Pas de validation candidature par candidature.
 
 ## Acceptance criteria
 
-- [x] Les sept mecaniques sont documentees de maniere implementable.
-- [x] Chaque mecanique pointe vers un usage API ou un etat UI.
-- [x] La boucle d'interaction est testable.
-- [x] Les consentements et effets reels sont traites comme regles de jeu non negociables.
+- [x] Le blueprint explique que FastJobCrawler traite des centaines de candidatures par campagne.
+- [x] Toutes les salles principales sont command-center oriented.
+- [x] La validation humaine est batch/exception/policy-driven.
+- [x] INIT-0104 et INIT-0109 reçoivent des consignes d'implémentation corrigées.
+
+## Correction notes
+
+- INIT-0103 reste l'item historique deja execute, mais son autorite de conception est corrigee par le bundle agentique.
+- La suite ne doit pas revenir a un blueprint large : `EVO-MASTER.md` pointe vers `INIT-0109-A`.
+
 
 
 ## Prompt executable
 
 ```markdown
-ITEM : INIT-0103 - RPG Maker MZ product interface blueprint
-BRANCHE AUTORISEE : dev
-Utilise Game Mechanics Designer, Game Design Framework et Game Design Architect. Transforme les specs FastJobCrawler en blueprint d'interface jouable et actionnable. Docs only.
+ITEM: INIT-0103-A — consolidate industrial agentic campaign-first product interface blueprint
+BRANCH: dev
+Use RPG Maker MZ MCP server, Game Mechanics Designer, Game Design Architect, Game Design Framework, Game Design Research.
+Replace manual quest/job/application framing with agentic campaign-first command-center framing. Docs/tracking only. No code.
 ```
-
-## Prompt slices
-
-### A - mechanics consolidation
-Consolider les mecanismes.
-
-### B - interaction loop
-Verrouiller la boucle et les canaux.
-
-### C - done criteria
-Definir la definition de done UX.
-
-
-## Work log
-- Item cree pour rendre executable la voie UI/UX RPG Maker MZ sans deriver vers un dashboard decoratif ni vers un RPG fantasy generique.
-- `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md` cree pour verrouiller les mecaniques espace/temps/objets/actions/regles/competence/chance, la boucle `observe -> choose -> understand -> act -> feedback -> notification -> new state`, les canaux d'information, et le handoff vers INIT-0104.
-- Aucun code produit, asset, map RPG Maker MZ, plugin ou workflow CI modifie.
-
-## Verification notes
-- Validation docs/tracking uniquement pour cet item contrat/design.
-- `git diff --check -- docs/evolution tracking/items memories/session/evo-progress.md` execute.
-- `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` execute.
-- Product tests non lances pour ce patch docs/tracking-only.
-
-## Follow-up notes
-- Feeds INIT-0104 room/layout contract and INIT-0106 menu/HUD contract.
-- Next executable prompt: INIT-0104-A.

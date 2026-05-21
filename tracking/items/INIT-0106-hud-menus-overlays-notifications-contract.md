@@ -1,69 +1,72 @@
-# INIT-0106 - HUD, menus, overlays and notifications contract
+# INIT-0106 - HUD, menus, overlays and notifications for industrial campaigns
 
 ## Metadata
-- Status: PLANNED
-- Phase: support / RPG Maker MZ UIUX track
-- Branch: dev
-- Depends on: INIT-0103
-- Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md
 
-## MCP / skills exacts a utiliser
-- Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
+- Status: CORRECTED CONSTRAINT
+- Phase: support / RPG Maker MZ agentic command-center track
+- Branch: dev
+- Depends on: INIT-0103, INIT-0104
+- Commits: pending
+- Related docs:
+  - `tracking/items/EVO-MASTER.md`
+  - `docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md`
+  - `docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md`
+  - `docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md`
+  - `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md`
+  - `docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md`
+  - `docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md`
+
+
+## MCP / skills exacts à utiliser
+
+- RPG Maker MZ MCP server — `https://mcpmarket.com/server/rpg-maker-mz`
 - 2D Game Development — `https://mcpmarket.com/tools/skills/2d-game-development`
+- Game Mechanics Designer — `https://mcpmarket.com/tools/skills/game-mechanics-designer`
+- Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
+- Game Design Architect — `https://mcpmarket.com/tools/skills/game-design-architect`
 - Game Design Research — `https://mcpmarket.com/tools/skills/game-design-research`
 
-## Context
 
-Cet item appartient a la voie RPG Maker MZ UI/UX. Il utilise les specifications produites pour FastJobCrawler : batiment top-down, pieces metier, personnages employes de bureau, menus lisibles, notifications hierarchisees, consentements explicites et branchement sur la couche `/api/v1/game/*`.
+
+## Correction critique de cadrage
+
+FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiée.
+FastJobCrawler est une machine agentique de prospection et candidature industrielle.
+
+Le joueur ne doit pas traiter les candidatures une par une dans le flux normal.
+Le flux normal est : stratégie -> campagne -> lots -> agents -> supervision -> exceptions -> apprentissage -> preuves.
+
+Règle absolue : l'interface peut permettre le contrôle fin, mais elle ne doit jamais imposer une validation humaine candidature par candidature pour les cas de routine.
+La revue humaine doit être réservée aux exceptions, aux risques, aux seuils faibles, aux conflits de règles et aux cas à forte valeur.
+
 
 ## Scope
 
-- Definir HUD permanent, menus, overlays, inspecteurs, journal, toasts, badges et modales de consentement.
-- Definir les etats loading/empty/partial/ready/running/blocked/error/degraded/success/cancelled.
-- Definir lisibilite desktop/mobile et clavier/manette/souris.
-
+- Définir HUD campagne active / pipeline / exceptions / consentements.
+- Définir menus Doctrine, Campaign, Agent Board, Exception Queue, Observability, Proof Archive.
+- Définir notifications par priorité et journal d'événements.
+- Définir les états demo/stub/connected/degraded.
 
 ## Out of scope
 
-- Pas d'UI decorative sans action.
-- Pas de police illisible.
-- Pas de consentement transforme en blague.
-
+- Pas de UI orientée sélection d'une offre individuelle comme écran principal.
+- Pas de feedback visuel décoratif sans état pipeline réel.
+- Pas de consentements cachés.
 
 ## Acceptance criteria
 
-- [ ] Chaque menu a un role et une sortie claire.
-- [ ] Chaque notification a une priorite.
-- [ ] Chaque action sensible a une modal explicite.
-- [ ] Les erreurs techniques sont traduites en message humain avec code repliable.
+- [ ] Le HUD affiche campagne, machine state, exceptions, consentements et débit.
+- [ ] Les batch actions sont premières classe.
+- [ ] Les erreurs critiques ont recovery clair.
+- [ ] Les notifications distinguent info/warning/critical/success.
+
 
 
 ## Prompt executable
 
 ```markdown
-ITEM : INIT-0106 - HUD, menus, overlays and notifications contract
-BRANCHE AUTORISEE : dev
-Utilise Game Design Framework, 2D Game Development et Game Design Research. Definis HUD/menus/overlays/notifications et etats UX. Docs only.
+ITEM: INIT-0106-A — define campaign HUD, batch menus, overlays and notification contract
+BRANCH: dev
+Use Game Design Framework and 2D Game Development.
+Design menus for campaign-first, batch-first, exception-based supervision. No one-application-at-a-time UX.
 ```
-
-## Prompt slices
-
-### A - HUD/menu inventory
-Lister composants.
-
-### B - states matrix
-Mapper les etats.
-
-### C - notification and consent UX
-Definir priorites et modales.
-
-
-## Work log
-- Item cree pour rendre executable la voie UI/UX RPG Maker MZ sans deriver vers un dashboard decoratif ni vers un RPG fantasy generique.
-
-## Verification notes
-- Tant que l'item est un contrat/design, validation docs/tracking uniquement.
-- Quand l'item devient implementation, ajouter une validation humaine visible, pas seulement des tests techniques.
-
-## Follow-up notes
-Feeds implementation and validation.

@@ -1,5 +1,9 @@
 <!-- Converted from fastjobcrawler_rpg_maker_mz_uiux_direction.docx for Codex readability. Keep the DOCX as the canonical formatted version. -->
 
+> Superseded by `docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md`.
+> This document is retained only as historical context. It must not be used as execution authority for
+> the RPG Maker MZ lane because it predates the industrial agentic command-center correction.
+
 FastJobCrawler — Direction UI/UX jeu vidéo
 
 Personnages, scènes, menus, parcours et spécification d’interface implémentable

@@ -1,75 +1,74 @@
-# INIT-0109 - Playable vertical slice RPG Maker MZ
+# INIT-0109 - Playable vertical slice RPG Maker MZ agentic command center
 
 ## Metadata
-- Status: PLANNED
-- Phase: support / RPG Maker MZ UIUX track
+
+- Status: CURRENT
+- Phase: support / RPG Maker MZ agentic command-center track
 - Branch: dev
 - Depends on: INIT-0104, INIT-0106, INIT-0107, INIT-0108
-- Related docs: tracking/items/EVO-MASTER.md, docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md, docs/evolution/17_phase10_rpg_maker_mz_interface_implementation_contract.md, docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md
+- Commits: pending
+- Related docs:
+  - `tracking/items/EVO-MASTER.md`
+  - `docs/evolution/16_phase10_rpg_maker_mz_uiux_skill_map.md`
+  - `docs/evolution/17_phase10_rpg_maker_mz_industrial_agentic_gameplay_contract.md`
+  - `docs/evolution/18_phase10_rpg_maker_mz_prompt_catalog_addendum.md`
+  - `docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md`
+  - `docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md`
+  - `docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md`
 
-## MCP / skills exacts a utiliser
+
+## MCP / skills exacts à utiliser
+
 - RPG Maker MZ MCP server — `https://mcpmarket.com/server/rpg-maker-mz`
 - 2D Game Development — `https://mcpmarket.com/tools/skills/2d-game-development`
-- Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
 - Game Mechanics Designer — `https://mcpmarket.com/tools/skills/game-mechanics-designer`
+- Game Design Framework — `https://mcpmarket.com/tools/skills/game-design-framework`
+- Game Design Architect — `https://mcpmarket.com/tools/skills/game-design-architect`
+- Game Design Research — `https://mcpmarket.com/tools/skills/game-design-research`
 
-## Context
 
-Cet item appartient a la voie RPG Maker MZ UI/UX. Il utilise les specifications produites pour FastJobCrawler : batiment top-down, pieces metier, personnages employes de bureau, menus lisibles, notifications hierarchisees, consentements explicites et branchement sur la couche `/api/v1/game/*`.
+
+## Correction critique de cadrage
+
+FastJobCrawler n'est pas une recherche d'emploi manuelle gamifiée.
+FastJobCrawler est une machine agentique de prospection et candidature industrielle.
+
+Le joueur ne doit pas traiter les candidatures une par une dans le flux normal.
+Le flux normal est : stratégie -> campagne -> lots -> agents -> supervision -> exceptions -> apprentissage -> preuves.
+
+Règle absolue : l'interface peut permettre le contrôle fin, mais elle ne doit jamais imposer une validation humaine candidature par candidature pour les cas de routine.
+La revue humaine doit être réservée aux exceptions, aux risques, aux seuils faibles, aux conflits de règles et aux cas à forte valeur.
+
 
 ## Scope
 
-- Creer une verticale jouable QG -> Radar -> Quetes -> Forge -> Journal.
-- Implementer mouvement, collisions, interactions, menus, notifications et placeholders honnetes.
-- Brancher ou stubber proprement `/api/v1/game/state`, `/game/session`, `/game/consent`, `/game/commands/scan`, `/qualify`, `/build-drafts`.
-
+- Implémenter une verticale jouable de command center.
+- Le joueur se déplace, ne traverse pas les meubles, interagit avec des consoles.
+- Le joueur lance une campagne dry-run stub, observe le pipeline, consulte agents, traite une exception batch, ouvre preuves/consentements.
+- Les interactions sont mappées explicitement aux futures commandes API/workflow.
 
 ## Out of scope
 
-- Pas d'envoi reel email.
-- Pas d'exports reels.
-- Pas de Tier 2 complet.
-- Pas de large autopilot non confirme.
-
+- Pas d'envoi réel.
+- Pas de campagne réelle sans consentements et adapter safe.
+- Pas de validation candidature par candidature.
+- Pas de map décorative non testable.
 
 ## Acceptance criteria
 
-- [ ] Le joueur peut se deplacer sans passer a travers les meubles.
-- [ ] Chaque piece Tier 1 est accessible et lisible.
-- [ ] Chaque interaction principale donne feedback.
-- [ ] Les etats API connected/stub/degraded sont visibles.
-- [ ] Le prototype est rejouable sans etat cache incoherent.
+- [ ] Player movement + collisions fonctionnels.
+- [ ] Consoles : Doctrine, Campaign, Agent Board, Pipeline Board, Exception Queue, Observability, Proof Archive, Consent.
+- [ ] Dry-run campaign stub change des compteurs visibles.
+- [ ] Exception batch action met à jour le journal.
+- [ ] Manual test path documenté.
+
 
 
 ## Prompt executable
 
 ```markdown
-ITEM : INIT-0109 - Playable vertical slice RPG Maker MZ
-BRANCHE AUTORISEE : dev
-Utilise RPG Maker MZ MCP server, 2D Game Development, Game Design Framework et Game Mechanics Designer. Cree une verticale jouable bornee QG/Radar/Quetes/Forge/Journal apres levee explicite des gates d'implementation. Ne fais aucune action externe non confirmee.
+ITEM: INIT-0109-A — implement first playable FastJobCrawler agentic command-center vertical slice
+BRANCH: dev
+Use RPG Maker MZ MCP server, 2D Game Development, Game Design Framework and Game Mechanics Designer.
+Implement a compact top-down command-center prototype with campaign dry-run, agent board, pipeline board, exception batch and proof archive placeholders. Never implement one-application-at-a-time validation.
 ```
-
-## Prompt slices
-
-### A - project scaffold and map
-Creer le projet et la map.
-
-### B - interactions and UI
-Ajouter objets interactifs, menus et notifications.
-
-### C - API adapter/stub
-Ajouter bridge ou stub honnete.
-
-### D - smoke playable
-Validation humaine visible.
-
-
-## Work log
-- Item cree pour rendre executable la voie UI/UX RPG Maker MZ sans deriver vers un dashboard decoratif ni vers un RPG fantasy generique.
-
-## Verification notes
-- Tant que l'item est un contrat/design, validation docs/tracking uniquement.
-- Quand l'item devient implementation, ajouter une validation humaine visible, pas seulement des tests techniques.
-
-## Follow-up notes
-Must not start before docs/contracts and current master execution authority allow implementation.

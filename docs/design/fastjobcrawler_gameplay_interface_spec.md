@@ -1,5 +1,9 @@
 <!-- Converted from fastjobcrawler_gameplay_interface_spec.docx for Codex readability. Keep the DOCX as the canonical formatted version. -->
 
+> Superseded by `docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md`.
+> This document is retained only as historical context. It must not be used as execution authority for
+> the RPG Maker MZ lane because it predates the campaign-first, batch-first, exception-based correction.
+
 | FASTJOBCRAWLER<br>Specification gameplay, interface et parcours utilisateur |
 | --- |
 
