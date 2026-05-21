@@ -449,7 +449,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | b10fb7d, e637dcb |
 | INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE | dev | 79d6ec2, e637dcb, 98cf157 |
 | INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, 241c1f7 |
-| INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, pending |
+| INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, fb42585 |
 | INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
