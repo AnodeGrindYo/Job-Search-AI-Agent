@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ agentic command-center; INIT-0101 déjà occupé par la documentation des commandes]
 - Phase active : support / RPG Maker MZ agentic command-center correction and prototype preparation
-- Dernier item complete : INIT-0105 DONE - RPG Maker MZ command-center agent characters, roles, and dialogue contract; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0106 - Campaign/batch HUD, menus, overlays, and notifications contract
-- Prochain prompt executable (PRIORITE) : INIT-0106-A - define campaign, batch, exception HUD and notification contract
+- Dernier item complete : INIT-0106 DONE - RPG Maker MZ campaign, batch, exception HUD and notification contract; no product code modified
+- Item en cours (autorité d'exécution) : INIT-0107 - API/workflow to RPG Maker data/event/switch contract
+- Prochain prompt executable (PRIORITE) : INIT-0107-A - map API/workflow concepts to RPG Maker data, switches, variables, and events
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -65,6 +65,7 @@
 - [19 RPG Maker MZ product interface blueprint](../../../docs/evolution/19_phase10_rpg_maker_mz_product_interface_blueprint.md)
 - [20 RPG Maker MZ command-center floor plan](../../../docs/evolution/20_phase10_rpg_maker_mz_command_center_floor_plan.md)
 - [21 RPG Maker MZ agent and dialogue contract](../../../docs/evolution/21_phase10_rpg_maker_mz_agent_dialogue_contract.md)
+- [22 RPG Maker MZ HUD overlay notification contract](../../../docs/evolution/22_phase10_rpg_maker_mz_hud_overlay_notification_contract.md)
 - [Agentic command center gameplay spec](../../../docs/design/fastjobcrawler_agentic_command_center_gameplay_spec.md)
 - [RPG Maker MZ agentic UIUX direction](../../../docs/design/fastjobcrawler_rpg_maker_mz_agentic_uiux_direction.md)
 
@@ -450,7 +451,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE | dev | 79d6ec2, e637dcb, 98cf157 |
 | INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, 241c1f7 |
 | INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, fb42585 |
-| INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | DONE | dev | e637dcb, pending |
 | INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
 | INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
