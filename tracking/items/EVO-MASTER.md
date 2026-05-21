@@ -444,13 +444,13 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0099 | POST /api/v1/applications/:id/send endpoint + SMTP transport helper | moteur | DONE | feature/init-0042-universal-onboarding | 857f0d0 |
 | INIT-0100 | Tracking and branch governance repair (validate_tracking_governance.py + branch_governance.json) | gouvernance | DONE | fix/init-0100-tracking-and-branch-governance-repair | 5b28726, bcf87cf |
 | INIT-0101 | Command reference documentation | support | DONE | feature/init-0101-command-reference-documentation | cfe41f8 |
-| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | b10fb7d, pending |
-| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | 79d6ec2, pending |
-| INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
-| INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
-| INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
-| INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
-| INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | pending |
-| INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | CURRENT | dev | pending |
-| INIT-0110 | Volume, batch, exception and human-visible validation contract | support / RPG Maker MZ agentic command-center track | PLANNED | dev | pending |
-| INIT-0111 | RPG Maker MZ to final engine cutover decision after agentic prototype | support / RPG Maker MZ agentic command-center track | PLANNED | dev | pending |
+| INIT-0102 | RPG Maker MZ skill map and execution rules | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | b10fb7d, e637dcb |
+| INIT-0103 | RPG Maker MZ product interface blueprint | support / RPG Maker MZ agentic command-center track | DONE / CORRECTED | dev | 79d6ec2, e637dcb |
+| INIT-0104 | Command-center map scenes and room layout contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0105 | Agent characters, NPCs, and dialogue contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0106 | Campaign/batch HUD, menus, overlays, and notifications contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0107 | API/workflow to RPG Maker data/event/switch contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0108 | Command-center assets, spritesheets, tilesets, animation, and collision contract | support / RPG Maker MZ agentic command-center track | CORRECTED CONSTRAINT | dev | e637dcb |
+| INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | CURRENT | dev | e637dcb |
+| INIT-0110 | Volume, batch, exception and human-visible validation contract | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
+| INIT-0111 | RPG Maker MZ to final engine cutover decision after agentic prototype | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
