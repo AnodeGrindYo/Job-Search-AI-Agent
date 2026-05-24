@@ -7,3 +7,6 @@ Keep implementation chronology, transient validation logs, and temporary plannin
 Current local setup and validation instructions live in `docs/development.md`.
 
 The exhaustive command reference lives in `docs/commands.md`.
+
+The API-first high-throughput application workflow lives in
+`docs/api_max_applications_workflow.md`.
