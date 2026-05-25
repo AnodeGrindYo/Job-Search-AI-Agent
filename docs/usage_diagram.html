@@ -435,7 +435,7 @@ async function init() {
         }
       }
       svgEl.style.maxWidth = 'none'; svgEl.style.display = 'block';
-      origSvg[d.id] = svgEl.outerHTML;
+      origSvg[d.id] = new XMLSerializer().serializeToString(svgEl);
       const pz = new PanZoom(area, svgEl);
       pzMap[d.id] = pz;
       if (d.id === activeId) {
@@ -473,6 +473,49 @@ document.addEventListener('keydown', e => {
   if (e.key === 'f' || e.key === 'F') zoomFit();
 });
 
+// Replace <foreignObject> nodes (HTML-in-SVG) with plain SVG <text> elements.
+// Chrome refuses to draw foreignObject to canvas for security reasons, so this
+// normalisation step is applied only to the PNG export path.
+function stripForeignObjects(svgDoc) {
+  const ns = 'http://www.w3.org/2000/svg';
+  svgDoc.querySelectorAll('foreignObject').forEach(fo => {
+    const x = parseFloat(fo.getAttribute('x') || '0');
+    const y = parseFloat(fo.getAttribute('y') || '0');
+    const w = parseFloat(fo.getAttribute('width') || '200');
+    const h = parseFloat(fo.getAttribute('height') || '40');
+    // Recursively extract text, converting <br> nodes to '\n'
+    function extractText(node) {
+      let t = '';
+      for (let i = 0; i < node.childNodes.length; i++) {
+        const c = node.childNodes[i];
+        if (c.nodeType === 3) { t += c.textContent; }
+        else if (c.nodeName.toLowerCase() === 'br') { t += '\n'; }
+        else { t += extractText(c); }
+      }
+      return t;
+    }
+    const lines = extractText(fo).trim().split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) { fo.parentNode && fo.parentNode.removeChild(fo); return; }
+    const textEl = svgDoc.createElementNS(ns, 'text');
+    textEl.setAttribute('x', String(x + w / 2));
+    textEl.setAttribute('text-anchor', 'middle');
+    textEl.setAttribute('dominant-baseline', 'middle');
+    textEl.setAttribute('font-size', '13');
+    textEl.setAttribute('font-family', 'trebuchet ms, verdana, arial, sans-serif');
+    textEl.setAttribute('fill', '#e2e8f0');
+    const lineH = 16;
+    const startY = y + h / 2 - (lines.length * lineH) / 2 + lineH / 2;
+    lines.forEach((line, i) => {
+      const tspan = svgDoc.createElementNS(ns, 'tspan');
+      tspan.setAttribute('x', String(x + w / 2));
+      tspan.setAttribute('y', String(startY + i * lineH));
+      tspan.textContent = line;
+      textEl.appendChild(tspan);
+    });
+    fo.parentNode.replaceChild(textEl, fo);
+  });
+}
+
 function doExport(format) {
   const html = origSvg[activeId];
   if (!html) return;
@@ -482,13 +525,19 @@ function doExport(format) {
   } else {
     const tmp = new DOMParser().parseFromString(html, 'image/svg+xml');
     const svgEl = tmp.querySelector('svg');
+    if (!svgEl) { alert('PNG echoue, utilisez SVG.'); return; }
     let w = 1600, h = 900;
-    const vb = svgEl?.getAttribute('viewBox');
+    const vb = svgEl.getAttribute('viewBox');
     if (vb) { const p = vb.trim().split(/\s+/); w = Math.round(parseFloat(p[2]))||1600; h = Math.round(parseFloat(p[3]))||900; }
     const scale = Math.min(4, 3840 / Math.max(w,1));
     const cw = Math.round(w*scale), ch = Math.round(h*scale);
-    const exportHtml = html.replace('<svg ', '<svg width="' + w + '" height="' + h + '" style="background:#0f1117" ');
-    const blob = new Blob([exportHtml], { type: 'image/svg+xml' });
+    svgEl.setAttribute('width', String(w));
+    svgEl.setAttribute('height', String(h));
+    svgEl.setAttribute('style', 'background:#0f1117');
+    // Strip foreignObject so Chrome can draw the SVG to canvas without security errors
+    stripForeignObjects(tmp);
+    const exportXml = new XMLSerializer().serializeToString(tmp.documentElement);
+    const blob = new Blob([exportXml], { type: 'image/svg+xml' });
     const url  = URL.createObjectURL(blob);
     const canvas = document.createElement('canvas');
     canvas.width = cw; canvas.height = ch;
@@ -496,9 +545,11 @@ function doExport(format) {
     ctx.fillStyle = '#0f1117'; ctx.fillRect(0,0,cw,ch);
     const img = new Image();
     img.onload = () => {
-      ctx.drawImage(img, 0, 0, cw, ch);
-      URL.revokeObjectURL(url);
-      canvas.toBlob(b => download(b, 'fastjobcrawler-' + activeId + '.png'), 'image/png');
+      try {
+        ctx.drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(b => download(b, 'fastjobcrawler-' + activeId + '.png'), 'image/png');
+      } catch(e) { URL.revokeObjectURL(url); alert('PNG echoue (canvas), utilisez SVG.'); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); alert('PNG echoue, utilisez SVG.'); };
     img.src = url;
