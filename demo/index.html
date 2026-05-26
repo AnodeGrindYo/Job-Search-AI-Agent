@@ -541,6 +541,98 @@
       .offers-grid { grid-template-columns: 1fr; }
     }
 
+    /* ────────────────────
+       SCREEN 5 — ANALYTICS
+    ──────────────────── */
+    .s5-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+    .funnel-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .funnel-label { width: 135px; font-size: 12px; color: var(--text-dim); flex-shrink: 0; text-align: right; }
+    .funnel-bar-wrap { flex: 1; background: var(--surface3); border-radius: 6px; height: 26px; overflow: hidden; }
+    .funnel-bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s ease; display: flex; align-items: center; padding: 0 10px; }
+    .funnel-bar-fill span { font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+    .pipeline-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .pipeline-row:last-child { border-bottom: none; }
+    .pipeline-name { flex: 1; font-size: 12.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pipeline-bar-wrap { width: 120px; background: var(--surface3); border-radius: 4px; height: 8px; overflow: hidden; flex-shrink: 0; }
+    .pipeline-bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.5s ease; }
+    .pipeline-meta { font-size: 11px; color: var(--text-muted); width: 80px; text-align: right; flex-shrink: 0; }
+    .pipeline-err  { font-size: 11px; width: 55px; text-align: right; flex-shrink: 0; }
+
+    /* ────────────────────
+       SCREEN 6 — INTERVIEW
+    ──────────────────── */
+    .s6-layout { flex: 1; display: flex; gap: 18px; padding: 24px; overflow: hidden; }
+    .s6-left { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+    .s6-right { flex: 1; min-width: 0; overflow-y: auto; }
+    @media (max-width: 767px) { .s6-layout { flex-direction: column; overflow: unset; } .s6-left { width: 100%; } }
+    .upcoming-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .upcoming-item:last-child { border-bottom: none; }
+    .upcoming-co { font-size: 13px; font-weight: 600; }
+    .upcoming-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .upcoming-type { display: inline-block; font-size: 10.5px; background: var(--accent-dim); color: var(--accent); padding: 2px 8px; border-radius: 10px; margin-top: 4px; }
+    .tech-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; transition: background var(--tr); margin-bottom: 3px; }
+    .tech-item:hover { background: var(--surface2); }
+    .tech-item.active { background: var(--accent-dim); }
+    .tech-title { font-size: 12.5px; font-weight: 600; color: var(--text-dim); flex: 1; }
+    .tech-item.active .tech-title { color: var(--accent); }
+    .tech-cat { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--surface3); color: var(--text-muted); white-space: nowrap; }
+    .detail-section { margin-bottom: 18px; }
+    .detail-section-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px; }
+    .detail-goal { font-size: 13.5px; color: var(--text); line-height: 1.6; }
+    .detail-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .detail-list li { display: flex; gap: 10px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+    .detail-list li .li-bullet { color: var(--accent); flex-shrink: 0; font-weight: 700; }
+    .detail-list.pitfalls li .li-bullet { color: var(--amber); }
+    .detail-list.prompts li .li-bullet { color: var(--cyan); }
+    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+    .detail-step { font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+
+    /* ────────────────────
+       SCREEN 7 — CV
+    ──────────────────── */
+    .s7-layout { flex: 1; display: flex; gap: 18px; padding: 24px; overflow: hidden; }
+    .s7-left  { width: 320px; flex-shrink: 0; overflow-y: auto; }
+    .s7-right { flex: 1; min-width: 0; overflow-y: auto; }
+    @media (max-width: 767px) { .s7-layout { flex-direction: column; overflow: unset; } .s7-left { width: 100%; } }
+    .cv-field { padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .cv-field:last-child { border-bottom: none; }
+    .cv-field-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+    .cv-field-val { font-size: 13px; color: var(--text); line-height: 1.5; }
+    .cv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .cv-tag { font-size: 11px; background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); padding: 2px 9px; border-radius: 10px; }
+    .cv-doc-item { padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: border-color var(--tr); }
+    .cv-doc-item:hover { border-color: var(--accent); }
+    .cv-doc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .cv-doc-title { flex: 1; font-size: 13px; font-weight: 600; }
+    .cv-doc-ats { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; flex-shrink: 0; }
+    .cv-doc-ats.high { background: rgba(16,185,129,0.12); color: var(--green); }
+    .cv-doc-ats.med  { background: rgba(245,158,11,0.12); color: var(--amber); }
+    .cv-doc-ats.low  { background: rgba(239,68,68,0.1); color: var(--red); }
+    .cv-doc-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+    .cv-keywords { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cv-kw { font-size: 10px; background: var(--surface3); color: var(--text-dim); padding: 1px 7px; border-radius: 6px; }
+    .cv-kw.missing { background: rgba(239,68,68,0.08); color: var(--red); text-decoration: line-through; }
+
+    /* ────────────────────
+       SCREEN 8 — LEARNING
+    ──────────────────── */
+    .s8-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+    .outcome-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .outcome-row:last-child { border-bottom: none; }
+    .outcome-label { width: 140px; font-size: 12.5px; color: var(--text-dim); flex-shrink: 0; }
+    .outcome-bar-wrap { flex: 1; background: var(--surface3); border-radius: 6px; height: 20px; overflow: hidden; }
+    .outcome-bar-fill { height: 100%; border-radius: 6px; transition: width 0.7s ease; }
+    .outcome-count { width: 40px; text-align: right; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .fb-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .fb-row:last-child { border-bottom: none; }
+    .fb-outcome { padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .fb-outcome.positive    { background: rgba(16,185,129,0.12); color: var(--green); }
+    .fb-outcome.negative    { background: rgba(239,68,68,0.1);   color: var(--red);   }
+    .fb-outcome.no_response { background: var(--surface3); color: var(--text-muted); }
+    .fb-outcome.pending     { background: rgba(245,158,11,0.1);  color: var(--amber); }
+    .fb-co   { flex: 1; font-size: 12.5px; font-weight: 500; }
+    .fb-date { font-size: 11px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+
     /* ════════════════════════════════
        SCROLLBARS
     ════════════════════════════════ */
@@ -604,6 +696,40 @@
       <div class="nav-lbl">
         <strong>Suivi en direct</strong>
         <span>Envoi &amp; réponses</span>
+      </div>
+    </div>
+
+    <div class="nav-sec" style="margin-top:8px;">Analyse &amp; Coaching</div>
+
+    <div class="nav-item" id="ni5" onclick="navGo(5)">
+      <div class="step-dot" id="sd5">5</div>
+      <div class="nav-lbl">
+        <strong>Analytics</strong>
+        <span>Entonnoir &amp; pipeline</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni6" onclick="navGo(6)">
+      <div class="step-dot" id="sd6">6</div>
+      <div class="nav-lbl">
+        <strong>Entretiens</strong>
+        <span>Coaching &amp; simulation</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni7" onclick="navGo(7)">
+      <div class="step-dot" id="sd7">7</div>
+      <div class="nav-lbl">
+        <strong>CV &amp; Lettres</strong>
+        <span>Documents personnalisés</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni8" onclick="navGo(8)">
+      <div class="step-dot" id="sd8">8</div>
+      <div class="nav-lbl">
+        <strong>Apprentissage</strong>
+        <span>Feedback &amp; optimisation</span>
       </div>
     </div>
   </nav>
@@ -809,6 +935,127 @@
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════
+         SCREEN 5 — ANALYTICS
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen5">
+      <div class="s5-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="s5-openings">—</div><div class="stat-lbl">Offres analysées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-qualified">—</div><div class="stat-lbl">Qualifiées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-applied">—</div><div class="stat-lbl">Candidatures</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-responses">—</div><div class="stat-lbl">Réponses reçues</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-interviews">—</div><div class="stat-lbl">Entretiens</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎯 Entonnoir de conversion</div>
+          <div id="s5-funnel" style="padding-top:8px;"></div>
+          <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+            <div class="card-title" style="margin-bottom:8px;">📈 Taux de conversion</div>
+            <div id="s5-rates" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+          </div>
+        </div>
+
+        <div class="card" id="s5-pipeline-card" style="display:none;">
+          <div class="card-title">⚙️ Performance pipeline — étapes workflow</div>
+          <div id="s5-pipeline" style="padding-top:4px;"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 6 — ENTRETIENS
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen6">
+      <div class="s6-layout">
+
+        <div class="s6-left">
+          <div class="card">
+            <div class="card-title">📅 Entretiens programmés</div>
+            <div id="s6-upcoming" style="padding-top:4px;"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📚 Bibliothèque de techniques</div>
+            <div id="s6-techniques" style="padding-top:6px;"></div>
+          </div>
+        </div>
+
+        <div class="s6-right">
+          <div class="card" id="s6-detail-card" style="min-height:200px;">
+            <div id="s6-detail-title" class="card-title">Sélectionnez une technique</div>
+            <div id="s6-detail" style="color:var(--text-muted);font-size:13px;padding-top:8px;">
+              Cliquez sur une technique dans la liste pour afficher le guide complet.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 7 — CV & LETTRES
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen7">
+      <div class="s7-layout">
+
+        <div class="s7-left">
+          <div class="card">
+            <div class="card-title">👤 Profil CV</div>
+            <div id="s7-profile" style="padding-top:4px;">
+              <div style="color:var(--text-muted);font-size:13px;">Chargement…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s7-right">
+          <div class="card">
+            <div class="card-title">📄 Documents générés</div>
+            <div id="s7-documents" style="padding-top:8px;">
+              <div style="color:var(--text-muted);font-size:13px;">Chargement…</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 8 — APPRENTISSAGE
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen8">
+      <div class="s8-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card" style="border-color:rgba(16,185,129,0.2);">
+            <div class="stat-num" id="s8-positive" style="color:var(--green);">—</div>
+            <div class="stat-lbl">Réponses positives</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s8-total">—</div>
+            <div class="stat-lbl">Feedbacks total</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s8-rate">—</div>
+            <div class="stat-lbl">Taux de réponse</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 Répartition des résultats</div>
+          <div id="s8-summary" style="padding-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Feedbacks récents</div>
+          <div id="s8-feedback-list" style="padding-top:4px;"></div>
+        </div>
+
+      </div>
+    </div>
+
   </div><!-- /.content -->
 </div><!-- /.main -->
 
@@ -852,9 +1099,13 @@ let wsConn = null;
 let currentScreen = 1;
 let sidebarCol = false;
 let done = new Set();
-let crawlDone = false;
-let genDone   = false;
-let sendDone  = false;
+let crawlDone     = false;
+let genDone       = false;
+let sendDone      = false;
+let analyticsDone = false;
+let interviewDone = false;
+let cvDone        = false;
+let learningDone  = false;
 
 /* ─── TITLES ─── */
 const TITLES = [
@@ -862,6 +1113,10 @@ const TITLES = [
   ['Recherche de sources',    'Étape 2 / 4 — Crawl multi-sources'],
   ['Offres & candidatures',   'Étape 3 / 4 — Génération IA'],
   ['Suivi en direct',         'Étape 4 / 4 — Envoi &amp; tracking'],
+  ['Analytics & Entonnoir',   'Pipeline complet — taux de conversion'],
+  ['Préparation entretiens',  'Coaching IA — techniques &amp; simulation'],
+  ['CV & Lettres générées',   'Documents personnalisés — scores ATS'],
+  ['Apprentissage IA',        'Feedback &amp; optimisation continue'],
 ];
 
 /* ─── API HELPERS ─── */
@@ -921,9 +1176,13 @@ function navGo(n) {
   document.getElementById('tbTitle').textContent = TITLES[n-1][0];
   document.getElementById('tbSub').innerHTML = TITLES[n-1][1];
   currentScreen = n;
-  if (n === 2 && !crawlDone) startCrawl();
-  if (n === 3 && !genDone)   startOfferGen();
-  if (n === 4 && !sendDone)  startSend();
+  if (n === 2 && !crawlDone)     startCrawl();
+  if (n === 3 && !genDone)       startOfferGen();
+  if (n === 4 && !sendDone)      startSend();
+  if (n === 5 && !analyticsDone) loadAnalytics();
+  if (n === 6 && !interviewDone) loadInterview();
+  if (n === 7 && !cvDone)        loadCV();
+  if (n === 8 && !learningDone)  loadLearning();
 }
 
 function markDone(n) {
@@ -1565,6 +1824,496 @@ function startSendFallback(offers, rowMap) {
     rows.push(tr);
     idx++;
   }, 480);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 5 — ANALYTICS
+═══════════════════════════════════════════════════ */
+
+const ANALYTICS_FALLBACK = {
+  funnel: {
+    openings_total: 847, qualified_openings: 67, applications_total: 42,
+    responses_total: 11, interviews_total: 3,
+    conversion_rates: {
+      qualification_rate: 0.079, application_rate: 0.627,
+      response_rate: 0.262, interview_rate: 0.071,
+    },
+  },
+  pipeline_steps: [
+    { step_name: 'crawl',         total_count: 156, ok_count: 148, error_count: 8,  avg_duration_seconds: 12.4 },
+    { step_name: 'qualify',       total_count: 156, ok_count: 156, error_count: 0,  avg_duration_seconds: 4.2  },
+    { step_name: 'build_letters', total_count:  67, ok_count:  65, error_count: 2,  avg_duration_seconds: 8.7  },
+    { step_name: 'send',          total_count:  42, ok_count:  42, error_count: 0,  avg_duration_seconds: 2.1  },
+  ],
+};
+
+function renderFunnel(f) {
+  const steps = [
+    { label: 'Offres analysées', count: f.openings_total     || 0, color: 'var(--accent)' },
+    { label: 'Qualifiées',       count: f.qualified_openings || 0, color: 'var(--cyan)'   },
+    { label: 'Candidatures',     count: f.applications_total || 0, color: 'var(--green)'  },
+    { label: 'Réponses',         count: f.responses_total    || 0, color: 'var(--amber)'  },
+    { label: 'Entretiens',       count: f.interviews_total   || 0, color: '#f97316'       },
+  ];
+  const maxCount = steps[0].count || 1;
+  document.getElementById('s5-funnel').innerHTML = steps.map(s => {
+    const pct = Math.max(3, Math.round((s.count / maxCount) * 100));
+    return `<div class="funnel-row">
+      <div class="funnel-label">${s.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar-fill" style="width:${pct}%;background:${s.color};">
+          <span>${s.count.toLocaleString('fr-FR')}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('s5-openings').textContent   = (f.openings_total     || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-qualified').textContent  = (f.qualified_openings || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-applied').textContent    = (f.applications_total || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-responses').textContent  = (f.responses_total    || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-interviews').textContent = (f.interviews_total   || 0).toLocaleString('fr-FR');
+  const cr = f.conversion_rates || {};
+  const rateItems = [
+    { label: '🔍 Qualification', value: cr.qualification_rate, color: 'var(--accent)' },
+    { label: '📤 Application',   value: cr.application_rate,   color: 'var(--green)'  },
+    { label: '📩 Réponse',       value: cr.response_rate,      color: 'var(--amber)'  },
+    { label: '🎤 Entretien',     value: cr.interview_rate,     color: '#f97316'       },
+  ];
+  document.getElementById('s5-rates').innerHTML = rateItems.map(r => {
+    const pct = r.value != null ? Math.round(r.value * 100) : '—';
+    return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 16px;min-width:110px;">
+      <div style="font-size:20px;font-weight:800;color:${r.color};">${pct}${typeof pct==='number'?'%':''}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${r.label}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderPipeline(steps) {
+  if (!steps || !steps.length) return;
+  document.getElementById('s5-pipeline-card').style.display = '';
+  const maxDur = Math.max(...steps.map(s => s.avg_duration_seconds || 0), 0.1);
+  document.getElementById('s5-pipeline').innerHTML = steps.map(s => {
+    const pct    = Math.round(((s.avg_duration_seconds || 0) / maxDur) * 100);
+    const errCol = (s.error_count || 0) > 0 ? 'var(--red)' : 'var(--text-muted)';
+    return `<div class="pipeline-row">
+      <div class="pipeline-name">${escHtml(s.step_name.replace(/_/g,' '))}</div>
+      <div class="pipeline-bar-wrap"><div class="pipeline-bar-fill" style="width:${pct}%;"></div></div>
+      <div class="pipeline-meta">${(s.avg_duration_seconds||0).toFixed(1)}s moy.</div>
+      <div class="pipeline-err" style="color:${errCol};">${(s.error_count||0)>0 ? s.error_count+' err.' : '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadAnalytics() {
+  analyticsDone = true;
+  const funnelRaw   = apiAvailable ? await apiGet('/analytics/funnel')   : null;
+  const pipelineRaw = apiAvailable ? await apiGet('/analytics/pipeline') : null;
+  if (!apiAvailable) showOfflineBanner();
+  renderFunnel(funnelRaw?.data   || ANALYTICS_FALLBACK.funnel);
+  renderPipeline(pipelineRaw?.data?.steps || ANALYTICS_FALLBACK.pipeline_steps);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 6 — INTERVIEW PREP
+═══════════════════════════════════════════════════ */
+
+const INTERVIEW_FALLBACK_TECHNIQUES = [
+  {
+    id: 'star', title: 'STAR — Situation, Tâche, Action, Résultat', category: 'behavioral',
+    goal: 'Structurer une réponse comportementale en quatre parties pour montrer un impact réel et mesurable.',
+    when_to_use: ['Questions comportementales', "Questions d'impact", 'Gestion de conflits ou obstacles'],
+    steps: [
+      'Décrire la situation en une phrase (contexte).',
+      'Clarifier la tâche ou responsabilité que vous avez prise en charge.',
+      'Décrire les actions concrètes que vous avez entreprises.',
+      'Conclure avec un résultat mesurable, un apprentissage ou un impact business.',
+    ],
+    usage_guidance: [
+      'Gardez la situation plus courte que l\'action et le résultat.',
+      'Préférez un projet spécifique plutôt qu\'une capacité générique.',
+      'Reliez le résultat au poste visé si possible.',
+    ],
+    example_prompts: [
+      'Décrivez un problème technique difficile que vous avez résolu.',
+      'Donnez un exemple de projet où vous avez eu un impact mesurable.',
+    ],
+    common_pitfalls: [
+      'Passer trop de temps sur le contexte au détriment de l\'action.',
+      'Dire "nous" sans préciser votre contribution personnelle.',
+      'Terminer sans résultat concret ni chiffre.',
+    ],
+  },
+  {
+    id: 'storytelling', title: 'Storytelling arc', category: 'communication',
+    goal: 'Rendre une réponse mémorable en montrant les enjeux, le tournant décisif et le résultat.',
+    when_to_use: ['Questions de motivation', 'Présentation du parcours', 'Questions de vision'],
+    steps: [
+      'Ouvrir sur le problème ou la tension initiale.',
+      'Expliquer pourquoi cela comptait pour vous ou l\'équipe.',
+      'Décrire la décision ou le tournant clé.',
+      'Terminer sur l\'impact et la pertinence pour le rôle actuel.',
+    ],
+    usage_guidance: [
+      'Un fil conducteur unique — ne listez pas des faits disparates.',
+      'Rendez les enjeux compréhensibles pour quelqu\'un d\'externe.',
+      'Connectez la fin à la mission de l\'entreprise cible.',
+    ],
+    example_prompts: [
+      'Parlez-moi de votre parcours professionnel.',
+      'Pourquoi postulez-vous à ce poste maintenant ?',
+    ],
+    common_pitfalls: [
+      'Récit chronologique sans point central.',
+      'Sur-dramatiser un événement mineur.',
+      'Ne pas relier la conclusion au poste ou à l\'entreprise.',
+    ],
+  },
+  {
+    id: 'mirroring', title: 'Mirroring & alignement priorités', category: 'rapport',
+    goal: 'S\'aligner sur les priorités de l\'interlocuteur de façon authentique sans sur-adapter.',
+    when_to_use: ['Appels recruteurs exploratoires', 'Entretiens manager', 'Questions de motivation'],
+    steps: [
+      'Écouter les mots, contraintes et priorités répétés par l\'interlocuteur.',
+      'Reformuler la priorité avec vos propres mots.',
+      'Répondre avec une preuve ou exemple correspondant.',
+      'Poser une question de clarification pour vérifier la compréhension.',
+    ],
+    usage_guidance: [
+      'Miroir sur les priorités, pas sur la personnalité.',
+      'Utilisez la terminologie de l\'entreprise seulement si elle correspond à votre réalité.',
+      'Évitez l\'accord forcé — posez des questions en cas de doute.',
+    ],
+    example_prompts: [
+      'Qu\'est-ce qui compte le plus pour réussir dans cette équipe ?',
+      'Comment ce rôle contribue-t-il à la roadmap actuelle ?',
+    ],
+    common_pitfalls: [
+      'Répéter mécaniquement les mots de l\'interlocuteur.',
+      'Revendiquer une expérience sans pouvoir la prouver.',
+      'Ignorer les points de désaccord ou d\'incertitude.',
+    ],
+  },
+  {
+    id: 'salary', title: 'Négociation salariale', category: 'negotiation',
+    goal: 'Ancrer et défendre une cible salariale avec des données marché et une flexibilité maîtrisée.',
+    when_to_use: ['Entretiens RH finaux', "Réception d'une offre", 'Questions de rémunération anticipées'],
+    steps: [
+      'Énoncer un range basé sur les données marché (pas une attente vague).',
+      'Relier le range à la valeur spécifique que vous apportez.',
+      'Montrer de la flexibilité sur les avantages non-salariaux.',
+      'Demander le calendrier de décision pour garder la maîtrise du timing.',
+    ],
+    usage_guidance: [
+      'Préparez 3 scénarios : idéal, cible, plancher non négociable.',
+      'Utilisez des données réelles (Glassdoor, LinkedIn Salary, réseau).',
+      'Restez factuel et non émotionnel sur la compensation.',
+    ],
+    example_prompts: [
+      'Quelles sont vos prétentions salariales ?',
+      'Êtes-vous ouvert(e) à discuter de la rémunération ?',
+    ],
+    common_pitfalls: [
+      'Citer un chiffre avant de comprendre la proposition complète.',
+      'Négocier sans données de marché objectives.',
+      'Accepter immédiatement sans prendre le temps de réfléchir.',
+    ],
+  },
+  {
+    id: 'questions', title: 'Questions à poser à l\'intervieweur', category: 'strategy',
+    goal: 'Montrer son niveau de préparation et évaluer l\'adéquation réelle du poste.',
+    when_to_use: ['Fin de tous les entretiens', 'Lorsque l\'interlocuteur propose "des questions ?"'],
+    steps: [
+      'Préparer 5 à 7 questions avant l\'entretien.',
+      'Prioriser les questions sur la mission réelle, les obstacles et l\'équipe.',
+      'Éviter les questions sur les avantages ou congés en premier entretien.',
+      'Écouter les réponses et poser une question de suivi naturelle.',
+    ],
+    usage_guidance: [
+      'Les meilleures questions révèlent votre compréhension du poste.',
+      'Demandez : "Qu\'est-ce qui différencie les personnes qui réussissent ici ?"',
+      'Évitez les questions dont la réponse est sur le site carrières.',
+    ],
+    example_prompts: [
+      '"Quels sont les plus grands défis du poste dans les 6 premiers mois ?"',
+      '"Comment mesurez-vous la réussite sur ce rôle ?"',
+    ],
+    common_pitfalls: [
+      'Ne pas avoir de questions préparées ("Non, c\'est tout").',
+      'Poser des questions sur le salaire ou les congés trop tôt.',
+      'Poser des questions fermées qui ferment la conversation.',
+    ],
+  },
+];
+
+let techMap = {};
+let activeTechId = null;
+
+function selectTechById(id) {
+  const tech = techMap[id];
+  if (!tech) return;
+  if (activeTechId) {
+    const prev = document.getElementById('tech_' + activeTechId);
+    if (prev) prev.classList.remove('active');
+  }
+  const el = document.getElementById('tech_' + id);
+  if (el) el.classList.add('active');
+  activeTechId = id;
+  renderTechnique(tech);
+}
+
+function renderTechnique(tech) {
+  document.getElementById('s6-detail-title').textContent = tech.title;
+  const listHtml = (arr, cls) => (arr || []).map(s =>
+    `<li><span class="li-bullet">${cls==='pitfalls'?'⚠️':cls==='prompts'?'💬':'→'}</span> ${escHtml(s)}</li>`
+  ).join('');
+  const stepsHtml = (tech.steps || []).map((s, i) =>
+    `<li style="display:flex;gap:10px;margin-bottom:9px;">
+      <div class="step-num">${i+1}</div>
+      <span class="detail-step">${escHtml(s)}</span>
+    </li>`
+  ).join('');
+  document.getElementById('s6-detail').innerHTML = `
+    <div class="detail-section">
+      <div class="detail-goal">${escHtml(tech.goal)}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Quand l'utiliser</div>
+      <ul class="detail-list">${listHtml(tech.when_to_use)}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Étapes à suivre</div>
+      <ul style="list-style:none;padding:0;">${stepsHtml}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Conseils clés</div>
+      <ul class="detail-list">${listHtml(tech.usage_guidance)}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Questions types</div>
+      <ul class="detail-list prompts">${listHtml(tech.example_prompts, 'prompts')}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Erreurs fréquentes</div>
+      <ul class="detail-list pitfalls">${listHtml(tech.common_pitfalls, 'pitfalls')}</ul>
+    </div>`;
+}
+
+async function loadInterview() {
+  interviewDone = true;
+  const techRaw = apiAvailable ? await apiGet('/interview/techniques') : null;
+  const upRaw   = apiAvailable ? await apiGet('/interview/upcoming?limit=10') : null;
+  if (!apiAvailable) showOfflineBanner();
+  const techniques = techRaw?.data || INTERVIEW_FALLBACK_TECHNIQUES;
+  const upcoming   = upRaw?.data   || [];
+  techMap = {};
+  techniques.forEach(t => { techMap[t.id] = t; });
+  const catColors = {
+    behavioral: 'var(--accent)', communication: 'var(--cyan)',
+    rapport: 'var(--green)', negotiation: 'var(--amber)', strategy: '#f97316',
+  };
+  const upEl = document.getElementById('s6-upcoming');
+  if (!upcoming.length) {
+    upEl.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:8px 0;">Aucun entretien planifié.<br><span style="font-size:11px;margin-top:4px;display:block;">Les entretiens sont créés depuis une candidature (POST /interview/schedule).</span></div>`;
+  } else {
+    upEl.innerHTML = upcoming.map(s => {
+      const dt = s.scheduled_at
+        ? new Date(s.scheduled_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
+        : 'À planifier';
+      const label = s.company_id ? 'Entreprise #'+s.company_id : s.application_id ? 'Candidature #'+s.application_id : 'Session #'+s.id;
+      return `<div class="upcoming-item">
+        <div class="upcoming-co">${escHtml(label)}</div>
+        <div class="upcoming-meta">${dt}${s.notes ? ' — '+escHtml(s.notes) : ''}</div>
+        <div class="upcoming-type">${escHtml(s.interview_type||'screening')}</div>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('s6-techniques').innerHTML = techniques.map(t =>
+    `<div class="tech-item" id="tech_${escHtml(t.id)}" onclick="selectTechById('${escHtml(t.id)}')">
+      <div class="tech-title">${escHtml(t.title)}</div>
+      <div class="tech-cat" style="color:${catColors[t.category]||'var(--text-muted)'}">${t.category}</div>
+    </div>`
+  ).join('');
+  if (techniques.length > 0) selectTechById(techniques[0].id);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 7 — CV & LETTRES
+═══════════════════════════════════════════════════ */
+
+const CV_PROFILE_FALLBACK = {
+  headline: 'Développeur Backend Senior — Python / FastAPI / Cloud',
+  summary: "Architecte de solutions backend avec 8 ans d'expérience dans des environnements haute disponibilité. Spécialisé en Python, microservices et infrastructure cloud.",
+  target_roles: ['Backend Engineer', 'Lead Developer', 'Architecte Solutions'],
+  core_skills: ['Python', 'FastAPI', 'PostgreSQL', 'Docker', 'Kubernetes', 'Redis', 'React', 'AWS', 'CI/CD'],
+  languages: [{ lang: 'Français', level: 'Natif' }, { lang: 'Anglais', level: 'Courant (C1)' }],
+  certifications: [],
+};
+
+const CV_DOCS_FALLBACK = [
+  {
+    id: 1, opening_id: 42, template: 'backend_senior', language: 'fr',
+    ats_score: 0.91, status: 'generated',
+    ats_keywords: ['Python', 'FastAPI', 'PostgreSQL', 'Docker', 'Microservices'],
+    ats_missing_keywords: ['Kubernetes'],
+    content: { highlights: ['API REST haute performance (10 000 req/s)', 'Réduction latence 40%', 'Migration Oracle → PostgreSQL 10M+ lignes'] },
+  },
+  {
+    id: 2, opening_id: 17, template: 'fullstack', language: 'fr',
+    ats_score: 0.84, status: 'generated',
+    ats_keywords: ['Python', 'React', 'PostgreSQL', 'REST API'],
+    ats_missing_keywords: ['Angular', 'TypeScript'],
+    content: { highlights: ['Architecture micro-services cloud native', 'CI/CD GitLab automatisé', 'Couverture tests 92%'] },
+  },
+  {
+    id: 3, opening_id: 58, template: 'cloud_engineer', language: 'fr',
+    ats_score: 0.76, status: 'generated',
+    ats_keywords: ['Docker', 'AWS', 'Python', 'CI/CD'],
+    ats_missing_keywords: ['Terraform', 'GCP'],
+    content: { highlights: ['Infrastructure AWS ECS/RDS', 'Pipelines CI/CD automatisés', 'Observabilité Prometheus/Grafana'] },
+  },
+];
+
+function renderCVProfile(profile) {
+  const tags  = arr => (arr || []).map(s => `<span class="cv-tag">${escHtml(s)}</span>`).join('');
+  const langs = (profile.languages || []).map(l =>
+    typeof l === 'string' ? l : `${l.lang||l.language||''} : ${l.level||l.proficiency||''}`
+  ).join(' · ');
+  document.getElementById('s7-profile').innerHTML = `
+    ${profile.headline ? `<div class="cv-field"><div class="cv-field-label">Titre professionnel</div><div class="cv-field-val">${escHtml(profile.headline)}</div></div>` : ''}
+    ${profile.summary  ? `<div class="cv-field"><div class="cv-field-label">Résumé</div><div class="cv-field-val" style="font-size:12px;color:var(--text-dim);">${escHtml(profile.summary)}</div></div>` : ''}
+    ${(profile.target_roles||[]).length ? `<div class="cv-field"><div class="cv-field-label">Postes ciblés</div><div class="cv-tags">${tags(profile.target_roles)}</div></div>` : ''}
+    ${(profile.core_skills||[]).length  ? `<div class="cv-field"><div class="cv-field-label">Compétences clés</div><div class="cv-tags">${tags(profile.core_skills)}</div></div>` : ''}
+    ${langs ? `<div class="cv-field"><div class="cv-field-label">Langues</div><div class="cv-field-val">${escHtml(langs)}</div></div>` : ''}
+    ${(profile.certifications||[]).length ? `<div class="cv-field"><div class="cv-field-label">Certifications</div><div class="cv-field-val">${escHtml((profile.certifications||[]).join(' · '))}</div></div>` : ''}`;
+}
+
+function atsClass(score) {
+  if (score >= 0.85) return 'high';
+  if (score >= 0.70) return 'med';
+  return 'low';
+}
+
+function renderCVDocuments(docs) {
+  const el = document.getElementById('s7-documents');
+  if (!docs || !docs.length) {
+    el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">Aucun CV généré. Lancez la génération depuis l\'écran Offres &amp; candidatures.</div>';
+    return;
+  }
+  el.innerHTML = docs.map(d => {
+    const score = d.ats_score != null ? Math.round(d.ats_score * 100) : null;
+    const cls   = score != null ? atsClass(d.ats_score) : 'med';
+    const kws   = (d.ats_keywords         || []).map(k => `<span class="cv-kw">${escHtml(k)}</span>`).join('');
+    const miss  = (d.ats_missing_keywords || []).map(k => `<span class="cv-kw missing">${escHtml(k)}</span>`).join('');
+    const highs = ((d.content || {}).highlights || []).slice(0, 3);
+    return `<div class="cv-doc-item">
+      <div class="cv-doc-head">
+        <div class="cv-doc-title">CV #${d.id} — offre #${d.opening_id || '—'}</div>
+        ${score != null ? `<div class="cv-doc-ats ${cls}">ATS ${score}%</div>` : ''}
+      </div>
+      <div class="cv-doc-meta">Template : ${escHtml(d.template||'défaut')} · Langue : ${escHtml(d.language||'fr')} · ${escHtml(d.status||'—')}</div>
+      ${highs.length ? `<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:6px;">✦ ${highs.map(escHtml).join('<br>✦ ')}</div>` : ''}
+      ${kws||miss ? `<div class="cv-keywords">${kws}${miss ? '<span style="margin-left:6px;font-size:10px;color:var(--text-muted);">manquants :</span>'+miss : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function loadCV() {
+  cvDone = true;
+  const profileRaw = apiAvailable ? await apiGet('/cv/profile') : null;
+  const docsRaw    = apiAvailable ? await apiGet('/cv/documents?limit=20') : null;
+  if (!apiAvailable) showOfflineBanner();
+  renderCVProfile(profileRaw || CV_PROFILE_FALLBACK);
+  renderCVDocuments(docsRaw?.data || CV_DOCS_FALLBACK);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 8 — APPRENTISSAGE
+═══════════════════════════════════════════════════ */
+
+const LEARNING_FALLBACK = {
+  summary: {
+    total: 42,
+    by_outcome: { positive: 11, negative: 8, no_response: 23 },
+    response_rate: 0.452,
+  },
+  records: [
+    { id:1, outcome:'positive',    application_id:3,  company_name:'Sopra Steria', channel:'email',    outcome_at:'2026-04-12T10:30:00' },
+    { id:2, outcome:'no_response', application_id:7,  company_name:'Capgemini',    channel:'email',    outcome_at:'2026-04-10T09:00:00' },
+    { id:3, outcome:'positive',    application_id:12, company_name:'Alten',        channel:'linkedin', outcome_at:'2026-04-09T14:15:00' },
+    { id:4, outcome:'negative',    application_id:5,  company_name:'CGI France',   channel:'form',     outcome_at:'2026-04-08T11:00:00' },
+    { id:5, outcome:'no_response', application_id:9,  company_name:'Devoteam',     channel:'email',    outcome_at:'2026-04-07T16:45:00' },
+    { id:6, outcome:'positive',    application_id:15, company_name:'Airbus DS',    channel:'email',    outcome_at:'2026-04-06T09:30:00' },
+    { id:7, outcome:'negative',    application_id:2,  company_name:'Orange Cyber', channel:'linkedin', outcome_at:'2026-04-05T14:00:00' },
+  ],
+};
+
+const OUTCOME_META = {
+  positive:    { label: '✅ Positif',       color: 'var(--green)'      },
+  negative:    { label: '❌ Refus',          color: 'var(--red)'        },
+  no_response: { label: '🔇 Sans réponse',  color: 'var(--text-muted)' },
+  pending:     { label: '⏳ En attente',    color: 'var(--amber)'      },
+};
+
+function renderLearning(summary, records) {
+  const total     = summary.total || records.length || 1;
+  const byOutcome = summary.by_outcome || {};
+  const pos = byOutcome.positive    || 0;
+  const neg = byOutcome.negative    || 0;
+  const nor = byOutcome.no_response || 0;
+  const pen = byOutcome.pending     || 0;
+  document.getElementById('s8-positive').textContent = pos;
+  document.getElementById('s8-total').textContent    = total;
+  const rate = summary.response_rate != null
+    ? Math.round(summary.response_rate * 100) + '%'
+    : (total > 0 ? Math.round(((pos + neg) / total) * 100) + '%' : '—');
+  document.getElementById('s8-rate').textContent = rate;
+  const bars = [
+    { key: 'positive',    count: pos },
+    { key: 'negative',    count: neg },
+    { key: 'no_response', count: nor },
+  ];
+  if (pen > 0) bars.push({ key: 'pending', count: pen });
+  const maxCount = Math.max(...bars.map(b => b.count), 1);
+  document.getElementById('s8-summary').innerHTML = bars.map(b => {
+    const meta = OUTCOME_META[b.key] || { label: b.key, color: 'var(--text-muted)' };
+    const pct  = Math.max(2, Math.round((b.count / maxCount) * 100));
+    return `<div class="outcome-row">
+      <div class="outcome-label">${meta.label}</div>
+      <div class="outcome-bar-wrap">
+        <div class="outcome-bar-fill" style="width:${pct}%;background:${meta.color};"></div>
+      </div>
+      <div class="outcome-count" style="color:${meta.color};">${b.count}</div>
+    </div>`;
+  }).join('');
+  const fbEl = document.getElementById('s8-feedback-list');
+  if (!records.length) {
+    fbEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">Aucun feedback enregistré. Utilisez POST /learning/feedback pour enregistrer les résultats.</div>';
+    return;
+  }
+  fbEl.innerHTML = records.slice(0, 20).map(r => {
+    const dt   = r.outcome_at
+      ? new Date(r.outcome_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
+      : '—';
+    const oc   = r.outcome || 'pending';
+    const meta = OUTCOME_META[oc] || { label: oc, color: 'var(--text-muted)' };
+    const co   = r.company_name || r.company_canonical_name || `Candidature #${r.application_id}`;
+    return `<div class="fb-row">
+      <div class="fb-outcome ${oc}">${meta.label}</div>
+      <div class="fb-co">${escHtml(co)}${r.channel ? `<span style="color:var(--text-muted);font-size:11px;margin-left:6px;">via ${escHtml(r.channel)}</span>` : ''}</div>
+      <div class="fb-date">${dt}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadLearning() {
+  learningDone = true;
+  const summaryRaw  = apiAvailable ? await apiGet('/learning/feedback/summary') : null;
+  const feedbackRaw = apiAvailable ? await apiGet('/learning/feedback?limit=20') : null;
+  if (!apiAvailable) showOfflineBanner();
+  renderLearning(
+    summaryRaw?.data  || LEARNING_FALLBACK.summary,
+    feedbackRaw?.data || LEARNING_FALLBACK.records
+  );
 }
 
 /* ═══════════════════════════════════════════════════
