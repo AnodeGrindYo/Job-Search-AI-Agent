@@ -171,6 +171,63 @@
     .badge-green  { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
     .badge-amber  { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
 
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+      background: currentColor; opacity: 0.9;
+    }
+    .status-dot.busy {
+      animation: statusPulse 1s ease-in-out infinite;
+      box-shadow: 0 0 0 0 currentColor;
+    }
+    @keyframes statusPulse {
+      0% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.35); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.85; }
+    }
+
+    .stream-dock {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      background: rgba(14, 17, 27, 0.96);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      z-index: 9000;
+      overflow: hidden;
+      backdrop-filter: blur(4px);
+    }
+    .stream-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: rgba(99,102,241,0.08);
+    }
+    .stream-list {
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stream-row {
+      display: grid;
+      grid-template-columns: 54px 18px 1fr;
+      align-items: start;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+    .stream-time { color: var(--text-muted); }
+    .stream-icon { text-align: center; }
+    .stream-text strong { color: var(--text); font-weight: 600; }
+
     .content { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
 
     /* ════════════════════════════════
@@ -539,6 +596,7 @@
       .topbar-right .badge:not(.badge-accent) { display: none; }
       .s1-layout { flex-direction: column; }
       .offers-grid { grid-template-columns: 1fr; }
+      .stream-dock { width: calc(100vw - 14px); right: 7px; bottom: 7px; }
     }
 
     /* ────────────────────
@@ -735,9 +793,9 @@
   </nav>
 
   <div class="sb-footer">
-    <div class="user-av">SM</div>
+    <div class="user-av" id="sbUserAv">SM</div>
     <div class="user-info">
-      <strong>Serge Molina</strong>
+      <strong id="sbUserName">Candidat</strong>
       <span>Candidat actif</span>
     </div>
   </div>
@@ -761,12 +819,19 @@
       <p id="tbSub">Étape 1 / 4 — Profil candidat</p>
     </div>
     <div class="topbar-right">
-      <span class="badge badge-accent" id="tbBadge">🤖 Agent actif</span>
+      <span class="badge badge-accent" id="tbBadge"><span class="status-dot" id="tbStatusDot"></span><span id="tbBadgeText">Agent actif</span></span>
     </div>
   </header>
 
   <!-- Content -->
   <div class="content" id="content">
+    <div class="stream-dock" id="streamDock">
+      <div class="stream-head">
+        <span>⚡ Activité système en direct</span>
+        <span id="streamState">Idle</span>
+      </div>
+      <div class="stream-list" id="streamList"></div>
+    </div>
 
     <!-- ═══════════════════════════════════
          SCREEN 1 — PROFIL / CV
@@ -777,7 +842,8 @@
         <!-- Chat -->
         <div class="chat-panel">
           <div class="chat-box" id="chatBox"></div>
-          <div id="uploadZone" class="upload-zone" style="display:none;" onclick="simulateUpload()">
+          <div id="uploadZone" class="upload-zone" style="display:none;" onclick="openFilePicker()">
+            <input type="file" id="cvFileInput" accept=".pdf,.docx,.doc" style="display:none" onchange="handleFileSelected(this)">
             <div class="upload-ico">📄</div>
             <p><strong>Glissez votre CV ici</strong> ou cliquez pour sélectionner</p>
             <p class="hint">PDF, DOCX — 10 MB max</p>
@@ -1094,6 +1160,8 @@ const API_BASE = 'http://127.0.0.1:8420/api/v1';
 const WS_URL   = 'ws://127.0.0.1:8420/ws';
 let apiAvailable = false;
 let wsConn = null;
+const wsChannels = new Set();
+const wsListeners = [];
 
 /* ─── STATE ─── */
 let currentScreen = 1;
@@ -1128,13 +1196,125 @@ async function apiGet(path) {
   } catch { return null; }
 }
 
+async function apiPost(path, payload, timeoutMs = 15000) {
+  try {
+    const r = await fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+function streamActivity(type, title, detail = '') {
+  const list = document.getElementById('streamList');
+  const state = document.getElementById('streamState');
+  if (!list || !state) return;
+  const now = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const iconMap = { info: 'ℹ️', wait: '⏳', ok: '✅', warn: '⚠️', error: '❌', live: '📡' };
+  const icon = iconMap[type] || '•';
+  const row = document.createElement('div');
+  row.className = 'stream-row';
+  row.innerHTML = `<span class="stream-time">${now}</span><span class="stream-icon">${icon}</span><span class="stream-text"><strong>${escHtml(title)}</strong>${detail ? ` — ${escHtml(detail)}` : ''}</span>`;
+  list.prepend(row);
+  while (list.children.length > 80) list.removeChild(list.lastChild);
+  state.textContent = title;
+}
+
+function setBusyStatus(label) {
+  const badge = document.getElementById('tbBadge');
+  const dot = document.getElementById('tbStatusDot');
+  const txt = document.getElementById('tbBadgeText');
+  if (badge) {
+    badge.classList.remove('badge-green');
+    badge.classList.add('badge-amber');
+  }
+  if (dot) dot.classList.add('busy');
+  if (txt) txt.textContent = label || 'Traitement en cours…';
+}
+
+function clearBusyStatus(label = 'Agent actif') {
+  const badge = document.getElementById('tbBadge');
+  const dot = document.getElementById('tbStatusDot');
+  const txt = document.getElementById('tbBadgeText');
+  if (badge) {
+    badge.classList.remove('badge-amber');
+    badge.classList.add('badge-accent');
+  }
+  if (dot) dot.classList.remove('busy');
+  if (txt) txt.textContent = label;
+  const state = document.getElementById('streamState');
+  if (state) state.textContent = 'Idle';
+}
+
+async function withBusy(label, fn) {
+  setBusyStatus(label);
+  streamActivity('wait', label);
+  try {
+    const result = await fn();
+    streamActivity('ok', label, 'terminé');
+    return result;
+  } catch (e) {
+    streamActivity('error', label, e && e.message ? e.message : 'erreur');
+    throw e;
+  } finally {
+    clearBusyStatus();
+  }
+}
+
+function handleGlobalWSEvent(msg) {
+  const type = msg?.type || '';
+  if (!type || type === 'subscription.updated') return;
+  const d = msg?.data || {};
+  if (type.startsWith('step.')) {
+    streamActivity('live', `Workflow ${type.replace('step.', '')}`, d.step_name || 'étape');
+    return;
+  }
+  if (type === 'opening.found') {
+    streamActivity('live', 'Nouvelle offre détectée', d.company_name || d.title || 'offre');
+    return;
+  }
+  if (type === 'application.sent' || type === 'application.viewed' || type === 'application.response') {
+    streamActivity('live', `Candidature ${type.split('.').pop()}`, d.company_name || d.application_id || 'update');
+    return;
+  }
+  if (type.startsWith('source.') || type.startsWith('cycle.')) {
+    streamActivity('live', type, d.source_name || d.cycle_id || 'événement');
+  }
+}
+
 function connectWS(channels, onEvent) {
   try {
-    if (wsConn) { try { wsConn.close(); } catch (_) {} }
-    wsConn = new WebSocket(WS_URL);
-    wsConn.onopen    = () => wsConn.send(JSON.stringify({ type: 'subscribe', channels }));
-    wsConn.onmessage = e => { try { onEvent(JSON.parse(e.data)); } catch (_) {} };
-    wsConn.onerror   = () => {};
+    channels.forEach(ch => wsChannels.add(ch));
+    if (onEvent && !wsListeners.includes(onEvent)) wsListeners.push(onEvent);
+
+    if (!wsConn || wsConn.readyState > 1) {
+      wsConn = new WebSocket(WS_URL);
+      wsConn.onopen = () => {
+        wsConn.send(JSON.stringify({ type: 'subscribe', channels: Array.from(wsChannels) }));
+        streamActivity('live', 'WebSocket connecté', Array.from(wsChannels).join(', '));
+      };
+      wsConn.onmessage = e => {
+        try {
+          const parsed = JSON.parse(e.data);
+          wsListeners.forEach(fn => {
+            try { fn(parsed); } catch (_) {}
+          });
+        } catch (_) {}
+      };
+      wsConn.onerror = () => streamActivity('warn', 'WebSocket', 'erreur de connexion');
+      wsConn.onclose = () => streamActivity('warn', 'WebSocket', 'déconnecté');
+      return;
+    }
+
+    if (wsConn.readyState === 1) {
+      wsConn.send(JSON.stringify({ type: 'subscribe', channels: Array.from(wsChannels) }));
+    }
   } catch (_) {}
 }
 
@@ -1197,21 +1377,83 @@ function markDone(n) {
 ═══════════════════════════════════════════════════ */
 
 const PROFILE = {
-  name:   'Serge Molina',
-  title:  'Développeur Backend Senior',
-  xp:     '8 ans d\'expérience',
-  skills: 'Python · FastAPI · PostgreSQL · Docker · React',
-  loc:    'Toulouse (31)',
+  name:   '',
+  title:  '',
+  xp:     '',
+  skills: '',
+  loc:    '',
   dispo:  'Immédiatement disponible',
-  remote: 'Full-remote ou hybride',
+  remote: '',
 };
 
+function userName() {
+  return (PROFILE.name || '').trim() || 'Candidat';
+}
+
+function userInitials() {
+  const words = userName().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'U';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function syncIdentityUI() {
+  const n = document.getElementById('sbUserName');
+  const a = document.getElementById('sbUserAv');
+  if (n) n.textContent = userName();
+  if (a) a.textContent = userInitials();
+}
+
+async function persistNameToApi() {
+  if (!apiAvailable || !PROFILE.name) return;
+  const words = PROFILE.name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const first_name = words[0];
+  const last_name = words.slice(1).join(' ') || null;
+  await fetch(`${API_BASE}/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ first_name, last_name }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+}
+
 const QUESTIONS = [
-  { label: 'Quel est votre nom complet ?',             answer: PROFILE.name,   id: 'pf-name',   ex: 'Ex : Jean Dupont' },
-  { label: 'Quel poste recherchez-vous ?',             answer: PROFILE.title,  id: 'pf-title',  ex: 'Ex : Développeur Backend Senior' },
-  { label: 'Combien d\'années d\'expérience ?',        answer: PROFILE.xp,     id: 'pf-xp',     ex: 'Ex : 8 ans' },
-  { label: 'Vos principales compétences techniques ?', answer: PROFILE.skills, id: 'pf-skills', ex: 'Ex : Python, FastAPI, Docker…' },
-  { label: 'Votre ville / localisation ?',             answer: PROFILE.loc,    id: 'pf-loc',    ex: 'Ex : Toulouse (31)' },
+  {
+    label: 'Parlez-moi de votre parcours en quelques phrases.',
+    answer: '',
+    id: 'pf-xp',
+    ex: 'Ex : 8 ans en dev backend, API Python, architecture microservices.',
+    step: 1,
+  },
+  {
+    label: 'Quel poste visez-vous en priorité ?',
+    answer: '',
+    id: 'pf-title',
+    ex: 'Ex : Développeur Backend Senior / Lead API.',
+    step: 3,
+  },
+  {
+    label: 'Quelles sont vos compétences clés ?',
+    answer: '',
+    id: 'pf-skills',
+    ex: 'Ex : Python, FastAPI, PostgreSQL, Docker, CI/CD.',
+    step: 2,
+  },
+  {
+    label: 'Quelles sont vos préférences de localisation et de remote ?',
+    answer: '',
+    id: 'pf-loc',
+    ex: 'Ex : Toulouse, hybride 3 jours remote ou full remote.',
+    step: 3,
+  },
+  {
+    label: 'Avant de lancer la recherche, donnez votre nom complet.',
+    answer: '',
+    id: 'pf-name',
+    ex: 'Ex : Jean Dupont',
+    step: 1,
+  },
 ];
 
 function addMsg(role, html, delay = 0) {
@@ -1238,7 +1480,7 @@ function addMsg(role, html, delay = 0) {
       } else {
         const m = document.createElement('div');
         m.className = 'msg user';
-        m.innerHTML = `<div class="msg-av usr">SM</div><div class="msg-bubble">${html}</div>`;
+        m.innerHTML = `<div class="msg-av usr">${escHtml(userInitials())}</div><div class="msg-bubble">${html}</div>`;
         box.appendChild(m);
         box.scrollTop = box.scrollHeight;
         resolve();
@@ -1269,26 +1511,487 @@ async function handleYesCV() {
 
 async function handleNoCV() {
   clearChoices();
+  resetProfileDraft();
   await addMsg('user', '✏️ Non, je vais saisir mes informations');
-  await addMsg('bot', 'Pas de problème ! Je vais vous poser quelques questions pour construire votre profil.<br>Commençons par votre nom complet.', 300);
+  await addMsg('bot', 'Parfait. Je vais vous poser quelques questions ouvertes, analyser vos réponses avec l\'IA, puis structurer automatiquement votre profil.', 300);
   setTimeout(() => askQuestion(0), 700);
 }
 
+function clearPF(id) {
+  const el = document.getElementById(id);
+  el.textContent = '—';
+  el.classList.add('empty');
+}
+
+function resetProfileDraft() {
+  PROFILE.name = '';
+  PROFILE.title = '';
+  PROFILE.xp = '';
+  PROFILE.skills = '';
+  PROFILE.loc = '';
+  PROFILE.remote = '';
+
+  ['pf-name', 'pf-title', 'pf-xp', 'pf-skills', 'pf-loc', 'pf-remote'].forEach(clearPF);
+  setPF('pf-dispo', PROFILE.dispo);
+  syncIdentityUI();
+}
+
+async function hydrateProfileFromApi() {
+  if (!apiAvailable) return;
+  streamActivity('wait', 'Profil', 'Chargement des données API');
+  const pd = await apiGet('/profile');
+  const cv = await apiGet('/cv/profile');
+
+  if (pd) {
+    if (pd.full_name) PROFILE.name = pd.full_name;
+    else if (pd.first_name && pd.last_name) PROFILE.name = `${pd.first_name} ${pd.last_name}`;
+    else if (pd.first_name) PROFILE.name = pd.first_name;
+    if (pd.skills_required && pd.skills_required.length) PROFILE.skills = pd.skills_required.join(' · ');
+    if (pd.onsite_zones && pd.onsite_zones.length) PROFILE.loc = pd.onsite_zones.join(', ');
+    if (pd.remote_level) PROFILE.remote = pd.remote_level;
+  }
+  if (cv) {
+    if (Array.isArray(cv.target_roles) && cv.target_roles.length) PROFILE.title = cv.target_roles[0];
+    else if (cv.headline) PROFILE.title = cv.headline;
+    if (Array.isArray(cv.core_skills) && cv.core_skills.length) PROFILE.skills = cv.core_skills.join(' · ');
+    if (Array.isArray(cv.experiences) && cv.experiences.length) {
+      PROFILE.xp = summarizeExperience(JSON.stringify(cv.experiences[0]));
+    }
+  }
+
+  Object.entries({
+    'pf-name': PROFILE.name,
+    'pf-title': PROFILE.title,
+    'pf-xp': PROFILE.xp,
+    'pf-skills': PROFILE.skills,
+    'pf-loc': PROFILE.loc,
+    'pf-dispo': PROFILE.dispo,
+    'pf-remote': PROFILE.remote,
+  }).forEach(([id, v]) => {
+    if (v) setPF(id, v);
+  });
+  syncIdentityUI();
+  streamActivity('ok', 'Profil', 'Hydratation terminée');
+}
+
+async function onboardingStep(step, answerText) {
+  if (!apiAvailable) return null;
+  try {
+    const r = await fetch(`${API_BASE}/onboarding/step/${step}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language: 'fr',
+        complete: true,
+        answers: { response: answerText }
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data && data.structured ? data.structured : null;
+  } catch {
+    return null;
+  }
+}
+
+function firstNonEmpty(items) {
+  for (const it of items) {
+    if (it == null) continue;
+    if (typeof it === 'string' && it.trim()) return it.trim();
+    if (typeof it === 'number') return String(it);
+  }
+  return '';
+}
+
+function listToText(items, sep = ' · ') {
+  if (!Array.isArray(items) || !items.length) return '';
+  return items
+    .map(x => (typeof x === 'string' ? x.trim() : ''))
+    .filter(Boolean)
+    .join(sep);
+}
+
+function extractExperienceText(experiences) {
+  if (!Array.isArray(experiences) || !experiences.length) return '';
+  const first = experiences[0];
+  if (!first || typeof first !== 'object') return '';
+  return firstNonEmpty([first.duration, first.period, first.title, first.role]);
+}
+
+function extractTechKeywords(text) {
+  const src = String(text || '').toLowerCase();
+  const lexicon = [
+    ['python', 'Python'],
+    ['fastapi', 'FastAPI'],
+    ['javascript', 'JavaScript'],
+    ['typescript', 'TypeScript'],
+    ['react', 'React'],
+    ['node.js', 'Node.js'],
+    ['nodejs', 'Node.js'],
+    ['postgresql', 'PostgreSQL'],
+    ['docker', 'Docker'],
+    ['aws', 'AWS'],
+  ];
+  const found = [];
+  lexicon.forEach(([needle, label]) => {
+    if (src.includes(needle) && !found.includes(label)) found.push(label);
+  });
+  return found;
+}
+
+function summarizeExperience(text) {
+  const src = String(text || '').trim();
+  if (!src) return '';
+
+  const yearsMatch = src.match(/(\d+)\s*(ans|an|years|year)/i);
+  const yearsText = yearsMatch ? `${yearsMatch[1]} ans d'expérience` : '';
+
+  const lower = src.toLowerCase();
+  const level = lower.includes('senior')
+    ? 'Senior'
+    : (lower.includes('junior') ? 'Junior' : '');
+
+  const stack = extractTechKeywords(src);
+  const stackText = stack.length ? stack.slice(0, 3).join(' · ') : '';
+
+  if (yearsText && level && stackText) return `${yearsText} (${level}) · ${stackText}`;
+  if (yearsText && stackText) return `${yearsText} · ${stackText}`;
+  if (yearsText) return yearsText;
+  if (level && stackText) return `${level} · ${stackText}`;
+  if (level) return `${level}`;
+  if (stackText) return `Expérience: ${stackText}`;
+  return 'Expérience en développement logiciel';
+}
+
+function normalizeName(text) {
+  return String(text || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ')
+    .trim();
+}
+
+function inferTargetRole(text) {
+  const src = String(text || '').trim();
+  if (!src) return '';
+  const m = src.match(/poste de\s+([^,.\n]+)/i) || src.match(/je recherche\s+([^,.\n]+)/i);
+  if (m && m[1]) return m[1].trim().replace(/^un\s+/i, '').replace(/^une\s+/i, '');
+  const lower = src.toLowerCase();
+  if (lower.includes('backend')) return 'Développeur Backend';
+  if (lower.includes('full-stack') || lower.includes('full stack')) return 'Développeur Full-Stack';
+  if (lower.includes('frontend') || lower.includes('front-end')) return 'Développeur Frontend';
+  return '';
+}
+
+function applyStructuredToProfile(structured) {
+  if (!structured || typeof structured !== 'object') return;
+
+  const role = firstNonEmpty([
+    Array.isArray(structured.target_roles) ? structured.target_roles[0] : '',
+    structured.headline,
+  ]);
+  if (role) PROFILE.title = role;
+
+  const skills = firstNonEmpty([
+    listToText(structured.skills_required),
+    listToText(structured.core_skills),
+    listToText(structured.skills_nice_to_have),
+  ]);
+  if (skills) PROFILE.skills = skills;
+
+  const loc = firstNonEmpty([
+    listToText(structured.onsite_zones, ', '),
+  ]);
+  if (loc) PROFILE.loc = loc;
+
+  if (structured.remote_level && String(structured.remote_level).trim()) {
+    PROFILE.remote = String(structured.remote_level).trim();
+  }
+
+  const xp = firstNonEmpty([
+    extractExperienceText(structured.experiences),
+    summarizeExperience(structured.summary),
+  ]);
+  if (xp) PROFILE.xp = xp;
+}
+
+function buildNaturalInsight(structured, fallback) {
+  if (!structured || typeof structured !== 'object') {
+    return `Reçu. ${fallback}`;
+  }
+
+  const role = firstNonEmpty([
+    Array.isArray(structured.target_roles) ? structured.target_roles[0] : '',
+    structured.headline,
+  ]);
+  const skills = firstNonEmpty([
+    listToText(structured.skills_required),
+    listToText(structured.core_skills),
+  ]);
+  const place = firstNonEmpty([listToText(structured.onsite_zones, ', ')]);
+
+  const parts = [];
+  if (role) parts.push(`Je note un objectif de poste orienté <strong>${escHtml(role)}</strong>.`);
+  if (skills) parts.push(`Vos points forts ressortent sur <strong>${escHtml(skills)}</strong>.`);
+  if (place) parts.push(`Côté localisation, j\'ai retenu <strong>${escHtml(place)}</strong>.`);
+
+  return parts.length
+    ? `${parts.join(' ')} Je continue pour affiner votre profil.`
+    : `Merci, je structure votre réponse et je continue l\'analyse.`;
+}
+
+function buildFallbackInsight(q, value) {
+  const text = String(value || '').trim();
+  if (!text) return 'Je prends en compte votre réponse.';
+
+  if (q.id === 'pf-xp') {
+    return 'Je retiens votre parcours et votre niveau d\'expérience pour calibrer les offres.';
+  }
+  if (q.id === 'pf-title') {
+    return 'Parfait, je vais orienter la recherche autour de ce poste cible.';
+  }
+  if (q.id === 'pf-skills') {
+    return 'Top, je vais privilégier les offres qui matchent ces compétences.';
+  }
+  if (q.id === 'pf-loc') {
+    return 'Bien noté pour la localisation et le mode de travail.';
+  }
+  if (q.id === 'pf-name') {
+    return 'Merci, votre identité de profil est enregistrée.';
+  }
+  return 'Je prends en compte votre réponse.';
+}
+
+function extractNameCandidate(text) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const lower = cleaned.toLowerCase().replace(/[’`]/g, "'");
+  const markers = ['je m\'appelle', 'mon nom est', 'c\'est', 'je suis'];
+  for (const marker of markers) {
+    const i = lower.indexOf(marker);
+    if (i >= 0) {
+      const tail = cleaned.slice(i + marker.length).trim().replace(/^[:,-]\s*/, '');
+      if (!tail) return '';
+      const stopAt = tail.search(/[\.,;!\?\n]/);
+      const segment = (stopAt >= 0 ? tail.slice(0, stopAt) : tail).trim();
+      if (!segment) return '';
+      const words = segment.split(/\s+/).slice(0, 4);
+      if (words.length < 2) return '';
+      return normalizeName(words.join(' '));
+    }
+  }
+  return '';
+}
+
+function inferLocationText(text) {
+  const src = String(text || '').toLowerCase();
+  const cities = ['toulouse', 'paris', 'lyon', 'bordeaux', 'lille', 'nantes', 'marseille'];
+  const city = cities.find(c => src.includes(c));
+  const remote = src.includes('full remote') || src.includes('télétravail complet')
+    ? 'Full-remote'
+    : (src.includes('hybride') ? 'Hybride' : '');
+  if (city && remote) return `${city.charAt(0).toUpperCase() + city.slice(1)} (${remote})`;
+  if (city) return city.charAt(0).toUpperCase() + city.slice(1);
+  return '';
+}
+
+function enrichProfileFromFreeText(text) {
+  const src = String(text || '').trim();
+  if (!src) return;
+
+  const name = extractNameCandidate(src);
+  if (name && !PROFILE.name) PROFILE.name = name;
+
+  const role = inferTargetRole(src);
+  if (role && !PROFILE.title) PROFILE.title = role;
+
+  const skills = extractTechKeywords(src);
+  if (skills.length && !PROFILE.skills) PROFILE.skills = skills.join(' · ');
+
+  const xp = summarizeExperience(src);
+  if (xp && !PROFILE.xp) PROFILE.xp = xp;
+
+  const loc = inferLocationText(src);
+  if (loc && !PROFILE.loc) PROFILE.loc = loc;
+}
+
+function isAlreadySaidIntent(text) {
+  const t = String(text || '').toLowerCase().replace(/[’`]/g, "'").trim();
+  if (!t) return false;
+  const markers = [
+    'je l\'ai deja dit',
+    'je l ai deja dit',
+    'déjà dit',
+    'deja dit',
+    'comme j\'ai dit',
+    'comme deja dit',
+    'comme déjà dit',
+    'already said',
+  ];
+  return markers.some(m => t.includes(m));
+}
+
+function hasMeaningfulProfileValue(id) {
+  if (id === 'pf-name') return !!String(PROFILE.name || '').trim();
+  if (id === 'pf-title') return !!String(PROFILE.title || '').trim();
+  if (id === 'pf-xp') return !!String(PROFILE.xp || '').trim();
+  if (id === 'pf-skills') return !!String(PROFILE.skills || '').trim();
+  if (id === 'pf-loc') return !!String(PROFILE.loc || '').trim();
+  return false;
+}
+
+function nextQuestionIndex(startIdx) {
+  let i = startIdx;
+  while (i < QUESTIONS.length && hasMeaningfulProfileValue(QUESTIONS[i].id)) {
+    i += 1;
+  }
+  return i;
+}
+
+function listMissingQuestionLabels() {
+  return QUESTIONS
+    .filter(q => !hasMeaningfulProfileValue(q.id))
+    .map(q => q.label);
+}
+
+function applyFallbackAnswer(q, value) {
+  const text = String(value || '').trim();
+  if (!text) return;
+
+  // If user gives full intro in one answer, capture the name as early as possible.
+  const maybeName = extractNameCandidate(text);
+  if (maybeName && maybeName.split(' ').length >= 2 && !PROFILE.name) {
+    PROFILE.name = maybeName;
+  }
+
+  if (q.id === 'pf-name') {
+    PROFILE.name = extractNameCandidate(text);
+    return;
+  }
+  if (q.id === 'pf-title') {
+    PROFILE.title = text;
+    return;
+  }
+  if (q.id === 'pf-xp') {
+    PROFILE.xp = summarizeExperience(text);
+    const role = inferTargetRole(text);
+    if (role && !PROFILE.title) PROFILE.title = role;
+    const skills = extractTechKeywords(text);
+    if (skills.length && !PROFILE.skills) PROFILE.skills = skills.join(' · ');
+    return;
+  }
+  if (q.id === 'pf-skills') {
+    PROFILE.skills = text.replace(/,\s*/g, ' · ');
+    return;
+  }
+  if (q.id === 'pf-loc') {
+    PROFILE.loc = text;
+  }
+}
+
 function askQuestion(idx) {
-  if (idx >= QUESTIONS.length) { finishProfile(); return; }
-  const q = QUESTIONS[idx];
+  const effectiveIdx = nextQuestionIndex(idx);
+  if (effectiveIdx >= QUESTIONS.length) { finishProfile(); return; }
+  const q = QUESTIONS[effectiveIdx];
   addMsg('bot', `${q.label}<br><em style="color:var(--text-muted);font-size:11px;">${q.ex}</em>`).then(() => {
-    setChoices([{ label: q.answer, action: () => answerQ(idx) }]);
+    const bar = document.getElementById('choicesBar');
+    bar.innerHTML = `<div style="display:flex;gap:8px;width:100%;align-items:flex-end;">
+      <textarea id="qInput_${effectiveIdx}" rows="3" placeholder="${escHtml(q.ex)}"
+        style="flex:1;min-height:46px;max-height:160px;resize:vertical;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;line-height:1.4;background:var(--bg-card);color:var(--text);font-family:inherit;"
+        oninput="autoGrowQuestionInput(${effectiveIdx})"
+        onkeydown="handleQuestionKey(event, ${effectiveIdx})"></textarea>
+      <button class="btn btn-green" onclick="submitQ(${effectiveIdx})">Envoyer →</button>
+    </div>`;
+    setTimeout(() => {
+      const inp = document.getElementById('qInput_'+effectiveIdx);
+      if (inp) {
+        inp.focus();
+        autoGrowQuestionInput(effectiveIdx);
+      }
+    }, 100);
   });
 }
 
-async function answerQ(idx) {
+function handleQuestionKey(event, idx) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    submitQ(idx);
+  }
+}
+
+function autoGrowQuestionInput(idx) {
+  const input = document.getElementById('qInput_' + idx);
+  if (!input) return;
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+}
+
+async function submitQ(idx) {
+  const inp = document.getElementById('qInput_' + idx);
+  const val = inp ? inp.value.trim() : QUESTIONS[idx].answer;
+  if (!val) return;
   clearChoices();
   const q = QUESTIONS[idx];
-  await addMsg('user', q.answer);
-  const el = document.getElementById(q.id);
-  el.textContent = q.answer; el.classList.remove('empty');
-  setTimeout(() => askQuestion(idx + 1), 500);
+  await addMsg('user', escHtml(val));
+
+  // Always attempt cross-field extraction from free text, even when one question is asked.
+  enrichProfileFromFreeText(val);
+
+  const alreadySaid = isAlreadySaidIntent(val);
+  if (alreadySaid && !hasMeaningfulProfileValue(q.id)) {
+    await addMsg('bot', 'Je comprends. Pour être précis, reformulez ce point en une phrase courte afin que je le verrouille dans votre profil.', 150);
+    setTimeout(() => askQuestion(idx), 250);
+    return;
+  }
+  if (alreadySaid && hasMeaningfulProfileValue(q.id)) {
+    Object.entries({
+      'pf-name': PROFILE.name,
+      'pf-title': PROFILE.title,
+      'pf-xp': PROFILE.xp,
+      'pf-skills': PROFILE.skills,
+      'pf-loc': PROFILE.loc,
+      'pf-dispo': PROFILE.dispo,
+      'pf-remote': PROFILE.remote,
+    }).forEach(([id, v]) => setPF(id, v));
+    await addMsg('bot', 'Bien vu, je garde votre information déjà fournie et je passe à la suite.', 150);
+    setTimeout(() => askQuestion(idx + 1), 250);
+    return;
+  }
+
+  if (q.id === 'pf-name') {
+    const name = extractNameCandidate(val);
+    if (name) PROFILE.name = name;
+  }
+
+  setBusyStatus('Analyse IA de votre réponse…');
+  streamActivity('wait', 'Onboarding', `Question: ${q.label}`);
+  const structured = await onboardingStep(q.step || 1, val);
+  clearBusyStatus();
+  if (structured) {
+    streamActivity('ok', 'Onboarding', 'Réponse structurée par le LLM');
+    applyStructuredToProfile(structured);
+  } else {
+    streamActivity('warn', 'Onboarding', 'Fallback de parsing local utilisé');
+    applyFallbackAnswer(q, val);
+  }
+
+  Object.entries({
+    'pf-name': PROFILE.name,
+    'pf-title': PROFILE.title,
+    'pf-xp': PROFILE.xp,
+    'pf-skills': PROFILE.skills,
+    'pf-loc': PROFILE.loc,
+    'pf-dispo': PROFILE.dispo,
+    'pf-remote': PROFILE.remote,
+  }).forEach(([id, v]) => setPF(id, v));
+
+  syncIdentityUI();
+  if (PROFILE.name) persistNameToApi();
+
+  await addMsg('bot', buildNaturalInsight(structured, buildFallbackInsight(q, val)), 150);
+  setTimeout(() => askQuestion(idx + 1), 350);
 }
 
 async function finishProfile() {
@@ -1300,35 +2003,81 @@ async function finishProfile() {
 }
 
 function setPF(id, val) {
-  const el = document.getElementById(id); el.textContent = val; el.classList.remove('empty');
+  const el = document.getElementById(id);
+  if (!el) return;
+  const txt = String(val || '').trim();
+  if (!txt) {
+    el.textContent = '—';
+    el.classList.add('empty');
+    return;
+  }
+  el.textContent = txt;
+  el.classList.remove('empty');
 }
 
-async function simulateUpload() {
+function openFilePicker() {
+  document.getElementById('cvFileInput').click();
+}
+
+async function handleFileSelected(input) {
+  const file = input.files[0];
+  if (!file) return;
   document.getElementById('uploadZone').style.display = 'none';
-  await addMsg('bot', '⏳ Analyse du CV en cours…', 200);
-  // Try to enrich PROFILE from the real API
+  await addMsg('bot', `⏳ Analyse du CV "<strong>${escHtml(file.name)}</strong>" en cours…`, 200);
+
+  setBusyStatus('Import et extraction du CV…');
+  streamActivity('wait', 'Upload CV', file.name);
+
+  let uploadOk = false;
   if (apiAvailable) {
-    const pd = await apiGet('/profile');
-    if (pd) {
-      // Build full_name from first_name + last_name, or use existing full_name
-      if (pd.full_name) PROFILE.name = pd.full_name;
-      else if (pd.first_name && pd.last_name) PROFILE.name = `${pd.first_name} ${pd.last_name}`;
-      else if (pd.first_name) PROFILE.name = pd.first_name;
-      
-      if (pd.target_title)                                PROFILE.title  = pd.target_title;
-      if (pd.skills_required && pd.skills_required.length) PROFILE.skills = pd.skills_required.join(' · ');
-      if (pd.onsite_zones    && pd.onsite_zones.length)    PROFILE.loc    = pd.onsite_zones.join(', ');
-      if (pd.remote_level)                                PROFILE.remote = pd.remote_level;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('skip_llm', 'true');
+      const res = await fetch(`${API_BASE}/profile/import-cv-file`, {
+        method: 'POST',
+        body: formData,
+        signal: AbortSignal.timeout(30000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        uploadOk = true;
+        streamActivity('ok', 'Upload CV', 'Fichier traité côté API');
+        if (data.characters) {
+          await addMsg('bot', `📄 CV converti avec succès : <strong>${data.characters} caractères</strong> extraits.`, 300);
+        }
+      } else {
+        streamActivity('warn', 'Upload CV', `HTTP ${res.status}`);
+      }
+    } catch (_) {
+      streamActivity('warn', 'Upload CV', 'Erreur réseau, poursuite locale');
     }
   }
+
+  if (apiAvailable) {
+    setBusyStatus('Hydratation du profil extrait…');
+    await hydrateProfileFromApi();
+  }
+
+  clearBusyStatus();
   setTimeout(async () => {
     Object.entries({ 'pf-name': PROFILE.name, 'pf-title': PROFILE.title, 'pf-xp': PROFILE.xp,
                      'pf-skills': PROFILE.skills, 'pf-loc': PROFILE.loc, 'pf-dispo': PROFILE.dispo,
                      'pf-remote': PROFILE.remote }).forEach(([id, v]) => setPF(id, v));
-    await addMsg('bot', '✅ CV analysé avec succès ! Vos informations sont extraites. Vérifiez le récapitulatif à droite et lancez la recherche.', 200);
+
+    const missing = listMissingQuestionLabels();
+    if (missing.length > 0) {
+      await addMsg('bot', `✅ CV analysé. Il me manque encore <strong>${missing.length}</strong> information(s) pour finaliser votre profil : ${escHtml(missing.slice(0, 2).join(' / '))}${missing.length > 2 ? '…' : ''}.`, 200);
+      await addMsg('bot', 'Je vais vous poser uniquement les questions manquantes, puis je lancerai la suite.', 150);
+      setTimeout(() => askQuestion(0), 300);
+      return;
+    }
+
+    await addMsg('bot', '✅ CV analysé ! Vérifiez le récapitulatif à droite et lancez la recherche.', 200);
+    streamActivity('ok', 'Profil', 'Informations complètes après extraction CV');
     document.getElementById('btnGo2').style.display = '';
     markDone(1);
-  }, 2000);
+  }, uploadOk ? 500 : 1200);
 }
 
 /* ═══════════════════════════════════════════════════
@@ -1380,6 +2129,8 @@ function addLogItem(type, icon, html) {
   list.appendChild(item);
   list.scrollTop = list.scrollHeight;
   document.getElementById('logCount').textContent = `${list.querySelectorAll('.log-item').length} événements`;
+  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  streamActivity(type === 'warn' ? 'warn' : type === 'found' ? 'ok' : 'live', 'Crawl', plain);
 }
 
 function finishCrawl(targets) {
@@ -1417,46 +2168,79 @@ function handleCrawlWSEvent(msg) {
 
 async function startCrawl() {
   crawlDone = true;
-  document.getElementById('progTitle').textContent = 'Chargement des données…';
-
-  const resp = apiAvailable ? await apiGet('/dashboard') : null;
-  const dash = resp?.data;
-  if (dash && dash.counts) {
-    const qual  = dash.counts.qualified || 0;
-    const apps  = dash.machine_status?.applications_started || 0;
-    const total = dash.counts.openings || (qual > 0 ? qual * 12 : CRAWL_TARGETS_FALLBACK.raw);
-    const srcs  = dash.counts.sources  || CRAWL_TARGETS_FALLBACK.sources;
-    const cos   = dash.counts.companies || (qual > 0 ? Math.round(qual * 2.3) : CRAWL_TARGETS_FALLBACK.companies);
-    const targets = { sources: srcs, companies: cos, raw: total, match: qual };
-
-    document.getElementById('progTitle').textContent = 'Synthèse du dernier cycle…';
-    addLogItem('found', '📊', `<strong>Base de données</strong> <span>${total} offres analysées → <strong style="color:var(--green)">${qual} offres qualifiées</strong></span>`);
-    if (apps) addLogItem('found', '📤', `<strong>Candidatures</strong> <span>${apps} générées à ce jour</span>`);
-
-    if (dash.last_cycle) {
-      const lc = dash.last_cycle;
-      if (lc.started_at) addLogItem('crawl', '🚀', `<strong>Dernier cycle</strong> <span>${new Date(lc.started_at).toLocaleString('fr-FR')}</span>`);
-      if (Array.isArray(lc.steps)) {
-        lc.steps.forEach(s => {
-          const icon = s.status === 'completed' ? '✅' : s.status === 'failed' ? '❌' : '⚙️';
-          const cls  = s.status === 'completed' ? 'found' : s.status === 'failed' ? 'warn' : 'parse';
-          addLogItem(cls, icon, `<strong>${s.name||s.step_name||'Étape'}</strong> <span>${s.status}${s.duration ? ' — '+Math.round(s.duration)+'s' : ''}</span>`);
-        });
-      }
+  document.getElementById('progTitle').textContent = 'Lancement du crawl réel…';
+  setBusyStatus('Crawl multi-sources en cours…');
+  streamActivity('wait', 'Workflow', 'Démarrage du crawl réel');
+  try {
+    if (!apiAvailable) {
+      showOfflineBanner();
+      addLogItem('warn', '⚠️', '<strong>API indisponible</strong> <span>Impossible de lancer un crawl réel.</span>');
+      return;
     }
 
+    const before = (await apiGet('/dashboard'))?.data?.counts || null;
     connectWS(['discovery', 'workflow'], handleCrawlWSEvent);
 
-    let pct = 0;
-    const piv = setInterval(() => {
-      pct = Math.min(pct + 8, 95);
-      document.getElementById('progFill').style.width = pct + '%';
-      document.getElementById('progPct').textContent = pct + '%';
-      if (pct >= 95) { clearInterval(piv); setTimeout(() => finishCrawl(targets), 400); }
-    }, 60);
-  } else {
-    if (!apiAvailable) showOfflineBanner();
-    startCrawlFallback();
+    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Exécution du step crawl_openings</span>');
+    document.getElementById('progFill').style.width = '18%';
+    document.getElementById('progPct').textContent = '18%';
+
+    const scanRes = await apiPost('/workflow/step', {
+      step_name: 'crawl_openings',
+      once: true,
+      dry_run: false,
+    }, 600000);
+
+    if (!scanRes) {
+      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Échec du lancement du scan réel.</span>');
+    } else {
+      addLogItem('found', '✅', '<strong>Crawl</strong> <span>Scan des sources terminé.</span>');
+    }
+
+    document.getElementById('progFill').style.width = '62%';
+    document.getElementById('progPct').textContent = '62%';
+    addLogItem('parse', '🧠', '<strong>Qualification</strong> <span>Exécution du scoring selon le profil courant</span>');
+
+    const qualRes = await apiPost('/workflow/step', {
+      step_name: 'qualification',
+      once: true,
+      dry_run: false,
+    }, 600000);
+
+    if (!qualRes) {
+      addLogItem('warn', '❌', '<strong>Qualification</strong> <span>Échec de la qualification réelle.</span>');
+    } else {
+      addLogItem('found', '✅', '<strong>Qualification</strong> <span>Scoring terminé.</span>');
+    }
+
+    const dash = (await apiGet('/dashboard'))?.data;
+    if (!dash || !dash.counts) {
+      addLogItem('warn', '⚠️', '<strong>Dashboard</strong> <span>Impossible de charger les métriques après exécution.</span>');
+      return;
+    }
+
+    const after = dash.counts;
+    const targets = {
+      sources: after.sources || 0,
+      companies: after.companies || 0,
+      raw: after.openings || 0,
+      match: after.qualified || 0,
+    };
+
+    if (before) {
+      addLogItem(
+        'found',
+        '📊',
+        `<strong>Résultat du cycle</strong> <span>+${Math.max(0, (after.openings||0) - (before.openings||0))} offres, +${Math.max(0, (after.qualified||0) - (before.qualified||0))} qualifiées</span>`
+      );
+    }
+    addLogItem('found', '🎯', `<strong>État actuel</strong> <span>${targets.raw} offres analysées, ${targets.match} qualifiées</span>`);
+
+    document.getElementById('progFill').style.width = '100%';
+    document.getElementById('progPct').textContent = '100%';
+    finishCrawl(targets);
+  } finally {
+    clearBusyStatus();
   }
 }
 
@@ -1535,49 +2319,71 @@ let liveOffers = [];
 
 async function startOfferGen() {
   genDone = true;
-  const raw = apiAvailable ? await apiGet('/openings?limit=200&sort=relevance_score&order=desc') : null;
-  let offers;
-  if (raw && raw.data && raw.data.length > 0) {
-    offers = raw.data.map((o, i) => offerFromApi(o, i));
-    const totalInDb = raw.total || raw.data.length;
-    document.getElementById('s3-offers').textContent = totalInDb;
-    document.getElementById('offerCountLbl').textContent = `${offers.length} offres chargées sur ${totalInDb} total`;
-  } else {
-    offers = OFFERS;
-    document.getElementById('s3-offers').textContent = offers.length;
-    document.getElementById('offerCountLbl').textContent = `${offers.length} offres qualifiées`;
-  }
-  liveOffers = offers;
+  setBusyStatus('Chargement des offres qualifiées…');
+  streamActivity('wait', 'Offres', 'Chargement des offres depuis l\'API');
+  try {
+    if (!apiAvailable) {
+      showOfflineBanner();
+      document.getElementById('offerCountLbl').textContent = 'API indisponible — impossible de charger les offres réelles';
+      document.getElementById('offersGrid').innerHTML = '';
+      streamActivity('warn', 'Offres', 'API indisponible');
+      return;
+    }
 
-  const grid = document.getElementById('offersGrid');
-  grid.innerHTML = '';
-  offers.forEach((o, i) => {
-    offerStatus[o.id] = 'gen';
-    grid.appendChild(buildOfferCard(o, 'gen', i * Math.max(20, Math.min(70, 840 / offers.length))));
-  });
+    const terms = [];
+    if (PROFILE.title) terms.push(PROFILE.title);
+    if (PROFILE.skills) terms.push(...PROFILE.skills.split('·').map(s => s.trim()).filter(Boolean).slice(0, 2));
+    const search = encodeURIComponent(terms.join(' '));
+    const baseQualifiedQuery = '/openings?status=qualified&limit=200&sort=relevance_score&order=desc';
+    let raw = await apiGet(`${baseQualifiedQuery}${search ? `&search=${search}` : ''}`);
 
-  let idx = 0;
-  const iv = setInterval(() => {
-    if (idx >= offers.length) {
-      clearInterval(iv);
-      document.getElementById('bannerTitle').textContent = `✅ ${offers.length} candidatures prêtes — envoi en un clic !`;
-      document.getElementById('btnPostulAll').disabled = false;
-      const avgScore = Math.round(offers.reduce((a, o) => a + o.score, 0) / offers.length);
-      document.getElementById('s3-score').textContent = avgScore + '%';
-      document.getElementById('s3-letters').textContent = offers.length;
-      document.getElementById('s3-cvs').textContent = offers.length;
+    if ((!(raw && raw.data && raw.data.length > 0)) && search) {
+      streamActivity('warn', 'Offres', '0 resultat avec filtre profil, fallback sur toutes les offres qualifiees');
+      raw = await apiGet(baseQualifiedQuery);
+    }
+
+    let offers;
+    if (raw && raw.data && raw.data.length > 0) {
+      offers = raw.data.map((o, i) => offerFromApi(o, i));
+      const totalInDb = raw.total || raw.data.length;
+      document.getElementById('s3-offers').textContent = totalInDb;
+      document.getElementById('offerCountLbl').textContent = `${offers.length} offres chargees sur ${totalInDb} total`;
+      streamActivity('ok', 'Offres', `${offers.length} offres chargées`);
+    } else {
+      offers = [];
+      document.getElementById('s3-offers').textContent = '0';
+      document.getElementById('offerCountLbl').textContent = '0 offre qualifiee reelle (crawl/qualification a relancer)';
+      streamActivity('warn', 'Offres', 'Aucune offre qualifiée');
+    }
+    liveOffers = offers;
+
+    const grid = document.getElementById('offersGrid');
+    grid.innerHTML = '';
+    if (!offers.length) {
+      document.getElementById('bannerTitle').textContent = 'Aucune offre réelle à générer pour le moment';
+      document.getElementById('btnPostulAll').disabled = true;
+      document.getElementById('s3-letters').textContent = '0';
+      document.getElementById('s3-cvs').textContent = '0';
+      document.getElementById('s3-score').textContent = '—';
       markDone(3);
       return;
     }
-    offerStatus[offers[idx].id] = 'ready';
-    genLetters++; genCVs++;
-    const card = document.getElementById('oc-' + offers[idx].id);
-    if (card) { const st = card.querySelector('.oc-status'); st.className = 'oc-status ready'; st.textContent = '✅ Prête'; }
-    document.getElementById('s3-letters').textContent = genLetters;
-    document.getElementById('s3-cvs').textContent = genCVs;
-    document.getElementById('s3-score').textContent = Math.round(offers.slice(0, idx + 1).reduce((a, o) => a + o.score, 0) / (idx + 1)) + '%';
-    idx++;
-  }, Math.max(60, Math.min(380, 3000 / (offers.length || 1))));
+
+    offers.forEach((o, i) => {
+      offerStatus[o.id] = 'ready';
+      grid.appendChild(buildOfferCard(o, 'ready', i * Math.max(20, Math.min(70, 840 / offers.length))));
+    });
+
+    const avgScore = Math.round(offers.reduce((a, o) => a + o.score, 0) / offers.length);
+    document.getElementById('bannerTitle').textContent = `✅ ${offers.length} offres réelles chargées`;
+    document.getElementById('btnPostulAll').disabled = false;
+    document.getElementById('s3-score').textContent = avgScore + '%';
+    document.getElementById('s3-letters').textContent = String(offers.length);
+    document.getElementById('s3-cvs').textContent = String(offers.length);
+    markDone(3);
+  } finally {
+    clearBusyStatus();
+  }
 }
 
 function buildOfferCard(o, status, delay) {
@@ -1610,6 +2416,7 @@ let activeTab = 'letter';
 function buildLetter(o) {
   const d = new Date().toLocaleDateString('fr-FR');
   const tagsStr = Array.isArray(o.tags) ? o.tags.join(', ') : 'développement backend';
+  const candidateName = userName();
   return `Toulouse, le ${d}
 
 ${o.co}
@@ -1619,7 +2426,7 @@ Objet : Candidature au poste de ${o.title}
 
 Madame, Monsieur,
 
-Développeur Backend Senior avec 8 ans d'expérience en Python et architectures distribuées, je me permets de vous soumettre ma candidature pour le poste de ${o.title} au sein de ${o.co}.
+Je me permets de vous soumettre ma candidature pour le poste de ${o.title} au sein de ${o.co}.
 
 Mon parcours m'a permis de développer une expertise solide en ${tagsStr}, que j'ai appliquée dans des contextes allant de startups innovantes à des grands groupes industriels. J'ai notamment piloté la refonte complète d'une plateforme API traitant plus de 2 millions de requêtes quotidiennes, avec un objectif zéro downtime atteint grâce à une architecture microservices et un pipeline CI/CD robuste sur GitHub Actions.
 
@@ -1629,16 +2436,17 @@ Disponible immédiatement, je serais ravi d'échanger sur vos projets en cours e
 
 Dans l'attente d'un entretien, je vous adresse mes cordiales salutations.
 
-Serge Molina
-serge.molina@email.com · +33 6 XX XX XX XX`;
+${candidateName}
+contact@candidat.local · +33 6 XX XX XX XX`;
 }
 
 function buildCV(o) {
   const tagsStr = Array.isArray(o.tags) ? o.tags.join(', ') : 'développement backend';
-  return `SERGE MOLINA — ${o.title.toUpperCase()}
+  const candidateName = userName();
+  return `${candidateName.toUpperCase()} — ${o.title.toUpperCase()}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Toulouse (31) · serge.molina@email.com · +33 6 XX XX XX XX
-linkedin.com/in/serge-molina
+${PROFILE.loc || 'France'} · contact@candidat.local · +33 6 XX XX XX XX
+linkedin.com/in/candidat
 
 PROFIL ADAPTÉ — ${o.co.toUpperCase()}
 Développeur Backend Senior avec 8 ans d'expérience, spécialisé en Python,
@@ -1730,51 +2538,71 @@ function handleAppWSEvent(msg, rowMap) {
 
 async function startSend() {
   sendDone = true;
+  setBusyStatus('Chargement du suivi des candidatures…');
+  streamActivity('wait', 'Candidatures', 'Récupération du suivi');
   const rowMap = {};
-  const raw = apiAvailable ? await apiGet('/applications?limit=200') : null;
+  try {
+    const raw = apiAvailable ? await apiGet('/applications?limit=200') : null;
 
-  if (raw && raw.data && raw.data.length > 0) {
-    const apps = raw.data;
-    sentCount   = apps.filter(a => ['sent','viewed','replied','positive','negative'].includes(a.status)).length;
-    viewedCount = apps.filter(a => a.status === 'viewed').length;
-    replyCount  = apps.filter(a => ['replied','positive'].includes(a.status)).length;
-    const pendCount = apps.filter(a => ['draft','pending'].includes(a.status)).length;
+    if (raw && raw.data && raw.data.length > 0) {
+      const apps = raw.data;
+      sentCount   = apps.filter(a => ['sent','viewed','replied','positive','negative'].includes(a.status)).length;
+      viewedCount = apps.filter(a => a.status === 'viewed').length;
+      replyCount  = apps.filter(a => ['replied','positive'].includes(a.status)).length;
+      const pendCount = apps.filter(a => ['draft','pending'].includes(a.status)).length;
 
-    document.getElementById('s4-sent').textContent    = sentCount;
-    document.getElementById('s4-pend').textContent    = pendCount;
-    document.getElementById('s4-viewed').textContent  = viewedCount;
-    document.getElementById('s4-replies').textContent = replyCount;
-    document.getElementById('sendProg').textContent   = `${sentCount} / ${apps.length} envoyées`;
+      document.getElementById('s4-sent').textContent    = sentCount;
+      document.getElementById('s4-pend').textContent    = pendCount;
+      document.getElementById('s4-viewed').textContent  = viewedCount;
+      document.getElementById('s4-replies').textContent = replyCount;
+      document.getElementById('sendProg').textContent   = `${sentCount} / ${apps.length} envoyées`;
 
-    const tbody = document.getElementById('trackBody');
-    tbody.innerHTML = '';
-    apps.forEach((app, i) => {
-      const tr = document.createElement('tr');
-      const dateStr = app.application_date
-        ? new Date(app.application_date).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
-        : '—';
-      const channel  = app.channel || CHANNELS[i % CHANNELS.length];
-      const statusTd = document.createElement('td');
-      statusTd.innerHTML = pillHtml(app.status || 'sent');
-      tr.innerHTML = `
-        <td><strong>${escHtml(app.company_name || app.company_canonical_name || '—')}</strong></td>
-        <td style="color:var(--text-dim)">${escHtml(app.opening_title || '—')}</td>
-        <td style="color:var(--text-muted)">${escHtml(channel)}</td>`;
-      tr.appendChild(statusTd);
-      const timeTd = document.createElement('td');
-      timeTd.style.color = 'var(--text-muted)';
-      timeTd.textContent = dateStr;
-      tr.appendChild(timeTd);
-      tbody.appendChild(tr);
-      if (app.id) rowMap[app.id] = statusTd;
-    });
+      const tbody = document.getElementById('trackBody');
+      tbody.innerHTML = '';
+      apps.forEach((app, i) => {
+        const tr = document.createElement('tr');
+        const dateStr = app.application_date
+          ? new Date(app.application_date).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+          : '—';
+        const channel  = app.channel || CHANNELS[i % CHANNELS.length];
+        const statusTd = document.createElement('td');
+        statusTd.innerHTML = pillHtml(app.status || 'sent');
+        tr.innerHTML = `
+          <td><strong>${escHtml(app.company_name || app.company_canonical_name || '—')}</strong></td>
+          <td style="color:var(--text-dim)">${escHtml(app.opening_title || '—')}</td>
+          <td style="color:var(--text-muted)">${escHtml(channel)}</td>`;
+        tr.appendChild(statusTd);
+        const timeTd = document.createElement('td');
+        timeTd.style.color = 'var(--text-muted)';
+        timeTd.textContent = dateStr;
+        tr.appendChild(timeTd);
+        tbody.appendChild(tr);
+        if (app.id) rowMap[app.id] = statusTd;
+      });
 
-    connectWS(['applications'], msg => handleAppWSEvent(msg, rowMap));
-    document.getElementById('liveDot4').style.background = 'var(--green)';
-    markDone(4);
-  } else {
-    if (!apiAvailable) showOfflineBanner();
-    startSendFallback(liveOffers.length ? liveOffers : OFFERS, rowMap);
+      connectWS(['applications'], msg => handleAppWSEvent(msg, rowMap));
+      document.getElementById('liveDot4').style.background = 'var(--green)';
+      streamActivity('ok', 'Candidatures', `${apps.length} candidature(s) chargée(s)`);
+      markDone(4);
+    } else {
+      if (!apiAvailable) {
+        showOfflineBanner();
+        streamActivity('warn', 'Candidatures', 'API indisponible, mode fallback');
+        startSendFallback(liveOffers.length ? liveOffers : OFFERS, rowMap);
+        return;
+      }
+      document.getElementById('sendProg').textContent = '0 / 0 envoyée';
+      document.getElementById('s4-sent').textContent = '0';
+      document.getElementById('s4-pend').textContent = '0';
+      document.getElementById('s4-viewed').textContent = '0';
+      document.getElementById('s4-replies').textContent = '0';
+      document.getElementById('trackBody').innerHTML = '';
+      document.getElementById('liveDot4').style.background = 'var(--text-muted)';
+      streamActivity('warn', 'Candidatures', 'Aucune candidature trouvée');
+      markDone(4);
+    }
+  } finally {
+    clearBusyStatus();
   }
 }
 
@@ -1911,11 +2739,17 @@ function renderPipeline(steps) {
 
 async function loadAnalytics() {
   analyticsDone = true;
-  const funnelRaw   = apiAvailable ? await apiGet('/analytics/funnel')   : null;
-  const pipelineRaw = apiAvailable ? await apiGet('/analytics/pipeline') : null;
-  if (!apiAvailable) showOfflineBanner();
-  renderFunnel(funnelRaw?.data   || ANALYTICS_FALLBACK.funnel);
-  renderPipeline(pipelineRaw?.data?.steps || ANALYTICS_FALLBACK.pipeline_steps);
+  await withBusy('Chargement des analytics…', async () => {
+    const funnelRaw   = apiAvailable ? await apiGet('/analytics/funnel')   : null;
+    const pipelineRaw = apiAvailable ? await apiGet('/analytics/pipeline') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Analytics', 'Mode fallback');
+    }
+    renderFunnel(funnelRaw?.data   || ANALYTICS_FALLBACK.funnel);
+    renderPipeline(pipelineRaw?.data?.steps || ANALYTICS_FALLBACK.pipeline_steps);
+    streamActivity('ok', 'Analytics', 'Vue mise à jour');
+  });
 }
 
 /* ═══════════════════════════════════════════════════
@@ -2105,40 +2939,46 @@ function renderTechnique(tech) {
 
 async function loadInterview() {
   interviewDone = true;
-  const techRaw = apiAvailable ? await apiGet('/interview/techniques') : null;
-  const upRaw   = apiAvailable ? await apiGet('/interview/upcoming?limit=10') : null;
-  if (!apiAvailable) showOfflineBanner();
-  const techniques = techRaw?.data || INTERVIEW_FALLBACK_TECHNIQUES;
-  const upcoming   = upRaw?.data   || [];
-  techMap = {};
-  techniques.forEach(t => { techMap[t.id] = t; });
-  const catColors = {
-    behavioral: 'var(--accent)', communication: 'var(--cyan)',
-    rapport: 'var(--green)', negotiation: 'var(--amber)', strategy: '#f97316',
-  };
-  const upEl = document.getElementById('s6-upcoming');
-  if (!upcoming.length) {
-    upEl.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:8px 0;">Aucun entretien planifié.<br><span style="font-size:11px;margin-top:4px;display:block;">Les entretiens sont créés depuis une candidature (POST /interview/schedule).</span></div>`;
-  } else {
-    upEl.innerHTML = upcoming.map(s => {
-      const dt = s.scheduled_at
-        ? new Date(s.scheduled_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
-        : 'À planifier';
-      const label = s.company_id ? 'Entreprise #'+s.company_id : s.application_id ? 'Candidature #'+s.application_id : 'Session #'+s.id;
-      return `<div class="upcoming-item">
-        <div class="upcoming-co">${escHtml(label)}</div>
-        <div class="upcoming-meta">${dt}${s.notes ? ' — '+escHtml(s.notes) : ''}</div>
-        <div class="upcoming-type">${escHtml(s.interview_type||'screening')}</div>
-      </div>`;
-    }).join('');
-  }
-  document.getElementById('s6-techniques').innerHTML = techniques.map(t =>
-    `<div class="tech-item" id="tech_${escHtml(t.id)}" onclick="selectTechById('${escHtml(t.id)}')">
-      <div class="tech-title">${escHtml(t.title)}</div>
-      <div class="tech-cat" style="color:${catColors[t.category]||'var(--text-muted)'}">${t.category}</div>
-    </div>`
-  ).join('');
-  if (techniques.length > 0) selectTechById(techniques[0].id);
+  await withBusy('Chargement de la préparation entretien…', async () => {
+    const techRaw = apiAvailable ? await apiGet('/interview/techniques') : null;
+    const upRaw   = apiAvailable ? await apiGet('/interview/upcoming?limit=10') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Entretiens', 'Mode fallback');
+    }
+    const techniques = techRaw?.data || INTERVIEW_FALLBACK_TECHNIQUES;
+    const upcoming   = upRaw?.data   || [];
+    techMap = {};
+    techniques.forEach(t => { techMap[t.id] = t; });
+    const catColors = {
+      behavioral: 'var(--accent)', communication: 'var(--cyan)',
+      rapport: 'var(--green)', negotiation: 'var(--amber)', strategy: '#f97316',
+    };
+    const upEl = document.getElementById('s6-upcoming');
+    if (!upcoming.length) {
+      upEl.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:8px 0;">Aucun entretien planifié.<br><span style="font-size:11px;margin-top:4px;display:block;">Les entretiens sont créés depuis une candidature (POST /interview/schedule).</span></div>`;
+    } else {
+      upEl.innerHTML = upcoming.map(s => {
+        const dt = s.scheduled_at
+          ? new Date(s.scheduled_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
+          : 'À planifier';
+        const label = s.company_id ? 'Entreprise #'+s.company_id : s.application_id ? 'Candidature #'+s.application_id : 'Session #'+s.id;
+        return `<div class="upcoming-item">
+          <div class="upcoming-co">${escHtml(label)}</div>
+          <div class="upcoming-meta">${dt}${s.notes ? ' — '+escHtml(s.notes) : ''}</div>
+          <div class="upcoming-type">${escHtml(s.interview_type||'screening')}</div>
+        </div>`;
+      }).join('');
+    }
+    document.getElementById('s6-techniques').innerHTML = techniques.map(t =>
+      `<div class="tech-item" id="tech_${escHtml(t.id)}" onclick="selectTechById('${escHtml(t.id)}')">
+        <div class="tech-title">${escHtml(t.title)}</div>
+        <div class="tech-cat" style="color:${catColors[t.category]||'var(--text-muted)'}">${t.category}</div>
+      </div>`
+    ).join('');
+    if (techniques.length > 0) selectTechById(techniques[0].id);
+    streamActivity('ok', 'Entretiens', `${techniques.length} technique(s) chargée(s)`);
+  });
 }
 
 /* ═══════════════════════════════════════════════════
@@ -2224,11 +3064,17 @@ function renderCVDocuments(docs) {
 
 async function loadCV() {
   cvDone = true;
-  const profileRaw = apiAvailable ? await apiGet('/cv/profile') : null;
-  const docsRaw    = apiAvailable ? await apiGet('/cv/documents?limit=20') : null;
-  if (!apiAvailable) showOfflineBanner();
-  renderCVProfile(profileRaw || CV_PROFILE_FALLBACK);
-  renderCVDocuments(docsRaw?.data || CV_DOCS_FALLBACK);
+  await withBusy('Chargement des CV générés…', async () => {
+    const profileRaw = apiAvailable ? await apiGet('/cv/profile') : null;
+    const docsRaw    = apiAvailable ? await apiGet('/cv/documents?limit=20') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'CV', 'Mode fallback');
+    }
+    renderCVProfile(profileRaw || CV_PROFILE_FALLBACK);
+    renderCVDocuments(docsRaw?.data || CV_DOCS_FALLBACK);
+    streamActivity('ok', 'CV', `${(docsRaw?.data || CV_DOCS_FALLBACK).length} document(s) affiché(s)`);
+  });
 }
 
 /* ═══════════════════════════════════════════════════
@@ -2312,26 +3158,43 @@ function renderLearning(summary, records) {
 
 async function loadLearning() {
   learningDone = true;
-  const summaryRaw  = apiAvailable ? await apiGet('/learning/feedback/summary') : null;
-  const feedbackRaw = apiAvailable ? await apiGet('/learning/feedback?limit=20') : null;
-  if (!apiAvailable) showOfflineBanner();
-  renderLearning(
-    summaryRaw?.data  || LEARNING_FALLBACK.summary,
-    feedbackRaw?.data || LEARNING_FALLBACK.records
-  );
+  await withBusy('Chargement des feedbacks IA…', async () => {
+    const summaryRaw  = apiAvailable ? await apiGet('/learning/feedback/summary') : null;
+    const feedbackRaw = apiAvailable ? await apiGet('/learning/feedback?limit=20') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Apprentissage', 'Mode fallback');
+    }
+    renderLearning(
+      summaryRaw?.data  || LEARNING_FALLBACK.summary,
+      feedbackRaw?.data || LEARNING_FALLBACK.records
+    );
+    streamActivity('ok', 'Apprentissage', 'Données de feedback mises à jour');
+  });
 }
 
 /* ═══════════════════════════════════════════════════
    BOOT
 ═══════════════════════════════════════════════════ */
 (async function boot() {
+  setBusyStatus('Initialisation de la démo…');
+  streamActivity('wait', 'Boot', 'Vérification API et connexion live');
   apiAvailable = !!(await apiGet('/health'));
+  if (apiAvailable) {
+    connectWS(['discovery', 'workflow', 'applications'], handleGlobalWSEvent);
+    await hydrateProfileFromApi();
+    streamActivity('ok', 'Boot', 'API en ligne');
+  } else {
+    streamActivity('warn', 'Boot', 'API hors ligne, mode local');
+  }
+  syncIdentityUI();
   await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
   await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
   setChoices([
     { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
     { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
   ]);
+  clearBusyStatus();
 })();
 </script>
 </body>
