@@ -1310,7 +1310,11 @@ async function simulateUpload() {
   if (apiAvailable) {
     const pd = await apiGet('/profile');
     if (pd) {
-      if (pd.full_name)                                   PROFILE.name   = pd.full_name;
+      // Build full_name from first_name + last_name, or use existing full_name
+      if (pd.full_name) PROFILE.name = pd.full_name;
+      else if (pd.first_name && pd.last_name) PROFILE.name = `${pd.first_name} ${pd.last_name}`;
+      else if (pd.first_name) PROFILE.name = pd.first_name;
+      
       if (pd.target_title)                                PROFILE.title  = pd.target_title;
       if (pd.skills_required && pd.skills_required.length) PROFILE.skills = pd.skills_required.join(' · ');
       if (pd.onsite_zones    && pd.onsite_zones.length)    PROFILE.loc    = pd.onsite_zones.join(', ');
@@ -1415,13 +1419,14 @@ async function startCrawl() {
   crawlDone = true;
   document.getElementById('progTitle').textContent = 'Chargement des données…';
 
-  const dash = apiAvailable ? await apiGet('/dashboard') : null;
-  if (dash) {
-    const qual  = dash.qualified_openings || 0;
-    const apps  = dash.applications_started || 0;
-    const total = dash.total_openings || (qual > 0 ? qual * 12 : CRAWL_TARGETS_FALLBACK.raw);
-    const srcs  = dash.sources_count  || CRAWL_TARGETS_FALLBACK.sources;
-    const cos   = dash.companies_count || (qual > 0 ? Math.round(qual * 2.3) : CRAWL_TARGETS_FALLBACK.companies);
+  const resp = apiAvailable ? await apiGet('/dashboard') : null;
+  const dash = resp?.data;
+  if (dash && dash.counts) {
+    const qual  = dash.counts.qualified || 0;
+    const apps  = dash.machine_status?.applications_started || 0;
+    const total = dash.counts.openings || (qual > 0 ? qual * 12 : CRAWL_TARGETS_FALLBACK.raw);
+    const srcs  = dash.counts.sources  || CRAWL_TARGETS_FALLBACK.sources;
+    const cos   = dash.counts.companies || (qual > 0 ? Math.round(qual * 2.3) : CRAWL_TARGETS_FALLBACK.companies);
     const targets = { sources: srcs, companies: cos, raw: total, match: qual };
 
     document.getElementById('progTitle').textContent = 'Synthèse du dernier cycle…';
