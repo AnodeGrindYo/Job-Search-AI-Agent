@@ -207,6 +207,30 @@
       color: var(--text-dim);
       background: rgba(99,102,241,0.08);
     }
+    .stream-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stream-toggle {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: all var(--tr);
+    }
+    .stream-toggle:hover {
+      color: var(--text);
+      background: var(--surface3);
+    }
     .stream-list {
       max-height: 150px;
       overflow-y: auto;
@@ -227,6 +251,15 @@
     .stream-time { color: var(--text-muted); }
     .stream-icon { text-align: center; }
     .stream-text strong { color: var(--text); font-weight: 600; }
+    .stream-dock.collapsed {
+      width: 260px;
+    }
+    .stream-dock.collapsed .stream-head {
+      border-bottom: none;
+    }
+    .stream-dock.collapsed .stream-list {
+      display: none;
+    }
 
     .content { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
 
@@ -828,7 +861,10 @@
     <div class="stream-dock" id="streamDock">
       <div class="stream-head">
         <span>⚡ Activité système en direct</span>
-        <span id="streamState">Idle</span>
+        <div class="stream-head-right">
+          <span id="streamState">Idle</span>
+          <button class="stream-toggle" id="streamToggleBtn" onclick="toggleStreamDock()" title="Réduire/ouvrir le panneau">−</button>
+        </div>
       </div>
       <div class="stream-list" id="streamList"></div>
     </div>
@@ -1162,6 +1198,7 @@ let apiAvailable = false;
 let wsConn = null;
 const wsChannels = new Set();
 const wsListeners = [];
+let streamCollapsed = false;
 
 /* ─── STATE ─── */
 let currentScreen = 1;
@@ -1224,6 +1261,34 @@ function streamActivity(type, title, detail = '') {
   list.prepend(row);
   while (list.children.length > 80) list.removeChild(list.lastChild);
   state.textContent = title;
+}
+
+function setStreamDockCollapsed(collapsed, persist = true) {
+  streamCollapsed = !!collapsed;
+  const dock = document.getElementById('streamDock');
+  const btn = document.getElementById('streamToggleBtn');
+  if (dock) dock.classList.toggle('collapsed', streamCollapsed);
+  if (btn) {
+    btn.textContent = streamCollapsed ? '+' : '−';
+    btn.title = streamCollapsed ? 'Ouvrir le panneau' : 'Réduire le panneau';
+  }
+  if (persist) {
+    try {
+      localStorage.setItem('fjc_stream_collapsed', streamCollapsed ? '1' : '0');
+    } catch (_) {}
+  }
+}
+
+function toggleStreamDock() {
+  setStreamDockCollapsed(!streamCollapsed);
+}
+
+function initStreamDockState() {
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem('fjc_stream_collapsed') === '1';
+  } catch (_) {}
+  setStreamDockCollapsed(collapsed, false);
 }
 
 function setBusyStatus(label) {
@@ -3178,6 +3243,7 @@ async function loadLearning() {
    BOOT
 ═══════════════════════════════════════════════════ */
 (async function boot() {
+  initStreamDockState();
   setBusyStatus('Initialisation de la démo…');
   streamActivity('wait', 'Boot', 'Vérification API et connexion live');
   apiAvailable = !!(await apiGet('/health'));
