@@ -6,6 +6,7 @@ import json
 import shutil
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,6 +38,9 @@ class SourcesCoverageReportTests(unittest.TestCase):
             sqlite_path = bootstrap_from_config(config)
             connection = connect_database(sqlite_path)
             try:
+                now = datetime.now(timezone.utc)
+                crawled_recently = (now - timedelta(days=1)).isoformat()
+                auto_inactivated_recently = (now - timedelta(days=2)).isoformat()
                 active = create_source(
                     connection,
                     source_name="Active",
@@ -54,22 +58,22 @@ class SourcesCoverageReportTests(unittest.TestCase):
                 connection.execute(
                     """
                     UPDATE sources_registry
-                    SET last_checked_at = '2026-05-18T00:00:00+00:00',
+                    SET last_checked_at = ?,
                         yield_score = 0.8,
                         openings_extracted_count = 10,
                         openings_relevant_count = 8
                     WHERE id = ?;
                     """,
-                    (active.id,),
+                    (crawled_recently, active.id),
                 )
                 connection.execute(
                     """
                     UPDATE sources_registry
                     SET consecutive_empty_crawls = 3,
-                        last_checked_at = '2026-05-17T00:00:00+00:00'
+                        last_checked_at = ?
                     WHERE id = ?;
                     """,
-                    (inactive.id,),
+                    (auto_inactivated_recently, inactive.id),
                 )
                 connection.commit()
             finally:
