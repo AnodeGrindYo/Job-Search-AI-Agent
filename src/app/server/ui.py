@@ -38,9 +38,15 @@ def configure_ui_routes(app: FastAPI, config: ServerConfig) -> None:
     ui_dist_dir = config.ui_dist_dir
     index_path = ui_dist_dir / "index.html"
     api_prefix = config.api_prefix.lstrip("/")
+    demo_path = config.resolved_root_dir / "demo" / "index.html"
 
     if not index_path.exists():
         return
+
+    if demo_path.exists():
+        @app.get("/demo.html", include_in_schema=False)
+        async def serve_demo() -> FileResponse:
+            return FileResponse(demo_path, media_type="text/html")
 
     @app.get("/", include_in_schema=False)
     async def serve_ui_index() -> FileResponse:
