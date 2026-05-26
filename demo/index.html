@@ -1,0 +1,3268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>FastJobCrawler — Démo</title>
+  <style>
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #07080d;
+      --surface:     #0f1119;
+      --surface2:    #161925;
+      --surface3:    #1c2030;
+      --border:      #1e2235;
+      --border2:     #252840;
+      --accent:      #6366f1;
+      --accent-h:    #4f46e5;
+      --accent-dim:  rgba(99,102,241,0.12);
+      --accent-dim2: rgba(99,102,241,0.06);
+      --cyan:        #06b6d4;
+      --green:       #10b981;
+      --amber:       #f59e0b;
+      --red:         #ef4444;
+      --text:        #e2e8f0;
+      --text-dim:    #94a3b8;
+      --text-muted:  #4e566e;
+      --radius:      12px;
+      --sb-w:        240px;
+      --sb-col:      60px;
+      --tr:          0.22s ease;
+    }
+
+    html { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100%;
+      display: flex;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ════════════════════════════════
+       SIDEBAR
+    ════════════════════════════════ */
+    .sidebar {
+      width: var(--sb-w);
+      height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width var(--tr);
+      overflow: hidden;
+      position: relative;
+      z-index: 100;
+    }
+    .sidebar.collapsed { width: var(--sb-col); }
+
+    .sb-head {
+      min-height: 64px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      position: relative;
+    }
+    .sb-logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0; box-shadow: 0 0 16px rgba(99,102,241,0.3);
+    }
+    .sb-title { overflow: hidden; }
+    .sb-title strong { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .sb-title span { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+
+    .sb-toggle {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      width: 26px; height: 26px; border-radius: 6px;
+      background: var(--surface2); border: 1px solid var(--border);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); transition: all var(--tr);
+    }
+    .sb-toggle:hover { color: var(--text); background: var(--surface3); }
+
+    .sb-nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+
+    .nav-sec {
+      font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-muted);
+      padding: 4px 10px 10px; white-space: nowrap; overflow: hidden;
+      transition: opacity var(--tr);
+    }
+    .sidebar.collapsed .nav-sec { opacity: 0; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 11px;
+      padding: 9px 10px; border-radius: 9px; cursor: pointer;
+      transition: all var(--tr); margin-bottom: 2px; position: relative;
+    }
+    .nav-item:hover { background: var(--surface2); }
+    .nav-item.active { background: var(--accent-dim); }
+    .nav-item.done .step-dot { background: var(--green) !important; color: #fff !important; border-color: var(--green) !important; }
+
+    .step-dot {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      background: var(--surface3); border: 1.5px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: var(--text-muted);
+      transition: all var(--tr);
+    }
+    .nav-item.active .step-dot { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .nav-lbl { overflow: hidden; }
+    .nav-lbl strong { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text-dim); }
+    .nav-lbl span { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .nav-item.active .nav-lbl strong { color: var(--accent); }
+    .nav-item.done .nav-lbl strong { color: var(--green); }
+
+    .sidebar.collapsed .nav-lbl { display: none; }
+
+    .sb-footer {
+      padding: 14px 16px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0; overflow: hidden;
+    }
+    .user-av {
+      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--amber), var(--red));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 800; color: #fff;
+    }
+    .user-info { overflow: hidden; }
+    .user-info strong { display: block; font-size: 12px; white-space: nowrap; }
+    .user-info span { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+    .sidebar.collapsed .user-info { display: none; }
+
+    /* ════════════════════════════════
+       MAIN LAYOUT
+    ════════════════════════════════ */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+    .topbar {
+      height: 64px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 20px; gap: 14px; flex-shrink: 0;
+    }
+    .mobile-menu-btn {
+      display: none; width: 36px; height: 36px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; cursor: pointer;
+      align-items: center; justify-content: center; color: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .topbar-info { flex: 1; min-width: 0; }
+    .topbar-info h1 { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-info p { font-size: 11px; color: var(--text-muted); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .badge {
+      padding: 4px 11px; border-radius: 20px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; display: flex; align-items: center; gap: 5px;
+    }
+    .badge-accent { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); }
+    .badge-green  { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
+    .badge-amber  { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+      background: currentColor; opacity: 0.9;
+    }
+    .status-dot.busy {
+      animation: statusPulse 1s ease-in-out infinite;
+      box-shadow: 0 0 0 0 currentColor;
+    }
+    @keyframes statusPulse {
+      0% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.35); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.85; }
+    }
+
+    .stream-dock {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      background: rgba(14, 17, 27, 0.96);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      z-index: 9000;
+      overflow: hidden;
+      backdrop-filter: blur(4px);
+    }
+    .stream-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: rgba(99,102,241,0.08);
+    }
+    .stream-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stream-toggle {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: all var(--tr);
+    }
+    .stream-toggle:hover {
+      color: var(--text);
+      background: var(--surface3);
+    }
+    .stream-list {
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stream-row {
+      display: grid;
+      grid-template-columns: 54px 18px 1fr;
+      align-items: start;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+    .stream-time { color: var(--text-muted); }
+    .stream-icon { text-align: center; }
+    .stream-text strong { color: var(--text); font-weight: 600; }
+    .stream-dock.collapsed {
+      width: 260px;
+    }
+    .stream-dock.collapsed .stream-head {
+      border-bottom: none;
+    }
+    .stream-dock.collapsed .stream-list {
+      display: none;
+    }
+
+    .content { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
+
+    /* ════════════════════════════════
+       SCREENS
+    ════════════════════════════════ */
+    .screen { display: none; flex-direction: column; min-height: 100%; animation: fadeUp 0.3s ease; }
+    .screen.active { display: flex; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ────────────────────
+       SCREEN 1 — PROFIL
+    ──────────────────── */
+    .s1-layout {
+      flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 24px;
+    }
+    @media (min-width: 768px) {
+      .s1-layout { flex-direction: row; align-items: flex-start; }
+    }
+
+    .chat-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+    .chat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      display: flex; flex-direction: column; gap: 14px; min-height: 280px;
+    }
+
+    .msg { display: flex; gap: 10px; animation: msgIn 0.25s ease; }
+    .msg.user { flex-direction: row-reverse; }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-av {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800;
+    }
+    .msg-av.bot { background: linear-gradient(135deg, var(--accent), var(--cyan)); color: #fff; }
+    .msg-av.usr { background: linear-gradient(135deg, var(--amber), var(--red)); color: #fff; }
+
+    .msg-bubble {
+      max-width: 78%; padding: 10px 14px; border-radius: 14px;
+      font-size: 13.5px; line-height: 1.55;
+    }
+    .msg.bot .msg-bubble {
+      background: var(--surface2); border: 1px solid var(--border); border-top-left-radius: 4px;
+    }
+    .msg.user .msg-bubble {
+      background: var(--accent-dim); border: 1px solid rgba(99,102,241,0.25); border-top-right-radius: 4px;
+    }
+
+    .typing { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
+    .typing-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted);
+      animation: td 1.2s ease infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.18s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes td { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+    .upload-zone {
+      border: 2px dashed var(--border2); border-radius: var(--radius); padding: 28px 20px;
+      text-align: center; cursor: pointer; transition: all var(--tr); background: var(--surface);
+    }
+    .upload-zone:hover { border-color: var(--accent); background: var(--accent-dim2); }
+    .upload-zone .upload-ico { font-size: 32px; margin-bottom: 10px; }
+    .upload-zone p { color: var(--text-muted); font-size: 13px; }
+    .upload-zone strong { color: var(--accent); }
+    .upload-zone .hint { font-size: 11px; margin-top: 4px; }
+
+    .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Buttons */
+    .btn {
+      padding: 9px 18px; border-radius: 8px; border: none; cursor: pointer;
+      font-size: 13px; font-weight: 600; transition: all var(--tr);
+      display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-h); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(99,102,241,0.3); }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+    .btn-secondary:hover { background: var(--surface3); }
+    .btn-outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    .btn-outline:hover { background: var(--accent-dim); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #059669; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(16,185,129,0.25); }
+    .btn-lg { padding: 12px 24px; font-size: 14px; border-radius: 10px; }
+    .btn-full { width: 100%; justify-content: center; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .profile-panel { width: 100%; }
+    @media (min-width: 768px) { .profile-panel { width: 290px; flex-shrink: 0; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+    }
+    .card-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 14px;
+    }
+
+    .pf-row {
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 9px 0; border-bottom: 1px solid var(--border);
+    }
+    .pf-row:last-child { border-bottom: none; }
+    .pf-label { font-size: 10.5px; color: var(--text-muted); }
+    .pf-val { font-size: 13px; color: var(--text); }
+    .pf-val.empty { color: var(--text-muted); font-style: italic; }
+
+    /* ────────────────────
+       SCREEN 2 — CRAWL
+    ──────────────────── */
+    .s2-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; text-align: center;
+      transition: border-color var(--tr);
+    }
+    .stat-card:hover { border-color: var(--border2); }
+
+    .stat-num {
+      font-size: 34px; font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; margin-bottom: 5px;
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .prog-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+    }
+    .prog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .prog-title { font-size: 13px; font-weight: 600; }
+    .prog-pct { font-size: 13px; font-weight: 700; color: var(--accent); }
+    .prog-bar { height: 5px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+    .prog-fill {
+      height: 100%; width: 0%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      transition: width 0.5s ease;
+    }
+
+    .log-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; flex: 1;
+    }
+    .log-head {
+      padding: 13px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 9px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      animation: livepulse 2s ease infinite; flex-shrink: 0;
+    }
+    @keyframes livepulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.4)} }
+    .log-head-title { font-size: 12.5px; font-weight: 600; }
+    .log-count { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+
+    .log-list { padding: 6px 0; max-height: 300px; overflow-y: auto; }
+
+    .log-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 7px 18px; animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:translateX(0)} }
+
+    .log-time { font-size: 9.5px; color: var(--text-muted); white-space: nowrap; padding-top: 2px; width: 58px; flex-shrink: 0; }
+    .log-icon {
+      width: 22px; height: 22px; border-radius: 5px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
+    }
+    .log-icon.crawl { background: rgba(99,102,241,0.18); }
+    .log-icon.found { background: rgba(16,185,129,0.18); }
+    .log-icon.parse { background: rgba(6,182,212,0.18); }
+    .log-icon.warn  { background: rgba(245,158,11,0.18); }
+
+    .log-text { font-size: 12.5px; line-height: 1.45; }
+    .log-text strong { color: var(--text); }
+    .log-text span { color: var(--text-muted); }
+
+    /* ────────────────────
+       SCREEN 3 — OFFERS
+    ──────────────────── */
+    .s3-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+
+    .action-banner {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .action-banner-info strong { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+    .action-banner-info p { font-size: 12px; color: var(--text-muted); }
+
+    .sec-header { display: flex; align-items: center; justify-content: space-between; }
+    .sec-title { font-size: 15px; font-weight: 700; }
+
+    .offers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+
+    .offer-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; cursor: pointer; transition: all var(--tr);
+      animation: cardIn 0.35s ease backwards;
+    }
+    .offer-card:hover { border-color: rgba(99,102,241,0.4); transform: translateY(-2px); box-shadow: 0 6px 24px rgba(99,102,241,0.12); }
+    @keyframes cardIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+    .oc-top { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 11px; }
+    .oc-logo {
+      width: 38px; height: 38px; border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 800; color: #fff;
+    }
+    .oc-meta { flex: 1; min-width: 0; }
+    .oc-company { font-size: 11px; color: var(--text-muted); margin-bottom: 1px; }
+    .oc-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .match-badge {
+      font-size: 13px; font-weight: 800; white-space: nowrap;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .match-h { color: var(--green); background: rgba(16,185,129,0.12); }
+    .match-m { color: var(--amber); background: rgba(245,158,11,0.12); }
+
+    .oc-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+    .tag {
+      padding: 3px 8px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 4px; font-size: 10.5px; color: var(--text-dim);
+    }
+
+    .oc-footer { display: flex; align-items: center; justify-content: space-between; }
+    .oc-loc { font-size: 11px; color: var(--text-muted); }
+
+    .oc-status {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 600;
+    }
+    .oc-status.gen { background: rgba(245,158,11,0.12); color: var(--amber); }
+    .oc-status.ready { background: rgba(16,185,129,0.12); color: var(--green); }
+
+    .spin { animation: spin 0.9s linear infinite; display: inline-block; }
+    @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+    /* ────────────────────
+       SCREEN 4 — TRACKING
+    ──────────────────── */
+    .s4-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+
+    .track-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; flex: 1;
+    }
+    .track-head { padding: 13px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 9px; }
+    .send-progress { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+
+    .track-table-wrap { overflow-x: auto; }
+    .track-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 480px; }
+    .track-table thead tr { background: var(--surface2); }
+    .track-table th {
+      padding: 10px 14px; text-align: left;
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--text-muted); font-weight: 700; white-space: nowrap;
+    }
+    .track-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+    .track-table tr:last-child td { border-bottom: none; }
+    .track-table tr { transition: background var(--tr); }
+    .track-table tr:hover td { background: var(--surface2); }
+    .track-table tr.flash td { animation: rowFlash 0.5s ease; }
+    @keyframes rowFlash { from{background:rgba(99,102,241,0.15)} to{background:transparent} }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+    }
+    .dot { width: 5px; height: 5px; border-radius: 50%; }
+
+    .pill-sent    { background: rgba(99,102,241,0.14); color: var(--accent); }
+    .pill-sent .dot { background: var(--accent); }
+    .pill-pending { background: rgba(245,158,11,0.14); color: var(--amber); }
+    .pill-pending .dot { background: var(--amber); animation: livepulse 2s infinite; }
+    .pill-viewed  { background: rgba(6,182,212,0.14); color: var(--cyan); }
+    .pill-viewed .dot { background: var(--cyan); }
+    .pill-reply   { background: rgba(16,185,129,0.14); color: var(--green); }
+    .pill-reply .dot { background: var(--green); }
+
+    /* ════════════════════════════════
+       MODAL
+    ════════════════════════════════ */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px); z-index: 1000;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; animation: fadeUp 0.2s ease; }
+
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; width: 100%; max-width: 620px;
+      max-height: 88vh; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .modal-hd {
+      padding: 18px 22px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .modal-hd h3 { flex: 1; font-size: 15px; font-weight: 700; }
+    .modal-close {
+      width: 30px; height: 30px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 17px; line-height: 1; transition: all var(--tr);
+    }
+    .modal-close:hover { background: var(--surface3); color: var(--text); }
+
+    .modal-tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .modal-tab {
+      padding: 11px 20px; font-size: 12.5px; font-weight: 600; color: var(--text-muted);
+      cursor: pointer; border-bottom: 2px solid transparent; transition: all var(--tr);
+    }
+    .modal-tab:hover { color: var(--text-dim); }
+    .modal-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .modal-body { flex: 1; overflow-y: auto; padding: 22px; }
+    .letter-body {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 20px; font-size: 13px; line-height: 1.8; color: var(--text);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .modal-ft {
+      padding: 14px 22px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+
+    /* ════════════════════════════════
+       STEP CTA BAR
+    ════════════════════════════════ */
+    .step-bar {
+      padding: 14px 24px; border-top: 1px solid var(--border);
+      background: var(--surface); display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; flex-shrink: 0; flex-wrap: wrap;
+    }
+    .step-hint { font-size: 11.5px; color: var(--text-muted); }
+
+    /* ════════════════════════════════
+       RESPONSIVE MOBILE
+    ════════════════════════════════ */
+    @media (max-width: 767px) {
+      .sidebar {
+        position: fixed; top: 0; left: 0; height: 100vh;
+        transform: translateX(-100%); transition: transform var(--tr);
+        width: var(--sb-w) !important; z-index: 300;
+      }
+      .sidebar.mob-open { transform: translateX(0); }
+      .mob-overlay {
+        position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 250;
+        display: none;
+      }
+      .mob-overlay.open { display: block; }
+      .mobile-menu-btn { display: flex; }
+      .sb-toggle { display: none; }
+      .topbar-right .badge:not(.badge-accent) { display: none; }
+      .s1-layout { flex-direction: column; }
+      .offers-grid { grid-template-columns: 1fr; }
+      .stream-dock { width: calc(100vw - 14px); right: 7px; bottom: 7px; }
+    }
+
+    /* ────────────────────
+       SCREEN 5 — ANALYTICS
+    ──────────────────── */
+    .s5-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+    .funnel-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .funnel-label { width: 135px; font-size: 12px; color: var(--text-dim); flex-shrink: 0; text-align: right; }
+    .funnel-bar-wrap { flex: 1; background: var(--surface3); border-radius: 6px; height: 26px; overflow: hidden; }
+    .funnel-bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s ease; display: flex; align-items: center; padding: 0 10px; }
+    .funnel-bar-fill span { font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+    .pipeline-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .pipeline-row:last-child { border-bottom: none; }
+    .pipeline-name { flex: 1; font-size: 12.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pipeline-bar-wrap { width: 120px; background: var(--surface3); border-radius: 4px; height: 8px; overflow: hidden; flex-shrink: 0; }
+    .pipeline-bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.5s ease; }
+    .pipeline-meta { font-size: 11px; color: var(--text-muted); width: 80px; text-align: right; flex-shrink: 0; }
+    .pipeline-err  { font-size: 11px; width: 55px; text-align: right; flex-shrink: 0; }
+
+    /* ────────────────────
+       SCREEN 6 — INTERVIEW
+    ──────────────────── */
+    .s6-layout { flex: 1; display: flex; gap: 18px; padding: 24px; overflow: hidden; }
+    .s6-left { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+    .s6-right { flex: 1; min-width: 0; overflow-y: auto; }
+    @media (max-width: 767px) { .s6-layout { flex-direction: column; overflow: unset; } .s6-left { width: 100%; } }
+    .upcoming-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .upcoming-item:last-child { border-bottom: none; }
+    .upcoming-co { font-size: 13px; font-weight: 600; }
+    .upcoming-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .upcoming-type { display: inline-block; font-size: 10.5px; background: var(--accent-dim); color: var(--accent); padding: 2px 8px; border-radius: 10px; margin-top: 4px; }
+    .tech-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; transition: background var(--tr); margin-bottom: 3px; }
+    .tech-item:hover { background: var(--surface2); }
+    .tech-item.active { background: var(--accent-dim); }
+    .tech-title { font-size: 12.5px; font-weight: 600; color: var(--text-dim); flex: 1; }
+    .tech-item.active .tech-title { color: var(--accent); }
+    .tech-cat { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--surface3); color: var(--text-muted); white-space: nowrap; }
+    .detail-section { margin-bottom: 18px; }
+    .detail-section-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px; }
+    .detail-goal { font-size: 13.5px; color: var(--text); line-height: 1.6; }
+    .detail-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .detail-list li { display: flex; gap: 10px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+    .detail-list li .li-bullet { color: var(--accent); flex-shrink: 0; font-weight: 700; }
+    .detail-list.pitfalls li .li-bullet { color: var(--amber); }
+    .detail-list.prompts li .li-bullet { color: var(--cyan); }
+    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+    .detail-step { font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+
+    /* ────────────────────
+       SCREEN 7 — CV
+    ──────────────────── */
+    .s7-layout { flex: 1; display: flex; gap: 18px; padding: 24px; overflow: hidden; }
+    .s7-left  { width: 320px; flex-shrink: 0; overflow-y: auto; }
+    .s7-right { flex: 1; min-width: 0; overflow-y: auto; }
+    @media (max-width: 767px) { .s7-layout { flex-direction: column; overflow: unset; } .s7-left { width: 100%; } }
+    .cv-field { padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .cv-field:last-child { border-bottom: none; }
+    .cv-field-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+    .cv-field-val { font-size: 13px; color: var(--text); line-height: 1.5; }
+    .cv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .cv-tag { font-size: 11px; background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); padding: 2px 9px; border-radius: 10px; }
+    .cv-doc-item { padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: border-color var(--tr); }
+    .cv-doc-item:hover { border-color: var(--accent); }
+    .cv-doc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .cv-doc-title { flex: 1; font-size: 13px; font-weight: 600; }
+    .cv-doc-ats { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; flex-shrink: 0; }
+    .cv-doc-ats.high { background: rgba(16,185,129,0.12); color: var(--green); }
+    .cv-doc-ats.med  { background: rgba(245,158,11,0.12); color: var(--amber); }
+    .cv-doc-ats.low  { background: rgba(239,68,68,0.1); color: var(--red); }
+    .cv-doc-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+    .cv-keywords { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cv-kw { font-size: 10px; background: var(--surface3); color: var(--text-dim); padding: 1px 7px; border-radius: 6px; }
+    .cv-kw.missing { background: rgba(239,68,68,0.08); color: var(--red); text-decoration: line-through; }
+
+    /* ────────────────────
+       SCREEN 8 — LEARNING
+    ──────────────────── */
+    .s8-layout { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+    .outcome-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .outcome-row:last-child { border-bottom: none; }
+    .outcome-label { width: 140px; font-size: 12.5px; color: var(--text-dim); flex-shrink: 0; }
+    .outcome-bar-wrap { flex: 1; background: var(--surface3); border-radius: 6px; height: 20px; overflow: hidden; }
+    .outcome-bar-fill { height: 100%; border-radius: 6px; transition: width 0.7s ease; }
+    .outcome-count { width: 40px; text-align: right; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .fb-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .fb-row:last-child { border-bottom: none; }
+    .fb-outcome { padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .fb-outcome.positive    { background: rgba(16,185,129,0.12); color: var(--green); }
+    .fb-outcome.negative    { background: rgba(239,68,68,0.1);   color: var(--red);   }
+    .fb-outcome.no_response { background: var(--surface3); color: var(--text-muted); }
+    .fb-outcome.pending     { background: rgba(245,158,11,0.1);  color: var(--amber); }
+    .fb-co   { flex: 1; font-size: 12.5px; font-weight: 500; }
+    .fb-date { font-size: 11px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+
+    /* ════════════════════════════════
+       SCROLLBARS
+    ════════════════════════════════ */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<!-- Mobile overlay -->
+<div class="mob-overlay" id="mobOverlay" onclick="closeMobSidebar()"></div>
+
+<!-- ════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-head">
+    <div class="sb-logo">⚡</div>
+    <div class="sb-title">
+      <strong>FastJobCrawler</strong>
+      <span>AI-powered job hunt</span>
+    </div>
+    <button class="sb-toggle" id="sbToggle" onclick="toggleSidebar()" title="Réduire">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="nav-sec">Parcours</div>
+
+    <div class="nav-item active" id="ni1" onclick="navGo(1)">
+      <div class="step-dot" id="sd1">1</div>
+      <div class="nav-lbl">
+        <strong>Mon Profil</strong>
+        <span>CV &amp; compétences</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni2" onclick="navGo(2)">
+      <div class="step-dot" id="sd2">2</div>
+      <div class="nav-lbl">
+        <strong>Recherche sources</strong>
+        <span>Crawl &amp; découverte</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni3" onclick="navGo(3)">
+      <div class="step-dot" id="sd3">3</div>
+      <div class="nav-lbl">
+        <strong>Offres &amp; lettres</strong>
+        <span>Candidatures IA</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni4" onclick="navGo(4)">
+      <div class="step-dot" id="sd4">4</div>
+      <div class="nav-lbl">
+        <strong>Suivi en direct</strong>
+        <span>Envoi &amp; réponses</span>
+      </div>
+    </div>
+
+    <div class="nav-sec" style="margin-top:8px;">Analyse &amp; Coaching</div>
+
+    <div class="nav-item" id="ni5" onclick="navGo(5)">
+      <div class="step-dot" id="sd5">5</div>
+      <div class="nav-lbl">
+        <strong>Analytics</strong>
+        <span>Entonnoir &amp; pipeline</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni6" onclick="navGo(6)">
+      <div class="step-dot" id="sd6">6</div>
+      <div class="nav-lbl">
+        <strong>Entretiens</strong>
+        <span>Coaching &amp; simulation</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni7" onclick="navGo(7)">
+      <div class="step-dot" id="sd7">7</div>
+      <div class="nav-lbl">
+        <strong>CV &amp; Lettres</strong>
+        <span>Documents personnalisés</span>
+      </div>
+    </div>
+
+    <div class="nav-item" id="ni8" onclick="navGo(8)">
+      <div class="step-dot" id="sd8">8</div>
+      <div class="nav-lbl">
+        <strong>Apprentissage</strong>
+        <span>Feedback &amp; optimisation</span>
+      </div>
+    </div>
+  </nav>
+
+  <div class="sb-footer">
+    <div class="user-av" id="sbUserAv">SM</div>
+    <div class="user-info">
+      <strong id="sbUserName">Candidat</strong>
+      <span>Candidat actif</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ════════════════════════════════════
+     MAIN
+════════════════════════════════════ -->
+<div class="main">
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="mobile-menu-btn" onclick="openMobSidebar()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+    <div class="topbar-info">
+      <h1 id="tbTitle">Création du profil</h1>
+      <p id="tbSub">Étape 1 / 4 — Profil candidat</p>
+    </div>
+    <div class="topbar-right">
+      <span class="badge badge-accent" id="tbBadge"><span class="status-dot" id="tbStatusDot"></span><span id="tbBadgeText">Agent actif</span></span>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <div class="content" id="content">
+    <div class="stream-dock" id="streamDock">
+      <div class="stream-head">
+        <span>⚡ Activité système en direct</span>
+        <div class="stream-head-right">
+          <span id="streamState">Idle</span>
+          <button class="stream-toggle" id="streamToggleBtn" onclick="toggleStreamDock()" title="Réduire/ouvrir le panneau">−</button>
+        </div>
+      </div>
+      <div class="stream-list" id="streamList"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 1 — PROFIL / CV
+    ═══════════════════════════════════ -->
+    <div class="screen active" id="screen1">
+      <div class="s1-layout">
+
+        <!-- Chat -->
+        <div class="chat-panel">
+          <div class="chat-box" id="chatBox"></div>
+          <div id="uploadZone" class="upload-zone" style="display:none;" onclick="openFilePicker()">
+            <input type="file" id="cvFileInput" accept=".pdf,.docx,.doc" style="display:none" onchange="handleFileSelected(this)">
+            <div class="upload-ico">📄</div>
+            <p><strong>Glissez votre CV ici</strong> ou cliquez pour sélectionner</p>
+            <p class="hint">PDF, DOCX — 10 MB max</p>
+          </div>
+          <div class="choices" id="choicesBar"></div>
+        </div>
+
+        <!-- Profile panel -->
+        <div class="profile-panel">
+          <div class="card">
+            <div class="card-title">📋 Profil extrait</div>
+            <div class="pf-row"><span class="pf-label">Nom complet</span><span class="pf-val empty" id="pf-name">—</span></div>
+            <div class="pf-row"><span class="pf-label">Poste visé</span><span class="pf-val empty" id="pf-title">—</span></div>
+            <div class="pf-row"><span class="pf-label">Expérience</span><span class="pf-val empty" id="pf-xp">—</span></div>
+            <div class="pf-row"><span class="pf-label">Compétences</span><span class="pf-val empty" id="pf-skills">—</span></div>
+            <div class="pf-row"><span class="pf-label">Localisation</span><span class="pf-val empty" id="pf-loc">—</span></div>
+            <div class="pf-row"><span class="pf-label">Disponibilité</span><span class="pf-val empty" id="pf-dispo">—</span></div>
+            <div class="pf-row"><span class="pf-label">Remote</span><span class="pf-val empty" id="pf-remote">—</span></div>
+          </div>
+          <div style="margin-top:12px;">
+            <button class="btn btn-green btn-lg btn-full" id="btnGo2" style="display:none;" onclick="navGo(2)">
+              🚀 Lancer la recherche d'offres →
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 2 — RECHERCHE SOURCES
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen2">
+      <div class="s2-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="s2-sources">0</div><div class="stat-lbl">Sources scannées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s2-companies">0</div><div class="stat-lbl">Entreprises</div></div>
+          <div class="stat-card"><div class="stat-num" id="s2-raw">0</div><div class="stat-lbl">Offres détectées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s2-match">0</div><div class="stat-lbl">Correspondances</div></div>
+        </div>
+
+        <div class="prog-card">
+          <div class="prog-head">
+            <span class="prog-title" id="progTitle">En attente…</span>
+            <span class="prog-pct" id="progPct">0%</span>
+          </div>
+          <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+        </div>
+
+        <div class="log-card">
+          <div class="log-head">
+            <div class="live-dot" id="liveDot2"></div>
+            <span class="log-head-title">Journal d'activité</span>
+            <span class="log-count" id="logCount">0 événements</span>
+          </div>
+          <div class="log-list" id="logList"></div>
+        </div>
+
+        <div id="btnGoS3Wrap" style="display:none;">
+          <button class="btn btn-green btn-lg btn-full" onclick="navGo(3)">
+            ✨ Voir les offres qualifiées et générer les candidatures →
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 3 — OFFRES & LETTRES
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen3">
+      <div class="s3-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="s3-offers">0</div><div class="stat-lbl">Offres qualifiées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s3-letters">0</div><div class="stat-lbl">Lettres générées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s3-cvs">0</div><div class="stat-lbl">CVs optimisés</div></div>
+          <div class="stat-card"><div class="stat-num" id="s3-score">—</div><div class="stat-lbl">Score moyen</div></div>
+        </div>
+
+        <div class="action-banner">
+          <div class="action-banner-info">
+            <strong id="bannerTitle">Génération des candidatures en cours…</strong>
+            <p>L'agent rédige les lettres et adapte le CV pour chaque offre</p>
+          </div>
+          <button class="btn btn-primary btn-lg" id="btnPostulAll" disabled onclick="navGo(4)">
+            📤 Postuler à toutes les offres prêtes
+          </button>
+        </div>
+
+        <div class="sec-header">
+          <span class="sec-title">Offres qualifiées</span>
+          <span style="font-size:11px;color:var(--text-muted);" id="offerCountLbl">Chargement…</span>
+        </div>
+
+        <div class="offers-grid" id="offersGrid"></div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 4 — SUIVI EN DIRECT
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen4">
+      <div class="s4-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card" style="border-color:rgba(16,185,129,0.2);">
+            <div class="stat-num" id="s4-sent">0</div>
+            <div class="stat-lbl">Envoyées</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s4-pend">0</div>
+            <div class="stat-lbl">En attente</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s4-viewed">0</div>
+            <div class="stat-lbl">Vues</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s4-replies">0</div>
+            <div class="stat-lbl">Réponses</div>
+          </div>
+        </div>
+
+        <div class="track-card">
+          <div class="track-head">
+            <div class="live-dot" id="liveDot4"></div>
+            <span style="font-size:12.5px;font-weight:600;">Envoi en temps réel</span>
+            <span class="send-progress" id="sendProg">0 / 0 envoyées</span>
+          </div>
+          <div class="track-table-wrap">
+            <table class="track-table">
+              <thead>
+                <tr>
+                  <th>Entreprise</th>
+                  <th>Poste</th>
+                  <th>Canal</th>
+                  <th>Statut</th>
+                  <th>Heure</th>
+                </tr>
+              </thead>
+              <tbody id="trackBody">
+                <tr>
+                  <td colspan="5" style="text-align:center;padding:32px;color:var(--text-muted);font-size:13px;">
+                    📬 Les candidatures vont apparaître ici en temps réel…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 5 — ANALYTICS
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen5">
+      <div class="s5-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="s5-openings">—</div><div class="stat-lbl">Offres analysées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-qualified">—</div><div class="stat-lbl">Qualifiées</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-applied">—</div><div class="stat-lbl">Candidatures</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-responses">—</div><div class="stat-lbl">Réponses reçues</div></div>
+          <div class="stat-card"><div class="stat-num" id="s5-interviews">—</div><div class="stat-lbl">Entretiens</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎯 Entonnoir de conversion</div>
+          <div id="s5-funnel" style="padding-top:8px;"></div>
+          <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+            <div class="card-title" style="margin-bottom:8px;">📈 Taux de conversion</div>
+            <div id="s5-rates" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+          </div>
+        </div>
+
+        <div class="card" id="s5-pipeline-card" style="display:none;">
+          <div class="card-title">⚙️ Performance pipeline — étapes workflow</div>
+          <div id="s5-pipeline" style="padding-top:4px;"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 6 — ENTRETIENS
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen6">
+      <div class="s6-layout">
+
+        <div class="s6-left">
+          <div class="card">
+            <div class="card-title">📅 Entretiens programmés</div>
+            <div id="s6-upcoming" style="padding-top:4px;"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📚 Bibliothèque de techniques</div>
+            <div id="s6-techniques" style="padding-top:6px;"></div>
+          </div>
+        </div>
+
+        <div class="s6-right">
+          <div class="card" id="s6-detail-card" style="min-height:200px;">
+            <div id="s6-detail-title" class="card-title">Sélectionnez une technique</div>
+            <div id="s6-detail" style="color:var(--text-muted);font-size:13px;padding-top:8px;">
+              Cliquez sur une technique dans la liste pour afficher le guide complet.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 7 — CV & LETTRES
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen7">
+      <div class="s7-layout">
+
+        <div class="s7-left">
+          <div class="card">
+            <div class="card-title">👤 Profil CV</div>
+            <div id="s7-profile" style="padding-top:4px;">
+              <div style="color:var(--text-muted);font-size:13px;">Chargement…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s7-right">
+          <div class="card">
+            <div class="card-title">📄 Documents générés</div>
+            <div id="s7-documents" style="padding-top:8px;">
+              <div style="color:var(--text-muted);font-size:13px;">Chargement…</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         SCREEN 8 — APPRENTISSAGE
+    ═══════════════════════════════════ -->
+    <div class="screen" id="screen8">
+      <div class="s8-layout">
+
+        <div class="stats-grid">
+          <div class="stat-card" style="border-color:rgba(16,185,129,0.2);">
+            <div class="stat-num" id="s8-positive" style="color:var(--green);">—</div>
+            <div class="stat-lbl">Réponses positives</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s8-total">—</div>
+            <div class="stat-lbl">Feedbacks total</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="s8-rate">—</div>
+            <div class="stat-lbl">Taux de réponse</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 Répartition des résultats</div>
+          <div id="s8-summary" style="padding-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Feedbacks récents</div>
+          <div id="s8-feedback-list" style="padding-top:4px;"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /.content -->
+</div><!-- /.main -->
+
+<!-- ════════════════════════════════════
+     MODAL
+════════════════════════════════════ -->
+<div class="modal-bg" id="modalBg" onclick="maybeCloseModal(event)">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="modalTitle">Lettre de motivation</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-tabs">
+      <div class="modal-tab active" id="tabLetter" onclick="switchTab('letter')">✉️ Lettre de motivation</div>
+      <div class="modal-tab" id="tabCV" onclick="switchTab('cv')">📄 CV optimisé</div>
+    </div>
+    <div class="modal-body">
+      <div id="modalLetterPane"></div>
+      <div id="modalCVPane" style="display:none;"></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-secondary" onclick="closeModal()">Fermer</button>
+      <button class="btn btn-primary">📥 Télécharger</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ─── API CONFIG ─── */
+const API_BASE = 'http://127.0.0.1:8420/api/v1';
+const WS_URL   = 'ws://127.0.0.1:8420/ws';
+let apiAvailable = false;
+let wsConn = null;
+const wsChannels = new Set();
+const wsListeners = [];
+let streamCollapsed = false;
+
+/* ─── STATE ─── */
+let currentScreen = 1;
+let sidebarCol = false;
+let done = new Set();
+let crawlDone     = false;
+let genDone       = false;
+let sendDone      = false;
+let analyticsDone = false;
+let interviewDone = false;
+let cvDone        = false;
+let learningDone  = false;
+
+/* ─── TITLES ─── */
+const TITLES = [
+  ['Création du profil',      'Étape 1 / 4 — Profil candidat'],
+  ['Recherche de sources',    'Étape 2 / 4 — Crawl multi-sources'],
+  ['Offres & candidatures',   'Étape 3 / 4 — Génération IA'],
+  ['Suivi en direct',         'Étape 4 / 4 — Envoi &amp; tracking'],
+  ['Analytics & Entonnoir',   'Pipeline complet — taux de conversion'],
+  ['Préparation entretiens',  'Coaching IA — techniques &amp; simulation'],
+  ['CV & Lettres générées',   'Documents personnalisés — scores ATS'],
+  ['Apprentissage IA',        'Feedback &amp; optimisation continue'],
+];
+
+/* ─── API HELPERS ─── */
+async function apiGet(path) {
+  try {
+    const r = await fetch(API_BASE + path, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+async function apiPost(path, payload, timeoutMs = 15000) {
+  try {
+    const r = await fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+function streamActivity(type, title, detail = '') {
+  const list = document.getElementById('streamList');
+  const state = document.getElementById('streamState');
+  if (!list || !state) return;
+  const now = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const iconMap = { info: 'ℹ️', wait: '⏳', ok: '✅', warn: '⚠️', error: '❌', live: '📡' };
+  const icon = iconMap[type] || '•';
+  const row = document.createElement('div');
+  row.className = 'stream-row';
+  row.innerHTML = `<span class="stream-time">${now}</span><span class="stream-icon">${icon}</span><span class="stream-text"><strong>${escHtml(title)}</strong>${detail ? ` — ${escHtml(detail)}` : ''}</span>`;
+  list.prepend(row);
+  while (list.children.length > 80) list.removeChild(list.lastChild);
+  state.textContent = title;
+}
+
+function setStreamDockCollapsed(collapsed, persist = true) {
+  streamCollapsed = !!collapsed;
+  const dock = document.getElementById('streamDock');
+  const btn = document.getElementById('streamToggleBtn');
+  if (dock) dock.classList.toggle('collapsed', streamCollapsed);
+  if (btn) {
+    btn.textContent = streamCollapsed ? '+' : '−';
+    btn.title = streamCollapsed ? 'Ouvrir le panneau' : 'Réduire le panneau';
+  }
+  if (persist) {
+    try {
+      localStorage.setItem('fjc_stream_collapsed', streamCollapsed ? '1' : '0');
+    } catch (_) {}
+  }
+}
+
+function toggleStreamDock() {
+  setStreamDockCollapsed(!streamCollapsed);
+}
+
+function initStreamDockState() {
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem('fjc_stream_collapsed') === '1';
+  } catch (_) {}
+  setStreamDockCollapsed(collapsed, false);
+}
+
+function setBusyStatus(label) {
+  const badge = document.getElementById('tbBadge');
+  const dot = document.getElementById('tbStatusDot');
+  const txt = document.getElementById('tbBadgeText');
+  if (badge) {
+    badge.classList.remove('badge-green');
+    badge.classList.add('badge-amber');
+  }
+  if (dot) dot.classList.add('busy');
+  if (txt) txt.textContent = label || 'Traitement en cours…';
+}
+
+function clearBusyStatus(label = 'Agent actif') {
+  const badge = document.getElementById('tbBadge');
+  const dot = document.getElementById('tbStatusDot');
+  const txt = document.getElementById('tbBadgeText');
+  if (badge) {
+    badge.classList.remove('badge-amber');
+    badge.classList.add('badge-accent');
+  }
+  if (dot) dot.classList.remove('busy');
+  if (txt) txt.textContent = label;
+  const state = document.getElementById('streamState');
+  if (state) state.textContent = 'Idle';
+}
+
+async function withBusy(label, fn) {
+  setBusyStatus(label);
+  streamActivity('wait', label);
+  try {
+    const result = await fn();
+    streamActivity('ok', label, 'terminé');
+    return result;
+  } catch (e) {
+    streamActivity('error', label, e && e.message ? e.message : 'erreur');
+    throw e;
+  } finally {
+    clearBusyStatus();
+  }
+}
+
+function handleGlobalWSEvent(msg) {
+  const type = msg?.type || '';
+  if (!type || type === 'subscription.updated') return;
+  const d = msg?.data || {};
+  if (type.startsWith('step.')) {
+    streamActivity('live', `Workflow ${type.replace('step.', '')}`, d.step_name || 'étape');
+    return;
+  }
+  if (type === 'opening.found') {
+    streamActivity('live', 'Nouvelle offre détectée', d.company_name || d.title || 'offre');
+    return;
+  }
+  if (type === 'application.sent' || type === 'application.viewed' || type === 'application.response') {
+    streamActivity('live', `Candidature ${type.split('.').pop()}`, d.company_name || d.application_id || 'update');
+    return;
+  }
+  if (type.startsWith('source.') || type.startsWith('cycle.')) {
+    streamActivity('live', type, d.source_name || d.cycle_id || 'événement');
+  }
+}
+
+function connectWS(channels, onEvent) {
+  try {
+    channels.forEach(ch => wsChannels.add(ch));
+    if (onEvent && !wsListeners.includes(onEvent)) wsListeners.push(onEvent);
+
+    if (!wsConn || wsConn.readyState > 1) {
+      wsConn = new WebSocket(WS_URL);
+      wsConn.onopen = () => {
+        wsConn.send(JSON.stringify({ type: 'subscribe', channels: Array.from(wsChannels) }));
+        streamActivity('live', 'WebSocket connecté', Array.from(wsChannels).join(', '));
+      };
+      wsConn.onmessage = e => {
+        try {
+          const parsed = JSON.parse(e.data);
+          wsListeners.forEach(fn => {
+            try { fn(parsed); } catch (_) {}
+          });
+        } catch (_) {}
+      };
+      wsConn.onerror = () => streamActivity('warn', 'WebSocket', 'erreur de connexion');
+      wsConn.onclose = () => streamActivity('warn', 'WebSocket', 'déconnecté');
+      return;
+    }
+
+    if (wsConn.readyState === 1) {
+      wsConn.send(JSON.stringify({ type: 'subscribe', channels: Array.from(wsChannels) }));
+    }
+  } catch (_) {}
+}
+
+function showOfflineBanner() {
+  if (document.getElementById('offlineBanner')) return;
+  const el = document.createElement('div');
+  el.id = 'offlineBanner';
+  el.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;background:#1e1e2e;border:1px solid rgba(245,158,11,0.4);border-radius:10px;padding:10px 16px;font-size:12px;color:#f59e0b;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,0.5);';
+  el.innerHTML = '⚠️ <span>Serveur hors ligne — données simulées</span>';
+  document.body.appendChild(el);
+}
+
+/* ─── SIDEBAR ─── */
+function toggleSidebar() {
+  sidebarCol = !sidebarCol;
+  document.getElementById('sidebar').classList.toggle('collapsed', sidebarCol);
+  const btn = document.getElementById('sbToggle');
+  btn.innerHTML = sidebarCol
+    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>'
+    : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>';
+}
+function openMobSidebar() {
+  document.getElementById('sidebar').classList.add('mob-open');
+  document.getElementById('mobOverlay').classList.add('open');
+}
+function closeMobSidebar() {
+  document.getElementById('sidebar').classList.remove('mob-open');
+  document.getElementById('mobOverlay').classList.remove('open');
+}
+
+/* ─── NAVIGATION ─── */
+function navGo(n) {
+  closeMobSidebar();
+  if (n === currentScreen) return;
+  document.getElementById('screen' + currentScreen).classList.remove('active');
+  document.getElementById('screen' + n).classList.add('active');
+  document.getElementById('ni' + currentScreen).classList.remove('active');
+  document.getElementById('ni' + n).classList.add('active');
+  document.getElementById('tbTitle').textContent = TITLES[n-1][0];
+  document.getElementById('tbSub').innerHTML = TITLES[n-1][1];
+  currentScreen = n;
+  if (n === 2 && !crawlDone)     startCrawl();
+  if (n === 3 && !genDone)       startOfferGen();
+  if (n === 4 && !sendDone)      startSend();
+  if (n === 5 && !analyticsDone) loadAnalytics();
+  if (n === 6 && !interviewDone) loadInterview();
+  if (n === 7 && !cvDone)        loadCV();
+  if (n === 8 && !learningDone)  loadLearning();
+}
+
+function markDone(n) {
+  done.add(n);
+  const dot = document.getElementById('sd' + n);
+  dot.textContent = '✓';
+  document.getElementById('ni' + n).classList.add('done');
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 1 — CHAT
+═══════════════════════════════════════════════════ */
+
+const PROFILE = {
+  name:   '',
+  title:  '',
+  xp:     '',
+  skills: '',
+  loc:    '',
+  dispo:  'Immédiatement disponible',
+  remote: '',
+};
+
+function userName() {
+  return (PROFILE.name || '').trim() || 'Candidat';
+}
+
+function userInitials() {
+  const words = userName().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'U';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function syncIdentityUI() {
+  const n = document.getElementById('sbUserName');
+  const a = document.getElementById('sbUserAv');
+  if (n) n.textContent = userName();
+  if (a) a.textContent = userInitials();
+}
+
+async function persistNameToApi() {
+  if (!apiAvailable || !PROFILE.name) return;
+  const words = PROFILE.name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const first_name = words[0];
+  const last_name = words.slice(1).join(' ') || null;
+  await fetch(`${API_BASE}/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ first_name, last_name }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+}
+
+const QUESTIONS = [
+  {
+    label: 'Parlez-moi de votre parcours en quelques phrases.',
+    answer: '',
+    id: 'pf-xp',
+    ex: 'Ex : 8 ans en dev backend, API Python, architecture microservices.',
+    step: 1,
+  },
+  {
+    label: 'Quel poste visez-vous en priorité ?',
+    answer: '',
+    id: 'pf-title',
+    ex: 'Ex : Développeur Backend Senior / Lead API.',
+    step: 3,
+  },
+  {
+    label: 'Quelles sont vos compétences clés ?',
+    answer: '',
+    id: 'pf-skills',
+    ex: 'Ex : Python, FastAPI, PostgreSQL, Docker, CI/CD.',
+    step: 2,
+  },
+  {
+    label: 'Quelles sont vos préférences de localisation et de remote ?',
+    answer: '',
+    id: 'pf-loc',
+    ex: 'Ex : Toulouse, hybride 3 jours remote ou full remote.',
+    step: 3,
+  },
+  {
+    label: 'Avant de lancer la recherche, donnez votre nom complet.',
+    answer: '',
+    id: 'pf-name',
+    ex: 'Ex : Jean Dupont',
+    step: 1,
+  },
+];
+
+function addMsg(role, html, delay = 0) {
+  return new Promise(resolve => {
+    setTimeout(() => {
+      const box = document.getElementById('chatBox');
+      if (role === 'bot') {
+        const tid = 'ty_' + Date.now();
+        const typing = Object.assign(document.createElement('div'), {
+          className: 'msg bot', id: tid,
+          innerHTML: '<div class="msg-av bot">⚡</div><div class="msg-bubble"><div class="typing"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>',
+        });
+        box.appendChild(typing);
+        box.scrollTop = box.scrollHeight;
+        setTimeout(() => {
+          typing.remove();
+          const m = document.createElement('div');
+          m.className = 'msg bot';
+          m.innerHTML = `<div class="msg-av bot">⚡</div><div class="msg-bubble">${html}</div>`;
+          box.appendChild(m);
+          box.scrollTop = box.scrollHeight;
+          resolve();
+        }, 700 + Math.random() * 350);
+      } else {
+        const m = document.createElement('div');
+        m.className = 'msg user';
+        m.innerHTML = `<div class="msg-av usr">${escHtml(userInitials())}</div><div class="msg-bubble">${html}</div>`;
+        box.appendChild(m);
+        box.scrollTop = box.scrollHeight;
+        resolve();
+      }
+    }, delay);
+  });
+}
+
+function setChoices(items) {
+  const bar = document.getElementById('choicesBar');
+  bar.innerHTML = '';
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'btn btn-outline';
+    b.textContent = it.label;
+    b.onclick = () => it.action();
+    bar.appendChild(b);
+  });
+}
+function clearChoices() { document.getElementById('choicesBar').innerHTML = ''; }
+
+async function handleYesCV() {
+  clearChoices();
+  await addMsg('user', '📄 Oui, j\'ai un CV');
+  await addMsg('bot', 'Super ! Déposez votre CV ci-dessous — je vais l\'analyser et extraire vos informations automatiquement.', 300);
+  document.getElementById('uploadZone').style.display = '';
+}
+
+async function handleNoCV() {
+  clearChoices();
+  resetProfileDraft();
+  await addMsg('user', '✏️ Non, je vais saisir mes informations');
+  await addMsg('bot', 'Parfait. Je vais vous poser quelques questions ouvertes, analyser vos réponses avec l\'IA, puis structurer automatiquement votre profil.', 300);
+  setTimeout(() => askQuestion(0), 700);
+}
+
+function clearPF(id) {
+  const el = document.getElementById(id);
+  el.textContent = '—';
+  el.classList.add('empty');
+}
+
+function resetProfileDraft() {
+  PROFILE.name = '';
+  PROFILE.title = '';
+  PROFILE.xp = '';
+  PROFILE.skills = '';
+  PROFILE.loc = '';
+  PROFILE.remote = '';
+
+  ['pf-name', 'pf-title', 'pf-xp', 'pf-skills', 'pf-loc', 'pf-remote'].forEach(clearPF);
+  setPF('pf-dispo', PROFILE.dispo);
+  syncIdentityUI();
+}
+
+async function hydrateProfileFromApi() {
+  if (!apiAvailable) return;
+  streamActivity('wait', 'Profil', 'Chargement des données API');
+  const pd = await apiGet('/profile');
+  const cv = await apiGet('/cv/profile');
+
+  if (pd) {
+    if (pd.full_name) PROFILE.name = pd.full_name;
+    else if (pd.first_name && pd.last_name) PROFILE.name = `${pd.first_name} ${pd.last_name}`;
+    else if (pd.first_name) PROFILE.name = pd.first_name;
+    if (pd.skills_required && pd.skills_required.length) PROFILE.skills = pd.skills_required.join(' · ');
+    if (pd.onsite_zones && pd.onsite_zones.length) PROFILE.loc = pd.onsite_zones.join(', ');
+    if (pd.remote_level) PROFILE.remote = pd.remote_level;
+  }
+  if (cv) {
+    if (Array.isArray(cv.target_roles) && cv.target_roles.length) PROFILE.title = cv.target_roles[0];
+    else if (cv.headline) PROFILE.title = cv.headline;
+    if (Array.isArray(cv.core_skills) && cv.core_skills.length) PROFILE.skills = cv.core_skills.join(' · ');
+    if (Array.isArray(cv.experiences) && cv.experiences.length) {
+      PROFILE.xp = summarizeExperience(JSON.stringify(cv.experiences[0]));
+    }
+  }
+
+  Object.entries({
+    'pf-name': PROFILE.name,
+    'pf-title': PROFILE.title,
+    'pf-xp': PROFILE.xp,
+    'pf-skills': PROFILE.skills,
+    'pf-loc': PROFILE.loc,
+    'pf-dispo': PROFILE.dispo,
+    'pf-remote': PROFILE.remote,
+  }).forEach(([id, v]) => {
+    if (v) setPF(id, v);
+  });
+  syncIdentityUI();
+  streamActivity('ok', 'Profil', 'Hydratation terminée');
+}
+
+async function onboardingStep(step, answerText) {
+  if (!apiAvailable) return null;
+  try {
+    const r = await fetch(`${API_BASE}/onboarding/step/${step}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language: 'fr',
+        complete: true,
+        answers: { response: answerText }
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data && data.structured ? data.structured : null;
+  } catch {
+    return null;
+  }
+}
+
+function firstNonEmpty(items) {
+  for (const it of items) {
+    if (it == null) continue;
+    if (typeof it === 'string' && it.trim()) return it.trim();
+    if (typeof it === 'number') return String(it);
+  }
+  return '';
+}
+
+function listToText(items, sep = ' · ') {
+  if (!Array.isArray(items) || !items.length) return '';
+  return items
+    .map(x => (typeof x === 'string' ? x.trim() : ''))
+    .filter(Boolean)
+    .join(sep);
+}
+
+function extractExperienceText(experiences) {
+  if (!Array.isArray(experiences) || !experiences.length) return '';
+  const first = experiences[0];
+  if (!first || typeof first !== 'object') return '';
+  return firstNonEmpty([first.duration, first.period, first.title, first.role]);
+}
+
+function extractTechKeywords(text) {
+  const src = String(text || '').toLowerCase();
+  const lexicon = [
+    ['python', 'Python'],
+    ['fastapi', 'FastAPI'],
+    ['javascript', 'JavaScript'],
+    ['typescript', 'TypeScript'],
+    ['react', 'React'],
+    ['node.js', 'Node.js'],
+    ['nodejs', 'Node.js'],
+    ['postgresql', 'PostgreSQL'],
+    ['docker', 'Docker'],
+    ['aws', 'AWS'],
+  ];
+  const found = [];
+  lexicon.forEach(([needle, label]) => {
+    if (src.includes(needle) && !found.includes(label)) found.push(label);
+  });
+  return found;
+}
+
+function summarizeExperience(text) {
+  const src = String(text || '').trim();
+  if (!src) return '';
+
+  const yearsMatch = src.match(/(\d+)\s*(ans|an|years|year)/i);
+  const yearsText = yearsMatch ? `${yearsMatch[1]} ans d'expérience` : '';
+
+  const lower = src.toLowerCase();
+  const level = lower.includes('senior')
+    ? 'Senior'
+    : (lower.includes('junior') ? 'Junior' : '');
+
+  const stack = extractTechKeywords(src);
+  const stackText = stack.length ? stack.slice(0, 3).join(' · ') : '';
+
+  if (yearsText && level && stackText) return `${yearsText} (${level}) · ${stackText}`;
+  if (yearsText && stackText) return `${yearsText} · ${stackText}`;
+  if (yearsText) return yearsText;
+  if (level && stackText) return `${level} · ${stackText}`;
+  if (level) return `${level}`;
+  if (stackText) return `Expérience: ${stackText}`;
+  return 'Expérience en développement logiciel';
+}
+
+function normalizeName(text) {
+  return String(text || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ')
+    .trim();
+}
+
+function inferTargetRole(text) {
+  const src = String(text || '').trim();
+  if (!src) return '';
+  const m = src.match(/poste de\s+([^,.\n]+)/i) || src.match(/je recherche\s+([^,.\n]+)/i);
+  if (m && m[1]) return m[1].trim().replace(/^un\s+/i, '').replace(/^une\s+/i, '');
+  const lower = src.toLowerCase();
+  if (lower.includes('backend')) return 'Développeur Backend';
+  if (lower.includes('full-stack') || lower.includes('full stack')) return 'Développeur Full-Stack';
+  if (lower.includes('frontend') || lower.includes('front-end')) return 'Développeur Frontend';
+  return '';
+}
+
+function applyStructuredToProfile(structured) {
+  if (!structured || typeof structured !== 'object') return;
+
+  const role = firstNonEmpty([
+    Array.isArray(structured.target_roles) ? structured.target_roles[0] : '',
+    structured.headline,
+  ]);
+  if (role) PROFILE.title = role;
+
+  const skills = firstNonEmpty([
+    listToText(structured.skills_required),
+    listToText(structured.core_skills),
+    listToText(structured.skills_nice_to_have),
+  ]);
+  if (skills) PROFILE.skills = skills;
+
+  const loc = firstNonEmpty([
+    listToText(structured.onsite_zones, ', '),
+  ]);
+  if (loc) PROFILE.loc = loc;
+
+  if (structured.remote_level && String(structured.remote_level).trim()) {
+    PROFILE.remote = String(structured.remote_level).trim();
+  }
+
+  const xp = firstNonEmpty([
+    extractExperienceText(structured.experiences),
+    summarizeExperience(structured.summary),
+  ]);
+  if (xp) PROFILE.xp = xp;
+}
+
+function buildNaturalInsight(structured, fallback) {
+  if (!structured || typeof structured !== 'object') {
+    return `Reçu. ${fallback}`;
+  }
+
+  const role = firstNonEmpty([
+    Array.isArray(structured.target_roles) ? structured.target_roles[0] : '',
+    structured.headline,
+  ]);
+  const skills = firstNonEmpty([
+    listToText(structured.skills_required),
+    listToText(structured.core_skills),
+  ]);
+  const place = firstNonEmpty([listToText(structured.onsite_zones, ', ')]);
+
+  const parts = [];
+  if (role) parts.push(`Je note un objectif de poste orienté <strong>${escHtml(role)}</strong>.`);
+  if (skills) parts.push(`Vos points forts ressortent sur <strong>${escHtml(skills)}</strong>.`);
+  if (place) parts.push(`Côté localisation, j\'ai retenu <strong>${escHtml(place)}</strong>.`);
+
+  return parts.length
+    ? `${parts.join(' ')} Je continue pour affiner votre profil.`
+    : `Merci, je structure votre réponse et je continue l\'analyse.`;
+}
+
+function buildFallbackInsight(q, value) {
+  const text = String(value || '').trim();
+  if (!text) return 'Je prends en compte votre réponse.';
+
+  if (q.id === 'pf-xp') {
+    return 'Je retiens votre parcours et votre niveau d\'expérience pour calibrer les offres.';
+  }
+  if (q.id === 'pf-title') {
+    return 'Parfait, je vais orienter la recherche autour de ce poste cible.';
+  }
+  if (q.id === 'pf-skills') {
+    return 'Top, je vais privilégier les offres qui matchent ces compétences.';
+  }
+  if (q.id === 'pf-loc') {
+    return 'Bien noté pour la localisation et le mode de travail.';
+  }
+  if (q.id === 'pf-name') {
+    return 'Merci, votre identité de profil est enregistrée.';
+  }
+  return 'Je prends en compte votre réponse.';
+}
+
+function extractNameCandidate(text) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const lower = cleaned.toLowerCase().replace(/[’`]/g, "'");
+  const markers = ['je m\'appelle', 'mon nom est', 'c\'est', 'je suis'];
+  for (const marker of markers) {
+    const i = lower.indexOf(marker);
+    if (i >= 0) {
+      const tail = cleaned.slice(i + marker.length).trim().replace(/^[:,-]\s*/, '');
+      if (!tail) return '';
+      const stopAt = tail.search(/[\.,;!\?\n]/);
+      const segment = (stopAt >= 0 ? tail.slice(0, stopAt) : tail).trim();
+      if (!segment) return '';
+      const words = segment.split(/\s+/).slice(0, 4);
+      if (words.length < 2) return '';
+      return normalizeName(words.join(' '));
+    }
+  }
+  return '';
+}
+
+function inferLocationText(text) {
+  const src = String(text || '').toLowerCase();
+  const cities = ['toulouse', 'paris', 'lyon', 'bordeaux', 'lille', 'nantes', 'marseille'];
+  const city = cities.find(c => src.includes(c));
+  const remote = src.includes('full remote') || src.includes('télétravail complet')
+    ? 'Full-remote'
+    : (src.includes('hybride') ? 'Hybride' : '');
+  if (city && remote) return `${city.charAt(0).toUpperCase() + city.slice(1)} (${remote})`;
+  if (city) return city.charAt(0).toUpperCase() + city.slice(1);
+  return '';
+}
+
+function enrichProfileFromFreeText(text) {
+  const src = String(text || '').trim();
+  if (!src) return;
+
+  const name = extractNameCandidate(src);
+  if (name && !PROFILE.name) PROFILE.name = name;
+
+  const role = inferTargetRole(src);
+  if (role && !PROFILE.title) PROFILE.title = role;
+
+  const skills = extractTechKeywords(src);
+  if (skills.length && !PROFILE.skills) PROFILE.skills = skills.join(' · ');
+
+  const xp = summarizeExperience(src);
+  if (xp && !PROFILE.xp) PROFILE.xp = xp;
+
+  const loc = inferLocationText(src);
+  if (loc && !PROFILE.loc) PROFILE.loc = loc;
+}
+
+function isAlreadySaidIntent(text) {
+  const t = String(text || '').toLowerCase().replace(/[’`]/g, "'").trim();
+  if (!t) return false;
+  const markers = [
+    'je l\'ai deja dit',
+    'je l ai deja dit',
+    'déjà dit',
+    'deja dit',
+    'comme j\'ai dit',
+    'comme deja dit',
+    'comme déjà dit',
+    'already said',
+  ];
+  return markers.some(m => t.includes(m));
+}
+
+function hasMeaningfulProfileValue(id) {
+  if (id === 'pf-name') return !!String(PROFILE.name || '').trim();
+  if (id === 'pf-title') return !!String(PROFILE.title || '').trim();
+  if (id === 'pf-xp') return !!String(PROFILE.xp || '').trim();
+  if (id === 'pf-skills') return !!String(PROFILE.skills || '').trim();
+  if (id === 'pf-loc') return !!String(PROFILE.loc || '').trim();
+  return false;
+}
+
+function nextQuestionIndex(startIdx) {
+  let i = startIdx;
+  while (i < QUESTIONS.length && hasMeaningfulProfileValue(QUESTIONS[i].id)) {
+    i += 1;
+  }
+  return i;
+}
+
+function listMissingQuestionLabels() {
+  return QUESTIONS
+    .filter(q => !hasMeaningfulProfileValue(q.id))
+    .map(q => q.label);
+}
+
+function applyFallbackAnswer(q, value) {
+  const text = String(value || '').trim();
+  if (!text) return;
+
+  // If user gives full intro in one answer, capture the name as early as possible.
+  const maybeName = extractNameCandidate(text);
+  if (maybeName && maybeName.split(' ').length >= 2 && !PROFILE.name) {
+    PROFILE.name = maybeName;
+  }
+
+  if (q.id === 'pf-name') {
+    PROFILE.name = extractNameCandidate(text);
+    return;
+  }
+  if (q.id === 'pf-title') {
+    PROFILE.title = text;
+    return;
+  }
+  if (q.id === 'pf-xp') {
+    PROFILE.xp = summarizeExperience(text);
+    const role = inferTargetRole(text);
+    if (role && !PROFILE.title) PROFILE.title = role;
+    const skills = extractTechKeywords(text);
+    if (skills.length && !PROFILE.skills) PROFILE.skills = skills.join(' · ');
+    return;
+  }
+  if (q.id === 'pf-skills') {
+    PROFILE.skills = text.replace(/,\s*/g, ' · ');
+    return;
+  }
+  if (q.id === 'pf-loc') {
+    PROFILE.loc = text;
+  }
+}
+
+function askQuestion(idx) {
+  const effectiveIdx = nextQuestionIndex(idx);
+  if (effectiveIdx >= QUESTIONS.length) { finishProfile(); return; }
+  const q = QUESTIONS[effectiveIdx];
+  addMsg('bot', `${q.label}<br><em style="color:var(--text-muted);font-size:11px;">${q.ex}</em>`).then(() => {
+    const bar = document.getElementById('choicesBar');
+    bar.innerHTML = `<div style="display:flex;gap:8px;width:100%;align-items:flex-end;">
+      <textarea id="qInput_${effectiveIdx}" rows="3" placeholder="${escHtml(q.ex)}"
+        style="flex:1;min-height:46px;max-height:160px;resize:vertical;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;line-height:1.4;background:var(--bg-card);color:var(--text);font-family:inherit;"
+        oninput="autoGrowQuestionInput(${effectiveIdx})"
+        onkeydown="handleQuestionKey(event, ${effectiveIdx})"></textarea>
+      <button class="btn btn-green" onclick="submitQ(${effectiveIdx})">Envoyer →</button>
+    </div>`;
+    setTimeout(() => {
+      const inp = document.getElementById('qInput_'+effectiveIdx);
+      if (inp) {
+        inp.focus();
+        autoGrowQuestionInput(effectiveIdx);
+      }
+    }, 100);
+  });
+}
+
+function handleQuestionKey(event, idx) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    submitQ(idx);
+  }
+}
+
+function autoGrowQuestionInput(idx) {
+  const input = document.getElementById('qInput_' + idx);
+  if (!input) return;
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+}
+
+async function submitQ(idx) {
+  const inp = document.getElementById('qInput_' + idx);
+  const val = inp ? inp.value.trim() : QUESTIONS[idx].answer;
+  if (!val) return;
+  clearChoices();
+  const q = QUESTIONS[idx];
+  await addMsg('user', escHtml(val));
+
+  // Always attempt cross-field extraction from free text, even when one question is asked.
+  enrichProfileFromFreeText(val);
+
+  const alreadySaid = isAlreadySaidIntent(val);
+  if (alreadySaid && !hasMeaningfulProfileValue(q.id)) {
+    await addMsg('bot', 'Je comprends. Pour être précis, reformulez ce point en une phrase courte afin que je le verrouille dans votre profil.', 150);
+    setTimeout(() => askQuestion(idx), 250);
+    return;
+  }
+  if (alreadySaid && hasMeaningfulProfileValue(q.id)) {
+    Object.entries({
+      'pf-name': PROFILE.name,
+      'pf-title': PROFILE.title,
+      'pf-xp': PROFILE.xp,
+      'pf-skills': PROFILE.skills,
+      'pf-loc': PROFILE.loc,
+      'pf-dispo': PROFILE.dispo,
+      'pf-remote': PROFILE.remote,
+    }).forEach(([id, v]) => setPF(id, v));
+    await addMsg('bot', 'Bien vu, je garde votre information déjà fournie et je passe à la suite.', 150);
+    setTimeout(() => askQuestion(idx + 1), 250);
+    return;
+  }
+
+  if (q.id === 'pf-name') {
+    const name = extractNameCandidate(val);
+    if (name) PROFILE.name = name;
+  }
+
+  setBusyStatus('Analyse IA de votre réponse…');
+  streamActivity('wait', 'Onboarding', `Question: ${q.label}`);
+  const structured = await onboardingStep(q.step || 1, val);
+  clearBusyStatus();
+  if (structured) {
+    streamActivity('ok', 'Onboarding', 'Réponse structurée par le LLM');
+    applyStructuredToProfile(structured);
+  } else {
+    streamActivity('warn', 'Onboarding', 'Fallback de parsing local utilisé');
+    applyFallbackAnswer(q, val);
+  }
+
+  Object.entries({
+    'pf-name': PROFILE.name,
+    'pf-title': PROFILE.title,
+    'pf-xp': PROFILE.xp,
+    'pf-skills': PROFILE.skills,
+    'pf-loc': PROFILE.loc,
+    'pf-dispo': PROFILE.dispo,
+    'pf-remote': PROFILE.remote,
+  }).forEach(([id, v]) => setPF(id, v));
+
+  syncIdentityUI();
+  if (PROFILE.name) persistNameToApi();
+
+  await addMsg('bot', buildNaturalInsight(structured, buildFallbackInsight(q, val)), 150);
+  setTimeout(() => askQuestion(idx + 1), 350);
+}
+
+async function finishProfile() {
+  setPF('pf-dispo',  PROFILE.dispo);
+  setPF('pf-remote', PROFILE.remote);
+  await addMsg('bot', '✅ Profil complet ! Je suis prêt à lancer la recherche d\'offres adaptées à votre profil sur toutes les sources disponibles.', 400);
+  document.getElementById('btnGo2').style.display = '';
+  markDone(1);
+}
+
+function setPF(id, val) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const txt = String(val || '').trim();
+  if (!txt) {
+    el.textContent = '—';
+    el.classList.add('empty');
+    return;
+  }
+  el.textContent = txt;
+  el.classList.remove('empty');
+}
+
+function openFilePicker() {
+  document.getElementById('cvFileInput').click();
+}
+
+async function handleFileSelected(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('uploadZone').style.display = 'none';
+  await addMsg('bot', `⏳ Analyse du CV "<strong>${escHtml(file.name)}</strong>" en cours…`, 200);
+
+  setBusyStatus('Import et extraction du CV…');
+  streamActivity('wait', 'Upload CV', file.name);
+
+  let uploadOk = false;
+  if (apiAvailable) {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('skip_llm', 'true');
+      const res = await fetch(`${API_BASE}/profile/import-cv-file`, {
+        method: 'POST',
+        body: formData,
+        signal: AbortSignal.timeout(30000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        uploadOk = true;
+        streamActivity('ok', 'Upload CV', 'Fichier traité côté API');
+        if (data.characters) {
+          await addMsg('bot', `📄 CV converti avec succès : <strong>${data.characters} caractères</strong> extraits.`, 300);
+        }
+      } else {
+        streamActivity('warn', 'Upload CV', `HTTP ${res.status}`);
+      }
+    } catch (_) {
+      streamActivity('warn', 'Upload CV', 'Erreur réseau, poursuite locale');
+    }
+  }
+
+  if (apiAvailable) {
+    setBusyStatus('Hydratation du profil extrait…');
+    await hydrateProfileFromApi();
+  }
+
+  clearBusyStatus();
+  setTimeout(async () => {
+    Object.entries({ 'pf-name': PROFILE.name, 'pf-title': PROFILE.title, 'pf-xp': PROFILE.xp,
+                     'pf-skills': PROFILE.skills, 'pf-loc': PROFILE.loc, 'pf-dispo': PROFILE.dispo,
+                     'pf-remote': PROFILE.remote }).forEach(([id, v]) => setPF(id, v));
+
+    const missing = listMissingQuestionLabels();
+    if (missing.length > 0) {
+      await addMsg('bot', `✅ CV analysé. Il me manque encore <strong>${missing.length}</strong> information(s) pour finaliser votre profil : ${escHtml(missing.slice(0, 2).join(' / '))}${missing.length > 2 ? '…' : ''}.`, 200);
+      await addMsg('bot', 'Je vais vous poser uniquement les questions manquantes, puis je lancerai la suite.', 150);
+      setTimeout(() => askQuestion(0), 300);
+      return;
+    }
+
+    await addMsg('bot', '✅ CV analysé ! Vérifiez le récapitulatif à droite et lancez la recherche.', 200);
+    streamActivity('ok', 'Profil', 'Informations complètes après extraction CV');
+    document.getElementById('btnGo2').style.display = '';
+    markDone(1);
+  }, uploadOk ? 500 : 1200);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 2 — CRAWL
+═══════════════════════════════════════════════════ */
+
+const CRAWL_EVENTS = [
+  { t: 'crawl', i: '🔍', html: '<strong>Initialisation</strong> <span>Chargement des sources configurées…</span>' },
+  { t: 'crawl', i: '🌐', html: '<strong>LinkedIn Jobs</strong> <span>Connexion flux API offres…</span>' },
+  { t: 'found', i: '✅', html: '<strong>LinkedIn Jobs</strong> <span>247 offres détectées, filtrage en cours</span>' },
+  { t: 'crawl', i: '🌐', html: '<strong>Welcome to the Jungle</strong> <span>Parsing fiches entreprises…</span>' },
+  { t: 'found', i: '✅', html: '<strong>Welcome to the Jungle</strong> <span>183 offres + 67 entreprises ESN indexées</span>' },
+  { t: 'crawl', i: '🌐', html: '<strong>APEC</strong> <span>Recherche cadres tech Toulouse…</span>' },
+  { t: 'found', i: '✅', html: '<strong>APEC</strong> <span>94 offres cadres — 31 pertinentes</span>' },
+  { t: 'crawl', i: '🌐', html: '<strong>Indeed France</strong> <span>Crawl pages résultats…</span>' },
+  { t: 'found', i: '✅', html: '<strong>Indeed France</strong> <span>312 offres — dédoublonnage avec LinkedIn</span>' },
+  { t: 'crawl', i: '🔧', html: '<strong>HelloWork</strong> <span>Extraction offres Toulouse + remote…</span>' },
+  { t: 'found', i: '✅', html: '<strong>HelloWork</strong> <span>88 offres backend qualifiées</span>' },
+  { t: 'crawl', i: '🌐', html: '<strong>Pages carrières directes</strong> <span>Sopra Steria, Capgemini, CGI, Alten, Devoteam…</span>' },
+  { t: 'found', i: '✅', html: '<strong>Sopra Steria</strong> <span>12 postes backend/DevOps ouverts à Toulouse</span>' },
+  { t: 'found', i: '✅', html: '<strong>Capgemini</strong> <span>8 postes Python/Cloud disponibles</span>' },
+  { t: 'found', i: '✅', html: '<strong>CGI France</strong> <span>6 postes correspondants (Toulouse)</span>' },
+  { t: 'found', i: '✅', html: '<strong>Alten Group</strong> <span>9 postes ingénieur logiciel détectés</span>' },
+  { t: 'parse', i: '🧠', html: '<strong>Enrichissement IA</strong> <span>Scoring de pertinence sur 847 offres…</span>' },
+  { t: 'found', i: '✅', html: '<strong>Score ≥ 80%</strong> <span>67 offres hautement pertinentes identifiées</span>' },
+  { t: 'warn',  i: '⚠️', html: '<strong>Freelance.com</strong> <span>Accès limité — 23 offres partielles récupérées</span>' },
+  { t: 'parse', i: '🔧', html: '<strong>Dédoublonnage final</strong> <span>Consolidation toutes sources…</span>' },
+  { t: 'found', i: '🎯', html: '<strong>Terminé !</strong> <span>847 offres analysées → <strong style="color:var(--green)">67 offres qualifiées prêtes</strong></span>' },
+];
+const CRAWL_TARGETS_FALLBACK = { sources: 23, companies: 156, raw: 847, match: 67 };
+
+function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+function animCount(elId, target, durationMs) {
+  const el = document.getElementById(elId);
+  const start = Date.now();
+  const iv = setInterval(() => {
+    const p = Math.min((Date.now() - start) / durationMs, 1);
+    el.textContent = Math.round(target * easeOut(p));
+    if (p >= 1) clearInterval(iv);
+  }, 30);
+}
+
+function addLogItem(type, icon, html) {
+  const list = document.getElementById('logList');
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  const t = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  item.innerHTML = `<span class="log-time">${t}</span><div class="log-icon ${type}">${icon}</div><div class="log-text">${html}</div>`;
+  list.appendChild(item);
+  list.scrollTop = list.scrollHeight;
+  document.getElementById('logCount').textContent = `${list.querySelectorAll('.log-item').length} événements`;
+  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  streamActivity(type === 'warn' ? 'warn' : type === 'found' ? 'ok' : 'live', 'Crawl', plain);
+}
+
+function finishCrawl(targets) {
+  document.getElementById('progFill').style.width = '100%';
+  document.getElementById('progPct').textContent = '100%';
+  document.getElementById('progTitle').textContent = '✅ Analyse terminée !';
+  document.getElementById('liveDot2').style.background = 'var(--accent)';
+  document.getElementById('btnGoS3Wrap').style.display = '';
+  animCount('s2-sources',   targets.sources,   600);
+  animCount('s2-companies', targets.companies,  800);
+  animCount('s2-raw',       targets.raw,       1000);
+  animCount('s2-match',     targets.match,     1200);
+  markDone(2);
+}
+
+function handleCrawlWSEvent(msg) {
+  const type = msg.type || '';
+  const data = msg.data || {};
+  if (type === 'subscription.updated') return;
+  const evMap = {
+    'source.crawled':    ['crawl', '🌐', d => `<strong>${d.source_name||'Source'}</strong> <span>${d.openings_found||0} offres détectées</span>`],
+    'opening.found':     ['found', '✅', d => `<strong>${d.company_name||d.title||'Offre'}</strong> <span>indexée — score ${d.relevance_score ? Math.round(d.relevance_score*100)+'%' : '—'}</span>`],
+    'company.discovered':['found', '🏢', d => `<strong>${d.company_name||'Entreprise'}</strong> <span>découverte</span>`],
+    'source.discovered': ['crawl', '🔍', d => `<strong>${d.source_name||'Source'}</strong> <span>nouvelle source</span>`],
+    'cycle.started':     ['crawl', '🚀', d => `<strong>Cycle démarré</strong> <span>${d.cycle_id||''}</span>`],
+    'cycle.completed':   ['found', '🎯', d => `<strong>Cycle terminé</strong> <span>${d.openings_found||0} offres traitées</span>`],
+    'step.started':      ['parse', '⚙️', d => `<strong>${d.step_name||'Étape'}</strong> <span>démarrée</span>`],
+    'step.completed':    ['found', '✅', d => `<strong>${d.step_name||'Étape'}</strong> <span>terminée</span>`],
+  };
+  if (evMap[type]) {
+    const [t, i, f] = evMap[type];
+    addLogItem(t, i, f(data));
+  }
+}
+
+async function startCrawl() {
+  crawlDone = true;
+  document.getElementById('progTitle').textContent = 'Lancement du crawl réel…';
+  setBusyStatus('Crawl multi-sources en cours…');
+  streamActivity('wait', 'Workflow', 'Démarrage du crawl réel');
+  try {
+    if (!apiAvailable) {
+      showOfflineBanner();
+      addLogItem('warn', '⚠️', '<strong>API indisponible</strong> <span>Impossible de lancer un crawl réel.</span>');
+      return;
+    }
+
+    const before = (await apiGet('/dashboard'))?.data?.counts || null;
+    connectWS(['discovery', 'workflow'], handleCrawlWSEvent);
+
+    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Exécution du step crawl_openings</span>');
+    document.getElementById('progFill').style.width = '18%';
+    document.getElementById('progPct').textContent = '18%';
+
+    const scanRes = await apiPost('/workflow/step', {
+      step_name: 'crawl_openings',
+      once: true,
+      dry_run: false,
+    }, 600000);
+
+    if (!scanRes) {
+      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Échec du lancement du scan réel.</span>');
+    } else {
+      addLogItem('found', '✅', '<strong>Crawl</strong> <span>Scan des sources terminé.</span>');
+    }
+
+    document.getElementById('progFill').style.width = '62%';
+    document.getElementById('progPct').textContent = '62%';
+    addLogItem('parse', '🧠', '<strong>Qualification</strong> <span>Exécution du scoring selon le profil courant</span>');
+
+    const qualRes = await apiPost('/workflow/step', {
+      step_name: 'qualification',
+      once: true,
+      dry_run: false,
+    }, 600000);
+
+    if (!qualRes) {
+      addLogItem('warn', '❌', '<strong>Qualification</strong> <span>Échec de la qualification réelle.</span>');
+    } else {
+      addLogItem('found', '✅', '<strong>Qualification</strong> <span>Scoring terminé.</span>');
+    }
+
+    const dash = (await apiGet('/dashboard'))?.data;
+    if (!dash || !dash.counts) {
+      addLogItem('warn', '⚠️', '<strong>Dashboard</strong> <span>Impossible de charger les métriques après exécution.</span>');
+      return;
+    }
+
+    const after = dash.counts;
+    const targets = {
+      sources: after.sources || 0,
+      companies: after.companies || 0,
+      raw: after.openings || 0,
+      match: after.qualified || 0,
+    };
+
+    if (before) {
+      addLogItem(
+        'found',
+        '📊',
+        `<strong>Résultat du cycle</strong> <span>+${Math.max(0, (after.openings||0) - (before.openings||0))} offres, +${Math.max(0, (after.qualified||0) - (before.qualified||0))} qualifiées</span>`
+      );
+    }
+    addLogItem('found', '🎯', `<strong>État actuel</strong> <span>${targets.raw} offres analysées, ${targets.match} qualifiées</span>`);
+
+    document.getElementById('progFill').style.width = '100%';
+    document.getElementById('progPct').textContent = '100%';
+    finishCrawl(targets);
+  } finally {
+    clearBusyStatus();
+  }
+}
+
+function startCrawlFallback() {
+  document.getElementById('progTitle').textContent = 'Analyse des sources en cours…';
+  let idx = 0;
+  const total = CRAWL_EVENTS.length;
+  const iv = setInterval(() => {
+    if (idx >= total) { clearInterval(iv); finishCrawl(CRAWL_TARGETS_FALLBACK); return; }
+    const ev = CRAWL_EVENTS[idx];
+    const pct = Math.round((idx / total) * 100);
+    document.getElementById('progFill').style.width = pct + '%';
+    document.getElementById('progPct').textContent = pct + '%';
+    const p = idx / total;
+    document.getElementById('s2-sources').textContent   = Math.round(CRAWL_TARGETS_FALLBACK.sources   * p);
+    document.getElementById('s2-companies').textContent = Math.round(CRAWL_TARGETS_FALLBACK.companies * p);
+    document.getElementById('s2-raw').textContent       = Math.round(CRAWL_TARGETS_FALLBACK.raw       * p);
+    document.getElementById('s2-match').textContent     = Math.round(CRAWL_TARGETS_FALLBACK.match     * p);
+    addLogItem(ev.t, ev.i, ev.html);
+    idx++;
+  }, 580);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 3 — OFFERS & LETTER GEN
+═══════════════════════════════════════════════════ */
+
+const LOGO_COLORS = ['#6366f1','#0891b2','#10b981','#f59e0b','#ef4444','#8b5cf6','#1d4ed8','#0e7490','#ea580c','#7c3aed','#059669','#9333ea','#db2777','#16a34a','#ca8a04'];
+
+function mapRemote(remoteType) {
+  if (!remoteType) return '📍 Non précisé';
+  const m = { full_remote:'🏠 Full Remote', remote:'🏠 Full Remote', hybrid:'📍 Hybride', on_site:'📍 Présentiel', onsite:'📍 Présentiel' };
+  return m[String(remoteType).toLowerCase()] || `📍 ${remoteType}`;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function offerFromApi(o, idx) {
+  const name  = o.company_name || o.company_canonical_name || 'Entreprise';
+  const words = name.trim().split(/\s+/);
+  const lg    = (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0,2)).toUpperCase();
+  const tags  = (o.tech_stack || []).slice(0,3);
+  const title = (o.raw_title || o.normalized_title || o.title || '').trim() || 'Poste';
+  return {
+    id:       o.id || idx,
+    co:       name,
+    lg:       lg,
+    clr:      LOGO_COLORS[idx % LOGO_COLORS.length],
+    title:    title,
+    loc:      mapRemote(o.remote_type) + (o.city ? ' — ' + o.city : ''),
+    tags:     tags.length ? tags : ['Backend', o.contract_type || 'CDI'],
+    score:    o.relevance_score ? Math.round(o.relevance_score * 100) : 75,
+    contract: o.contract_type || 'CDI',
+  };
+}
+
+const OFFERS = [
+  { id:1,  co:'Sopra Steria',        lg:'SS', clr:'#6366f1', title:'Développeur Python Backend',        loc:'📍 Toulouse + Remote 3j/sem', tags:['Python','FastAPI','PostgreSQL'],       score:94, contract:'CDI' },
+  { id:2,  co:'Capgemini',           lg:'CG', clr:'#0891b2', title:'Lead Developer Backend',            loc:'📍 Toulouse (31)',             tags:['Python','Django','Docker','AWS'],      score:91, contract:'CDI' },
+  { id:3,  co:'Alten',               lg:'AL', clr:'#10b981', title:'Ingénieur Développement Python',    loc:'🏠 Full Remote',               tags:['Python','FastAPI','Microservices'],    score:89, contract:'CDI' },
+  { id:4,  co:'Devoteam',            lg:'DV', clr:'#f59e0b', title:'Backend Engineer Python / Cloud',   loc:'📍 Toulouse + Remote',         tags:['Python','GCP','Kubernetes'],          score:87, contract:'CDI' },
+  { id:5,  co:'CGI France',          lg:'CI', clr:'#ef4444', title:'Architecte Solutions Backend',      loc:'📍 Toulouse (31)',             tags:['Python','Architecture','PostgreSQL'],  score:85, contract:'CDI' },
+  { id:6,  co:'Akka Technologies',   lg:'AK', clr:'#8b5cf6', title:'Développeur Backend Senior',        loc:'🏠 Full Remote (FR)',          tags:['Python','FastAPI','Redis'],            score:83, contract:'CDI' },
+  { id:7,  co:'Airbus DS',           lg:'AB', clr:'#1d4ed8', title:'Software Engineer Python',          loc:'📍 Blagnac (31)',              tags:['Python','Docker','Embedded'],         score:82, contract:'CDI' },
+  { id:8,  co:'SII Group',           lg:'SG', clr:'#0e7490', title:'Développeur Backend Python / API',  loc:'📍 Toulouse + 2j Remote',     tags:['Python','REST API','SQL'],             score:80, contract:'CDI' },
+  { id:9,  co:'Orange Cyberdefense', lg:'OC', clr:'#ea580c', title:'Ingénieur Backend Sécurité',        loc:'📍 Toulouse (31)',             tags:['Python','Sécurité','API'],             score:79, contract:'CDI' },
+  { id:10, co:'Scalian',             lg:'SC', clr:'#7c3aed', title:'Lead Dev Python / Data',            loc:'🏠 Remote OK',                 tags:['Python','Data','FastAPI','Spark'],     score:78, contract:'CDI' },
+  { id:11, co:'Eviden (Atos)',        lg:'EV', clr:'#059669', title:'Développeur Full Stack Python',     loc:'📍 Toulouse + Remote',        tags:['Python','React','PostgreSQL'],         score:77, contract:'CDI' },
+  { id:12, co:'Accenture',           lg:'AC', clr:'#9333ea', title:'Backend Developer Python Focus',    loc:'📍 Toulouse (31)',             tags:['Python','Azure','Docker'],             score:76, contract:'CDI' },
+];
+
+const offerStatus = {};
+let genLetters = 0; let genCVs = 0;
+let liveOffers = [];
+
+async function startOfferGen() {
+  genDone = true;
+  setBusyStatus('Chargement des offres qualifiées…');
+  streamActivity('wait', 'Offres', 'Chargement des offres depuis l\'API');
+  try {
+    if (!apiAvailable) {
+      showOfflineBanner();
+      document.getElementById('offerCountLbl').textContent = 'API indisponible — impossible de charger les offres réelles';
+      document.getElementById('offersGrid').innerHTML = '';
+      streamActivity('warn', 'Offres', 'API indisponible');
+      return;
+    }
+
+    const terms = [];
+    if (PROFILE.title) terms.push(PROFILE.title);
+    if (PROFILE.skills) terms.push(...PROFILE.skills.split('·').map(s => s.trim()).filter(Boolean).slice(0, 2));
+    const search = encodeURIComponent(terms.join(' '));
+    const baseQualifiedQuery = '/openings?status=qualified&limit=200&sort=relevance_score&order=desc';
+    let raw = await apiGet(`${baseQualifiedQuery}${search ? `&search=${search}` : ''}`);
+
+    if ((!(raw && raw.data && raw.data.length > 0)) && search) {
+      streamActivity('warn', 'Offres', '0 resultat avec filtre profil, fallback sur toutes les offres qualifiees');
+      raw = await apiGet(baseQualifiedQuery);
+    }
+
+    let offers;
+    if (raw && raw.data && raw.data.length > 0) {
+      offers = raw.data.map((o, i) => offerFromApi(o, i));
+      const totalInDb = raw.total || raw.data.length;
+      document.getElementById('s3-offers').textContent = totalInDb;
+      document.getElementById('offerCountLbl').textContent = `${offers.length} offres chargees sur ${totalInDb} total`;
+      streamActivity('ok', 'Offres', `${offers.length} offres chargées`);
+    } else {
+      offers = [];
+      document.getElementById('s3-offers').textContent = '0';
+      document.getElementById('offerCountLbl').textContent = '0 offre qualifiee reelle (crawl/qualification a relancer)';
+      streamActivity('warn', 'Offres', 'Aucune offre qualifiée');
+    }
+    liveOffers = offers;
+
+    const grid = document.getElementById('offersGrid');
+    grid.innerHTML = '';
+    if (!offers.length) {
+      document.getElementById('bannerTitle').textContent = 'Aucune offre réelle à générer pour le moment';
+      document.getElementById('btnPostulAll').disabled = true;
+      document.getElementById('s3-letters').textContent = '0';
+      document.getElementById('s3-cvs').textContent = '0';
+      document.getElementById('s3-score').textContent = '—';
+      markDone(3);
+      return;
+    }
+
+    offers.forEach((o, i) => {
+      offerStatus[o.id] = 'ready';
+      grid.appendChild(buildOfferCard(o, 'ready', i * Math.max(20, Math.min(70, 840 / offers.length))));
+    });
+
+    const avgScore = Math.round(offers.reduce((a, o) => a + o.score, 0) / offers.length);
+    document.getElementById('bannerTitle').textContent = `✅ ${offers.length} offres réelles chargées`;
+    document.getElementById('btnPostulAll').disabled = false;
+    document.getElementById('s3-score').textContent = avgScore + '%';
+    document.getElementById('s3-letters').textContent = String(offers.length);
+    document.getElementById('s3-cvs').textContent = String(offers.length);
+    markDone(3);
+  } finally {
+    clearBusyStatus();
+  }
+}
+
+function buildOfferCard(o, status, delay) {
+  const d = document.createElement('div');
+  d.className = 'offer-card';
+  d.id = 'oc-' + o.id;
+  d.style.animationDelay = delay + 'ms';
+  d.onclick = () => openModal(o);
+  const cls = o.score >= 85 ? 'match-h' : 'match-m';
+  const stHtml = status === 'gen'
+    ? '<span class="oc-status gen"><span class="spin">⚙️</span> Génération…</span>'
+    : '<span class="oc-status ready">✅ Prête</span>';
+  d.innerHTML = `
+    <div class="oc-top">
+      <div class="oc-logo" style="background:${o.clr}">${escHtml(o.lg)}</div>
+      <div class="oc-meta">
+        <div class="oc-company">${escHtml(o.co)} · ${escHtml(o.contract)}</div>
+        <div class="oc-title">${escHtml(o.title)}</div>
+      </div>
+      <span class="match-badge ${cls}">${o.score}%</span>
+    </div>
+    <div class="oc-tags">${o.tags.map(t => `<span class="tag">${escHtml(String(t))}</span>`).join('')}</div>
+    <div class="oc-footer"><span class="oc-loc">${escHtml(o.loc)}</span>${stHtml}</div>`;
+  return d;
+}
+
+/* ─── MODAL ─── */
+let activeTab = 'letter';
+
+function buildLetter(o) {
+  const d = new Date().toLocaleDateString('fr-FR');
+  const tagsStr = Array.isArray(o.tags) ? o.tags.join(', ') : 'développement backend';
+  const candidateName = userName();
+  return `Toulouse, le ${d}
+
+${o.co}
+Direction des Ressources Humaines
+
+Objet : Candidature au poste de ${o.title}
+
+Madame, Monsieur,
+
+Je me permets de vous soumettre ma candidature pour le poste de ${o.title} au sein de ${o.co}.
+
+Mon parcours m'a permis de développer une expertise solide en ${tagsStr}, que j'ai appliquée dans des contextes allant de startups innovantes à des grands groupes industriels. J'ai notamment piloté la refonte complète d'une plateforme API traitant plus de 2 millions de requêtes quotidiennes, avec un objectif zéro downtime atteint grâce à une architecture microservices et un pipeline CI/CD robuste sur GitHub Actions.
+
+Ce qui me séduit particulièrement chez ${o.co}, c'est votre positionnement sur des projets à forte valeur technologique et votre culture d'ingénierie orientée qualité. Je suis convaincu que mes compétences en architecture backend et ma rigueur opérationnelle correspondent précisément aux enjeux de ce poste.
+
+Disponible immédiatement, je serais ravi d'échanger sur vos projets en cours et les perspectives d'évolution au sein de vos équipes.
+
+Dans l'attente d'un entretien, je vous adresse mes cordiales salutations.
+
+${candidateName}
+contact@candidat.local · +33 6 XX XX XX XX`;
+}
+
+function buildCV(o) {
+  const tagsStr = Array.isArray(o.tags) ? o.tags.join(', ') : 'développement backend';
+  const candidateName = userName();
+  return `${candidateName.toUpperCase()} — ${o.title.toUpperCase()}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${PROFILE.loc || 'France'} · contact@candidat.local · +33 6 XX XX XX XX
+linkedin.com/in/candidat
+
+PROFIL ADAPTÉ — ${o.co.toUpperCase()}
+Développeur Backend Senior avec 8 ans d'expérience, spécialisé en Python,
+FastAPI et architectures cloud-native. Expertise avérée en ${tagsStr}.
+Orienté performance, qualité et collaboration agile.
+
+COMPÉTENCES TECHNIQUES
+▸ Langages   : Python (expert), SQL, JavaScript/TypeScript
+▸ Frameworks : FastAPI, Django, Flask, React
+▸ Bases données : PostgreSQL, Redis, MongoDB, Elasticsearch
+▸ DevOps     : Docker, Kubernetes, CI/CD (GitHub Actions, GitLab CI)
+▸ Cloud      : AWS (EC2, RDS, S3, Lambda), Azure, GCP
+▸ Outils     : Git, Jira, Confluence, Postman, Datadog
+
+EXPÉRIENCES
+Lead Developer Backend · Startup FinTech (Toulouse)          2021 – 2026
+  • Architecture microservices Python/FastAPI — 2M+ req/jour, 99.99% uptime
+  • Réduction latence API de 40% (optimisation queries PostgreSQL + cache Redis)
+  • Pipeline CI/CD GitHub Actions + Docker + déploiement Kubernetes
+
+Développeur Backend Senior · ESN (Toulouse)                   2018 – 2021
+  • API RESTful Python/Django pour système critique aéronautique (Airbus)
+  • Migration base Oracle → PostgreSQL (10M+ enregistrements, zéro perte)
+  • Tests unitaires (coverage 92%), documentation OpenAPI automatisée
+
+Développeur Python · Agence Web (Bordeaux)                    2016 – 2018
+  • Développement back-end projets e-commerce (Django, MySQL, Celery)
+
+FORMATION
+Master Informatique — Génie Logiciel · Univ. Paul Sabatier, Toulouse · 2016
+Licence Informatique · Université de Bordeaux · 2014
+
+LANGUES
+Français : Natif  ·  Anglais : Courant (C1)  ·  Espagnol : Notions`;
+}
+
+function openModal(o) {
+  if (offerStatus[o.id] !== 'ready') return;
+  document.getElementById('modalTitle').textContent = `${o.co} — ${o.title}`;
+  document.getElementById('modalLetterPane').innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
+  document.getElementById('modalCVPane').innerHTML     = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
+  activeTab = 'letter';
+  document.getElementById('tabLetter').classList.add('active');
+  document.getElementById('tabCV').classList.remove('active');
+  document.getElementById('modalLetterPane').style.display = '';
+  document.getElementById('modalCVPane').style.display = 'none';
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+function maybeCloseModal(e) { if (e.target === document.getElementById('modalBg')) closeModal(); }
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabLetter').classList.toggle('active', tab === 'letter');
+  document.getElementById('tabCV').classList.toggle('active', tab === 'cv');
+  document.getElementById('modalLetterPane').style.display = tab === 'letter' ? '' : 'none';
+  document.getElementById('modalCVPane').style.display     = tab === 'cv'     ? '' : 'none';
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 4 — SEND / APPLICATIONS
+═══════════════════════════════════════════════════ */
+
+const CHANNELS = ['Email direct','LinkedIn Easy Apply','Formulaire carrières','Email direct','LinkedIn Easy Apply','Email direct','Formulaire carrières','Email direct','Email direct','LinkedIn Easy Apply','Formulaire carrières','Email direct'];
+let sentCount = 0; let viewedCount = 0; let replyCount = 0;
+
+function pillHtml(status) {
+  const pills  = { sent:'pill-sent', viewed:'pill-viewed', replied:'pill-reply', positive:'pill-reply', draft:'pill-pending', pending:'pill-pending', negative:'pill-pending' };
+  const labels = { sent:'Envoyée', viewed:'Vue 👁️', replied:'Réponse reçue ! 🎉', positive:'Réponse positive 🎉', draft:'Brouillon', pending:'En attente', negative:'Refus' };
+  const cls = pills[status]  || 'pill-sent';
+  const lbl = labels[status] || 'Envoyée';
+  return `<span class="pill ${cls}"><span class="dot"></span>${lbl}</span>`;
+}
+
+function handleAppWSEvent(msg, rowMap) {
+  const type = msg.type || '';
+  const data = msg.data || {};
+  if (type === 'subscription.updated') return;
+  const appId = data.application_id || data.id;
+  const autoStatus = { 'application.sent':'sent', 'application.viewed':'viewed', 'application.response':'replied' };
+  const newStatus  = autoStatus[type] || (type === 'application.updated' && data.status ? data.status : null);
+  if (appId && newStatus && rowMap[appId]) {
+    rowMap[appId].innerHTML = pillHtml(newStatus);
+    const tr = rowMap[appId].closest('tr');
+    if (tr) { tr.classList.add('flash'); setTimeout(() => tr.classList.remove('flash'), 600); }
+    if (newStatus === 'viewed')  { viewedCount++; document.getElementById('s4-viewed').textContent  = viewedCount; }
+    if (newStatus === 'replied' || newStatus === 'positive') { replyCount++; document.getElementById('s4-replies').textContent = replyCount; }
+  }
+}
+
+async function startSend() {
+  sendDone = true;
+  setBusyStatus('Chargement du suivi des candidatures…');
+  streamActivity('wait', 'Candidatures', 'Récupération du suivi');
+  const rowMap = {};
+  try {
+    const raw = apiAvailable ? await apiGet('/applications?limit=200') : null;
+
+    if (raw && raw.data && raw.data.length > 0) {
+      const apps = raw.data;
+      sentCount   = apps.filter(a => ['sent','viewed','replied','positive','negative'].includes(a.status)).length;
+      viewedCount = apps.filter(a => a.status === 'viewed').length;
+      replyCount  = apps.filter(a => ['replied','positive'].includes(a.status)).length;
+      const pendCount = apps.filter(a => ['draft','pending'].includes(a.status)).length;
+
+      document.getElementById('s4-sent').textContent    = sentCount;
+      document.getElementById('s4-pend').textContent    = pendCount;
+      document.getElementById('s4-viewed').textContent  = viewedCount;
+      document.getElementById('s4-replies').textContent = replyCount;
+      document.getElementById('sendProg').textContent   = `${sentCount} / ${apps.length} envoyées`;
+
+      const tbody = document.getElementById('trackBody');
+      tbody.innerHTML = '';
+      apps.forEach((app, i) => {
+        const tr = document.createElement('tr');
+        const dateStr = app.application_date
+          ? new Date(app.application_date).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+          : '—';
+        const channel  = app.channel || CHANNELS[i % CHANNELS.length];
+        const statusTd = document.createElement('td');
+        statusTd.innerHTML = pillHtml(app.status || 'sent');
+        tr.innerHTML = `
+          <td><strong>${escHtml(app.company_name || app.company_canonical_name || '—')}</strong></td>
+          <td style="color:var(--text-dim)">${escHtml(app.opening_title || '—')}</td>
+          <td style="color:var(--text-muted)">${escHtml(channel)}</td>`;
+        tr.appendChild(statusTd);
+        const timeTd = document.createElement('td');
+        timeTd.style.color = 'var(--text-muted)';
+        timeTd.textContent = dateStr;
+        tr.appendChild(timeTd);
+        tbody.appendChild(tr);
+        if (app.id) rowMap[app.id] = statusTd;
+      });
+
+      connectWS(['applications'], msg => handleAppWSEvent(msg, rowMap));
+      document.getElementById('liveDot4').style.background = 'var(--green)';
+      streamActivity('ok', 'Candidatures', `${apps.length} candidature(s) chargée(s)`);
+      markDone(4);
+    } else {
+      if (!apiAvailable) {
+        showOfflineBanner();
+        streamActivity('warn', 'Candidatures', 'API indisponible, mode fallback');
+        startSendFallback(liveOffers.length ? liveOffers : OFFERS, rowMap);
+        return;
+      }
+      document.getElementById('sendProg').textContent = '0 / 0 envoyée';
+      document.getElementById('s4-sent').textContent = '0';
+      document.getElementById('s4-pend').textContent = '0';
+      document.getElementById('s4-viewed').textContent = '0';
+      document.getElementById('s4-replies').textContent = '0';
+      document.getElementById('trackBody').innerHTML = '';
+      document.getElementById('liveDot4').style.background = 'var(--text-muted)';
+      streamActivity('warn', 'Candidatures', 'Aucune candidature trouvée');
+      markDone(4);
+    }
+  } finally {
+    clearBusyStatus();
+  }
+}
+
+function startSendFallback(offers, rowMap) {
+  document.getElementById('sendProg').textContent = `0 / ${offers.length} envoyées`;
+  document.getElementById('s4-pend').textContent = offers.length;
+  const tbody = document.getElementById('trackBody');
+  tbody.innerHTML = '';
+  const rows = [];
+  let idx = 0;
+
+  function simulateReplies() {
+    const upd = (ri, delay, st) => setTimeout(() => {
+      if (!rows[ri]) return;
+      const pill = rows[ri].querySelector('.pill');
+      if (!pill) return;
+      pill.className = `pill pill-${st === 'replied' ? 'reply' : st}`;
+      pill.innerHTML = `<span class="dot"></span>${st === 'viewed' ? 'Vue 👁️' : 'Réponse reçue ! 🎉'}`;
+      if (st === 'viewed')  { viewedCount++; document.getElementById('s4-viewed').textContent  = viewedCount; }
+      if (st === 'replied') { rows[ri].style.background = 'rgba(16,185,129,0.04)'; replyCount++; document.getElementById('s4-replies').textContent = replyCount; }
+    }, delay);
+    upd(0, 1200, 'viewed');
+    upd(3, 2800, 'viewed');
+    upd(6, 4000, 'viewed');
+    upd(0, 5500, 'replied');
+    upd(3, 7800, 'replied');
+  }
+
+  const iv = setInterval(() => {
+    if (idx >= offers.length) {
+      clearInterval(iv);
+      document.getElementById('liveDot4').style.background = 'var(--green)';
+      markDone(4);
+      setTimeout(simulateReplies, 2500);
+      return;
+    }
+    const o = offers[idx];
+    sentCount++;
+    document.getElementById('s4-sent').textContent   = sentCount;
+    document.getElementById('s4-pend').textContent   = offers.length - sentCount;
+    document.getElementById('sendProg').textContent  = `${sentCount} / ${offers.length} envoyées`;
+    const tr = document.createElement('tr');
+    tr.className = 'flash';
+    const t = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    tr.innerHTML = `
+      <td><strong>${escHtml(o.co)}</strong></td>
+      <td style="color:var(--text-dim)">${escHtml(o.title)}</td>
+      <td style="color:var(--text-muted)">${CHANNELS[idx % CHANNELS.length]}</td>
+      <td><span class="pill pill-sent"><span class="dot"></span>Envoyée</span></td>
+      <td style="color:var(--text-muted)">${t}</td>`;
+    tbody.insertBefore(tr, tbody.firstChild);
+    rows.push(tr);
+    idx++;
+  }, 480);
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 5 — ANALYTICS
+═══════════════════════════════════════════════════ */
+
+const ANALYTICS_FALLBACK = {
+  funnel: {
+    openings_total: 847, qualified_openings: 67, applications_total: 42,
+    responses_total: 11, interviews_total: 3,
+    conversion_rates: {
+      qualification_rate: 0.079, application_rate: 0.627,
+      response_rate: 0.262, interview_rate: 0.071,
+    },
+  },
+  pipeline_steps: [
+    { step_name: 'crawl',         total_count: 156, ok_count: 148, error_count: 8,  avg_duration_seconds: 12.4 },
+    { step_name: 'qualify',       total_count: 156, ok_count: 156, error_count: 0,  avg_duration_seconds: 4.2  },
+    { step_name: 'build_letters', total_count:  67, ok_count:  65, error_count: 2,  avg_duration_seconds: 8.7  },
+    { step_name: 'send',          total_count:  42, ok_count:  42, error_count: 0,  avg_duration_seconds: 2.1  },
+  ],
+};
+
+function renderFunnel(f) {
+  const steps = [
+    { label: 'Offres analysées', count: f.openings_total     || 0, color: 'var(--accent)' },
+    { label: 'Qualifiées',       count: f.qualified_openings || 0, color: 'var(--cyan)'   },
+    { label: 'Candidatures',     count: f.applications_total || 0, color: 'var(--green)'  },
+    { label: 'Réponses',         count: f.responses_total    || 0, color: 'var(--amber)'  },
+    { label: 'Entretiens',       count: f.interviews_total   || 0, color: '#f97316'       },
+  ];
+  const maxCount = steps[0].count || 1;
+  document.getElementById('s5-funnel').innerHTML = steps.map(s => {
+    const pct = Math.max(3, Math.round((s.count / maxCount) * 100));
+    return `<div class="funnel-row">
+      <div class="funnel-label">${s.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar-fill" style="width:${pct}%;background:${s.color};">
+          <span>${s.count.toLocaleString('fr-FR')}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('s5-openings').textContent   = (f.openings_total     || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-qualified').textContent  = (f.qualified_openings || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-applied').textContent    = (f.applications_total || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-responses').textContent  = (f.responses_total    || 0).toLocaleString('fr-FR');
+  document.getElementById('s5-interviews').textContent = (f.interviews_total   || 0).toLocaleString('fr-FR');
+  const cr = f.conversion_rates || {};
+  const rateItems = [
+    { label: '🔍 Qualification', value: cr.qualification_rate, color: 'var(--accent)' },
+    { label: '📤 Application',   value: cr.application_rate,   color: 'var(--green)'  },
+    { label: '📩 Réponse',       value: cr.response_rate,      color: 'var(--amber)'  },
+    { label: '🎤 Entretien',     value: cr.interview_rate,     color: '#f97316'       },
+  ];
+  document.getElementById('s5-rates').innerHTML = rateItems.map(r => {
+    const pct = r.value != null ? Math.round(r.value * 100) : '—';
+    return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 16px;min-width:110px;">
+      <div style="font-size:20px;font-weight:800;color:${r.color};">${pct}${typeof pct==='number'?'%':''}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${r.label}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderPipeline(steps) {
+  if (!steps || !steps.length) return;
+  document.getElementById('s5-pipeline-card').style.display = '';
+  const maxDur = Math.max(...steps.map(s => s.avg_duration_seconds || 0), 0.1);
+  document.getElementById('s5-pipeline').innerHTML = steps.map(s => {
+    const pct    = Math.round(((s.avg_duration_seconds || 0) / maxDur) * 100);
+    const errCol = (s.error_count || 0) > 0 ? 'var(--red)' : 'var(--text-muted)';
+    return `<div class="pipeline-row">
+      <div class="pipeline-name">${escHtml(s.step_name.replace(/_/g,' '))}</div>
+      <div class="pipeline-bar-wrap"><div class="pipeline-bar-fill" style="width:${pct}%;"></div></div>
+      <div class="pipeline-meta">${(s.avg_duration_seconds||0).toFixed(1)}s moy.</div>
+      <div class="pipeline-err" style="color:${errCol};">${(s.error_count||0)>0 ? s.error_count+' err.' : '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadAnalytics() {
+  analyticsDone = true;
+  await withBusy('Chargement des analytics…', async () => {
+    const funnelRaw   = apiAvailable ? await apiGet('/analytics/funnel')   : null;
+    const pipelineRaw = apiAvailable ? await apiGet('/analytics/pipeline') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Analytics', 'Mode fallback');
+    }
+    renderFunnel(funnelRaw?.data   || ANALYTICS_FALLBACK.funnel);
+    renderPipeline(pipelineRaw?.data?.steps || ANALYTICS_FALLBACK.pipeline_steps);
+    streamActivity('ok', 'Analytics', 'Vue mise à jour');
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 6 — INTERVIEW PREP
+═══════════════════════════════════════════════════ */
+
+const INTERVIEW_FALLBACK_TECHNIQUES = [
+  {
+    id: 'star', title: 'STAR — Situation, Tâche, Action, Résultat', category: 'behavioral',
+    goal: 'Structurer une réponse comportementale en quatre parties pour montrer un impact réel et mesurable.',
+    when_to_use: ['Questions comportementales', "Questions d'impact", 'Gestion de conflits ou obstacles'],
+    steps: [
+      'Décrire la situation en une phrase (contexte).',
+      'Clarifier la tâche ou responsabilité que vous avez prise en charge.',
+      'Décrire les actions concrètes que vous avez entreprises.',
+      'Conclure avec un résultat mesurable, un apprentissage ou un impact business.',
+    ],
+    usage_guidance: [
+      'Gardez la situation plus courte que l\'action et le résultat.',
+      'Préférez un projet spécifique plutôt qu\'une capacité générique.',
+      'Reliez le résultat au poste visé si possible.',
+    ],
+    example_prompts: [
+      'Décrivez un problème technique difficile que vous avez résolu.',
+      'Donnez un exemple de projet où vous avez eu un impact mesurable.',
+    ],
+    common_pitfalls: [
+      'Passer trop de temps sur le contexte au détriment de l\'action.',
+      'Dire "nous" sans préciser votre contribution personnelle.',
+      'Terminer sans résultat concret ni chiffre.',
+    ],
+  },
+  {
+    id: 'storytelling', title: 'Storytelling arc', category: 'communication',
+    goal: 'Rendre une réponse mémorable en montrant les enjeux, le tournant décisif et le résultat.',
+    when_to_use: ['Questions de motivation', 'Présentation du parcours', 'Questions de vision'],
+    steps: [
+      'Ouvrir sur le problème ou la tension initiale.',
+      'Expliquer pourquoi cela comptait pour vous ou l\'équipe.',
+      'Décrire la décision ou le tournant clé.',
+      'Terminer sur l\'impact et la pertinence pour le rôle actuel.',
+    ],
+    usage_guidance: [
+      'Un fil conducteur unique — ne listez pas des faits disparates.',
+      'Rendez les enjeux compréhensibles pour quelqu\'un d\'externe.',
+      'Connectez la fin à la mission de l\'entreprise cible.',
+    ],
+    example_prompts: [
+      'Parlez-moi de votre parcours professionnel.',
+      'Pourquoi postulez-vous à ce poste maintenant ?',
+    ],
+    common_pitfalls: [
+      'Récit chronologique sans point central.',
+      'Sur-dramatiser un événement mineur.',
+      'Ne pas relier la conclusion au poste ou à l\'entreprise.',
+    ],
+  },
+  {
+    id: 'mirroring', title: 'Mirroring & alignement priorités', category: 'rapport',
+    goal: 'S\'aligner sur les priorités de l\'interlocuteur de façon authentique sans sur-adapter.',
+    when_to_use: ['Appels recruteurs exploratoires', 'Entretiens manager', 'Questions de motivation'],
+    steps: [
+      'Écouter les mots, contraintes et priorités répétés par l\'interlocuteur.',
+      'Reformuler la priorité avec vos propres mots.',
+      'Répondre avec une preuve ou exemple correspondant.',
+      'Poser une question de clarification pour vérifier la compréhension.',
+    ],
+    usage_guidance: [
+      'Miroir sur les priorités, pas sur la personnalité.',
+      'Utilisez la terminologie de l\'entreprise seulement si elle correspond à votre réalité.',
+      'Évitez l\'accord forcé — posez des questions en cas de doute.',
+    ],
+    example_prompts: [
+      'Qu\'est-ce qui compte le plus pour réussir dans cette équipe ?',
+      'Comment ce rôle contribue-t-il à la roadmap actuelle ?',
+    ],
+    common_pitfalls: [
+      'Répéter mécaniquement les mots de l\'interlocuteur.',
+      'Revendiquer une expérience sans pouvoir la prouver.',
+      'Ignorer les points de désaccord ou d\'incertitude.',
+    ],
+  },
+  {
+    id: 'salary', title: 'Négociation salariale', category: 'negotiation',
+    goal: 'Ancrer et défendre une cible salariale avec des données marché et une flexibilité maîtrisée.',
+    when_to_use: ['Entretiens RH finaux', "Réception d'une offre", 'Questions de rémunération anticipées'],
+    steps: [
+      'Énoncer un range basé sur les données marché (pas une attente vague).',
+      'Relier le range à la valeur spécifique que vous apportez.',
+      'Montrer de la flexibilité sur les avantages non-salariaux.',
+      'Demander le calendrier de décision pour garder la maîtrise du timing.',
+    ],
+    usage_guidance: [
+      'Préparez 3 scénarios : idéal, cible, plancher non négociable.',
+      'Utilisez des données réelles (Glassdoor, LinkedIn Salary, réseau).',
+      'Restez factuel et non émotionnel sur la compensation.',
+    ],
+    example_prompts: [
+      'Quelles sont vos prétentions salariales ?',
+      'Êtes-vous ouvert(e) à discuter de la rémunération ?',
+    ],
+    common_pitfalls: [
+      'Citer un chiffre avant de comprendre la proposition complète.',
+      'Négocier sans données de marché objectives.',
+      'Accepter immédiatement sans prendre le temps de réfléchir.',
+    ],
+  },
+  {
+    id: 'questions', title: 'Questions à poser à l\'intervieweur', category: 'strategy',
+    goal: 'Montrer son niveau de préparation et évaluer l\'adéquation réelle du poste.',
+    when_to_use: ['Fin de tous les entretiens', 'Lorsque l\'interlocuteur propose "des questions ?"'],
+    steps: [
+      'Préparer 5 à 7 questions avant l\'entretien.',
+      'Prioriser les questions sur la mission réelle, les obstacles et l\'équipe.',
+      'Éviter les questions sur les avantages ou congés en premier entretien.',
+      'Écouter les réponses et poser une question de suivi naturelle.',
+    ],
+    usage_guidance: [
+      'Les meilleures questions révèlent votre compréhension du poste.',
+      'Demandez : "Qu\'est-ce qui différencie les personnes qui réussissent ici ?"',
+      'Évitez les questions dont la réponse est sur le site carrières.',
+    ],
+    example_prompts: [
+      '"Quels sont les plus grands défis du poste dans les 6 premiers mois ?"',
+      '"Comment mesurez-vous la réussite sur ce rôle ?"',
+    ],
+    common_pitfalls: [
+      'Ne pas avoir de questions préparées ("Non, c\'est tout").',
+      'Poser des questions sur le salaire ou les congés trop tôt.',
+      'Poser des questions fermées qui ferment la conversation.',
+    ],
+  },
+];
+
+let techMap = {};
+let activeTechId = null;
+
+function selectTechById(id) {
+  const tech = techMap[id];
+  if (!tech) return;
+  if (activeTechId) {
+    const prev = document.getElementById('tech_' + activeTechId);
+    if (prev) prev.classList.remove('active');
+  }
+  const el = document.getElementById('tech_' + id);
+  if (el) el.classList.add('active');
+  activeTechId = id;
+  renderTechnique(tech);
+}
+
+function renderTechnique(tech) {
+  document.getElementById('s6-detail-title').textContent = tech.title;
+  const listHtml = (arr, cls) => (arr || []).map(s =>
+    `<li><span class="li-bullet">${cls==='pitfalls'?'⚠️':cls==='prompts'?'💬':'→'}</span> ${escHtml(s)}</li>`
+  ).join('');
+  const stepsHtml = (tech.steps || []).map((s, i) =>
+    `<li style="display:flex;gap:10px;margin-bottom:9px;">
+      <div class="step-num">${i+1}</div>
+      <span class="detail-step">${escHtml(s)}</span>
+    </li>`
+  ).join('');
+  document.getElementById('s6-detail').innerHTML = `
+    <div class="detail-section">
+      <div class="detail-goal">${escHtml(tech.goal)}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Quand l'utiliser</div>
+      <ul class="detail-list">${listHtml(tech.when_to_use)}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Étapes à suivre</div>
+      <ul style="list-style:none;padding:0;">${stepsHtml}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Conseils clés</div>
+      <ul class="detail-list">${listHtml(tech.usage_guidance)}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Questions types</div>
+      <ul class="detail-list prompts">${listHtml(tech.example_prompts, 'prompts')}</ul>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Erreurs fréquentes</div>
+      <ul class="detail-list pitfalls">${listHtml(tech.common_pitfalls, 'pitfalls')}</ul>
+    </div>`;
+}
+
+async function loadInterview() {
+  interviewDone = true;
+  await withBusy('Chargement de la préparation entretien…', async () => {
+    const techRaw = apiAvailable ? await apiGet('/interview/techniques') : null;
+    const upRaw   = apiAvailable ? await apiGet('/interview/upcoming?limit=10') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Entretiens', 'Mode fallback');
+    }
+    const techniques = techRaw?.data || INTERVIEW_FALLBACK_TECHNIQUES;
+    const upcoming   = upRaw?.data   || [];
+    techMap = {};
+    techniques.forEach(t => { techMap[t.id] = t; });
+    const catColors = {
+      behavioral: 'var(--accent)', communication: 'var(--cyan)',
+      rapport: 'var(--green)', negotiation: 'var(--amber)', strategy: '#f97316',
+    };
+    const upEl = document.getElementById('s6-upcoming');
+    if (!upcoming.length) {
+      upEl.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:8px 0;">Aucun entretien planifié.<br><span style="font-size:11px;margin-top:4px;display:block;">Les entretiens sont créés depuis une candidature (POST /interview/schedule).</span></div>`;
+    } else {
+      upEl.innerHTML = upcoming.map(s => {
+        const dt = s.scheduled_at
+          ? new Date(s.scheduled_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
+          : 'À planifier';
+        const label = s.company_id ? 'Entreprise #'+s.company_id : s.application_id ? 'Candidature #'+s.application_id : 'Session #'+s.id;
+        return `<div class="upcoming-item">
+          <div class="upcoming-co">${escHtml(label)}</div>
+          <div class="upcoming-meta">${dt}${s.notes ? ' — '+escHtml(s.notes) : ''}</div>
+          <div class="upcoming-type">${escHtml(s.interview_type||'screening')}</div>
+        </div>`;
+      }).join('');
+    }
+    document.getElementById('s6-techniques').innerHTML = techniques.map(t =>
+      `<div class="tech-item" id="tech_${escHtml(t.id)}" onclick="selectTechById('${escHtml(t.id)}')">
+        <div class="tech-title">${escHtml(t.title)}</div>
+        <div class="tech-cat" style="color:${catColors[t.category]||'var(--text-muted)'}">${t.category}</div>
+      </div>`
+    ).join('');
+    if (techniques.length > 0) selectTechById(techniques[0].id);
+    streamActivity('ok', 'Entretiens', `${techniques.length} technique(s) chargée(s)`);
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 7 — CV & LETTRES
+═══════════════════════════════════════════════════ */
+
+const CV_PROFILE_FALLBACK = {
+  headline: 'Développeur Backend Senior — Python / FastAPI / Cloud',
+  summary: "Architecte de solutions backend avec 8 ans d'expérience dans des environnements haute disponibilité. Spécialisé en Python, microservices et infrastructure cloud.",
+  target_roles: ['Backend Engineer', 'Lead Developer', 'Architecte Solutions'],
+  core_skills: ['Python', 'FastAPI', 'PostgreSQL', 'Docker', 'Kubernetes', 'Redis', 'React', 'AWS', 'CI/CD'],
+  languages: [{ lang: 'Français', level: 'Natif' }, { lang: 'Anglais', level: 'Courant (C1)' }],
+  certifications: [],
+};
+
+const CV_DOCS_FALLBACK = [
+  {
+    id: 1, opening_id: 42, template: 'backend_senior', language: 'fr',
+    ats_score: 0.91, status: 'generated',
+    ats_keywords: ['Python', 'FastAPI', 'PostgreSQL', 'Docker', 'Microservices'],
+    ats_missing_keywords: ['Kubernetes'],
+    content: { highlights: ['API REST haute performance (10 000 req/s)', 'Réduction latence 40%', 'Migration Oracle → PostgreSQL 10M+ lignes'] },
+  },
+  {
+    id: 2, opening_id: 17, template: 'fullstack', language: 'fr',
+    ats_score: 0.84, status: 'generated',
+    ats_keywords: ['Python', 'React', 'PostgreSQL', 'REST API'],
+    ats_missing_keywords: ['Angular', 'TypeScript'],
+    content: { highlights: ['Architecture micro-services cloud native', 'CI/CD GitLab automatisé', 'Couverture tests 92%'] },
+  },
+  {
+    id: 3, opening_id: 58, template: 'cloud_engineer', language: 'fr',
+    ats_score: 0.76, status: 'generated',
+    ats_keywords: ['Docker', 'AWS', 'Python', 'CI/CD'],
+    ats_missing_keywords: ['Terraform', 'GCP'],
+    content: { highlights: ['Infrastructure AWS ECS/RDS', 'Pipelines CI/CD automatisés', 'Observabilité Prometheus/Grafana'] },
+  },
+];
+
+function renderCVProfile(profile) {
+  const tags  = arr => (arr || []).map(s => `<span class="cv-tag">${escHtml(s)}</span>`).join('');
+  const langs = (profile.languages || []).map(l =>
+    typeof l === 'string' ? l : `${l.lang||l.language||''} : ${l.level||l.proficiency||''}`
+  ).join(' · ');
+  document.getElementById('s7-profile').innerHTML = `
+    ${profile.headline ? `<div class="cv-field"><div class="cv-field-label">Titre professionnel</div><div class="cv-field-val">${escHtml(profile.headline)}</div></div>` : ''}
+    ${profile.summary  ? `<div class="cv-field"><div class="cv-field-label">Résumé</div><div class="cv-field-val" style="font-size:12px;color:var(--text-dim);">${escHtml(profile.summary)}</div></div>` : ''}
+    ${(profile.target_roles||[]).length ? `<div class="cv-field"><div class="cv-field-label">Postes ciblés</div><div class="cv-tags">${tags(profile.target_roles)}</div></div>` : ''}
+    ${(profile.core_skills||[]).length  ? `<div class="cv-field"><div class="cv-field-label">Compétences clés</div><div class="cv-tags">${tags(profile.core_skills)}</div></div>` : ''}
+    ${langs ? `<div class="cv-field"><div class="cv-field-label">Langues</div><div class="cv-field-val">${escHtml(langs)}</div></div>` : ''}
+    ${(profile.certifications||[]).length ? `<div class="cv-field"><div class="cv-field-label">Certifications</div><div class="cv-field-val">${escHtml((profile.certifications||[]).join(' · '))}</div></div>` : ''}`;
+}
+
+function atsClass(score) {
+  if (score >= 0.85) return 'high';
+  if (score >= 0.70) return 'med';
+  return 'low';
+}
+
+function renderCVDocuments(docs) {
+  const el = document.getElementById('s7-documents');
+  if (!docs || !docs.length) {
+    el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">Aucun CV généré. Lancez la génération depuis l\'écran Offres &amp; candidatures.</div>';
+    return;
+  }
+  el.innerHTML = docs.map(d => {
+    const score = d.ats_score != null ? Math.round(d.ats_score * 100) : null;
+    const cls   = score != null ? atsClass(d.ats_score) : 'med';
+    const kws   = (d.ats_keywords         || []).map(k => `<span class="cv-kw">${escHtml(k)}</span>`).join('');
+    const miss  = (d.ats_missing_keywords || []).map(k => `<span class="cv-kw missing">${escHtml(k)}</span>`).join('');
+    const highs = ((d.content || {}).highlights || []).slice(0, 3);
+    return `<div class="cv-doc-item">
+      <div class="cv-doc-head">
+        <div class="cv-doc-title">CV #${d.id} — offre #${d.opening_id || '—'}</div>
+        ${score != null ? `<div class="cv-doc-ats ${cls}">ATS ${score}%</div>` : ''}
+      </div>
+      <div class="cv-doc-meta">Template : ${escHtml(d.template||'défaut')} · Langue : ${escHtml(d.language||'fr')} · ${escHtml(d.status||'—')}</div>
+      ${highs.length ? `<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:6px;">✦ ${highs.map(escHtml).join('<br>✦ ')}</div>` : ''}
+      ${kws||miss ? `<div class="cv-keywords">${kws}${miss ? '<span style="margin-left:6px;font-size:10px;color:var(--text-muted);">manquants :</span>'+miss : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function loadCV() {
+  cvDone = true;
+  await withBusy('Chargement des CV générés…', async () => {
+    const profileRaw = apiAvailable ? await apiGet('/cv/profile') : null;
+    const docsRaw    = apiAvailable ? await apiGet('/cv/documents?limit=20') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'CV', 'Mode fallback');
+    }
+    renderCVProfile(profileRaw || CV_PROFILE_FALLBACK);
+    renderCVDocuments(docsRaw?.data || CV_DOCS_FALLBACK);
+    streamActivity('ok', 'CV', `${(docsRaw?.data || CV_DOCS_FALLBACK).length} document(s) affiché(s)`);
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   SCREEN 8 — APPRENTISSAGE
+═══════════════════════════════════════════════════ */
+
+const LEARNING_FALLBACK = {
+  summary: {
+    total: 42,
+    by_outcome: { positive: 11, negative: 8, no_response: 23 },
+    response_rate: 0.452,
+  },
+  records: [
+    { id:1, outcome:'positive',    application_id:3,  company_name:'Sopra Steria', channel:'email',    outcome_at:'2026-04-12T10:30:00' },
+    { id:2, outcome:'no_response', application_id:7,  company_name:'Capgemini',    channel:'email',    outcome_at:'2026-04-10T09:00:00' },
+    { id:3, outcome:'positive',    application_id:12, company_name:'Alten',        channel:'linkedin', outcome_at:'2026-04-09T14:15:00' },
+    { id:4, outcome:'negative',    application_id:5,  company_name:'CGI France',   channel:'form',     outcome_at:'2026-04-08T11:00:00' },
+    { id:5, outcome:'no_response', application_id:9,  company_name:'Devoteam',     channel:'email',    outcome_at:'2026-04-07T16:45:00' },
+    { id:6, outcome:'positive',    application_id:15, company_name:'Airbus DS',    channel:'email',    outcome_at:'2026-04-06T09:30:00' },
+    { id:7, outcome:'negative',    application_id:2,  company_name:'Orange Cyber', channel:'linkedin', outcome_at:'2026-04-05T14:00:00' },
+  ],
+};
+
+const OUTCOME_META = {
+  positive:    { label: '✅ Positif',       color: 'var(--green)'      },
+  negative:    { label: '❌ Refus',          color: 'var(--red)'        },
+  no_response: { label: '🔇 Sans réponse',  color: 'var(--text-muted)' },
+  pending:     { label: '⏳ En attente',    color: 'var(--amber)'      },
+};
+
+function renderLearning(summary, records) {
+  const total     = summary.total || records.length || 1;
+  const byOutcome = summary.by_outcome || {};
+  const pos = byOutcome.positive    || 0;
+  const neg = byOutcome.negative    || 0;
+  const nor = byOutcome.no_response || 0;
+  const pen = byOutcome.pending     || 0;
+  document.getElementById('s8-positive').textContent = pos;
+  document.getElementById('s8-total').textContent    = total;
+  const rate = summary.response_rate != null
+    ? Math.round(summary.response_rate * 100) + '%'
+    : (total > 0 ? Math.round(((pos + neg) / total) * 100) + '%' : '—');
+  document.getElementById('s8-rate').textContent = rate;
+  const bars = [
+    { key: 'positive',    count: pos },
+    { key: 'negative',    count: neg },
+    { key: 'no_response', count: nor },
+  ];
+  if (pen > 0) bars.push({ key: 'pending', count: pen });
+  const maxCount = Math.max(...bars.map(b => b.count), 1);
+  document.getElementById('s8-summary').innerHTML = bars.map(b => {
+    const meta = OUTCOME_META[b.key] || { label: b.key, color: 'var(--text-muted)' };
+    const pct  = Math.max(2, Math.round((b.count / maxCount) * 100));
+    return `<div class="outcome-row">
+      <div class="outcome-label">${meta.label}</div>
+      <div class="outcome-bar-wrap">
+        <div class="outcome-bar-fill" style="width:${pct}%;background:${meta.color};"></div>
+      </div>
+      <div class="outcome-count" style="color:${meta.color};">${b.count}</div>
+    </div>`;
+  }).join('');
+  const fbEl = document.getElementById('s8-feedback-list');
+  if (!records.length) {
+    fbEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">Aucun feedback enregistré. Utilisez POST /learning/feedback pour enregistrer les résultats.</div>';
+    return;
+  }
+  fbEl.innerHTML = records.slice(0, 20).map(r => {
+    const dt   = r.outcome_at
+      ? new Date(r.outcome_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'2-digit'})
+      : '—';
+    const oc   = r.outcome || 'pending';
+    const meta = OUTCOME_META[oc] || { label: oc, color: 'var(--text-muted)' };
+    const co   = r.company_name || r.company_canonical_name || `Candidature #${r.application_id}`;
+    return `<div class="fb-row">
+      <div class="fb-outcome ${oc}">${meta.label}</div>
+      <div class="fb-co">${escHtml(co)}${r.channel ? `<span style="color:var(--text-muted);font-size:11px;margin-left:6px;">via ${escHtml(r.channel)}</span>` : ''}</div>
+      <div class="fb-date">${dt}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadLearning() {
+  learningDone = true;
+  await withBusy('Chargement des feedbacks IA…', async () => {
+    const summaryRaw  = apiAvailable ? await apiGet('/learning/feedback/summary') : null;
+    const feedbackRaw = apiAvailable ? await apiGet('/learning/feedback?limit=20') : null;
+    if (!apiAvailable) {
+      showOfflineBanner();
+      streamActivity('warn', 'Apprentissage', 'Mode fallback');
+    }
+    renderLearning(
+      summaryRaw?.data  || LEARNING_FALLBACK.summary,
+      feedbackRaw?.data || LEARNING_FALLBACK.records
+    );
+    streamActivity('ok', 'Apprentissage', 'Données de feedback mises à jour');
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════ */
+(async function boot() {
+  initStreamDockState();
+  setBusyStatus('Initialisation de la démo…');
+  streamActivity('wait', 'Boot', 'Vérification API et connexion live');
+  apiAvailable = !!(await apiGet('/health'));
+  if (apiAvailable) {
+    connectWS(['discovery', 'workflow', 'applications'], handleGlobalWSEvent);
+    await hydrateProfileFromApi();
+    streamActivity('ok', 'Boot', 'API en ligne');
+  } else {
+    streamActivity('warn', 'Boot', 'API hors ligne, mode local');
+  }
+  syncIdentityUI();
+  await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
+  await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
+  setChoices([
+    { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
+    { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
+  ]);
+  clearBusyStatus();
+})();
+</script>
+</body>
+</html>

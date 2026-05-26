@@ -118,6 +118,62 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         response = self.client.post("/api/v1/profile/import-cv", json={})
         self.assertEqual(response.status_code, 422)
 
+    def test_import_cv_file_preview_converts_uploaded_file(self) -> None:
+        with patch(
+            "app.server.routes.profile.convert_cv_to_markdown",
+            return_value="# CV\nPython engineer",
+        ) as mock_convert:
+            response = self.client.post(
+                "/api/v1/profile/import-cv-file",
+                files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
+                data={"skip_llm": "true"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["filename"], "cv.pdf")
+        self.assertEqual(data["cv_text"], "# CV\nPython engineer")
+        mock_convert.assert_called_once()
+
+    def test_import_cv_file_requires_confirm_for_llm(self) -> None:
+        response = self.client.post(
+            "/api/v1/profile/import-cv-file",
+            files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
+            data={"skip_llm": "false", "confirm": "false"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "LLM_CONSENT_REQUIRED")
+
+    def test_import_cv_file_with_confirm_persists_extraction(self) -> None:
+        with patch(
+            "app.server.routes.profile.convert_cv_to_markdown",
+            return_value="# CV\nPython engineer",
+        ), patch(
+            "app.server.routes.profile.extract_profile_fields",
+            return_value={"skills": ["Python"]},
+        ), patch(
+            "app.server.routes.profile.apply_extracted_profile_fields"
+        ) as mock_apply:
+            from app.profile.cv_importer import ImportResult
+            mock_apply.return_value = ImportResult(
+                fields_updated=["user_profile.skills_required"],
+                skills_found=1,
+                warnings=[],
+            )
+            response = self.client.post(
+                "/api/v1/profile/import-cv-file",
+                files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
+                data={"skip_llm": "false", "confirm": "true"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["dry_run"])
+        self.assertEqual(data["skills_found"], 1)
+        mock_apply.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # POST /profile/research-diplomas

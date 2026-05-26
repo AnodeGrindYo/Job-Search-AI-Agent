@@ -30,7 +30,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
             "target_roles": ["Backend Engineer"],
         }
 
-        with patch("app.server.routes.onboarding.reformulate_step", return_value=structured):
+        with patch("app.server.routes.onboarding.reformulate_step", return_value=structured) as reformulate_mock:
             response = self.client.post(
                 "/api/v1/onboarding/step/3",
                 json={
@@ -49,6 +49,10 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.assertEqual(profile["remote_level"], "full")
         self.assertEqual(profile["min_salary"], 55000)
         self.assertEqual(profile["onsite_zones"], ["Toulouse"])
+        self.assertEqual(
+            reformulate_mock.call_args.kwargs["model"],
+            self.app.state.runtime_config.llm.primary_model,
+        )
 
         cv_profile = self.client.get("/api/v1/cv/profile").json()
         self.assertEqual(cv_profile["target_roles"], ["Backend Engineer"])

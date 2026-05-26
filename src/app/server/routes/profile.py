@@ -16,16 +16,19 @@ POST /api/v1/profile/research-diplomas -> web research on declared diplomas
 from __future__ import annotations
 
 from dataclasses import asdict
+from pathlib import Path
 import sqlite3
+import tempfile
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
+    convert_cv_to_markdown,
     extract_profile_fields,
 )
 from app.profile.diploma_researcher import research_all_diplomas
@@ -48,6 +51,13 @@ QUALIFICATION_SELECT = ", ".join(f"jo.{column}" for column in JOB_OPENING_COLUMN
 def _profile_to_dict(p: UserProfileRecord) -> dict[str, Any]:
     return {
         "id": p.id,
+        "first_name": p.first_name,
+        "last_name": p.last_name,
+        "email": p.email,
+        "phone": p.phone,
+        "address": p.address,
+        "github_username": p.github_username,
+        "github_token": p.github_token,
         "onsite_zones": p.onsite_zones,
         "remote_level": p.remote_level,
         "min_salary": p.min_salary,
@@ -59,6 +69,7 @@ def _profile_to_dict(p: UserProfileRecord) -> dict[str, Any]:
         "blacklisted_sectors": p.blacklisted_sectors,
         "blacklisted_keywords": p.blacklisted_keywords,
         "portfolio_url": p.portfolio_url,
+        "linkedin_url": p.linkedin_url,
     }
 
 
@@ -150,6 +161,8 @@ def get_user_profile(db=Depends(get_db)):
 
 
 class ProfilePayload(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
     onsite_zones: list[str] | None = None
     remote_level: str | None = None
     min_salary: float | None = None
@@ -161,6 +174,7 @@ class ProfilePayload(BaseModel):
     blacklisted_sectors: list[str] | None = None
     blacklisted_keywords: list[str] | None = None
     portfolio_url: str | None = None
+    linkedin_url: str | None = None
 
 
 @router.put("/profile")
@@ -168,6 +182,8 @@ def put_user_profile(payload: ProfilePayload, db=Depends(get_db)):
     conn = db
     profile = upsert_profile(
         conn,
+        first_name=payload.first_name,
+        last_name=payload.last_name,
         onsite_zones=payload.onsite_zones,
         remote_level=payload.remote_level,
         min_salary=payload.min_salary,
@@ -179,6 +195,7 @@ def put_user_profile(payload: ProfilePayload, db=Depends(get_db)):
         blacklisted_sectors=payload.blacklisted_sectors,
         blacklisted_keywords=payload.blacklisted_keywords,
         portfolio_url=payload.portfolio_url,
+        linkedin_url=payload.linkedin_url,
     )
     return JSONResponse(content=_profile_to_dict(profile), status_code=200)
 
@@ -286,6 +303,30 @@ class CVImportPayload(BaseModel):
     confirm: bool = False
 
 
+def _build_cv_llm_fn(model_name: str):
+    def llm_fn(prompt: str) -> str:
+        from app.llm.ollama_client import generate
+        return generate(prompt, model=model_name, temperature=0.3)
+
+    return llm_fn
+
+
+def _persist_cv_text(
+    *,
+    cv_text: str,
+    model_name: str,
+    overwrite: bool,
+    db,
+) -> dict[str, object]:
+    fields = extract_profile_fields(cv_text, _build_cv_llm_fn(model_name))
+    result = apply_extracted_profile_fields(db, fields, overwrite=overwrite)
+    return {
+        "fields_updated": result.fields_updated,
+        "skills_found": result.skills_found,
+        "warnings": result.warnings,
+    }
+
+
 @router.post("/profile/import-cv")
 def import_cv(
     payload: CVImportPayload,
@@ -324,19 +365,105 @@ def import_cv(
         )
 
     model_name = payload.model or config.llm.primary_model
-
-    def llm_fn(prompt: str) -> str:
-        from app.llm.ollama_client import generate
-        return generate(prompt, model=model_name, temperature=0.3)
-
-    fields = extract_profile_fields(payload.cv_text, llm_fn)
-    result = apply_extracted_profile_fields(db, fields, overwrite=payload.overwrite)
     return JSONResponse(
-        content={
-            "fields_updated": result.fields_updated,
-            "skills_found": result.skills_found,
-            "warnings": result.warnings,
-        },
+        content=_persist_cv_text(
+            cv_text=payload.cv_text,
+            model_name=model_name,
+            overwrite=payload.overwrite,
+            db=db,
+        ),
+        status_code=200,
+    )
+
+
+
+@router.post("/profile/import-cv-file")
+def import_cv_file(
+    file: UploadFile = File(...),
+    overwrite: bool = Form(default=False),
+    skip_llm: bool = Form(default=True),
+    model: str | None = Form(default=None),
+    confirm: bool = Form(default=False),
+    db=Depends(get_db),
+    config=Depends(get_runtime_config),
+):
+    """Convert an uploaded CV file, then optionally extract profile fields.
+
+    Supports formats handled by MarkItDown, including PDF and DOCX when the
+    local environment has the corresponding converters installed.
+    """
+    if not skip_llm and not confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "LLM extraction requires explicit consent: set confirm=true "
+                    "to proceed with skip_llm=false."
+                ),
+                "code": "LLM_CONSENT_REQUIRED",
+            },
+        )
+
+    filename = file.filename or "cv"
+    suffix = Path(filename).suffix or ".bin"
+    temp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+            temp_path = Path(temp_file.name)
+            temp_file.write(file.file.read())
+        cv_text = convert_cv_to_markdown(temp_path)
+    except Exception as exc:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": f"CV file conversion failed: {exc}",
+                "code": "CV_FILE_CONVERSION_FAILED",
+            },
+        )
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+    if not cv_text.strip():
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "CV file conversion produced no text.",
+                "code": "CV_FILE_CONVERSION_EMPTY",
+            },
+        )
+
+    if skip_llm:
+        return JSONResponse(
+            content={
+                "dry_run": True,
+                "filename": filename,
+                "characters": len(cv_text),
+                "cv_text": cv_text,
+                "message": "skip_llm=true: CV file converted, no profile changes made.",
+                "fields_updated": [],
+                "skills_found": 0,
+                "warnings": [],
+            },
+            status_code=200,
+        )
+
+    model_name = model or config.llm.primary_model
+    result = _persist_cv_text(
+        cv_text=cv_text,
+        model_name=model_name,
+        overwrite=overwrite,
+        db=db,
+    )
+    result.update(
+        {
+            "dry_run": False,
+            "filename": filename,
+            "characters": len(cv_text),
+        }
+    )
+    return JSONResponse(
+        content=result,
         status_code=200,
     )
 

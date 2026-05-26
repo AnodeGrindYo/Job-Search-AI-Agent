@@ -31,6 +31,8 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         },
         "user_profile": {
             "first_name", "last_name", "email", "phone", "address",
+            "linkedin_url",
+            "github_username", "github_token",
         },
         "applications": {
             "cover_letter_body",
@@ -81,7 +83,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 28
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -231,6 +233,24 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "provider_message_id",
         "attempted_at",
     ),
+    "application_clarification_tasks": (
+        "id",
+        "clarification_key",
+        "question",
+        "target_field",
+        "reason",
+        "application_ids_json",
+        "blocker_count",
+        "reusable",
+        "sensitive",
+        "status",
+        "answer_value",
+        "answer_source",
+        "evidence_json",
+        "created_at",
+        "updated_at",
+        "answered_at",
+    ),
     "application_send_attempts": (
         "id",
         "application_id",
@@ -331,11 +351,14 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "blacklisted_sectors",
         "blacklisted_keywords",
         "portfolio_url",
+        "linkedin_url",
         "first_name",
         "last_name",
         "email",
         "phone",
         "address",
+        "github_username",
+        "github_token",
     ),
     "cv_profile": (
         "id",
@@ -553,6 +576,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("email", "TEXT"),
             ("phone", "TEXT"),
             ("address", "TEXT"),
+            ("linkedin_url", "TEXT"),
         ],
     )
     _migrate_table_columns(

@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_LANGUAGES = {"fr", "en", "es"}
 DEFAULT_ONBOARDING_MODEL = "qwen3.5"
+FALLBACK_ONBOARDING_MODELS = ("qwen3:8b",)
 
 _SYSTEM_PROMPT = (
     "You are a career onboarding assistant for a local-first job prospecting tool. "
@@ -133,6 +134,7 @@ def reformulate_step(
     *,
     language: str = "fr",
     accumulated: dict[str, Any] | None = None,
+    model: str | None = None,
     generate_fn: Callable[..., str] | None = None,
 ) -> dict[str, Any] | None:
     """Return structured profile fields for one onboarding step."""
@@ -150,18 +152,42 @@ def reformulate_step(
     )
     call_generate = generate_fn or generate
 
-    try:
-        response = call_generate(
-            prompt,
-            model=DEFAULT_ONBOARDING_MODEL,
-            system=_SYSTEM_PROMPT,
-            temperature=0.1,
-        )
-    except Exception as exc:
-        logger.debug("Onboarding LLM generation failed for step %d: %s", step, exc)
-        return None
+    models_to_try = []
+    for candidate in (model, DEFAULT_ONBOARDING_MODEL, *FALLBACK_ONBOARDING_MODELS):
+        if not candidate:
+            continue
+        normalized = str(candidate).strip()
+        if normalized and normalized not in models_to_try:
+            models_to_try.append(normalized)
 
-    return _parse_json_response(response)
+    for candidate_model in models_to_try:
+        try:
+            response = call_generate(
+                prompt,
+                model=candidate_model,
+                system=_SYSTEM_PROMPT,
+                temperature=0.1,
+            )
+        except Exception as exc:
+            logger.debug(
+                "Onboarding LLM generation failed for step %d with model %s: %s",
+                step,
+                candidate_model,
+                exc,
+            )
+            continue
+
+        parsed = _parse_json_response(response)
+        if parsed is not None:
+            return parsed
+
+        logger.debug(
+            "Onboarding LLM returned non-JSON response for step %d with model %s",
+            step,
+            candidate_model,
+        )
+
+    return None
 
 
 def build_accumulated_profile(step_results: dict[int | str, dict[str, Any]]) -> dict[str, Any]:

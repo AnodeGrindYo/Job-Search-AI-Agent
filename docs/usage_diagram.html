@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>FastJobCrawler -- Usage Map</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  display: flex; height: 100vh; overflow: hidden;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0f1117; color: #e2e8f0;
+}
+#sidebar {
+  width: 230px; flex-shrink: 0;
+  background: #1a202c; border-right: 1px solid #2d3748;
+  display: flex; flex-direction: column;
+}
+.logo { padding: 16px; border-bottom: 1px solid #2d3748; }
+.logo-title { font-size: 0.9rem; font-weight: 700; color: #63b3ed; }
+.logo-sub   { font-size: 0.7rem; color: #718096; margin-top: 3px; }
+.nav-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+.nav-item {
+  padding: 11px 16px; cursor: pointer; font-size: 0.82rem;
+  color: #a0aec0; border-left: 3px solid transparent; line-height: 1.3;
+  transition: background .1s,color .1s; user-select: none;
+}
+.nav-item:hover  { background: #2d3748; color: #e2e8f0; }
+.nav-item.active { background: #2d3748; color: #63b3ed; border-left-color: #63b3ed; font-weight: 600; }
+.sidebar-footer { padding: 12px 16px; border-top: 1px solid #2d3748; font-size: .7rem; color: #4a5568; line-height: 1.9; }
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#toolbar {
+  height: 50px; flex-shrink: 0; background: #1a202c; border-bottom: 1px solid #2d3748;
+  display: flex; align-items: center; padding: 0 14px; gap: 7px;
+}
+#diagram-title { flex:1; font-size:.88rem; font-weight:600; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sep { width:1px; height:22px; background:#2d3748; flex-shrink:0; margin:0 3px; }
+.btn {
+  padding: 5px 11px; border-radius: 5px; border: 1px solid #4a5568;
+  background: #2d3748; color: #cbd5e0; font-size: .78rem;
+  cursor: pointer; flex-shrink: 0; transition: background .1s; white-space: nowrap;
+}
+.btn:hover { background: #4a5568; color: #f7fafc; }
+.btn-svg { border-color: #68d391; color: #68d391; }
+.btn-svg:hover { background: #1a3322; }
+.btn-png { border-color: #63b3ed; color: #63b3ed; }
+.btn-png:hover { background: #1a3552; }
+#zoom-level { font-size:.75rem; color:#718096; min-width:42px; text-align:center; }
+#diagram-area {
+  flex:1; position:relative; overflow:hidden; background:#0f1117; cursor:grab;
+}
+#diagram-area.dragging { cursor: grabbing; }
+.panel { position:absolute; inset:0; display:none; }
+.panel.active { display:block; }
+.panel svg {
+  position:absolute; top:0; left:0;
+  max-width:none !important; transform-origin:0 0; user-select:none;
+}
+#loader {
+  position:absolute; inset:0; z-index:20; background:#0f1117;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:14px; color:#718096; font-size:.85rem;
+}
+.spinner {
+  width:34px; height:34px; border:3px solid #2d3748;
+  border-top-color:#63b3ed; border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+.hint {
+  position:absolute; bottom:14px; right:14px; font-size:.7rem; color:#4a5568;
+  background:rgba(26,32,44,.9); padding:5px 10px; border-radius:5px; pointer-events:none;
+}
+.error-msg { padding:24px; color:#fc8181; font-size:.85rem; font-family:monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+
+<!-- Hidden mermaid code blocks -->
+<pre id="code-pipeline" style="display:none">
+flowchart LR
+    classDef cli   fill:#2c4a2e,stroke:#68d391,color:#c6f6d5
+    classDef store fill:#1a3552,stroke:#63b3ed,color:#bee3f8
+    classDef ext   fill:#3d1f3d,stroke:#d6bcfa,color:#e9d8fd
+    classDef auto  fill:#3d2a0e,stroke:#f6ad55,color:#fefcbf
+
+    SOURCES[(Sources)]:::store
+    OPENINGS[(Openings)]:::store
+    COMPANIES[(Companies)]:::store
+    APPS[(Applications)]:::store
+    SHEETS[/Google Sheets/]:::ext
+
+    SEED["sources seed<br/>POST /admin/sources/seed"]:::cli
+    EXPAND["sources expand-registry<br/>POST /admin/sources/expand-registry"]:::cli
+    CRAWL["crawl run<br/>POST /admin/sources/crawl-run"]:::cli
+    HARVEST["companies harvest-intelligence<br/>POST /companies/batch/harvest-intelligence"]:::cli
+    QUALIFY["POST /qualification/run"]:::cli
+    LETTERS["workflow generate-letters<br/>POST /workflow/artifacts/generate-letters"]:::cli
+    APPLY["applications create-from-opening<br/>POST /applications"]:::cli
+    SEND["POST /applications/{id}/send"]:::cli
+    SYNC["reporting master-tracker-sync-sheet<br/>POST /admin/sheets/sync"]:::cli
+    AUTO["workflow autopilot<br/>workflow run-continuously"]:::auto
+
+    SEED    --> SOURCES
+    EXPAND  --> SOURCES
+    SOURCES --> CRAWL
+    CRAWL   --> OPENINGS
+    OPENINGS --> HARVEST
+    HARVEST  --> COMPANIES
+    COMPANIES --> QUALIFY
+    QUALIFY  --> LETTERS
+    OPENINGS --> APPLY
+    COMPANIES --> APPLY
+    APPLY    --> APPS
+    APPS     --> SEND
+    APPS     --> SYNC
+    SYNC     --> SHEETS
+    SHEETS  -.->|suivi manuel| APPS
+    AUTO    -.->|orchestre| SEED
+    AUTO    -.->|orchestre| CRAWL
+    AUTO    -.->|orchestre| QUALIFY
+    AUTO    -.->|orchestre| LETTERS
+    AUTO    -.->|orchestre| SYNC
+</pre>
+
+<pre id="code-cli" style="display:none">
+flowchart LR
+    classDef root fill:#1e3a1e,stroke:#68d391,color:#c6f6d5,font-weight:bold
+    classDef grp  fill:#1a3552,stroke:#63b3ed,color:#bee3f8,font-weight:bold
+    classDef cmd  fill:#1a202c,stroke:#4a5568,color:#a0aec0
+
+    CLI["fastjobcrawler<br/>--root-dir PATH"]:::root
+
+    CLI --> INFRA["Infrastructure"]:::grp
+    INFRA --> I1["serve --host --port"]:::cmd
+    INFRA --> I2["config show"]:::cmd
+    INFRA --> I3["db init"]:::cmd
+
+    CLI --> CRAWL["crawl"]:::grp
+    CRAWL --> CR1["execute-crawl4ai<br/>CrawlTargetSelection"]:::cmd
+    CRAWL --> CR2["run --page-limit<br/>--links-per-page-limit"]:::cmd
+    CRAWL --> CR3["run-stub / dispatch-stub<br/>task-requests"]:::cmd
+
+    CLI --> SRC["sources"]:::grp
+    SRC --> SR1["seed | list | inspect"]:::cmd
+    SRC --> SR2["readiness | coverage-report<br/>catalog-summary"]:::cmd
+    SRC --> SR3["discover-active --limit-queries<br/>harvest-discovery --seed-url<br/>expand-registry --limit-sources"]:::cmd
+    SRC --> SR4["list-candidates --min-confidence<br/>inspect-candidate --candidate-id<br/>promote-candidates --dry-run"]:::cmd
+    SRC --> SR5["planning-override set --payload<br/>planning-override clear"]:::cmd
+
+    CLI --> OPEN["openings"]:::grp
+    OPEN --> OP1["list --company --remote-type<br/>--min-score --status --limit"]:::cmd
+    OPEN --> OP2["inspect | export --format<br/>export-sheets | sync-sheet"]:::cmd
+
+    CLI --> CO["companies"]:::grp
+    CO --> CO1["list | inspect | upsert | update"]:::cmd
+    CO --> CO2["import-csv | sync-from-openings"]:::cmd
+    CO --> CO3["build-intelligence<br/>harvest-intelligence --max-pages"]:::cmd
+    CO --> CO4["sync-sheet | shortlist-export"]:::cmd
+
+    CLI --> APP["applications"]:::grp
+    APP --> AP1["upsert | list | inspect | update"]:::cmd
+    APP --> AP2["create-from-opening --opening-id<br/>create-from-company --company-id<br/>mark-status-and-sync"]:::cmd
+    APP --> AP3["export | export-sheets<br/>sync-sheet | shortlist-export"]:::cmd
+
+    CLI --> WF["workflow"]:::grp
+    WF --> WF1["autopilot | run-continuously<br/>stop-autopilot | stop-worker"]:::cmd
+    WF --> WF2["generate-letters --limit --dry-run<br/>convert-letters-pdf | screenshot-emails"]:::cmd
+    WF --> WF3["refresh-to-sheets<br/>company-to-sheet | opening-to-sheet"]:::cmd
+    WF --> WF4["build-proof-tracker | recurring-proof-run<br/>list-runs | inspect-run --run-id"]:::cmd
+
+    CLI --> REP["reporting"]:::grp
+    REP --> RE1["master-tracker-export --format<br/>master-tracker-sync-sheet"]:::cmd
+    REP --> RE2["build-proof-pack --output-dir<br/>init-sheet --title"]:::cmd
+
+    CLI --> GH["github-skills + profile"]:::grp
+    GH --> GH1["github-skills: extract | show<br/>sync-profile"]:::cmd
+    GH --> GH2["profile: import-cv | enrich-skills<br/>research-diplomas"]:::cmd
+</pre>
+
+<pre id="code-api" style="display:none">
+flowchart LR
+    classDef root fill:#3d2a0e,stroke:#f6ad55,color:#fefcbf,font-weight:bold
+    classDef grp  fill:#2a1e0a,stroke:#ed8936,color:#fbd38d,font-weight:bold
+    classDef ep   fill:#1a202c,stroke:#4a5568,color:#a0aec0
+
+    API["FastJobCrawler API<br/>http://127.0.0.1:8420/api/v1<br/>WS: ws://127.0.0.1:8420/ws"]:::root
+
+    API --> SYS["Systeme"]:::grp
+    SYS --> S1["GET /health<br/>GET /settings"]:::ep
+
+    API --> OG["Openings"]:::grp
+    OG --> O1["GET /openings ?company_id &remote_type<br/>&min_relevance &status &search &sort &limit<br/>GET /openings/{id}"]:::ep
+
+    API --> AG["Applications"]:::grp
+    AG --> A1["GET POST /applications<br/>GET PATCH /applications/{id}<br/>PUT /applications/{id}/letter<br/>POST /applications/{id}/send<br/>POST /applications/{id}/followup"]:::ep
+
+    API --> CG["Companies"]:::grp
+    CG --> C1["GET /companies ?canonical_name &type<br/>GET PUT /companies/{id}<br/>GET /companies/{id}/intelligence<br/>POST /companies/{id}/recrawl<br/>POST /companies/import<br/>POST /companies/sync-from-openings<br/>POST /companies/batch/build-intelligence<br/>POST /companies/batch/harvest-intelligence"]:::ep
+
+    API --> SG["Sources & Candidates"]:::grp
+    SG --> SC1["GET POST /sources<br/>GET PUT PATCH /sources/{id}<br/>DELETE /sources/{id}/planning<br/>POST /sources/{id}/crawl<br/>GET /candidates ?promotable_only &domain<br/>GET PATCH /candidates/{id}<br/>POST /candidates/{id}/promote<br/>POST /candidates/bulk-promote"]:::ep
+
+    API --> WG["Workflow"]:::grp
+    WG --> W1["GET /workflow/status<br/>POST /workflow/start|stop|pause|resume<br/>GET /workflow/runs|runs/latest|runs/{id}<br/>POST /workflow/composite/company-to-sheet<br/>POST /workflow/composite/opening-to-sheet<br/>POST /workflow/artifacts/generate-letters<br/>POST /workflow/artifacts/convert-letters-pdf"]:::ep
+
+    API --> PG["Profile & Qualification & CV"]:::grp
+    PG --> P1["GET PUT /profile | GET /profile/skill-gaps<br/>POST /profile/import-cv|import-cv-file<br/>GET /qualification/queue|matched|rejected|stats<br/>POST /qualification/run<br/>GET PUT /cv/profile | POST /cv/generate<br/>GET /cv/documents/{id}/pdf"]:::ep
+
+    API --> GHG["GitHub Skills"]:::grp
+    GHG --> G1["PUT /github/token<br/>POST /github/extract<br/>GET /github/skills|repos|status"]:::ep
+
+    API --> ADG["Admin - Sources"]:::grp
+    ADG --> AD1["POST /admin/sources/seed<br/>GET /admin/sources/readiness|coverage-report<br/>POST /admin/sources/crawl-run<br/>POST /admin/sources/expand-registry<br/>POST /admin/sources/harvest-discovery<br/>POST /admin/sources/discover-active"]:::ep
+
+    API --> RPG["Admin - Reporting"]:::grp
+    RPG --> R1["GET /admin/exports/applications|openings<br/>GET /admin/exports/applications/shortlist<br/>GET /admin/reporting/master-tracker<br/>POST /admin/reporting/proof-pack<br/>POST /admin/sheets/{proj}/sync<br/>POST /admin/sheets/init"]:::ep
+
+    API --> XG["Autres domaines"]:::grp
+    XG --> X1["GET /dashboard<br/>GET /analytics/discovery|pipeline|sources<br/>GET POST /interview/* | /forms/* | /game/*<br/>GET POST /learning/feedback<br/>POST /onboarding/step/{n}<br/>WS /ws (bidirectionnel)"]:::ep
+</pre>
+
+<pre id="code-lifecycle" style="display:none">
+stateDiagram-v2
+    direction LR
+    [*] --> to_apply : create-from-opening
+    to_apply --> applied : mark-status-and-sync
+    to_apply --> skipped : ne pas postuler
+    applied --> interview_scheduled : entretien planifie
+    applied --> ghosted : pas de reponse
+    applied --> rejected : refus
+    interview_scheduled --> offer_received : offre recue
+    interview_scheduled --> rejected : refus apres entretien
+    offer_received --> accepted : offre acceptee
+    offer_received --> negotiating : negociation
+    negotiating --> accepted
+    negotiating --> rejected
+    accepted --> [*]
+    rejected --> [*]
+    ghosted  --> [*]
+    skipped  --> [*]
+</pre>
+
+<pre id="code-discovery" style="display:none">
+flowchart TD
+    classDef cli   fill:#2c4a2e,stroke:#68d391,color:#c6f6d5
+    classDef store fill:#1a3552,stroke:#63b3ed,color:#bee3f8
+    classDef check fill:#3d2a0e,stroke:#f6ad55,color:#fefcbf
+    classDef bad   fill:#3d1f1f,stroke:#fc8181,color:#fed7d7
+
+    START([Demarrage])
+
+    START --> SEED["sources seed<br/>Sources curees de base<br/>POST /admin/sources/seed"]:::cli
+    START --> DISCOVER["sources discover-active<br/>Recherche web LLM<br/>POST /admin/sources/discover-active"]:::cli
+    SEED --> EXPAND["sources expand-registry<br/>Expansion automatique<br/>POST /admin/sources/expand-registry"]:::cli
+
+    EXPAND   --> CANDS[(Candidats detectes)]:::store
+    DISCOVER --> CANDS
+
+    CANDS --> LIST["sources list-candidates<br/>GET /candidates<br/>?promotable_only &min_confidence"]:::check
+    LIST  --> INSPECT["sources inspect-candidate<br/>GET /candidates/{id}<br/>Revue manuelle"]:::check
+
+    INSPECT --> HARVEST_D["sources harvest-discovery<br/>Explore liens internes<br/>POST /admin/sources/harvest-discovery"]:::cli
+    HARVEST_D --> CANDS
+
+    INSPECT --> PROMOTE["sources promote-candidate<br/>POST /candidates/{id}/promote"]:::cli
+    INSPECT --> BULK["sources promote-candidates<br/>POST /candidates/bulk-promote<br/>--min-confidence --dry-run"]:::cli
+    INSPECT --> REJECT["Candidat rejete"]:::bad
+
+    SEED    --> ACTIVE
+    PROMOTE --> ACTIVE[(Sources actives)]:::store
+    BULK    --> ACTIVE
+
+    ACTIVE --> CRAWL["crawl run / execute-crawl4ai<br/>POST /admin/sources/crawl-run"]:::cli
+    CRAWL  --> OPENINGS[(Openings)]:::store
+</pre>
+
+<aside id="sidebar">
+  <div class="logo">
+    <div class="logo-title">FastJobCrawler</div>
+    <div class="logo-sub">Usage Map - Mai 2026</div>
+  </div>
+  <nav class="nav-list" id="nav"></nav>
+  <div class="sidebar-footer">
+    <b style="color:#718096">Navigation :</b><br>
+    Molette : zoom<br>
+    Drag : deplacer<br>
+    Double-clic : reset vue<br>
+    +/- : zoom  F : fit
+  </div>
+</aside>
+
+<div id="main">
+  <div id="toolbar">
+    <span id="diagram-title"></span>
+    <div class="sep"></div>
+    <button class="btn" onclick="zoomIn()">+ Zoom</button>
+    <span id="zoom-level">100%</span>
+    <button class="btn" onclick="zoomOut()">- Zoom</button>
+    <button class="btn" onclick="zoomFit()">Fit</button>
+    <div class="sep"></div>
+    <button class="btn btn-svg" onclick="doExport('svg')">Telecharger SVG</button>
+    <button class="btn btn-png" onclick="doExport('png')">Telecharger PNG</button>
+  </div>
+  <div id="diagram-area">
+    <div id="loader"><div class="spinner"></div>Rendu des diagrammes...</div>
+    <div class="hint">Molette - Drag - Double-clic = reset</div>
+  </div>
+</div>
+
+<script>
+const DIAGRAMS = [
+  { id: 'pipeline',  title: 'Pipeline bout-en-bout' },
+  { id: 'cli',       title: 'CLI Arborescence complete' },
+  { id: 'api',       title: 'REST API Routes completes' },
+  { id: 'lifecycle', title: 'Cycle de vie candidature' },
+  { id: 'discovery', title: 'Source Discovery Pipeline' }
+];
+
+// Load mermaid code from hidden pre elements
+DIAGRAMS.forEach(d => {
+  d.code = document.getElementById('code-' + d.id)?.textContent.trim() || '';
+});
+
+class PanZoom {
+  constructor(area, svg) {
+    this.area = area; this.svg = svg;
+    this.s = 1; this.tx = 0; this.ty = 0; this.dragging = false;
+    this._wheel = this._wheel.bind(this);
+    this._down  = this._down.bind(this);
+    this._move  = this._move.bind(this);
+    this._up    = this._up.bind(this);
+    this._dbl   = this._dbl.bind(this);
+    area.addEventListener('wheel', this._wheel, { passive: false });
+    area.addEventListener('mousedown', this._down);
+    window.addEventListener('mousemove', this._move);
+    window.addEventListener('mouseup', this._up);
+    area.addEventListener('dblclick', this._dbl);
+  }
+  _naturalSize() {
+    const vb = this.svg.getAttribute('viewBox');
+    if (vb) { const p = vb.trim().split(/\s+/); return { w: parseFloat(p[2])||800, h: parseFloat(p[3])||600 }; }
+    return { w: parseInt(this.svg.getAttribute('width'))||800, h: parseInt(this.svg.getAttribute('height'))||600 };
+  }
+  fit() {
+    const { w, h } = this._naturalSize();
+    const pad = 48;
+    this.s  = Math.min((this.area.clientWidth - pad) / w, (this.area.clientHeight - pad) / h);
+    this.tx = (this.area.clientWidth  - w * this.s) / 2;
+    this.ty = (this.area.clientHeight - h * this.s) / 2;
+    this._apply();
+  }
+  _apply() {
+    this.svg.style.transform = "translate(" + this.tx + "px," + this.ty + "px) scale(" + this.s + ")";
+    document.getElementById('zoom-level').textContent = Math.round(this.s * 100) + '%';
+  }
+  _wheel(e) {
+    e.preventDefault();
+    const r = this.area.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const f  = e.deltaY < 0 ? 1.15 : 1/1.15;
+    const ns = Math.max(0.02, Math.min(40, this.s * f));
+    this.tx = mx - (mx - this.tx) * (ns / this.s);
+    this.ty = my - (my - this.ty) * (ns / this.s);
+    this.s = ns; this._apply();
+  }
+  _down(e) {
+    if (e.button !== 0) return;
+    this.dragging = true; this.lx = e.clientX; this.ly = e.clientY;
+    this.area.classList.add('dragging');
+  }
+  _move(e) {
+    if (!this.dragging) return;
+    this.tx += e.clientX - this.lx; this.ty += e.clientY - this.ly;
+    this.lx = e.clientX; this.ly = e.clientY; this._apply();
+  }
+  _up() { this.dragging = false; this.area.classList.remove('dragging'); }
+  _dbl() { this.fit(); }
+  zoomIn()  { this._zoom(1.4); }
+  zoomOut() { this._zoom(1/1.4); }
+  _zoom(f) {
+    const cx = this.area.clientWidth/2, cy = this.area.clientHeight/2;
+    const ns = Math.max(0.02, Math.min(40, this.s * f));
+    this.tx = cx - (cx - this.tx) * (ns/this.s);
+    this.ty = cy - (cy - this.ty) * (ns/this.s);
+    this.s = ns; this._apply();
+  }
+}
+
+let activeId = DIAGRAMS[0].id;
+const pzMap  = {};
+const origSvg = {};
+const area = document.getElementById('diagram-area');
+const nav  = document.getElementById('nav');
+
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  themeVariables: {
+    background: '#0f1117', primaryColor: '#2d3748',
+    primaryTextColor: '#e2e8f0', primaryBorderColor: '#4a5568',
+    lineColor: '#718096', edgeLabelBackground: '#1a202c',
+    fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: '13px'
+  },
+  flowchart:    { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
+  stateDiagram: { useMaxWidth: false }
+});
+
+async function init() {
+  DIAGRAMS.forEach(d => {
+    const item = document.createElement('div');
+    item.className = 'nav-item' + (d.id === activeId ? ' active' : '');
+    item.textContent = d.title;
+    item.dataset.id  = d.id;
+    item.onclick = () => selectPanel(d.id);
+    nav.appendChild(item);
+  });
+
+  for (const d of DIAGRAMS) {
+    const panel = document.createElement('div');
+    panel.className = 'panel' + (d.id === activeId ? ' active' : '');
+    panel.id = 'panel-' + d.id;
+    area.appendChild(panel);
+    try {
+      const { svg } = await mermaid.render('mermaid-render-' + d.id, d.code);
+      panel.innerHTML = svg;
+      const svgEl = panel.querySelector('svg');
+      // Normalize SVG dimensions to viewBox pixel values for correct pan/zoom scaling
+      const vbAttr = svgEl.getAttribute('viewBox');
+      if (vbAttr) {
+        const vbParts = vbAttr.trim().split(/\s+/).map(parseFloat);
+        if (vbParts.length >= 4 && vbParts[2] > 0 && vbParts[3] > 0) {
+          svgEl.setAttribute('width',  vbParts[2]);
+          svgEl.setAttribute('height', vbParts[3]);
+        }
+      }
+      svgEl.style.maxWidth = 'none'; svgEl.style.display = 'block';
+      origSvg[d.id] = new XMLSerializer().serializeToString(svgEl);
+      const pz = new PanZoom(area, svgEl);
+      pzMap[d.id] = pz;
+      if (d.id === activeId) {
+        requestAnimationFrame(() => {
+          pz.fit();
+          document.getElementById('diagram-title').textContent = d.title;
+        });
+      }
+    } catch (err) {
+      panel.innerHTML = '<div class="error-msg">Erreur : ' + err.message + '</div>';
+    }
+  }
+  document.getElementById('loader').style.display = 'none';
+}
+
+function selectPanel(id) {
+  if (id === activeId) return;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + id)?.classList.add('active');
+  document.querySelector('.nav-item[data-id="' + id + '"]')?.classList.add('active');
+  activeId = id;
+  document.getElementById('diagram-title').textContent = DIAGRAMS.find(d => d.id===id)?.title || '';
+  requestAnimationFrame(() => pzMap[id]?.fit());
+}
+
+function zoomIn()  { pzMap[activeId]?.zoomIn(); }
+function zoomOut() { pzMap[activeId]?.zoomOut(); }
+function zoomFit() { pzMap[activeId]?.fit(); }
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === '+' || e.key === '=') zoomIn();
+  if (e.key === '-' || e.key === '_') zoomOut();
+  if (e.key === 'f' || e.key === 'F') zoomFit();
+});
+
+// Replace <foreignObject> nodes (HTML-in-SVG) with plain SVG <text> elements.
+// Chrome refuses to draw foreignObject to canvas for security reasons, so this
+// normalisation step is applied only to the PNG export path.
+function stripForeignObjects(svgDoc) {
+  const ns = 'http://www.w3.org/2000/svg';
+  svgDoc.querySelectorAll('foreignObject').forEach(fo => {
+    const x = parseFloat(fo.getAttribute('x') || '0');
+    const y = parseFloat(fo.getAttribute('y') || '0');
+    const w = parseFloat(fo.getAttribute('width') || '200');
+    const h = parseFloat(fo.getAttribute('height') || '40');
+    // Recursively extract text, converting <br> nodes to '\n'
+    function extractText(node) {
+      let t = '';
+      for (let i = 0; i < node.childNodes.length; i++) {
+        const c = node.childNodes[i];
+        if (c.nodeType === 3) { t += c.textContent; }
+        else if (c.nodeName.toLowerCase() === 'br') { t += '\n'; }
+        else { t += extractText(c); }
+      }
+      return t;
+    }
+    const lines = extractText(fo).trim().split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) { fo.parentNode && fo.parentNode.removeChild(fo); return; }
+    const textEl = svgDoc.createElementNS(ns, 'text');
+    textEl.setAttribute('x', String(x + w / 2));
+    textEl.setAttribute('text-anchor', 'middle');
+    textEl.setAttribute('dominant-baseline', 'middle');
+    textEl.setAttribute('font-size', '13');
+    textEl.setAttribute('font-family', 'trebuchet ms, verdana, arial, sans-serif');
+    textEl.setAttribute('fill', '#e2e8f0');
+    const lineH = 16;
+    const startY = y + h / 2 - (lines.length * lineH) / 2 + lineH / 2;
+    lines.forEach((line, i) => {
+      const tspan = svgDoc.createElementNS(ns, 'tspan');
+      tspan.setAttribute('x', String(x + w / 2));
+      tspan.setAttribute('y', String(startY + i * lineH));
+      tspan.textContent = line;
+      textEl.appendChild(tspan);
+    });
+    fo.parentNode.replaceChild(textEl, fo);
+  });
+}
+
+function doExport(format) {
+  const html = origSvg[activeId];
+  if (!html) return;
+  if (format === 'svg') {
+    const blob = new Blob([html.replace('<svg ', '<svg style="background:#0f1117" ')], { type: 'image/svg+xml' });
+    download(blob, 'fastjobcrawler-' + activeId + '.svg');
+  } else {
+    const tmp = new DOMParser().parseFromString(html, 'image/svg+xml');
+    const svgEl = tmp.querySelector('svg');
+    if (!svgEl) { alert('PNG echoue, utilisez SVG.'); return; }
+    let w = 1600, h = 900;
+    const vb = svgEl.getAttribute('viewBox');
+    if (vb) { const p = vb.trim().split(/\s+/); w = Math.round(parseFloat(p[2]))||1600; h = Math.round(parseFloat(p[3]))||900; }
+    const scale = Math.min(4, 3840 / Math.max(w,1));
+    const cw = Math.round(w*scale), ch = Math.round(h*scale);
+    svgEl.setAttribute('width', String(w));
+    svgEl.setAttribute('height', String(h));
+    svgEl.setAttribute('style', 'background:#0f1117');
+    // Strip foreignObject so Chrome can draw the SVG to canvas without security errors
+    stripForeignObjects(tmp);
+    const exportXml = new XMLSerializer().serializeToString(tmp.documentElement);
+    const blob = new Blob([exportXml], { type: 'image/svg+xml' });
+    const url  = URL.createObjectURL(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0f1117'; ctx.fillRect(0,0,cw,ch);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        ctx.drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(b => download(b, 'fastjobcrawler-' + activeId + '.png'), 'image/png');
+      } catch(e) { URL.revokeObjectURL(url); alert('PNG echoue (canvas), utilisez SVG.'); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert('PNG echoue, utilisez SVG.'); };
+    img.src = url;
+  }
+}
+
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+init();
+</script>
+</body>
+</html>

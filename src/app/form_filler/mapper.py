@@ -70,8 +70,8 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
 
     Identity fields (first_name, last_name, email, phone, address) are mapped to
     ``user_profile`` after INIT-0098 added them to the schema. Cover letter fields
-    stay manual because ``applications.cover_letter_body`` requires application
-    context that this function does not receive.
+    map to the application record; the later fill-plan stage provides that
+    application-specific context.
     """
     mappings: list[FieldMapping] = []
     for field in fields:
@@ -79,8 +79,20 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
 
         if any(marker in text for marker in ("password", "captcha", "token", "cookie", "session")):
             mappings.append(_manual(field, "secret_or_challenge_field_not_mapped"))
-        elif "cover" in text or "motivation" in text:
-            mappings.append(_manual(field, "cover_letter_requires_application_context"))
+        elif (
+            "cover" in text
+            or "motivation" in text
+            or (text.startswith("message ") and ("textarea" in text or " text" in text))
+        ):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="application",
+                    path="cover_letter_body",
+                    confidence=0.88,
+                    reason="cover_letter_field",
+                )
+            )
         elif field.input_type == "file" and any(
             marker in text for marker in ("resume", "cv", "curriculum")
         ):
@@ -93,7 +105,27 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     reason="resume_upload_field",
                 )
             )
-        elif any(marker in text for marker in ("portfolio", "github", "website", "personal site")):
+        elif "linkedin" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="linkedin_url",
+                    confidence=0.82,
+                    reason="linkedin_url_field",
+                )
+            )
+        elif "github" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="github_username",
+                    confidence=0.78,
+                    reason="github_profile_field",
+                )
+            )
+        elif any(marker in text for marker in ("portfolio", "website", "personal site")):
             mappings.append(
                 _mapping(
                     field,
@@ -103,7 +135,21 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     reason="portfolio_url_field",
                 )
             )
-        elif any(marker in text for marker in ("skills", "technologies", "stack")):
+        elif any(
+            marker in text
+            for marker in (
+                "skills",
+                "technologies",
+                "stack",
+                "python",
+                "javascript",
+                "typescript",
+                "rest api",
+                "rest apis",
+                "graphql",
+                "scripting language",
+            )
+        ):
             mappings.append(
                 _mapping(
                     field,
@@ -151,6 +197,66 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     path="certifications",
                     confidence=0.82,
                     reason="certification_field",
+                )
+            )
+        elif "where did you hear" in text or "how did you hear" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="constant",
+                    path="source_attribution",
+                    confidence=0.84,
+                    reason="source_attribution_field",
+                )
+            )
+        elif any(marker in text for marker in ("expected annual salary", "salary expectation", "desired salary")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="constant",
+                    path="compensation_open_to_discussion",
+                    confidence=0.7,
+                    reason="compensation_expectation_text_field",
+                )
+            )
+        elif any(marker in text for marker in ("disability status", "veteran status", "gender", "race", "ethnicity")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="constant",
+                    path="decline_self_identification",
+                    confidence=0.74,
+                    reason="eeo_self_identification_field",
+                )
+            )
+        elif any(marker in text for marker in ("current country", "country of residence", "country in which you are located")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="country",
+                    confidence=0.76,
+                    reason="profile_country_field",
+                )
+            )
+        elif any(marker in text for marker in ("currently based", "current location", "your location", "location")):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="primary_location",
+                    confidence=0.72,
+                    reason="profile_location_field",
+                )
+            )
+        elif "preferred" in text and "name" in text:
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="full_name",
+                    confidence=0.78,
+                    reason="identity_preferred_name_field",
                 )
             )
         elif any(marker in text for marker in ("summary", "about", "profile", "bio")):
@@ -213,8 +319,18 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     reason="identity_last_name_field",
                 )
             )
-        elif "full name" in text:
-            mappings.append(_manual(field, "identity_full_name_no_single_field"))
+        elif "full name" in text or text.strip() in {"name text", "name"} or (
+            text.startswith("name ") and " text" in text
+        ):
+            mappings.append(
+                _mapping(
+                    field,
+                    source="user_profile",
+                    path="full_name",
+                    confidence=0.88,
+                    reason="identity_full_name_field",
+                )
+            )
         elif "email" in text:
             mappings.append(
                 _mapping(
@@ -245,8 +361,6 @@ def map_form_fields(fields: list["FormField"]) -> list[FieldMapping]:
                     reason="identity_address_field",
                 )
             )
-        elif "linkedin" in text:
-            mappings.append(_manual(field, "linkedin_not_in_user_profile"))
         else:
             mappings.append(_manual(field, "no_deterministic_mapping"))
 
