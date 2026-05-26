@@ -39,8 +39,8 @@ class SourcesCoverageReportTests(unittest.TestCase):
             connection = connect_database(sqlite_path)
             try:
                 now = datetime.now(timezone.utc)
-                checked_recently = (now - timedelta(days=1)).isoformat()
-                checked_yesterday = (now - timedelta(days=2)).isoformat()
+                crawled_recently = (now - timedelta(days=1)).isoformat()
+                auto_inactivated_recently = (now - timedelta(days=2)).isoformat()
                 active = create_source(
                     connection,
                     source_name="Active",
@@ -64,7 +64,7 @@ class SourcesCoverageReportTests(unittest.TestCase):
                         openings_relevant_count = 8
                     WHERE id = ?;
                     """,
-                    (checked_recently, active.id),
+                    (crawled_recently, active.id),
                 )
                 connection.execute(
                     """
@@ -73,7 +73,7 @@ class SourcesCoverageReportTests(unittest.TestCase):
                         last_checked_at = ?
                     WHERE id = ?;
                     """,
-                    (checked_yesterday, inactive.id),
+                    (auto_inactivated_recently, inactive.id),
                 )
                 connection.commit()
             finally:
