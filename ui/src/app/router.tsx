@@ -9,6 +9,9 @@ const DashboardPage = lazy(() =>
 const MachinePage = lazy(() =>
   import("./machine").then((module) => ({ default: module.MachinePage })),
 );
+const WorkflowPage = lazy(() =>
+  import("./workflow").then((module) => ({ default: module.WorkflowPage })),
+);
 const SourcesPage = lazy(() =>
   import("./sources").then((module) => ({ default: module.SourcesPage })),
 );
@@ -90,6 +93,10 @@ function buildRouteElement(item: (typeof navigationItems)[number]) {
 }
 
 export const router = createBrowserRouter([
+  {
+    path: "/workflow",
+    element: withRouteSuspense(<WorkflowPage />),
+  },
   {
     path: "/",
     element: <AppShell />,

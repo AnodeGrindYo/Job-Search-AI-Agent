@@ -84,6 +84,19 @@ class TestOnboardingReformulation(unittest.TestCase):
         self.assertEqual(call.kwargs["model"], DEFAULT_ONBOARDING_MODEL)
         self.assertEqual(call.kwargs["temperature"], 0.1)
 
+    def test_uses_explicit_model_override(self):
+        generate_fn = MagicMock(return_value='{"headline": "Developer"}')
+
+        result = reformulate_step(
+            1,
+            {"background": "Backend engineer"},
+            model="qwen3:8b",
+            generate_fn=generate_fn,
+        )
+
+        self.assertEqual(result["headline"], "Developer")
+        self.assertEqual(generate_fn.call_args.kwargs["model"], "qwen3:8b")
+
     def test_model_failure_returns_none(self):
         generate_fn = MagicMock(side_effect=RuntimeError("ollama unavailable"))
 

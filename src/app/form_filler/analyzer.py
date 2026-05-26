@@ -159,6 +159,14 @@ def _is_secret_or_challenge(name: str, label: str | None, input_type: str) -> bo
     return input_type == "password" or any(marker in text for marker in SECRET_FIELD_MARKERS)
 
 
+def _is_hidden_technical_control(control: Tag) -> bool:
+    return (
+        _tag_attr(control, "aria-hidden") == "true"
+        or _tag_attr(control, "tabindex") == "-1"
+        or "requiredinput" in (_tag_attr(control, "class") or "").lower()
+    )
+
+
 def _locator(control: Tag) -> str:
     parts = [control.name or "control"]
     for attr in ("name", "id", "type"):
@@ -215,6 +223,8 @@ def _extract_fields(form: Tag, soup: BeautifulSoup) -> tuple[list[FormField], li
     ]
     for index, control in enumerate(controls, start=1):
         input_type = _input_type(control)
+        if _is_hidden_technical_control(control):
+            continue
         label = _label_for(control, soup)
         name = _field_name(control, label, index)
 

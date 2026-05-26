@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 EVO items + INIT support items through INIT-0111 [INIT-0102 à INIT-0111 ajoutés pour la voie RPG Maker MZ agentic command-center; INIT-0101 déjà occupé par la documentation des commandes]
-- Phase active : support / RPG Maker MZ agentic command-center correction and prototype preparation
+- Items totaux : 100 EVO items + INIT support items through INIT-0112 [INIT-0112 ajoute en ultra-priorite apres preuve de goulot sendability sur campagne Serge Molina]
+- Phase active : ULTRA-PRIORITE / sendability target coverage for industrial campaigns
 - Dernier item complete : INIT-0106 DONE - RPG Maker MZ campaign, batch, exception HUD and notification contract; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0107 - API/workflow to RPG Maker data/event/switch contract
-- Prochain prompt executable (PRIORITE) : INIT-0107-A - map API/workflow concepts to RPG Maker data, switches, variables, and events
+- Item en cours (autorité d'exécution) : INIT-0112 - Sendability target coverage for industrial campaigns
+- Prochain prompt executable (PRIORITE) : INIT-0112-X - visual browser action planner for human-like public application flows
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.

@@ -142,9 +142,24 @@ def _cv_profile_value(profile: CVProfileRecord | None, path: str | None) -> tupl
 def _user_profile_value(profile: UserProfileRecord | None, path: str | None) -> tuple[str | None, str | None]:
     if profile is None or path is None:
         return None, None
+    if path == "full_name":
+        parts = [_as_text(profile.first_name), _as_text(profile.last_name)]
+        value = " ".join(part for part in parts if part)
+        return value or None, "text"
+    if path == "primary_location":
+        if profile.address:
+            return _as_text(profile.address), "text"
+        zones = [zone for zone in profile.onsite_zones if zone.lower() != "remote"]
+        return _join_strings(zones[:2]), "text_list"
+    if path == "country":
+        zones = [zone for zone in profile.onsite_zones if zone.lower() != "remote"]
+        for zone in zones:
+            if zone.lower() == "france":
+                return "France", "text"
+        return zones[-1] if zones else None, "text"
     if path in {"first_name", "last_name", "email", "phone", "address"}:
         return _as_text(getattr(profile, path, None)), "text"
-    if path in {"portfolio_url", "remote_level", "salary_currency"}:
+    if path in {"portfolio_url", "linkedin_url", "github_username", "remote_level", "salary_currency"}:
         return _as_text(getattr(profile, path)), "text"
     if path in {
         "onsite_zones",
@@ -167,6 +182,7 @@ def _field_value(
     cv_profile: CVProfileRecord | None,
     user_profile: UserProfileRecord | None,
     cv_document: CVDocumentRecord | None,
+    cover_letter_body: str | None = None,
 ) -> tuple[str | None, str | None, str]:
     if target_source == "manual":
         return None, None, MANUAL_REQUIRED
@@ -180,6 +196,15 @@ def _field_value(
     if target_source == "user_profile":
         value, value_kind = _user_profile_value(user_profile, target_path)
         return value, value_kind, READY if value else MISSING_PROFILE_DATA
+    if target_source == "application" and target_path == "cover_letter_body":
+        value = _as_text(cover_letter_body)
+        return value, "text", READY if value else MISSING_PROFILE_DATA
+    if target_source == "constant" and target_path == "source_attribution":
+        return "FastJobCrawler", "text", READY
+    if target_source == "constant" and target_path == "compensation_open_to_discussion":
+        return "Open to discussion", "text", READY
+    if target_source == "constant" and target_path == "decline_self_identification":
+        return "Decline to self-identify", "text", READY
     return None, None, UNSUPPORTED
 
 
@@ -205,6 +230,7 @@ def build_fill_plan(
     cv_profile: CVProfileRecord | None = None,
     user_profile: UserProfileRecord | None = None,
     cv_document: CVDocumentRecord | None = None,
+    cover_letter_body: str | None = None,
     warnings: list[str] | None = None,
 ) -> FillPlanResult:
     """Return a deterministic plan only; never execute browser actions."""
@@ -223,6 +249,7 @@ def build_fill_plan(
             cv_profile=cv_profile,
             user_profile=user_profile,
             cv_document=cv_document,
+            cover_letter_body=cover_letter_body,
         )
         requires_manual = bool(field_mapping.get("requires_manual_input")) or status == MANUAL_REQUIRED
         plan_fields.append(

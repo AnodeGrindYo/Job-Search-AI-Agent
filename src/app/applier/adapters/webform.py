@@ -353,6 +353,7 @@ def build_webform_send_preflight(
         cv_profile=get_cv_profile(connection),
         user_profile=profile,
         cv_document=_latest_cv_document_for_opening(connection, job_opening_id),
+        cover_letter_body=_clean(cover_letter_body),
         warnings=[],
     )
 

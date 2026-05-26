@@ -136,12 +136,14 @@ class TestProfileCrud(unittest.TestCase):
             email="alice@example.com",
             phone="+33600000000",
             address="12 rue des Lilas, Toulouse",
+            linkedin_url="https://www.linkedin.com/in/alice-dupont/",
         )
         self.assertEqual(profile.first_name, "Alice")
         self.assertEqual(profile.last_name, "Dupont")
         self.assertEqual(profile.email, "alice@example.com")
         self.assertEqual(profile.phone, "+33600000000")
         self.assertEqual(profile.address, "12 rue des Lilas, Toulouse")
+        self.assertEqual(profile.linkedin_url, "https://www.linkedin.com/in/alice-dupont/")
 
         # Re-read via get_profile to confirm DB round-trip
         fetched = get_profile(self.conn)
@@ -151,6 +153,7 @@ class TestProfileCrud(unittest.TestCase):
         self.assertEqual(fetched.email, "alice@example.com")
         self.assertEqual(fetched.phone, "+33600000000")
         self.assertEqual(fetched.address, "12 rue des Lilas, Toulouse")
+        self.assertEqual(fetched.linkedin_url, "https://www.linkedin.com/in/alice-dupont/")
 
     def test_upsert_profile_identity_fields_partial_update_preserves_others(self):
         """INIT-0098: partial identity update preserves pre-existing fields."""

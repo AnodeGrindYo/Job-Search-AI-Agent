@@ -22,6 +22,7 @@ class UserProfileRecord:
     blacklisted_sectors: list[str] = field(default_factory=list)
     blacklisted_keywords: list[str] = field(default_factory=list)
     portfolio_url: str | None = None
+    linkedin_url: str | None = None
     first_name: str | None = None
     last_name: str | None = None
     email: str | None = None
@@ -63,13 +64,14 @@ def _row_to_record(row: tuple[Any, ...]) -> UserProfileRecord:
         blacklisted_sectors=_loads_list(row[9]),
         blacklisted_keywords=_loads_list(row[10]),
         portfolio_url=row[11],
-        first_name=row[12] if len(row) > 12 else None,
-        last_name=row[13] if len(row) > 13 else None,
-        email=row[14] if len(row) > 14 else None,
-        phone=row[15] if len(row) > 15 else None,
-        address=row[16] if len(row) > 16 else None,
-        github_username=row[17] if len(row) > 17 else None,
-        github_token=row[18] if len(row) > 18 else None,
+        linkedin_url=row[12] if len(row) > 12 else None,
+        first_name=row[13] if len(row) > 13 else None,
+        last_name=row[14] if len(row) > 14 else None,
+        email=row[15] if len(row) > 15 else None,
+        phone=row[16] if len(row) > 16 else None,
+        address=row[17] if len(row) > 17 else None,
+        github_username=row[18] if len(row) > 18 else None,
+        github_token=row[19] if len(row) > 19 else None,
     )
 
 
@@ -80,7 +82,7 @@ def get_profile(connection: sqlite3.Connection) -> UserProfileRecord | None:
         SELECT id, onsite_zones, remote_level, min_salary, max_salary,
                salary_currency, skills_required, skills_nice_to_have,
                blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
-               portfolio_url,
+               portfolio_url, linkedin_url,
                first_name, last_name, email, phone, address,
                github_username, github_token
         FROM user_profile WHERE id = 1;
@@ -105,6 +107,7 @@ def upsert_profile(
     blacklisted_sectors: list[str] | None = None,
     blacklisted_keywords: list[str] | None = None,
     portfolio_url: str | None = None,
+    linkedin_url: str | None = None,
     first_name: str | None = None,
     last_name: str | None = None,
     email: str | None = None,
@@ -132,6 +135,7 @@ def upsert_profile(
         blacklisted_sectors=blacklisted_sectors if blacklisted_sectors is not None else current.blacklisted_sectors,
         blacklisted_keywords=blacklisted_keywords if blacklisted_keywords is not None else current.blacklisted_keywords,
         portfolio_url=portfolio_url if portfolio_url is not None else current.portfolio_url,
+        linkedin_url=linkedin_url if linkedin_url is not None else current.linkedin_url,
         first_name=first_name if first_name is not None else current.first_name,
         last_name=last_name if last_name is not None else current.last_name,
         email=email if email is not None else current.email,
@@ -147,10 +151,10 @@ def upsert_profile(
             id, onsite_zones, remote_level, min_salary, max_salary,
             salary_currency, skills_required, skills_nice_to_have,
             blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
-            portfolio_url, first_name, last_name, email, phone, address,
+            portfolio_url, linkedin_url, first_name, last_name, email, phone, address,
             github_username, github_token,
             updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(id) DO UPDATE SET
             onsite_zones = excluded.onsite_zones,
             remote_level = excluded.remote_level,
@@ -163,6 +167,7 @@ def upsert_profile(
             blacklisted_sectors = excluded.blacklisted_sectors,
             blacklisted_keywords = excluded.blacklisted_keywords,
             portfolio_url = excluded.portfolio_url,
+            linkedin_url = excluded.linkedin_url,
             first_name = excluded.first_name,
             last_name = excluded.last_name,
             email = excluded.email,
@@ -184,6 +189,7 @@ def upsert_profile(
             _dumps_list(new.blacklisted_sectors),
             _dumps_list(new.blacklisted_keywords),
             new.portfolio_url,
+            new.linkedin_url,
             new.first_name,
             new.last_name,
             new.email,

@@ -161,6 +161,8 @@ def get_user_profile(db=Depends(get_db)):
 
 
 class ProfilePayload(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
     onsite_zones: list[str] | None = None
     remote_level: str | None = None
     min_salary: float | None = None
@@ -180,6 +182,8 @@ def put_user_profile(payload: ProfilePayload, db=Depends(get_db)):
     conn = db
     profile = upsert_profile(
         conn,
+        first_name=payload.first_name,
+        last_name=payload.last_name,
         onsite_zones=payload.onsite_zones,
         remote_level=payload.remote_level,
         min_salary=payload.min_salary,

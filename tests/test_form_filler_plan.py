@@ -90,6 +90,121 @@ class FormFillerPlanTests(unittest.TestCase):
         self.assertEqual(by_name["email"].status, "missing_profile_data")
         self.assertIsNone(by_name["email"].value_preview)
 
+    def test_build_fill_plan_resolves_application_cover_letter(self) -> None:
+        plan = build_fill_plan(
+            platform="lever",
+            source_url="https://jobs.example.test/apply",
+            form_signature="lever:cover",
+            fields=[
+                {
+                    "name": "cover_letter",
+                    "label": "Cover letter",
+                    "input_type": "textarea",
+                    "required": True,
+                },
+            ],
+            mapping={
+                "cover_letter": {
+                    "target_source": "application",
+                    "target_path": "cover_letter_body",
+                    "confidence_score": 0.88,
+                    "reason": "cover_letter_field",
+                    "requires_manual_input": False,
+                },
+            },
+            cv_profile=None,
+            user_profile=UserProfileRecord(),
+            cv_document=None,
+            cover_letter_body="Dear team,",
+        )
+
+        field = plan.fields[0]
+
+        self.assertEqual(field.status, "ready")
+        self.assertEqual(field.value_preview, "Dear team,")
+
+    def test_build_fill_plan_resolves_source_attribution_constant(self) -> None:
+        plan = build_fill_plan(
+            platform="greenhouse",
+            source_url="https://jobs.example.test/apply",
+            form_signature="greenhouse:source",
+            fields=[
+                {
+                    "name": "source",
+                    "label": "Where did you hear about this role?",
+                    "input_type": "text",
+                    "required": True,
+                },
+            ],
+            mapping={
+                "source": {
+                    "target_source": "constant",
+                    "target_path": "source_attribution",
+                    "confidence_score": 0.84,
+                    "reason": "source_attribution_field",
+                    "requires_manual_input": False,
+                },
+            },
+            cv_profile=None,
+            user_profile=UserProfileRecord(),
+            cv_document=None,
+        )
+
+        field = plan.fields[0]
+
+        self.assertEqual(field.status, "ready")
+        self.assertEqual(field.value_preview, "FastJobCrawler")
+
+    def test_build_fill_plan_resolves_conservative_ats_constants_and_location(self) -> None:
+        plan = build_fill_plan(
+            platform="greenhouse",
+            source_url="https://jobs.example.test/apply",
+            form_signature="greenhouse:ats",
+            fields=[
+                {"name": "salary", "label": "Expected annual salary", "input_type": "text", "required": True},
+                {"name": "country", "label": "Current country of residence", "input_type": "text", "required": True},
+                {"name": "location", "label": "Where are you currently based?", "input_type": "text", "required": True},
+                {"name": "eeo", "label": "Gender", "input_type": "text", "required": False},
+            ],
+            mapping={
+                "salary": {
+                    "target_source": "constant",
+                    "target_path": "compensation_open_to_discussion",
+                    "confidence_score": 0.7,
+                    "reason": "compensation_expectation_text_field",
+                },
+                "country": {
+                    "target_source": "user_profile",
+                    "target_path": "country",
+                    "confidence_score": 0.76,
+                    "reason": "profile_country_field",
+                },
+                "location": {
+                    "target_source": "user_profile",
+                    "target_path": "primary_location",
+                    "confidence_score": 0.72,
+                    "reason": "profile_location_field",
+                },
+                "eeo": {
+                    "target_source": "constant",
+                    "target_path": "decline_self_identification",
+                    "confidence_score": 0.74,
+                    "reason": "eeo_self_identification_field",
+                },
+            },
+            cv_profile=None,
+            user_profile=UserProfileRecord(onsite_zones=["Toulouse", "France", "Remote"]),
+            cv_document=None,
+        )
+
+        by_name = {field.field_name: field for field in plan.fields}
+
+        self.assertEqual(plan.ready_count, 4)
+        self.assertEqual(by_name["salary"].value_preview, "Open to discussion")
+        self.assertEqual(by_name["country"].value_preview, "France")
+        self.assertEqual(by_name["location"].value_preview, "Toulouse, France")
+        self.assertEqual(by_name["eeo"].value_preview, "Decline to self-identify")
+
     def test_build_fill_plan_resolves_available_local_values(self) -> None:
         plan = build_fill_plan(
             platform="lever",

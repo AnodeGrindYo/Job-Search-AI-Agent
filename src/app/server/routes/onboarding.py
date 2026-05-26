@@ -16,7 +16,7 @@ from app.llm.onboarding_reformulator import (
     reformulate_step,
 )
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
-from app.server.dependencies import get_db
+from app.server.dependencies import get_db, get_runtime_config
 
 router = APIRouter(tags=["onboarding"])
 
@@ -163,6 +163,7 @@ def _persist_structured_profile(
         blacklisted_sectors=_list_strings(structured.get("blacklisted_sectors")),
         blacklisted_keywords=_list_strings(structured.get("blacklisted_keywords")),
         portfolio_url=_text(structured.get("portfolio_url")),
+        linkedin_url=_text(structured.get("linkedin_url")),
     )
 
     upsert_cv_profile(
@@ -225,6 +226,7 @@ def post_onboarding_step(
     step: int,
     payload: OnboardingStepRequest,
     connection: sqlite3.Connection = Depends(get_db),
+    config=Depends(get_runtime_config),
 ) -> OnboardingStepResponse:
     if step < 1 or step > ONBOARDING_TOTAL_STEPS:
         raise HTTPException(
@@ -246,6 +248,7 @@ def post_onboarding_step(
         payload.answers,
         language=payload.language,
         accumulated=build_accumulated_profile(step_results),
+        model=config.llm.primary_model,
     )
     if structured is None:
         raise HTTPException(status_code=502, detail="Onboarding reformulation failed")

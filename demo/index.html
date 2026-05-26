@@ -2285,12 +2285,13 @@ function offerFromApi(o, idx) {
   const words = name.trim().split(/\s+/);
   const lg    = (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0,2)).toUpperCase();
   const tags  = (o.tech_stack || []).slice(0,3);
+  const title = (o.raw_title || o.normalized_title || o.title || '').trim() || 'Poste';
   return {
     id:       o.id || idx,
     co:       name,
     lg:       lg,
     clr:      LOGO_COLORS[idx % LOGO_COLORS.length],
-    title:    o.title || 'Poste',
+    title:    title,
     loc:      mapRemote(o.remote_type) + (o.city ? ' — ' + o.city : ''),
     tags:     tags.length ? tags : ['Backend', o.contract_type || 'CDI'],
     score:    o.relevance_score ? Math.round(o.relevance_score * 100) : 75,

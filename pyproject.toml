@@ -19,6 +19,7 @@ dependencies = [
 	"selenium",
 	"duckduckgo-search",
 	"markitdown[all]",
+	"python-multipart",
 	"rich",
 ]
 

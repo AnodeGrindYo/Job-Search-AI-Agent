@@ -1260,6 +1260,166 @@ def build_parser() -> argparse.ArgumentParser:
     from app.cli.workflow_screenshot_emails import handle_workflow_screenshot_emails
     workflow_screenshot_emails.set_defaults(handler=handle_workflow_screenshot_emails)
 
+    workflow_sendability_audit = workflow_subparsers.add_parser(
+        "sendability-audit",
+        help="Audit draft application sendability blockers.",
+    )
+    workflow_sendability_audit.add_argument("--browser-proof-batch", default=None, help="Optional browser proof batch JSON to include in combined readiness metrics.")
+    workflow_sendability_audit.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_sendability_audit
+    workflow_sendability_audit.set_defaults(handler=handle_workflow_sendability_audit)
+
+    workflow_prepare_sendability = workflow_subparsers.add_parser(
+        "prepare-sendability-targets",
+        help="Harvest evidence-backed targets and form templates for draft applications.",
+    )
+    workflow_prepare_sendability.add_argument("--limit", type=int, default=None, help="Max draft applications to scan.")
+    workflow_prepare_sendability.add_argument("--dry-run", action="store_true", default=False, help="Preview without persisting targets or templates.")
+    workflow_prepare_sendability.add_argument("--fetcher", choices=("urllib", "crawl4ai", "auto"), default="urllib", help="HTML fetch backend for target preparation.")
+    workflow_prepare_sendability.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_prepare_sendability_targets
+    workflow_prepare_sendability.set_defaults(handler=handle_workflow_prepare_sendability_targets)
+
+    workflow_prepare_browser_targets = workflow_subparsers.add_parser(
+        "prepare-browser-proof-targets",
+        help="Attach evidence-backed apply URLs as browser-agent proof targets without requiring static form templates.",
+    )
+    workflow_prepare_browser_targets.add_argument("--limit", type=int, default=None, help="Max draft applications to scan.")
+    workflow_prepare_browser_targets.add_argument("--dry-run", action="store_true", default=False, help="Preview without creating browser targets.")
+    workflow_prepare_browser_targets.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_prepare_browser_proof_targets
+    workflow_prepare_browser_targets.set_defaults(handler=handle_workflow_prepare_browser_proof_targets)
+
+    workflow_convert_qualified = workflow_subparsers.add_parser(
+        "convert-qualified-openings",
+        help="Create draft applications for qualified openings without applications.",
+    )
+    workflow_convert_qualified.add_argument("--limit", type=int, default=None, help="Max qualified openings to convert.")
+    workflow_convert_qualified.add_argument("--dry-run", action="store_true", default=False, help="Preview without creating applications.")
+    workflow_convert_qualified.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_convert_qualified_openings
+    workflow_convert_qualified.set_defaults(handler=handle_workflow_convert_qualified_openings)
+
+    workflow_harvest_direct_links = workflow_subparsers.add_parser(
+        "harvest-direct-company-links",
+        help="Harvest direct company/careers links from aggregator job pages.",
+    )
+    workflow_harvest_direct_links.add_argument("--limit", type=int, default=None, help="Max draft applications to scan.")
+    workflow_harvest_direct_links.add_argument("--dry-run", action="store_true", default=False, help="Preview without updating company records.")
+    workflow_harvest_direct_links.add_argument("--fetcher", choices=("urllib", "crawl4ai", "auto"), default="auto", help="HTML fetch backend for link harvesting.")
+    workflow_harvest_direct_links.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_harvest_direct_company_links
+    workflow_harvest_direct_links.set_defaults(handler=handle_workflow_harvest_direct_company_links)
+
+    workflow_recover_apply_urls = workflow_subparsers.add_parser(
+        "recover-apply-urls",
+        help="Recover strict evidence-backed apply URLs from persisted source candidates.",
+    )
+    workflow_recover_apply_urls.add_argument("--limit", type=int, default=None, help="Max draft applications to scan.")
+    workflow_recover_apply_urls.add_argument("--dry-run", action="store_true", default=False, help="Preview without updating company records.")
+    workflow_recover_apply_urls.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_recover_apply_urls
+    workflow_recover_apply_urls.set_defaults(handler=handle_workflow_recover_apply_urls)
+
+    workflow_acquire_company_apply_evidence = workflow_subparsers.add_parser(
+        "acquire-company-apply-evidence",
+        help="Acquire official company/ATS apply evidence for draft applications missing targets.",
+    )
+    workflow_acquire_company_apply_evidence.add_argument("--limit", type=int, default=None, help="Max draft applications to scan.")
+    workflow_acquire_company_apply_evidence.add_argument("--dry-run", action="store_true", default=False, help="Preview without creating application targets.")
+    workflow_acquire_company_apply_evidence.add_argument("--fetcher", choices=("urllib", "crawl4ai", "auto"), default="auto", help="HTML fetch backend for company evidence acquisition.")
+    workflow_acquire_company_apply_evidence.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_acquire_company_apply_evidence
+    workflow_acquire_company_apply_evidence.set_defaults(handler=handle_workflow_acquire_company_apply_evidence)
+
+    workflow_acquire_official_domains = workflow_subparsers.add_parser(
+        "acquire-official-domains",
+        help="Acquire strict official domains for missing-target draft application companies.",
+    )
+    workflow_acquire_official_domains.add_argument("--limit", type=int, default=None, help="Max companies to scan.")
+    workflow_acquire_official_domains.add_argument("--dry-run", action="store_true", default=False, help="Preview without updating company domains.")
+    workflow_acquire_official_domains.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_acquire_official_domains
+    workflow_acquire_official_domains.set_defaults(handler=handle_workflow_acquire_official_domains)
+
+    workflow_browser_application_proof = workflow_subparsers.add_parser(
+        "browser-application-proof",
+        help="Run a pre-submit browser-agent proof for one application.",
+    )
+    workflow_browser_application_proof.add_argument("--application-id", type=int, required=True, help="Draft application id to prove.")
+    workflow_browser_application_proof.add_argument("--output-dir", required=True, help="Directory for screenshots, DOM snapshots, and action log.")
+    workflow_browser_application_proof.add_argument("--cv-file", default=None, help="Optional CV file path to upload when a visible CV field is found.")
+    workflow_browser_application_proof.add_argument("--cover-letter-file", default=None, help="Optional cover-letter file path to upload when a visible cover-letter file field is found.")
+    workflow_browser_application_proof.add_argument("--visible", action="store_true", default=False, help="Run browser visibly instead of headless.")
+    workflow_browser_application_proof.add_argument("--allow-submit", action="store_true", default=False, help="Record submit consent; proof harness still withholds final submit.")
+    workflow_browser_application_proof.add_argument("--output", default=None, help="Optional JSON summary output file.")
+    from app.cli.workflow_sendability import handle_workflow_browser_application_proof
+    workflow_browser_application_proof.set_defaults(handler=handle_workflow_browser_application_proof)
+
+    workflow_browser_application_proof_batch = workflow_subparsers.add_parser(
+        "browser-application-proof-batch",
+        help="Run pre-submit browser-agent proofs for draft applications with apply URLs.",
+    )
+    workflow_browser_application_proof_batch.add_argument("--limit", type=int, default=None, help="Max draft applications to prove.")
+    workflow_browser_application_proof_batch.add_argument("--output-dir", required=True, help="Directory for per-application proof artifacts.")
+    workflow_browser_application_proof_batch.add_argument("--cv-file", default=None, help="Optional CV file path to upload when visible CV fields are found.")
+    workflow_browser_application_proof_batch.add_argument("--letter-dir", default=None, help="Optional directory containing application-XXXX-*.txt cover-letter files.")
+    workflow_browser_application_proof_batch.add_argument("--visible", action="store_true", default=False, help="Run browsers visibly instead of headless.")
+    workflow_browser_application_proof_batch.add_argument("--output", default=None, help="Optional JSON summary output file.")
+    from app.cli.workflow_sendability import handle_workflow_browser_application_proof_batch
+    workflow_browser_application_proof_batch.set_defaults(handler=handle_workflow_browser_application_proof_batch)
+
+    workflow_browser_agent_model_plan = workflow_subparsers.add_parser(
+        "browser-agent-model-plan",
+        help="Recommend browser-agent models and build reusable user clarification questions from a proof batch.",
+    )
+    workflow_browser_agent_model_plan.add_argument("--proof-batch", required=True, help="Browser proof batch JSON to analyze.")
+    workflow_browser_agent_model_plan.add_argument("--model", default=None, help="Model to use for generated planner prompts; defaults to the best detected local planner.")
+    workflow_browser_agent_model_plan.add_argument("--prompt-limit", type=int, default=10, help="Max blocked proof rows to turn into model prompts.")
+    workflow_browser_agent_model_plan.add_argument("--confirm-llm-usage", action="store_true", default=False, help="Actually call the configured local LLM.")
+    workflow_browser_agent_model_plan.add_argument("--timeout", type=int, default=300, help="LLM timeout in seconds when --confirm-llm-usage is set.")
+    workflow_browser_agent_model_plan.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_browser_agent_model_plan
+    workflow_browser_agent_model_plan.set_defaults(handler=handle_workflow_browser_agent_model_plan)
+
+    workflow_import_clarification_tasks = workflow_subparsers.add_parser(
+        "import-clarification-tasks",
+        help="Persist reusable user clarification questions from a browser-agent model plan.",
+    )
+    workflow_import_clarification_tasks.add_argument("--plan", required=True, help="browser-agent-model-plan JSON file.")
+    workflow_import_clarification_tasks.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_import_clarification_tasks
+    workflow_import_clarification_tasks.set_defaults(handler=handle_workflow_import_clarification_tasks)
+
+    workflow_list_clarification_tasks = workflow_subparsers.add_parser(
+        "list-clarification-tasks",
+        help="List persisted user clarification questions.",
+    )
+    workflow_list_clarification_tasks.add_argument("--status", default="open", choices=("open", "answered", "dismissed"), help="Task status to list.")
+    workflow_list_clarification_tasks.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_list_clarification_tasks
+    workflow_list_clarification_tasks.set_defaults(handler=handle_workflow_list_clarification_tasks)
+
+    workflow_answer_clarification_task = workflow_subparsers.add_parser(
+        "answer-clarification-task",
+        help="Answer a persisted clarification task and optionally update reusable profile data.",
+    )
+    workflow_answer_clarification_task.add_argument("--key", required=True, help="Stable clarification task key.")
+    workflow_answer_clarification_task.add_argument("--value", required=True, help="Answer value supplied by the user.")
+    workflow_answer_clarification_task.add_argument("--source", default="user", help="Answer source label.")
+    workflow_answer_clarification_task.add_argument(
+        "--no-profile-update",
+        action="store_false",
+        dest="apply_to_profile",
+        help="Record the answer without applying reusable profile updates.",
+    )
+    workflow_answer_clarification_task.add_argument("--output", default=None, help="Optional JSON output file.")
+    from app.cli.workflow_sendability import handle_workflow_answer_clarification_task
+    workflow_answer_clarification_task.set_defaults(
+        handler=handle_workflow_answer_clarification_task,
+        apply_to_profile=True,
+    )
+
     # Reporting CLI
     reporting_parser = subparsers.add_parser(
         "reporting",

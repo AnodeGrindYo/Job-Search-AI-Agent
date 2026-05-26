@@ -119,6 +119,23 @@ class FormFillerAnalysisTests(unittest.TestCase):
         self.assertIn("captcha_response", " ".join(result.warnings))
         self.assertIn("account_password", " ".join(result.warnings))
 
+    def test_analyzer_skips_hidden_required_react_controls(self) -> None:
+        html = """
+        <form>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required>
+          <input class="remix-css-requiredInput" required tabindex="-1" aria-hidden="true">
+        </form>
+        """
+
+        result = analyze_form_structure(
+            html,
+            source_url="https://jobs.example.test/apply",
+            platform="greenhouse",
+        )
+
+        self.assertEqual([field.name for field in result.fields], ["email"])
+
     def test_analyze_form_raises_for_empty_or_unsupported_evidence(self) -> None:
         with self.assertRaises(FormAnalysisError):
             analyze_form_structure(
@@ -162,7 +179,7 @@ class FormFillerMapperTests(unittest.TestCase):
         # INIT-0098 added first_name, last_name, email, phone, address to
         # user_profile. The mapper must now route these fields there instead of
         # falling back to manual/profile_identity_field_not_available.
-        # Cover letter stays manual because it requires application context.
+        # Cover letter maps to the application context supplied by fill plans.
         fields = [
             FormField(
                 name="email",
@@ -182,6 +199,54 @@ class FormFillerMapperTests(unittest.TestCase):
                 input_type="text",
                 required=False,
             ),
+            FormField(
+                name="source",
+                label="Where did you hear about this role?",
+                input_type="text",
+                required=True,
+            ),
+            FormField(
+                name="salary",
+                label="What is your expected annual salary for this role?",
+                input_type="text",
+                required=True,
+            ),
+            FormField(
+                name="country",
+                label="What is your current country of residence?",
+                input_type="text",
+                required=True,
+            ),
+            FormField(
+                name="preferred",
+                label="Preferred name",
+                input_type="text",
+                required=False,
+            ),
+            FormField(
+                name="gender",
+                label="Gender",
+                input_type="text",
+                required=False,
+            ),
+            FormField(
+                name="message",
+                label="Message",
+                input_type="textarea",
+                required=True,
+            ),
+            FormField(
+                name="name",
+                label="Name",
+                input_type="text",
+                required=True,
+            ),
+            FormField(
+                name="question",
+                label="Do you have strong proficiency in Python, JavaScript, REST APIs, and GraphQL?",
+                input_type="text",
+                required=True,
+            ),
         ]
 
         mapping = {item.field_name: item for item in map_form_fields(fields)}
@@ -190,10 +255,27 @@ class FormFillerMapperTests(unittest.TestCase):
         self.assertEqual(mapping["email"].target_path, "email")
         self.assertFalse(mapping["email"].requires_manual_input)
         self.assertAlmostEqual(mapping["email"].confidence_score, 0.95)
-        self.assertEqual(mapping["cover_letter"].target_source, "manual")
-        self.assertEqual(mapping["cover_letter"].reason, "cover_letter_requires_application_context")
+        self.assertEqual(mapping["cover_letter"].target_source, "application")
+        self.assertEqual(mapping["cover_letter"].target_path, "cover_letter_body")
+        self.assertEqual(mapping["cover_letter"].reason, "cover_letter_field")
         self.assertEqual(mapping["languages"].target_source, "cv_profile")
         self.assertEqual(mapping["languages"].target_path, "languages")
+        self.assertEqual(mapping["source"].target_source, "constant")
+        self.assertEqual(mapping["source"].target_path, "source_attribution")
+        self.assertEqual(mapping["salary"].target_source, "constant")
+        self.assertEqual(mapping["salary"].target_path, "compensation_open_to_discussion")
+        self.assertEqual(mapping["country"].target_source, "user_profile")
+        self.assertEqual(mapping["country"].target_path, "country")
+        self.assertEqual(mapping["preferred"].target_source, "user_profile")
+        self.assertEqual(mapping["preferred"].target_path, "full_name")
+        self.assertEqual(mapping["gender"].target_source, "constant")
+        self.assertEqual(mapping["gender"].target_path, "decline_self_identification")
+        self.assertEqual(mapping["message"].target_source, "application")
+        self.assertEqual(mapping["message"].target_path, "cover_letter_body")
+        self.assertEqual(mapping["name"].target_source, "user_profile")
+        self.assertEqual(mapping["name"].target_path, "full_name")
+        self.assertEqual(mapping["question"].target_source, "cv_profile")
+        self.assertEqual(mapping["question"].target_path, "core_skills")
 
 
 if __name__ == "__main__":

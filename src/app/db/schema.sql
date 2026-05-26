@@ -231,6 +231,31 @@ CREATE TABLE IF NOT EXISTS application_followup_attempts (
 CREATE INDEX IF NOT EXISTS idx_application_followup_attempts_application_id
 ON application_followup_attempts(application_id);
 
+CREATE TABLE IF NOT EXISTS application_clarification_tasks (
+    id INTEGER PRIMARY KEY,
+    clarification_key TEXT NOT NULL UNIQUE,
+    question TEXT NOT NULL,
+    target_field TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    application_ids_json TEXT NOT NULL,
+    blocker_count INTEGER NOT NULL DEFAULT 0,
+    reusable INTEGER NOT NULL DEFAULT 1 CHECK(reusable IN (0, 1)),
+    sensitive INTEGER NOT NULL DEFAULT 0 CHECK(sensitive IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'answered', 'dismissed')),
+    answer_value TEXT,
+    answer_source TEXT,
+    evidence_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    answered_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_status
+ON application_clarification_tasks(status);
+
+CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_reason
+ON application_clarification_tasks(reason);
+
 CREATE TABLE IF NOT EXISTS execution_logs (
     id INTEGER PRIMARY KEY,
     run_type TEXT NOT NULL,
@@ -369,6 +394,7 @@ CREATE TABLE IF NOT EXISTS user_profile (
     blacklisted_sectors TEXT,
     blacklisted_keywords TEXT,
     portfolio_url TEXT,
+    linkedin_url TEXT,
     first_name TEXT,
     last_name  TEXT,
     email      TEXT,

@@ -35,7 +35,7 @@ initial CV
   -> crawl and qualification
   -> company evidence and intelligence
   -> CV/application draft generation
-  -> preflight and dry-run send checks
+  -> preflight and dry-run browser-agent checks
   -> controlled auto-apply / manual send only after consent
   -> follow-up and response detection
   -> reporting, Sheets projection, and proof packs
@@ -70,11 +70,35 @@ Optional services for real operation:
 
 | Capability | Requirement |
 |------------|-------------|
-| LLM extraction/generation | Ollama running with the selected model, usually `qwen3:8b` |
+| LLM extraction/generation | Ollama running with the selected model, usually `qwen3:8b` for cheap tasks |
+| browser-agent planning | `qwen3.6:35b-a3b` locally on this RTX 3070 / 32 GB RAM machine, with `qwen3.7-max` as cloud frontier candidate and `qwen3:8b` as fast fallback |
 | real crawl/discovery | network access consent on the relevant endpoint |
 | email sending | SMTP environment/configuration, plus an explicit operator decision |
 | Sheets sync | Google credentials and Sheets consent flags |
 | personal data export | explicit export consent flags |
+
+For high-volume browser applications, model choice is a measured capability,
+not a configuration slogan. The browser agent should support model-pluggable
+evaluation on the same blocked proof-pack flows before changing production
+defaults: DOM, screenshot, action history, profile, CV, and generated letter go
+in; the model may propose the next safe browser action or a precise user
+question. Only actions that remain inside the safety rules and produce proof
+artifacts can count toward readiness.
+
+On the current local machine measured for the Serge Molina run, the preferred
+local browser-agent planner is `qwen3.6:35b-a3b`: it is already installed, newer
+than `qwen3-coder:30b`, and better aligned with current Qwen agentic
+coding/tool-use guidance. It fits the available 32 GB RAM with likely CPU
+offload beyond the 8 GB RTX 3070 VRAM. `qwen3.7-max` is the current frontier
+Qwen agent candidate, but it is a cloud/API model rather than a local model in
+this environment; using it with CV/profile/application data requires explicit
+network, provider, cost, and personal-data consent.
+
+Measured local smoke result: `qwen3.6:35b-a3b` took about 10 minutes for 2
+blocked-flow prompts on this machine, but produced one concrete next-action
+proposal where `qwen3-coder:30b` stopped. Treat Qwen3.6 as the slow
+quality-planner for difficult browser flows, not as the cheap high-throughput
+triage model.
 
 ## 3. Consent and safety rules
 
@@ -94,6 +118,13 @@ Important consent flags used by API endpoints:
 For application sending, always run preflight/dry-run first. Do not run
 `auto_apply` or `POST /applications/{id}/send?dry_run=false` until SMTP is
 configured and the user has explicitly approved real sending.
+
+For web applications, the product direction is a browser-using application
+agent, not a static template-only form filler. Deterministic templates may
+remain as a cache or fast path, but the operational proof should come from a
+real browser session that can navigate, inspect visible fields, fill data,
+upload documents, capture screenshots/DOM/action logs, and stop at a
+pre-submit state unless explicit send consent is present.
 
 ## 4. Phase A - import the initial CV into the profile
 
@@ -372,6 +403,210 @@ For one-off send preflight:
 ```powershell
 Invoke-RestMethod "$Base/applications/456/send?dry_run=true" -Method Post
 ```
+
+For browser-agent webform readiness, the expected proof is not only "a known
+template exists". A dry-run should prove that the browser agent reached a
+filled pre-submit state and produced evidence artifacts:
+
+```text
+application URL opened
+visible fields inspected
+profile/CV/letter values mapped
+documents attached where supported
+multi-step flow advanced where safe
+screenshots, DOM snapshots, action log, and blocker reason saved
+final submit action withheld unless explicit consent exists
+```
+
+When the first opened URL is a careers or listing page, the browser-agent proof
+may attempt bounded navigation before declaring `no_visible_fields`: it inspects
+visible links/buttons, accepts only apply/job/careers/candidature intent on the
+same host or a known ATS host, rejects account/login/privacy/cookie-like paths,
+records rejected navigation reasons, and stops after the configured step limit.
+The final URL is recorded in the proof result.
+
+Repo-native CLI proof for one application target:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow browser-application-proof `
+  --application-id 456 `
+  --cv-file .\user_data\cv\CV.pdf `
+  --cover-letter-file .\var\proof-packs\campaign-001\generated_letters_txt\application-0456-role.txt `
+  --output-dir .\var\proof-packs\campaign-001\browser-agent\456 `
+  --output .\var\proof-packs\campaign-001\browser-agent\456.json
+```
+
+Repo-native CLI proof across a bounded batch:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow prepare-browser-proof-targets `
+  --output .\var\proof-packs\campaign-001\browser-proof-targets.json
+
+.\.venv\Scripts\python.exe -m app.cli.main workflow browser-application-proof-batch `
+  --limit 50 `
+  --cv-file .\user_data\cv\CV.pdf `
+  --letter-dir .\var\proof-packs\campaign-001\generated_letters_txt `
+  --output-dir .\var\proof-packs\campaign-001\browser-agent-batch `
+  --output .\var\proof-packs\campaign-001\browser-agent-batch.json
+```
+
+Build a model plan and reusable clarification queue from a proof batch:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow browser-agent-model-plan `
+  --proof-batch .\var\proof-packs\campaign-001\browser-agent-batch.json `
+  --prompt-limit 12 `
+  --output .\var\proof-packs\campaign-001\browser-agent-model-plan.json
+```
+
+Actually call the local model only with explicit LLM consent:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow browser-agent-model-plan `
+  --proof-batch .\var\proof-packs\campaign-001\browser-agent-batch.json `
+  --model qwen3.6:35b-a3b `
+  --prompt-limit 2 `
+  --confirm-llm-usage `
+  --output .\var\proof-packs\campaign-001\browser-agent-model-smoke.json
+```
+
+Persist the generated clarification queue into SQLite:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow import-clarification-tasks `
+  --plan .\var\proof-packs\campaign-001\browser-agent-model-plan.json `
+  --output .\var\proof-packs\campaign-001\import-clarification-tasks.json
+
+.\.venv\Scripts\python.exe -m app.cli.main workflow list-clarification-tasks `
+  --output .\var\proof-packs\campaign-001\clarification-tasks-open.json
+```
+
+Answer a reusable clarification task only with a real user-supplied value:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow answer-clarification-task `
+  --key missing_linkedin `
+  --value "https://www.linkedin.com/in/<real-profile>/" `
+  --output .\var\proof-packs\campaign-001\answer-missing-linkedin.json
+```
+
+For reusable profile fields, the answer command updates both the task status and
+the local `user_profile` source of truth. Currently supported reusable profile
+targets are `profile.linkedin_url`, `profile.github_username`,
+`profile.portfolio_url`, `profile.phone`, and `profile.location`/`profile.address`.
+Do not use this command with guessed values; unanswered questions remain blockers.
+
+If the user confirms that an optional social/profile URL does not exist, record
+that answer on the clarification task without writing a fake profile URL. The
+browser agent must not treat optional empty social links as blockers. Required
+profile/document fields remain blockers.
+
+Include strict browser-agent pre-submit readiness in the sendability audit:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli.main workflow sendability-audit `
+  --browser-proof-batch .\var\proof-packs\campaign-001\browser-agent-batch.json `
+  --output .\var\proof-packs\campaign-001\sendability-with-browser-agent.json
+```
+
+The combined readiness metric is not a real-send count. It is the union of
+implemented send channels (`email`, `webform`, `api`) and strict browser-agent
+pre-submit proofs. Browser-agent-ready applications still require explicit user
+approval before real submission.
+
+Count a browser-agent proof as application-ready only when no account creation,
+password, captcha, payment, missing document, or manual-answer blocker remains.
+The browser proof may withhold final submit and still be useful evidence, but it
+must not be counted as sendable if the filled state still requires unsupported
+human-only decisions.
+
+The browser agent should wait briefly for client-rendered form fields and use
+accessible labels (`aria-labelledby`, `label[for]`) before classifying a required
+field as manual. If a required custom question can be answered from existing
+application materials, such as an Agentic AI experience question backed by the
+candidate's generated letter/profile evidence, it may be filled deterministically.
+Otherwise it remains blocked and becomes a clarification task candidate.
+
+For public ATS/browser forms, field discovery must also use contextual form
+labels, not only direct input attributes. Lever-style containers such as
+`.application-question` and `.custom-question` often carry the real question text
+outside the input/select element. Recurring safe fields can be answered
+deterministically only when the answer is a conservative profile-level fact:
+legal right to work maps to `Yes`, visa sponsorship requirement maps to `No`, and
+salary expectations map to `Open to discussion`. Unknown or sensitive custom
+questions remain blocked.
+
+For radio and checkbox groups, the browser agent must target the option value,
+not just the shared field name. Non-matching radio options in the same required
+group are skipped and must not create blockers by themselves; only the selected
+deterministic option is clicked. Checkbox fields remain opt-in unless the answer
+is explicitly known from profile or campaign policy.
+
+Browser interaction should mimic safe human browser behavior before declaring a
+fillable widget blocked: scroll controls into view, use browser-side click for
+intercepted radio/checkbox controls, and dispatch `input`/`change` events after a
+safe value assignment when a text-like field rejects normal keystrokes. Do not use
+that fallback for disabled, readonly, password, account, captcha, payment, or
+unknown manual-answer fields. File upload inputs are treated separately because
+ATS frameworks may replace the upload node during rendering.
+
+Navigation must be redirect-aware. After a careers URL redirects to another
+official host, links on the current host are still same-context navigation and
+must not be rejected as external merely because they differ from the original
+input URL. Public career intent includes common variants such as role/positions
+and localized job-list paths such as `vagas`; known ATS/application hosts such
+as `inhire.app` can be allowed when the link has application intent.
+
+The current browser proof can also inspect visible JavaScript-clickable
+navigation candidates such as public buttons, cards, summaries, and data-test
+widgets, then scroll and click them in the browser when they carry application
+intent. This is still DOM-assisted operation, not a complete visual browser
+agent. The next product step is screenshot-backed action planning: capture the
+page pixels, visible candidate actions, DOM context, profile, CV, and letter;
+let a model propose the next safe action or a reusable clarification question;
+validate that action against policy; then execute it in the real browser.
+The current model-plan artifact already includes screenshot/DOM/action-log paths
+and visible action candidates in prompts, but it does not execute model-selected
+actions unless an explicit later step validates and applies them.
+When LLM execution is enabled, each model response is parsed through a policy
+gate before it can be considered for browser execution. The gate accepts only a
+reusable user question, an explicit blocked reason, or a safe public `click` /
+`open` / `stop` action targeting a selector observed in the proof context. It
+rejects submit/send, unknown selectors, account/login/password/captcha/payment
+and policy/privacy/cookie-like candidates.
+LLM failures are also kept as proof data: timeout or generation errors are
+recorded in `model_outputs[].response_error`, and the corresponding
+`policy_decision` is rejected instead of aborting the whole planning command.
+Planner prompts are intentionally compact: they carry the application URL,
+final URL, blockers, screenshot/DOM/action-log pointers, a bounded list of
+visible action candidates, and a short recent-event summary rather than the full
+browser action log. If the local model still cannot return strict JSON quickly,
+the proof should record that as model/runtime limitation instead of pretending
+the browser agent is ready.
+
+Batch browser proof output includes `profile_completion_missing`. Treat those
+counts as profile setup work before scaling sends: missing LinkedIn, GitHub, or
+portfolio URLs can prevent otherwise fillable ATS forms from reaching a safe
+pre-submit state.
+
+The product should not expect users to review every application one by one, but
+it should ask them for reusable missing facts. A blocker such as
+`missing_linkedin`, `missing_github`, `missing_portfolio`, salary preference,
+notice period, work authorization, or a recurring ATS custom question should
+become a campaign-level clarification task. Once answered, the value must be
+stored in SQLite and reused across compatible applications. If the answer is not
+known or the question is sensitive/custom and cannot be inferred from the CV or
+profile, the application stays blocked.
+
+The clarification queue is an operational blocker queue, not a vanity metric.
+Reimporting the same model plan must update existing tasks by stable key instead
+of creating duplicate work. The sendability count may only rise after answers
+are persisted back into the local source of truth and browser proofs are rerun.
+
+If navigation reaches a public ATS flow but the result is still blocked by
+`manual_required`, do not count it as ready by volume pressure. Add deterministic
+profile evidence or an ATS-specific browser step only when the field/action can
+be answered safely without inventing candidate facts.
 
 Only send for real when SMTP is configured and the user has explicitly approved
 the real operation:

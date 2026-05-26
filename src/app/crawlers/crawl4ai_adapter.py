@@ -37,9 +37,12 @@ class Crawl4AIAdapter:
         return asyncio.run(self._fetch_async(url))
 
     async def _fetch_async(self, url: str) -> dict[str, Any]:
-        from crawl4ai import AsyncWebCrawler
+        from crawl4ai import AsyncWebCrawler, BrowserConfig
 
-        async with AsyncWebCrawler() as crawler:
+        async with AsyncWebCrawler(
+            config=BrowserConfig(verbose=False),
+            logger=_SilentCrawl4AILogger(),
+        ) as crawler:
             result = await crawler.arun(url=url)
 
         html = self._extract_html(result)
@@ -74,3 +77,39 @@ class Crawl4AIAdapter:
                     return value
 
         return ""
+
+
+class _SilentCrawl4AILogger:
+    def debug(self, message: str, tag: str = "DEBUG", **kwargs: Any) -> None:
+        return None
+
+    def info(self, message: str, tag: str = "INFO", **kwargs: Any) -> None:
+        return None
+
+    def success(self, message: str, tag: str = "SUCCESS", **kwargs: Any) -> None:
+        return None
+
+    def warning(self, message: str, tag: str = "WARNING", **kwargs: Any) -> None:
+        return None
+
+    def error(self, message: str, tag: str = "ERROR", **kwargs: Any) -> None:
+        return None
+
+    def url_status(
+        self,
+        url: str,
+        success: bool,
+        timing: float,
+        tag: str = "FETCH",
+        url_length: int = 100,
+    ) -> None:
+        return None
+
+    def error_status(
+        self,
+        url: str,
+        error: str,
+        tag: str = "ERROR",
+        url_length: int = 100,
+    ) -> None:
+        return None
