@@ -359,6 +359,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "address",
         "github_username",
         "github_token",
+        "user_id",  # INIT-0132 ownership
     ),
     "cv_profile": (
         "id",
@@ -626,6 +627,35 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     )
     # INIT-0131 — seed local-dev user if users table is empty
     _seed_local_dev_user(connection)
+    # INIT-0132 — add user_id ownership column to user-owned tables
+    _migrate_ownership_columns(connection)
+
+
+def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
+    """Add user_id ownership column to user-owned tables (INIT-0132).
+
+    Uses DEFAULT 1 so existing singleton rows are claimed by the local-dev user.
+    The column is nullable to avoid breaking existing DBs that predate INIT-0131.
+    New code must always supply user_id explicitly.
+    """
+    owned_tables = [
+        "user_profile",
+        "cv_profile",
+        "cv_documents",
+        "applications",
+        "workflow_runs",
+    ]
+    for table in owned_tables:
+        _migrate_table_columns(
+            connection,
+            table,
+            [("user_id", "INTEGER DEFAULT 1 REFERENCES users(id)")],
+        )
+    # Back-fill any NULL rows (pre-migration DBs where DEFAULT didn't apply)
+    for table in owned_tables:
+        connection.execute(
+            f"UPDATE {table} SET user_id = 1 WHERE user_id IS NULL;"
+        )
 
 
 def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
