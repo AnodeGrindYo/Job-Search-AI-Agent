@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: observability / beta diagnostics
 - Branch: dev
 - Depends on: INIT-0135, INIT-0136, INIT-0134
