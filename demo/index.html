@@ -731,6 +731,61 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+  /* ── Auth landing page ── */
+  #authLanding {
+    position:fixed; inset:0; z-index:10000;
+    background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  #authLanding.hidden { display:none; }
+  .auth-card {
+    background:var(--surface); border:1px solid var(--border2);
+    border-radius:20px; padding:40px 44px; width:min(480px,100%);
+    display:flex; flex-direction:column; gap:24px;
+    box-shadow:0 24px 80px rgba(0,0,0,.5);
+  }
+  .auth-logo {
+    width:48px; height:48px; border-radius:14px;
+    background:linear-gradient(135deg,var(--accent),var(--cyan));
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px;
+  }
+  .auth-card h1 { font-size:22px; font-weight:700; color:var(--text); }
+  .auth-card .auth-sub { font-size:13.5px; color:var(--text-dim); line-height:1.55; }
+  .auth-divider { height:1px; background:var(--border); margin:0 -4px; }
+  .auth-section-title { font-size:11px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--text-muted); margin-bottom:10px; }
+  .auth-token-form { display:flex; flex-direction:column; gap:10px; }
+  .auth-token-form input {
+    background:var(--surface2); border:1px solid var(--border2); border-radius:10px;
+    color:var(--text); padding:11px 14px; font-size:13px; font-family:monospace;
+    outline:none; width:100%;
+  }
+  .auth-token-form input:focus { border-color:var(--accent); }
+  .auth-token-form input::placeholder { color:var(--text-muted); }
+  .auth-btn-primary {
+    background:var(--accent); color:#fff; border:none; border-radius:10px;
+    padding:11px 20px; font-size:13.5px; font-weight:600; cursor:pointer;
+    transition:background var(--tr);
+  }
+  .auth-btn-primary:hover { background:var(--accent-h); }
+  .auth-btn-primary:disabled { opacity:.45; cursor:not-allowed; }
+  .auth-btn-secondary {
+    background:var(--surface2); color:var(--text-dim); border:1px solid var(--border2);
+    border-radius:10px; padding:11px 20px; font-size:13px; cursor:pointer;
+    transition:all var(--tr); text-align:center;
+  }
+  .auth-btn-secondary:hover { border-color:var(--accent); color:var(--text); }
+  .auth-error { color:#ef4444; font-size:12px; min-height:16px; }
+  .auth-help { font-size:11.5px; color:var(--text-muted); line-height:1.6; }
+  .auth-help code { background:var(--surface3); padding:1px 5px; border-radius:4px;
+    font-size:11px; color:var(--text-dim); }
+  .auth-feature-list { display:flex; flex-direction:column; gap:7px; }
+  .auth-feature { display:flex; align-items:center; gap:10px;
+    font-size:13px; color:var(--text-dim); }
+  .auth-feature-icon { font-size:16px; flex-shrink:0; }
+
   /* ── Beta auth bar (INIT-0134) ── */
   .beta-chip { padding:2px 7px; border-radius:4px; font-size:10.5px; font-weight:700; letter-spacing:.04em; }
   .beta-online  { background:rgba(16,185,129,.15); color:#10b981; }
@@ -769,6 +824,68 @@
 
 <!-- Mobile overlay -->
 <div class="mob-overlay" id="mobOverlay" onclick="closeMobSidebar()"></div>
+
+<!-- ════════════════════════════════════
+     AUTH LANDING (shown until authenticated)
+════════════════════════════════════ -->
+<div id="authLanding">
+  <div class="auth-card">
+    <!-- Logo + titre -->
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div class="auth-logo">⚡</div>
+      <div>
+        <div class="auth-card" style="all:unset;display:block;font-size:20px;font-weight:700;color:#e2e8f0;">FastJobCrawler</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Recherche d'emploi automatisée par IA</div>
+      </div>
+    </div>
+
+    <!-- Pitch -->
+    <p class="auth-sub">
+      L'agent IA découvre des centaines d'offres, génère des CV et lettres personnalisées,
+      les envoie pour toi et te prépare aux entretiens.
+    </p>
+
+    <!-- Features -->
+    <div class="auth-feature-list">
+      <div class="auth-feature"><span class="auth-feature-icon">🔍</span> Crawl multi-sources automatique</div>
+      <div class="auth-feature"><span class="auth-feature-icon">📄</span> CV &amp; lettres générés par LLM local</div>
+      <div class="auth-feature"><span class="auth-feature-icon">📬</span> Envoi automatique avec dry-run et consentement</div>
+      <div class="auth-feature"><span class="auth-feature-icon">🎯</span> Coaching entretien contextualisé</div>
+    </div>
+
+    <div class="auth-divider"></div>
+
+    <!-- Connexion par token -->
+    <div>
+      <div class="auth-section-title">Compte beta — colle ton token d'accès</div>
+      <div class="auth-token-form">
+        <input id="landingTokenInput" type="password"
+               placeholder="Colle ton token ici (fourni par l'administrateur)"
+               autocomplete="off"
+               onkeydown="if(event.key==='Enter')landingLogin()">
+        <div id="landingError" class="auth-error"></div>
+        <button class="auth-btn-primary" id="landingLoginBtn" onclick="landingLogin()">
+          Se connecter →
+        </button>
+      </div>
+      <div class="auth-help" style="margin-top:10px;">
+        Pas encore de token ? Demande à l'admin de créer un compte :<br>
+        <code>POST /api/v1/auth/users</code> puis <code>POST /api/v1/auth/sessions</code>
+      </div>
+    </div>
+
+    <div class="auth-divider"></div>
+
+    <!-- Mode dev local -->
+    <div>
+      <div class="auth-section-title">Développeur — mode local</div>
+      <button class="auth-btn-secondary" onclick="landingDevMode()">
+        🔧 Continuer en mode démo local<br>
+        <span style="font-size:11px;opacity:.6;">(FASTJOBCRAWLER_LOCAL_DEV_MODE=1 requis côté serveur)</span>
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- ════════════════════════════════════
      SIDEBAR
@@ -1288,7 +1405,6 @@ async function initBetaAuth() {
   _currentUser = await resolveCurrentUser();
   if (_currentUser) {
     _betaMode = !_currentUser.is_local_dev;
-    // Fetch onboarding state
     try {
       const ob = await fetch(API_BASE + '/auth/onboarding', {
         headers: _authToken ? { 'Authorization': `Bearer ${_authToken}` } : {},
@@ -1296,8 +1412,66 @@ async function initBetaAuth() {
       });
       if (ob.ok) _onboardingState = await ob.json();
     } catch {}
+    // User is authenticated — hide landing and show the app
+    hideLanding();
+  } else {
+    // Not authenticated — landing stays visible
+    showLanding();
   }
   updateBetaBar();
+}
+
+/* ─── Landing page controls ─── */
+
+function showLanding() {
+  const el = document.getElementById('authLanding');
+  if (el) el.classList.remove('hidden');
+}
+
+function hideLanding() {
+  const el = document.getElementById('authLanding');
+  if (el) el.classList.add('hidden');
+}
+
+async function landingLogin() {
+  const input = document.getElementById('landingTokenInput');
+  const btn   = document.getElementById('landingLoginBtn');
+  const err   = document.getElementById('landingError');
+  const token = (input?.value || '').trim();
+  if (!token) { err.textContent = 'Colle ton token d\'accès avant de continuer.'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Vérification…';
+  err.textContent = '';
+
+  setToken(token);
+  const user = await resolveCurrentUser();
+  if (user && user.user_id) {
+    _currentUser = user;
+    _betaMode = !user.is_local_dev;
+    hideLanding();
+    updateBetaBar();
+    streamActivity('ok', 'Auth', `Connecté en tant que ${user.display_name}`);
+  } else {
+    clearToken();
+    err.textContent = 'Token invalide ou expiré. Vérifie avec l\'administrateur.';
+    btn.disabled = false;
+    btn.textContent = 'Se connecter →';
+  }
+}
+
+async function landingDevMode() {
+  // Try to connect without token (relies on LOCAL_DEV_MODE server side)
+  const user = await resolveCurrentUser();
+  if (user && user.is_local_dev) {
+    _currentUser = user;
+    hideLanding();
+    updateBetaBar();
+    streamActivity('info', 'Auth', 'Mode démo local activé (pas de token requis)');
+  } else {
+    const err = document.getElementById('landingError');
+    if (err) err.textContent = 'Le serveur n\'est pas en LOCAL_DEV_MODE. Lance-le avec FASTJOBCRAWLER_LOCAL_DEV_MODE=1.';
+  }
 }
 
 function updateBetaBar() {
@@ -3593,9 +3767,8 @@ async function loadLearning() {
   setBusyStatus('Initialisation de la démo…');
   streamActivity('wait', 'Boot', 'Vérification API et connexion live');
   apiAvailable = !!(await apiGet('/health'));
-  // Resolve auth state after API availability is known (INIT-0134)
-  if (apiAvailable) await initBetaAuth();
-  else updateBetaBar();
+  // Resolve auth — will hide landing if authenticated, keep it if not
+  await initBetaAuth();
   if (apiAvailable) {
     connectWS(['discovery', 'workflow', 'applications'], handleGlobalWSEvent);
     await hydrateProfileFromApi();
