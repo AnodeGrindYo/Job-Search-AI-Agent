@@ -1,7 +1,10 @@
 {
   "branch_model": {
     "description": "Two-branch model: main (stable/released) + dev (daily working branch). All EVO/INIT/DISC items are implemented on dev. Short-lived local branches are tolerated but never pushed.",
-    "permanent_branches": ["main", "dev"],
+    "permanent_branches": [
+      "main",
+      "dev"
+    ],
     "working_branch": "dev",
     "stable_branch": "main"
   },
@@ -9,5 +12,19 @@
   "forbidden_new_work_branches": [
     "feature/init-0042-universal-onboarding",
     "feature/init-0072-discovery-traceability-review"
-  ]
+  ],
+  "allowed_legacy_branch_id_collisions": {
+    "INIT-0026": [
+      "feature/init-0026-openings-inspect-cli",
+      "fix/init-0026-openings-inspect-cli"
+    ],
+    "INIT-0042": [
+      "feature/init-0042-universal-onboarding",
+      "feature/init-0042-workflow-opening-to-sheet"
+    ],
+    "INIT-0072": [
+      "feature/init-0072-desktop-mobile-model-planning",
+      "feature/init-0072-discovery-traceability-review"
+    ]
+  }
 }
