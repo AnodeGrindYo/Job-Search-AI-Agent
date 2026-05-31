@@ -83,7 +83,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -497,6 +497,25 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "skills_extracted",
         "status",
     ),
+    # INIT-0131 — beta user accounts and API session tokens
+    "users": (
+        "id",
+        "email",
+        "display_name",
+        "status",
+        "is_admin",
+        "created_at",
+        "updated_at",
+    ),
+    "user_sessions": (
+        "id",
+        "user_id",
+        "token_hash",
+        "label",
+        "expires_at",
+        "revoked",
+        "created_at",
+    ),
 }
 
 
@@ -605,6 +624,27 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("evidence_url", "TEXT"),
         ],
     )
+    # INIT-0131 — seed local-dev user if users table is empty
+    _seed_local_dev_user(connection)
+
+
+def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
+    """Ensure user id=1 exists for local single-user dev mode (INIT-0131).
+
+    This is the ONLY hardcoded user. It is created only if the users table
+    is empty. In multi-user beta mode this row still exists but is not used
+    for authentication — real sessions are required instead.
+    """
+    count = connection.execute("SELECT COUNT(*) FROM users;").fetchone()[0]
+    if count == 0:
+        now = __import__("datetime").datetime.utcnow().isoformat()
+        connection.execute(
+            """
+            INSERT INTO users (id, email, display_name, status, is_admin, created_at, updated_at)
+            VALUES (1, 'local@dev', 'Local Dev User', 'active', 1, ?, ?);
+            """,
+            (now, now),
+        )
 
 
 def _migrate_table_columns(
