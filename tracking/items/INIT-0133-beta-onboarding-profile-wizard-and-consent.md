@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: beta tester access / secure multi-user foundation
 - Branch: dev
 - Depends on: INIT-0131, INIT-0132, INIT-0126

@@ -684,3 +684,29 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash ON user_sessions(token_hash);
+
+-- Beta onboarding state and consent gates per user (INIT-0133).
+-- One row per user; wizard drives the user through identity -> profile -> consent.
+CREATE TABLE IF NOT EXISTS user_onboarding (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    -- Step completion flags (0 = incomplete, 1 = complete)
+    step_identity_done   INTEGER NOT NULL DEFAULT 0 CHECK(step_identity_done   IN (0,1)),
+    step_profile_done    INTEGER NOT NULL DEFAULT 0 CHECK(step_profile_done    IN (0,1)),
+    step_consent_done    INTEGER NOT NULL DEFAULT 0 CHECK(step_consent_done    IN (0,1)),
+    -- Serialized data per step (JSON)
+    identity_json        TEXT,   -- display_name, preferred_language, etc.
+    profile_json         TEXT,   -- TargetProfile-compatible dict
+    consent_json         TEXT,   -- consent flags (see below)
+    -- Timestamps
+    wizard_started_at    TEXT,
+    wizard_completed_at  TEXT,   -- set when all three steps done
+    created_at           TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+-- Consent flags stored in consent_json:
+--   consent_scraping        BOOL  agree to crawling/scraping job boards
+--   consent_cv_storage      BOOL  agree to storing CV data
+--   consent_automation_send BOOL  agree to automated application sending
+--   consent_telemetry       BOOL  agree to anonymous usage telemetry
+--   consented_at            TEXT  ISO timestamp

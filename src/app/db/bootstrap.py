@@ -83,7 +83,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 29
+SCHEMA_VERSION = 30
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -497,6 +497,21 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "urls_crawled",
         "skills_extracted",
         "status",
+    ),
+    # INIT-0133 — beta onboarding state and consent gates
+    "user_onboarding": (
+        "id",
+        "user_id",
+        "step_identity_done",
+        "step_profile_done",
+        "step_consent_done",
+        "identity_json",
+        "profile_json",
+        "consent_json",
+        "wizard_started_at",
+        "wizard_completed_at",
+        "created_at",
+        "updated_at",
     ),
     # INIT-0131 — beta user accounts and API session tokens
     "users": (
