@@ -33,6 +33,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "first_name", "last_name", "email", "phone", "address",
             "linkedin_url",
             "github_username", "github_token",
+            "user_id",  # INIT-0132 ownership column
         },
         "applications": {
             "cover_letter_body",
@@ -40,7 +41,11 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "last_followup_at",
             "response_detected_at",
             "response_channel",
+            "user_id",  # INIT-0132 ownership column
         },
+        "cv_profile": {"user_id"},   # INIT-0132 ownership column
+        "cv_documents": {"user_id"}, # INIT-0132 ownership column
+        "workflow_runs": {"user_id"}, # INIT-0132 ownership column
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -682,7 +687,8 @@ def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
     """
     count = connection.execute("SELECT COUNT(*) FROM users;").fetchone()[0]
     if count == 0:
-        now = __import__("datetime").datetime.utcnow().isoformat()
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
         connection.execute(
             """
             INSERT INTO users (id, email, display_name, status, is_admin, created_at, updated_at)
