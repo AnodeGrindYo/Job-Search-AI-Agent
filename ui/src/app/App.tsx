@@ -4,107 +4,102 @@ import { NavLink, Outlet, useLocation, useOutletContext } from "react-router-dom
 import { apiClient } from "./api";
 import { RealtimeClient, type EventChannel, type RealtimeMessage } from "./realtime";
 
-type NavigationItem = {
+// ---------------------------------------------------------------------------
+// Navigation — user-facing labels, no jargon
+// ---------------------------------------------------------------------------
+
+export type NavigationItem = {
   to: string;
   label: string;
   shortLabel: string;
-  accent: string;
+  icon: string;
   summary: string;
+  operatorOnly?: boolean;
 };
 
 export const navigationItems: NavigationItem[] = [
   {
     to: "/",
-    label: "Dashboard",
-    shortLabel: "Dash",
-    accent: "Pulse",
-    summary: "Global system status, recent activity, and live machine heartbeat.",
+    label: "Tableau de bord",
+    shortLabel: "Accueil",
+    icon: "⚡",
+    summary: "Vue d'ensemble de votre recherche d'emploi.",
   },
   {
+    to: "/openings",
+    label: "Offres pour moi",
+    shortLabel: "Offres",
+    icon: "🎯",
+    summary: "Offres qualifiées selon votre profil, prêtes à candidater.",
+  },
+  {
+    to: "/applications",
+    label: "Mes candidatures",
+    shortLabel: "Cand.",
+    icon: "📬",
+    summary: "Suivi de toutes vos candidatures envoyées.",
+  },
+  {
+    to: "/cv",
+    label: "CV & Lettres",
+    shortLabel: "CV",
+    icon: "📄",
+    summary: "Vos CVs et lettres générés par l'IA.",
+  },
+  {
+    to: "/interview",
+    label: "Entretiens",
+    shortLabel: "Entret.",
+    icon: "🎤",
+    summary: "Préparation et simulation d'entretiens.",
+  },
+  {
+    to: "/analytics",
+    label: "Statistiques",
+    shortLabel: "Stats",
+    icon: "📊",
+    summary: "Votre entonnoir de candidature et performances.",
+  },
+  {
+    to: "/profile",
+    label: "Mon profil",
+    shortLabel: "Profil",
+    icon: "👤",
+    summary: "Vos compétences, préférences et profil cible.",
+  },
+  // Operator-only — hidden from main nav but accessible
+  {
     to: "/machine",
-    label: "Machine",
-    shortLabel: "Pipe",
-    accent: "Auto",
-    summary: "Workflow control room, step execution, and live logs.",
+    label: "Workflow",
+    shortLabel: "Flow",
+    icon: "⚙️",
+    summary: "Contrôle du pipeline d'automatisation.",
+    operatorOnly: true,
   },
   {
     to: "/sources",
     label: "Sources",
     shortLabel: "Src",
-    accent: "Wide",
-    summary: "Crawler source inventory, candidate promotion, and yield control.",
+    icon: "🔍",
+    summary: "Sources de crawl et découverte.",
+    operatorOnly: true,
   },
   {
     to: "/companies",
-    label: "Companies",
-    shortLabel: "Entr",
-    accent: "Intel",
-    summary: "Qualified companies, intelligence records, and recrawl actions.",
-  },
-  {
-    to: "/openings",
-    label: "Openings",
-    shortLabel: "Offr",
-    accent: "Queue",
-    summary: "Discovered openings, filters, and quick application hand-off.",
-  },
-  {
-    to: "/applications",
-    label: "Applications",
-    shortLabel: "Cand",
-    accent: "Ops",
-    summary: "Operational application flow, statuses, and follow-up handling.",
-  },
-  {
-    to: "/cv",
-    label: "CV Builder",
-    shortLabel: "CV",
-    accent: "CV",
-    summary: "Generated CV gallery, ATS metadata, and inline PDF review.",
-  },
-  {
-    to: "/interview",
-    label: "Interview Prep",
-    shortLabel: "Prep",
-    accent: "Coach",
-    summary: "Upcoming interviews, local evidence checks, and bounded coaching workspace.",
-  },
-  {
-    to: "/analytics",
-    label: "Analytics",
-    shortLabel: "Data",
-    accent: "Trend",
-    summary: "Pipeline performance, funnel metrics, and source productivity.",
-  },
-  {
-    to: "/profile",
-    label: "Profile",
-    shortLabel: "Prof",
-    accent: "Match",
-    summary: "Prospecting constraints, qualification contract, and live match output.",
-  },
-  {
-    to: "/onboarding",
-    label: "Onboarding",
-    shortLabel: "Start",
-    accent: "Guide",
-    summary: "Guided profile intake, language flow, and structured career context.",
-  },
-  {
-    to: "/settings",
-    label: "Settings",
-    shortLabel: "Cfg",
-    accent: "Tune",
-    summary: "Runtime configuration, local integrations, and machine defaults.",
+    label: "Entreprises",
+    shortLabel: "Entr.",
+    icon: "🏢",
+    summary: "Intelligence sur les entreprises ciblées.",
+    operatorOnly: true,
   },
 ];
 
-type PlaceholderPageProps = {
-  title: string;
-  kicker: string;
-  description: string;
-  bullets: string[];
-};
+// Items shown in main sidebar (non-operator)
+const mainNavItems = navigationItems.filter((i) => !i.operatorOnly);
+
+// ---------------------------------------------------------------------------
+// Shell context
+// ---------------------------------------------------------------------------
 
 export type ShellOutletContext = {
   socketState: "connecting" | "open" | "closed";
@@ -112,263 +107,177 @@ export type ShellOutletContext = {
   liveMessages: RealtimeMessage[];
 };
 
+export function useShellContext() {
+  return useOutletContext<ShellOutletContext>();
+}
+
+// ---------------------------------------------------------------------------
+// Theme
+// ---------------------------------------------------------------------------
+
 type ThemeMode = "dark" | "light";
+const THEME_KEY = "fastjobcrawler.theme";
 
-const THEME_STORAGE_KEY = "fastjobcrawler.theme";
-
-function readThemePreference(): ThemeMode {
-  if (typeof window === "undefined") {
+function readTheme(): ThemeMode {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
     return "dark";
   }
-
-  const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return storedTheme === "light" ? "light" : "dark";
 }
 
-function applyThemePreference(theme: ThemeMode) {
-  if (typeof document === "undefined") {
-    return;
-  }
-
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.style.colorScheme = theme;
+function applyTheme(t: ThemeMode) {
+  document.documentElement.dataset.theme = t;
+  document.documentElement.style.colorScheme = t;
 }
 
-type HealthPayload = {
-  status: string;
-};
-
-function Badge({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: "live" | "muted" | "warn";
-}) {
-  return <span className={`status-badge status-badge--${tone}`}>{label}</span>;
-}
-
-function PlaceholderPage({
-  title,
-  kicker,
-  description,
-  bullets,
-}: PlaceholderPageProps) {
-  return (
-    <section className="page-panel">
-      <div className="page-panel__header">
-        <p className="eyebrow">{kicker}</p>
-        <h1>{title}</h1>
-        <p className="page-panel__description">{description}</p>
-      </div>
-
-      <div className="placeholder-grid">
-        {bullets.map((bullet) => (
-          <article className="placeholder-card" key={bullet}>
-            <div className="placeholder-card__marker" />
-            <p>{bullet}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
+// ---------------------------------------------------------------------------
+// AppShell
+// ---------------------------------------------------------------------------
 
 export function AppShell() {
   const location = useLocation();
-  const [apiState, setApiState] = useState<"loading" | "ready" | "failed">("loading");
-  const [socketState, setSocketState] = useState<"connecting" | "open" | "closed">(
-    "connecting",
-  );
+  const [apiOk, setApiOk] = useState<boolean | null>(null);
+  const [socketState, setSocketState] = useState<"connecting" | "open" | "closed">("connecting");
   const [liveMessages, setLiveMessages] = useState<RealtimeMessage[]>([]);
-  const [theme, setTheme] = useState<ThemeMode>(() => readThemePreference());
+  const [theme, setTheme] = useState<ThemeMode>(() => readTheme());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
+  // API health check
   useEffect(() => {
-    let active = true;
-
+    let alive = true;
     apiClient
-      .get<HealthPayload>("/health")
-      .then((payload) => {
-        if (!active) {
-          return;
-        }
-        setApiState(payload.status === "ok" ? "ready" : "failed");
-      })
-      .catch(() => {
-        if (active) {
-          setApiState("failed");
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+      .get<{ status: string }>("/health")
+      .then((p) => { if (alive) setApiOk(p.status === "ok"); })
+      .catch(() => { if (alive) setApiOk(false); });
+    return () => { alive = false; };
   }, []);
 
+  // Theme
   useEffect(() => {
-    applyThemePreference(theme);
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    applyTheme(theme);
+    window.localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
+  // WebSocket
   const subscribedChannels = useMemo<EventChannel[]>(
-    () => [
-      "workflow",
-      "applications",
-      "discovery",
-      "machine",
-      "intelligence",
-      "qualification",
-      "cv",
-      "interview",
-    ],
+    () => ["workflow", "applications", "discovery", "machine", "intelligence", "qualification", "cv", "interview"],
     [],
   );
-  const activeItem = useMemo(() => {
-    if (location.pathname === "/") {
-      return navigationItems[0];
-    }
-    return (
-      navigationItems.find((item) =>
-        item.to !== "/" ? location.pathname.startsWith(item.to) : location.pathname === "/",
-      ) ?? navigationItems[0]
-    );
-  }, [location.pathname]);
-  const themeLabel = theme === "dark" ? "Dark" : "Light";
 
   useEffect(() => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const client = new RealtimeClient(
-      `${protocol}//${window.location.host}/ws`,
-      (message) =>
-        startTransition(() => {
-          setLiveMessages((current) => [message, ...current].slice(0, 8));
-        }),
-      (state) => setSocketState(state),
+      `${proto}//${window.location.host}/ws`,
+      (msg) => startTransition(() => setLiveMessages((c) => [msg, ...c].slice(0, 20))),
+      (s) => setSocketState(s),
     );
-
     client.connect();
     client.subscribe(subscribedChannels);
-
-    return () => {
-      client.disconnect();
-    };
+    return () => client.disconnect();
   }, [subscribedChannels]);
 
+  const activeItem = useMemo(() => {
+    if (location.pathname === "/") return navigationItems[0];
+    return (
+      navigationItems.find((i) => i.to !== "/" && location.pathname.startsWith(i.to))
+      ?? navigationItems[0]
+    );
+  }, [location.pathname]);
+
   return (
-    <div className="shell">
+    <div className="shell" data-sidebar={sidebarOpen ? "open" : "collapsed"}>
+      {/* ── Sidebar ── */}
       <aside className="sidebar">
-        <div className="brand-card">
-          <p className="eyebrow">FastJobCrawler</p>
-          <h1>Control Room</h1>
-          <p className="brand-card__copy">
-            React scaffold for the local-first job prospecting cockpit.
-          </p>
+        {/* Brand */}
+        <div className="sidebar__brand">
+          <span className="sidebar__logo">⚡</span>
+          {sidebarOpen && (
+            <div className="sidebar__brand-text">
+              <strong>FastJobCrawler</strong>
+              <small>Recherche d'emploi IA</small>
+            </div>
+          )}
+          <button
+            className="sidebar__collapse"
+            onClick={() => setSidebarOpen((v) => !v)}
+            aria-label="Réduire le menu"
+          >
+            {sidebarOpen ? "←" : "→"}
+          </button>
         </div>
 
+        {/* Nav */}
         <nav className="nav">
-          {navigationItems.map((item) => (
+          {mainNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
-              className={({ isActive }) =>
-                isActive ? "nav-link nav-link--active" : "nav-link"
-              }
+              className={({ isActive }) => `nav-link${isActive ? " nav-link--active" : ""}`}
+              title={sidebarOpen ? undefined : item.label}
             >
-              <span className="nav-link__accent">{item.accent}</span>
-              <span className="nav-link__content">
-                <strong>{item.label}</strong>
-                <small>{item.summary}</small>
-              </span>
+              <span className="nav-link__icon">{item.icon}</span>
+              {sidebarOpen && <span className="nav-link__label">{item.label}</span>}
             </NavLink>
           ))}
         </nav>
+
+        {/* Status dot */}
+        {sidebarOpen && (
+          <div className="sidebar__status">
+            <span
+              className={`sidebar__dot sidebar__dot--${apiOk === null ? "muted" : apiOk ? "live" : "warn"}`}
+            />
+            <span>{apiOk === null ? "Connexion…" : apiOk ? "API connectée" : "API hors ligne"}</span>
+          </div>
+        )}
       </aside>
 
+      {/* ── Main ── */}
       <main className="content">
-        <header className="content-header">
-          <div>
-            <p className="eyebrow">Control room | {activeItem.accent}</p>
-            <h2>{activeItem.label}</h2>
-            <p className="content-header__summary">{activeItem.summary}</p>
+        {/* Topbar */}
+        <header className="topbar">
+          <div className="topbar__title">
+            <span className="topbar__icon">{activeItem.icon}</span>
+            <h1>{activeItem.label}</h1>
           </div>
-          <div className="content-header__actions">
+          <div className="topbar__actions">
             <button
-              type="button"
               className="theme-toggle"
-              onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-              aria-pressed={theme === "light"}
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              title="Changer le thème"
             >
-              <span className="theme-toggle__label">Theme</span>
-              <strong className="theme-toggle__value">{themeLabel}</strong>
+              {theme === "dark" ? "☀️" : "🌙"}
             </button>
-            <div className="status-row">
-              <Badge
-                label={
-                  apiState === "loading"
-                    ? "API checking"
-                    : apiState === "ready"
-                      ? "API ready"
-                      : "API unavailable"
-                }
-                tone={apiState === "ready" ? "live" : apiState === "failed" ? "warn" : "muted"}
-              />
-              <Badge
-                label={
-                  socketState === "open"
-                    ? `WS live | ${subscribedChannels.length} channels`
-                    : socketState === "connecting"
-                      ? "WS connecting"
-                      : "WS reconnecting"
-                }
-                tone={socketState === "open" ? "live" : "muted"}
-              />
-            </div>
+            <span
+              className={`status-badge status-badge--${socketState === "open" ? "live" : "muted"}`}
+              title={`WebSocket ${socketState}`}
+            >
+              {socketState === "open" ? "🟢 Live" : "⚪ Hors ligne"}
+            </span>
           </div>
         </header>
 
-        <section className="hero-strip">
-          <div className="hero-strip__copy">
-            <p className="eyebrow">Route brief</p>
-            <h3>{activeItem.summary}</h3>
-            <p>
-              The shell keeps the API heartbeat and shared live socket visible while each page
-              plugs into its own bounded backend contract.
-            </p>
-          </div>
-          <div className="live-card">
-            <p className="eyebrow">Latest live frame</p>
-            {liveMessages[0] ? (
-              <>
-                <strong>{liveMessages[0].type}</strong>
-                <span>{new Date(liveMessages[0].timestamp).toLocaleTimeString()}</span>
-              </>
-            ) : (
-              <>
-                <strong>Waiting for events</strong>
-                <span>
-                  Subscribed to {subscribedChannels.join(", ")}
-                </span>
-              </>
-            )}
-          </div>
-        </section>
+        {/* Page content */}
+        <div className="page-content">
+          <Outlet context={{ socketState, subscribedChannels, liveMessages } satisfies ShellOutletContext} />
+        </div>
 
-        <Outlet context={{ socketState, subscribedChannels, liveMessages } satisfies ShellOutletContext} />
-
-        <nav className="mobile-nav" aria-label="Primary">
-          {navigationItems.map((item) => (
+        {/* Mobile bottom nav */}
+        <nav className="mobile-nav" aria-label="Navigation principale">
+          {mainNavItems.slice(0, 6).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                isActive ? "mobile-nav__link mobile-nav__link--active" : "mobile-nav__link"
+                `mobile-nav__link${isActive ? " mobile-nav__link--active" : ""}`
               }
               aria-label={item.label}
             >
-              {item.shortLabel}
+              <span>{item.icon}</span>
+              <small>{item.shortLabel}</small>
             </NavLink>
           ))}
         </nav>
@@ -377,21 +286,20 @@ export function AppShell() {
   );
 }
 
-export function useShellContext() {
-  return useOutletContext<ShellOutletContext>();
-}
+// ---------------------------------------------------------------------------
+// Placeholder (for pages not yet implemented)
+// ---------------------------------------------------------------------------
 
 export function buildPlaceholderPage(item: NavigationItem) {
   return (
-    <PlaceholderPage
-      title={item.label}
-      kicker={item.accent}
-      description={item.summary}
-      bullets={[
-        "Layout and route are wired, but the business widgets are intentionally deferred.",
-        "REST and WebSocket clients are already available to feed the next item.",
-        "FastAPI now serves the built SPA and keeps API / WebSocket routes intact.",
-      ]}
-    />
+    <section className="page-panel">
+      <div className="page-panel__header">
+        <h1>{item.icon} {item.label}</h1>
+        <p className="page-panel__description">{item.summary}</p>
+        <p style={{ color: "var(--text-muted)", marginTop: "16px" }}>
+          Cette section est en cours de développement.
+        </p>
+      </div>
+    </section>
   );
 }
