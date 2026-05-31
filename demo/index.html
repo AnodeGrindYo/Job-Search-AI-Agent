@@ -1234,8 +1234,13 @@
 'use strict';
 
 /* ─── API CONFIG ─── */
-const API_BASE = 'http://127.0.0.1:8420/api/v1';
-const WS_URL   = 'ws://127.0.0.1:8420/ws';
+// Use the same host as the page so the demo works whether served via
+// localhost, 127.0.0.1, a Cloudflare tunnel or a LAN IP (INIT-0134).
+const _HOST    = window.location.hostname || '127.0.0.1';
+const _PORT    = window.location.port || '8420';
+const _ORIGIN  = `${window.location.protocol}//${_HOST}:${_PORT}`;
+const API_BASE = `${_ORIGIN}/api/v1`;
+const WS_URL   = `ws://${_HOST}:${_PORT}/ws`;
 let apiAvailable = false;
 let wsConn = null;
 const wsChannels = new Set();
