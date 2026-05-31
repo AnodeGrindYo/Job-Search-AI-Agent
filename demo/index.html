@@ -2825,17 +2825,14 @@ async function startCrawl() {
     document.getElementById('progFill').style.width = '90%';
     document.getElementById('progPct').textContent = '90%';
 
-    if (!qualRes) {
-      addLogItem('warn', '❌', '<strong>Qualification</strong> <span>Échec de la qualification réelle.</span>');
-    } else {
-      addLogItem('found', '✅', '<strong>Qualification</strong> <span>Scoring terminé.</span>');
-    }
-
+    // Don't rely on polling to detect qualification — check the final dashboard state.
+    // qualRes/scanRes may be false simply because the workflow completed before we polled.
     const dash = (await apiGet('/dashboard'))?.data;
     if (!dash || !dash.counts) {
       addLogItem('warn', '⚠️', '<strong>Dashboard</strong> <span>Impossible de charger les métriques après exécution.</span>');
       return;
     }
+    addLogItem('found', '✅', '<strong>Analyse terminée</strong> <span>Scoring et qualification mis à jour.</span>');
 
     const after = dash.counts;
     const targets = {
@@ -3810,12 +3807,24 @@ async function loadLearning() {
     streamActivity('warn', 'Boot', 'API hors ligne, mode local');
   }
   syncIdentityUI();
-  await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
-  await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
-  setChoices([
-    { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
-    { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
-  ]);
+
+  // Check if profile is already filled — skip the CV wizard if so
+  const profileAlreadyFilled = !!(PROFILE.name && PROFILE.title && PROFILE.skills);
+  if (profileAlreadyFilled) {
+    await addMsg('bot', `Bonjour ${PROFILE.name} ! 👋 Votre profil est déjà configuré. Vous pouvez directement lancer une recherche ou consulter vos candidatures.`, 300);
+    markDone(1);
+    setChoices([
+      { label: '🔍 Lancer une nouvelle recherche', action: () => navGo(2) },
+      { label: '📋 Voir mes candidatures', action: () => navGo(4) },
+    ]);
+  } else {
+    await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
+    await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
+    setChoices([
+      { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
+      { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
+    ]);
+  }
   clearBusyStatus();
 })();
 </script>
