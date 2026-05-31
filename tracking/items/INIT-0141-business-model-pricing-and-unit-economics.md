@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: commercialization / industrialization
 - Branch: dev
 - Depends on: INIT-0136, INIT-0140
