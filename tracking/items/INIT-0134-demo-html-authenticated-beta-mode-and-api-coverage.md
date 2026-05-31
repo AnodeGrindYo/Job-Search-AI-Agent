@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: demo HTML UX and beta tester surface
 - Branch: dev
 - Depends on: INIT-0113, INIT-0114, INIT-0115, INIT-0116, INIT-0117, INIT-0118, INIT-0119, INIT-0120, INIT-0121, INIT-0122, INIT-0124, INIT-0131, INIT-0133

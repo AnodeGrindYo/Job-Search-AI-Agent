@@ -23,6 +23,7 @@ from app.server.routes.workflow_composite import router as workflow_composite_ro
 from app.server.routes.onboarding import router as onboarding_router
 from app.server.routes.followup import router as followup_router
 from app.server.routes.game import router as game_router
+from app.server.routes.auth import router as auth_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
@@ -46,5 +47,6 @@ api_router.include_router(workflow_composite_router)
 api_router.include_router(onboarding_router)
 api_router.include_router(followup_router)
 api_router.include_router(game_router)
+api_router.include_router(auth_router)
 
 __all__ = ["api_router"]
