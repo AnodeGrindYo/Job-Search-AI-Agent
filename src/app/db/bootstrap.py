@@ -666,10 +666,14 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         "workflow_runs",
     ]
     for table in owned_tables:
+        # Note: SQLite 3.37+ does not allow ALTER TABLE ADD COLUMN with
+        # both REFERENCES and a non-NULL DEFAULT. We add the column as
+        # plain INTEGER DEFAULT 1 — the FK relationship is enforced at
+        # the application layer (ownership.py assert_owner).
         _migrate_table_columns(
             connection,
             table,
-            [("user_id", "INTEGER DEFAULT 1 REFERENCES users(id)")],
+            [("user_id", "INTEGER DEFAULT 1")],
         )
     # Back-fill any NULL rows (pre-migration DBs where DEFAULT didn't apply)
     for table in owned_tables:

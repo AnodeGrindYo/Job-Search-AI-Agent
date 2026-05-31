@@ -26,6 +26,8 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+import sqlite3
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -91,7 +93,15 @@ def get_current_user(
     - In BETA_MODE: validates the Bearer token against user_sessions.
       Raises HTTP 401 if absent, invalid, revoked or expired.
     """
-    connection = getattr(request.state, "db", None)
+    # Get DB connection via app state (same pattern as get_db dependency)
+    sqlite_path = getattr(getattr(request, "app", None), "state", None)
+    if sqlite_path is not None:
+        sqlite_path = getattr(sqlite_path, "sqlite_path", None)
+    if sqlite_path is not None:
+        from app.db import connect_database
+        connection = connect_database(sqlite_path)
+    else:
+        connection = None
 
     # Local dev bypass
     if is_local_dev_mode():

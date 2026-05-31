@@ -11,9 +11,12 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 
+import sqlite3
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.auth.session import AuthUser, get_current_user, is_local_dev_mode, require_admin
+from app.server.dependencies import get_db
 from app.db.persistence.users import (
     create_session,
     create_user,
@@ -38,10 +41,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.get("/me")
 def get_me(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Return current authenticated user identity and connection mode."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
 
     # Onboarding gate (best-effort — no DB in some test contexts)
     onboarding_complete = None
@@ -87,10 +91,11 @@ def get_me(
 @router.get("/onboarding")
 def get_onboarding(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Return detailed onboarding state and automation gate for current user."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -130,6 +135,7 @@ def get_onboarding(
 def create_beta_session(
     payload: dict,
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Create a new API session token for a user (admin only).
@@ -137,7 +143,7 @@ def create_beta_session(
     Body: { "email": "...", "label": "..." }
     Returns the raw token ONCE — it cannot be retrieved later.
     """
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -174,13 +180,14 @@ def create_beta_session(
 @router.delete("/sessions/current", status_code=200)
 def revoke_current_session(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Revoke the current Bearer token session."""
     if user.is_local_dev:
         return {"revoked": False, "reason": "local dev mode has no token to revoke"}
 
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -206,13 +213,14 @@ def revoke_current_session(
 def create_beta_user(
     payload: dict,
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Create a new beta tester account (admin only).
 
     Body: { "email": "...", "display_name": "..." }
     """
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -248,7 +256,7 @@ def list_beta_users(
     admin: AuthUser = Depends(require_admin),
 ) -> list[dict]:
     """List all user accounts (admin only)."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 

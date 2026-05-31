@@ -21,9 +21,12 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+import sqlite3
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.auth.session import AuthUser, require_admin
+from app.server.dependencies import get_db
 from app.db.persistence.users import (
     get_user_by_id,
     list_users,
@@ -81,10 +84,11 @@ def _audit(
 @router.get("/health")
 def admin_health(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Sanitized server health: schema version, recent errors, uptime."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
 
     from app.db.bootstrap import SCHEMA_VERSION
     import sys
@@ -124,10 +128,11 @@ def admin_health(
 @router.get("/users")
 def admin_list_users(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> list[dict]:
     """List all beta users (sanitized — no raw profile/CV content)."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -151,10 +156,11 @@ def admin_list_users(
 def admin_disable_user(
     user_id: int,
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Disable a beta user account and revoke all their sessions."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -186,10 +192,11 @@ def admin_disable_user(
 def admin_enable_user(
     user_id: int,
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Re-enable a suspended beta user account."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -211,10 +218,11 @@ def admin_enable_user(
 def admin_revoke_user_sessions(
     user_id: int,
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Revoke all sessions for a user (forces re-login)."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -231,12 +239,13 @@ def admin_revoke_user_sessions(
 @router.get("/bug-reports")
 def admin_list_bug_reports(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
     status_filter: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
     """List bug reports for operator triage."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -271,13 +280,14 @@ def admin_list_bug_reports(
 @router.get("/diagnostics")
 def admin_diagnostics(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
     level: str | None = None,
     event_type: str | None = None,
     limit: int = 100,
 ) -> list[dict]:
     """Recent sanitized diagnostic events (admin only)."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -300,11 +310,12 @@ def admin_diagnostics(
 @router.get("/funnel")
 def admin_funnel_metrics(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
     since: str | None = None,
 ) -> dict:
     """Aggregate product funnel metrics for operator review."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
@@ -333,10 +344,11 @@ def admin_funnel_metrics(
 @router.get("/export-diagnostics")
 def admin_export_diagnostics(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Export a sanitized diagnostics bundle for Codex debugging."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     if connection is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
 

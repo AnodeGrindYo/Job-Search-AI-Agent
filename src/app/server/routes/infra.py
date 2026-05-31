@@ -6,9 +6,12 @@ GET /infra/topology/brief  - brief capability for workflow scheduling (any auth)
 
 from __future__ import annotations
 
+import sqlite3
+
 from fastapi import APIRouter, Depends, Request
 
 from app.auth.session import AuthUser, get_current_user, require_admin
+from app.server.dependencies import get_db
 from app.infra.topology import OLLAMA_DEFAULT_URL, resolve_server_topology
 
 router = APIRouter(prefix="/infra", tags=["infra"])
@@ -17,10 +20,11 @@ router = APIRouter(prefix="/infra", tags=["infra"])
 @router.get("/topology")
 def get_topology(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Full server topology snapshot (admin only — may include sensitive infra detail)."""
-    connection = getattr(request.state, "db", None)
+    # connection is injected via Depends(get_db)
     from app.config import load_config
     config = None
     try:
@@ -53,6 +57,7 @@ def get_topology(
 @router.get("/topology/brief")
 def get_topology_brief(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Brief capability report for workflow scheduling.
