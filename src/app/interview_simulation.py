@@ -104,12 +104,35 @@ def schedule_interview_session(
 def start_interview_simulation(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    llm_base_url: str | None = None,
+    llm_model: str | None = None,
 ) -> InterviewSessionRecord:
+    """Start or return the interview simulation.
+
+    INIT-0144-B: Tries LLM question generation first (Ollama) with graceful
+    fallback to deterministic mode. The generation_mode is stored in the
+    context_snapshot for transparency.
+    """
     session = _require_session(connection, interview_session_id)
     if session.questions:
         return session
     context = _build_context_snapshot(connection, session)
-    questions = _generate_questions(context)
+
+    # Attempt LLM question generation (INIT-0144-B).
+    # LLM mode only activates when llm_base_url is explicitly supplied —
+    # callers that don't pass it get the deterministic path unchanged.
+    if llm_base_url:
+        questions, generation_mode = _generate_questions_with_llm(
+            context,
+            base_url=llm_base_url,
+            model=llm_model or "qwen3:8b",
+        )
+    else:
+        questions = _generate_questions(context)
+        generation_mode = "deterministic"
+    context["generation_mode"] = generation_mode
+
     updated = update_interview_session_simulation(
         connection,
         interview_session_id=session.id,
@@ -120,6 +143,76 @@ def start_interview_simulation(
     )
     connection.commit()
     return updated
+
+
+def _generate_questions_with_llm(
+    context: dict[str, Any],
+    base_url: str,
+    model: str,
+) -> tuple[list[dict[str, Any]], str]:
+    """Try LLM question generation, fall back to deterministic.
+
+    Returns (questions, generation_mode) where generation_mode is "llm"
+    or "deterministic".
+    """
+    try:
+        from app.llm.interview_coach import generate_interview_questions
+
+        # Build context strings for the coach
+        candidate_parts: list[str] = []
+        company_parts: list[str] = []
+        opening_parts: list[str] = []
+
+        if context.get("opening"):
+            op = context["opening"]
+            opening_parts.append(f"Titre: {op.get('title', '')}")
+            opening_parts.append(f"Localisation: {op.get('location', '')}")
+
+        if context.get("company"):
+            co = context["company"]
+            company_parts.append(f"Entreprise: {co.get('name', '')}")
+            if co.get("sector"):
+                company_parts.append(f"Secteur: {co['sector']}")
+
+        cv = context.get("cv_profile", {})
+        if cv:
+            if cv.get("headline"):
+                candidate_parts.append(cv["headline"])
+            if cv.get("target_roles"):
+                candidate_parts.append(f"Cibles: {cv['target_roles']}")
+
+        candidate_context = "\n".join(candidate_parts) or "Profil non renseigné"
+        company_context = "\n".join(company_parts) or "Entreprise non renseignée"
+        opening_context = "\n".join(opening_parts) or None
+
+        llm_questions = generate_interview_questions(
+            candidate_context=candidate_context,
+            company_context=company_context,
+            opening_context=opening_context,
+            interview_type="mixed",
+            n_questions=MIN_SIMULATION_QUESTIONS,
+            base_url=base_url,
+            model=model,
+        )
+
+        if llm_questions:
+            # Normalize to the existing {"text": ..., "keywords": []} format
+            normalized = [
+                {
+                    "text": q["question_text"],
+                    "keywords": [q["question_type"], q.get("hint", "")],
+                    "question_type": q["question_type"],
+                    "hint": q.get("hint", ""),
+                    "source": "llm",
+                }
+                for q in llm_questions
+            ]
+            return normalized, "llm"
+
+    except Exception:
+        pass  # LLM unavailable or failed — fall through to deterministic
+
+    return _generate_questions(context), "deterministic"
 
 
 def submit_simulation_response(

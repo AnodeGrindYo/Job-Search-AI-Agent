@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: commercial beta readiness / interview preparation quality
 - Branch: dev
 - Depends on: INIT-0126, INIT-0128, INIT-0124

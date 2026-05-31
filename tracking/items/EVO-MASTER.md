@@ -510,4 +510,4 @@ DONE
 DONE
 DONE
 DONE
-| INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | PLANNED | dev | pending |
+| INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | DONE | dev | 2026-05-31 |
