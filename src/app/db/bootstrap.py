@@ -726,7 +726,10 @@ def load_schema_sql(schema_path: Path | None = None) -> str:
 
 
 def connect_database(sqlite_path: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(sqlite_path.resolve())
+    # check_same_thread=False is required for FastAPI/uvicorn which uses
+    # a thread pool — each request gets a fresh connection via get_db()
+    # dependency so there is no cross-request sharing.
+    connection = sqlite3.connect(sqlite_path.resolve(), check_same_thread=False)
     connection.execute("PRAGMA foreign_keys = ON;")
     return connection
 
