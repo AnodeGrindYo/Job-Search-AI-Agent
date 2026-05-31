@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: commercial beta readiness / generic product foundation
 - Branch: dev
 - Depends on: INIT-0125
-- Commits: pending
+- Commits: src/app/profile/target_profile.py + tests/test_target_profile.py (33 tests OK)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
