@@ -1412,11 +1412,13 @@ async function initBetaAuth() {
       });
       if (ob.ok) _onboardingState = await ob.json();
     } catch {}
-    // User is authenticated — hide landing and show the app
-    hideLanding();
-  } else {
-    // Not authenticated — landing stays visible
-    showLanding();
+    // Only auto-skip landing if there was already a stored token (returning user).
+    // First-time visitors (no token in localStorage) always see the landing,
+    // even in LOCAL_DEV_MODE — they must explicitly choose how to enter.
+    if (_authToken) {
+      hideLanding();
+    }
+    // else: landing stays, user clicks the dev-mode button or pastes a token
   }
   updateBetaBar();
 }
