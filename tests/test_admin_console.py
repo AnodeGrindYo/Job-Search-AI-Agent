@@ -1,0 +1,315 @@
+"""Tests for operator/admin console primitives (INIT-0138).
+
+Covers:
+- Admin routes reject normal users (authorization boundary)
+- Admin actions are audit-logged
+- Disable/enable user controls
+- Bug report listing
+- Funnel metrics
+"""
+
+import sqlite3
+import unittest
+from unittest.mock import MagicMock, patch
+
+from app.auth.session import AuthUser
+from app.db.persistence.users import create_user, get_user_by_id, create_session
+from app.observability.bug_report import create_bug_report, ensure_bug_reports_table
+from app.observability.diagnostics import ensure_diagnostics_table, list_recent_events
+from app.observability.telemetry import TelemetryEvent, emit
+from app.server.routes.admin_console import (
+    _audit,
+    admin_disable_user,
+    admin_enable_user,
+    admin_list_bug_reports,
+    admin_list_users,
+    admin_revoke_user_sessions,
+    admin_funnel_metrics,
+)
+
+
+# ---------------------------------------------------------------------------
+# In-memory DB fixture
+# ---------------------------------------------------------------------------
+
+def _make_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.executescript("""
+        CREATE TABLE users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            is_admin INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE user_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            token_hash TEXT NOT NULL UNIQUE,
+            label TEXT,
+            expires_at TEXT,
+            revoked INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    ensure_diagnostics_table(conn)
+    ensure_bug_reports_table(conn)
+    return conn
+
+
+def _make_request(db) -> MagicMock:
+    req = MagicMock()
+    req.state.db = db
+    return req
+
+
+def _admin_user(user_id: int = 1) -> AuthUser:
+    return AuthUser(
+        id=user_id, email="admin@test.com", display_name="Admin",
+        is_admin=True, is_local_dev=False,
+    )
+
+
+def _normal_user(user_id: int = 2) -> AuthUser:
+    return AuthUser(
+        id=user_id, email="user@test.com", display_name="User",
+        is_admin=False, is_local_dev=False,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Authorization boundary
+# ---------------------------------------------------------------------------
+
+class TestAdminAuthorization(unittest.TestCase):
+    """Verify require_admin raises 403 for non-admin users.
+
+    The actual FastAPI dependency enforcement is tested via the dependency
+    itself (require_admin raises HTTPException 403). Here we verify the
+    dependency logic directly.
+    """
+
+    def test_require_admin_raises_for_non_admin(self):
+        from fastapi import HTTPException
+        from app.auth.session import require_admin
+        normal = _normal_user()
+        with self.assertRaises(HTTPException) as ctx:
+            require_admin(user=normal)
+        self.assertEqual(ctx.exception.status_code, 403)
+
+    def test_require_admin_passes_for_admin(self):
+        from app.auth.session import require_admin
+        admin = _admin_user()
+        result = require_admin(user=admin)
+        self.assertEqual(result.id, admin.id)
+
+    def test_local_dev_user_not_admin_by_default(self):
+        from fastapi import HTTPException
+        from app.auth.session import require_admin
+        local_non_admin = AuthUser(
+            id=1, email="dev@local", display_name="Dev",
+            is_admin=False, is_local_dev=True,
+        )
+        with self.assertRaises(HTTPException) as ctx:
+            require_admin(user=local_non_admin)
+        self.assertEqual(ctx.exception.status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Audit logging
+# ---------------------------------------------------------------------------
+
+class TestAuditLogging(unittest.TestCase):
+
+    def setUp(self):
+        self.conn = _make_db()
+        self.admin = _admin_user()
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_audit_writes_event(self):
+        _audit(self.conn, self.admin, "test_action")
+        events = list_recent_events(self.conn, event_type="auth_event")
+        self.assertEqual(len(events), 1)
+
+    def test_audit_records_action_name(self):
+        _audit(self.conn, self.admin, "list_users")
+        events = list_recent_events(self.conn, event_type="auth_event")
+        detail = events[0]["detail"]
+        self.assertEqual(detail["admin_action"], "list_users")
+
+    def test_audit_records_admin_user_id(self):
+        _audit(self.conn, self.admin, "disable_user", {"target_user_id": 2})
+        events = list_recent_events(self.conn, event_type="auth_event")
+        detail = events[0]["detail"]
+        self.assertEqual(detail["admin_user_id"], self.admin.id)
+        self.assertEqual(detail["target_user_id"], 2)
+
+    def test_audit_with_detail(self):
+        _audit(self.conn, self.admin, "export_diagnostics", {"events_count": 42})
+        events = list_recent_events(self.conn, event_type="auth_event")
+        self.assertEqual(events[0]["detail"]["events_count"], 42)
+
+
+# ---------------------------------------------------------------------------
+# User management
+# ---------------------------------------------------------------------------
+
+class TestAdminUserManagement(unittest.TestCase):
+
+    def setUp(self):
+        self.conn = _make_db()
+        self.admin = _admin_user(1)
+        # Insert admin and normal user
+        self.conn.execute(
+            "INSERT INTO users (id, email, display_name, status, is_admin) "
+            "VALUES (1, 'admin@test.com', 'Admin', 'active', 1)"
+        )
+        self.conn.execute(
+            "INSERT INTO users (id, email, display_name, status, is_admin) "
+            "VALUES (2, 'user@test.com', 'Bob', 'active', 0)"
+        )
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_list_users_returns_all(self):
+        req = _make_request(self.conn)
+        result = admin_list_users(req, admin=self.admin)
+        self.assertEqual(len(result), 2)
+
+    def test_list_users_no_email_exposed(self):
+        req = _make_request(self.conn)
+        result = admin_list_users(req, admin=self.admin)
+        for user in result:
+            self.assertNotIn("email", user)
+
+    def test_list_users_has_required_fields(self):
+        req = _make_request(self.conn)
+        result = admin_list_users(req, admin=self.admin)
+        for user in result:
+            self.assertIn("user_id", user)
+            self.assertIn("display_name", user)
+            self.assertIn("status", user)
+
+    def test_disable_user_suspends_account(self):
+        req = _make_request(self.conn)
+        admin_disable_user(2, req, admin=self.admin)
+        row = self.conn.execute("SELECT status FROM users WHERE id=2").fetchone()
+        self.assertEqual(row[0], "suspended")
+
+    def test_disable_user_returns_correct_status(self):
+        req = _make_request(self.conn)
+        result = admin_disable_user(2, req, admin=self.admin)
+        self.assertEqual(result["status"], "suspended")
+        self.assertTrue(result["sessions_revoked"])
+
+    def test_cannot_disable_own_account(self):
+        from fastapi import HTTPException
+        req = _make_request(self.conn)
+        with self.assertRaises(HTTPException) as ctx:
+            admin_disable_user(1, req, admin=self.admin)  # admin.id == 1
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_disable_nonexistent_user_raises_404(self):
+        from fastapi import HTTPException
+        req = _make_request(self.conn)
+        with self.assertRaises(HTTPException) as ctx:
+            admin_disable_user(999, req, admin=self.admin)
+        self.assertEqual(ctx.exception.status_code, 404)
+
+    def test_enable_user_restores_active(self):
+        self.conn.execute("UPDATE users SET status='suspended' WHERE id=2")
+        req = _make_request(self.conn)
+        admin_enable_user(2, req, admin=self.admin)
+        row = self.conn.execute("SELECT status FROM users WHERE id=2").fetchone()
+        self.assertEqual(row[0], "active")
+
+    def test_revoke_sessions_audited(self):
+        req = _make_request(self.conn)
+        admin_revoke_user_sessions(2, req, admin=self.admin)
+        events = list_recent_events(self.conn, event_type="auth_event")
+        actions = [e["detail"].get("admin_action") for e in events]
+        self.assertIn("revoke_sessions", actions)
+
+
+# ---------------------------------------------------------------------------
+# Bug reports listing
+# ---------------------------------------------------------------------------
+
+class TestAdminBugReports(unittest.TestCase):
+
+    def setUp(self):
+        self.conn = _make_db()
+        self.admin = _admin_user(1)
+        self.conn.execute(
+            "INSERT INTO users (id, email, display_name) VALUES (1, 'admin@test.com', 'Admin')"
+        )
+        create_bug_report(self.conn, user_id=1, title="Bug A", severity="high", auto_create_tables=False)
+        create_bug_report(self.conn, user_id=1, title="Bug B", severity="low", auto_create_tables=False)
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_list_bug_reports_returns_all(self):
+        req = _make_request(self.conn)
+        result = admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        self.assertEqual(len(result), 2)
+
+    def test_list_bug_reports_fields(self):
+        req = _make_request(self.conn)
+        result = admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        for r in result:
+            self.assertIn("id", r)
+            self.assertIn("title", r)
+            self.assertIn("severity", r)
+            self.assertIn("status", r)
+
+    def test_list_bug_reports_audited(self):
+        req = _make_request(self.conn)
+        admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        events = list_recent_events(self.conn, event_type="auth_event")
+        actions = [e["detail"].get("admin_action") for e in events]
+        self.assertIn("list_bug_reports", actions)
+
+
+# ---------------------------------------------------------------------------
+# Funnel metrics
+# ---------------------------------------------------------------------------
+
+class TestAdminFunnel(unittest.TestCase):
+
+    def setUp(self):
+        self.conn = _make_db()
+        self.admin = _admin_user(1)
+        self.conn.execute(
+            "INSERT INTO users (id, email, display_name) VALUES (1, 'admin@test.com', 'Admin')"
+        )
+        emit(self.conn, user_id=1, event=TelemetryEvent.WORKFLOW_STARTED, is_consented=True)
+        emit(self.conn, user_id=1, event=TelemetryEvent.WORKFLOW_COMPLETED, is_consented=True)
+        emit(self.conn, user_id=1, event=TelemetryEvent.SEND_ATTEMPTED, is_consented=True)
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_funnel_returns_counts(self):
+        req = _make_request(self.conn)
+        result = admin_funnel_metrics(req, admin=self.admin, since=None)
+        self.assertEqual(result["workflows_started"], 1)
+        self.assertEqual(result["workflows_completed"], 1)
+        self.assertEqual(result["sends_attempted"], 1)
+
+    def test_funnel_audited(self):
+        req = _make_request(self.conn)
+        admin_funnel_metrics(req, admin=self.admin, since=None)
+        events = list_recent_events(self.conn, event_type="auth_event")
+        actions = [e["detail"].get("admin_action") for e in events]
+        self.assertIn("view_funnel", actions)
+
+
+if __name__ == "__main__":
+    unittest.main()
