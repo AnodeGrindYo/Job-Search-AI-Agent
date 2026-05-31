@@ -3099,17 +3099,90 @@ LANGUES
 Français : Natif  ·  Anglais : Courant (C1)  ·  Espagnol : Notions`;
 }
 
-function openModal(o) {
+async function openModal(o) {
   if (offerStatus[o.id] !== 'ready') return;
   document.getElementById('modalTitle').textContent = `${o.co} — ${o.title}`;
-  document.getElementById('modalLetterPane').innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
-  document.getElementById('modalCVPane').innerHTML     = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
   activeTab = 'letter';
   document.getElementById('tabLetter').classList.add('active');
   document.getElementById('tabCV').classList.remove('active');
   document.getElementById('modalLetterPane').style.display = '';
   document.getElementById('modalCVPane').style.display = 'none';
   document.getElementById('modalBg').classList.add('open');
+
+  // Show loading state
+  const letterPane = document.getElementById('modalLetterPane');
+  const cvPane = document.getElementById('modalCVPane');
+  letterPane.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted)">⚙️ Génération de la lettre par l\'IA…<br><small>Le LLM local rédige une lettre adaptée à cette offre</small></div>';
+  cvPane.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted)">⚙️ Génération du CV adapté…</div>';
+
+  if (!apiAvailable) {
+    // Fallback to template if API unavailable
+    letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
+    cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
+    return;
+  }
+
+  // Try to find or create an application for this opening, then get its letter
+  try {
+    // First check if we already have a letter for this opening
+    let letterText = null;
+    let cvText = null;
+
+    // Check existing applications for this opening
+    const existingApps = await apiGet(`/applications?limit=200`);
+    const existingApp = existingApps?.data?.find(a => a.job_opening_id == o.id);
+
+    if (existingApp?.cover_letter_body) {
+      letterText = existingApp.cover_letter_body;
+    }
+
+    // Check existing CV documents for this opening
+    const existingCvs = await apiGet(`/cv/documents?opening_id=${o.id}`);
+    if (existingCvs?.data?.length > 0) {
+      const cvDoc = existingCvs.data[0];
+      if (cvDoc.content_json) {
+        try { cvText = JSON.stringify(JSON.parse(cvDoc.content_json), null, 2); } catch { cvText = String(cvDoc.content_json); }
+      }
+    }
+
+    // If no letter exists, generate one via the letter engine API
+    if (!letterText) {
+      streamActivity('wait', 'Génération', `Lettre pour ${o.co}…`);
+      const genRes = await apiPost(`/workflow/artifacts/generate-letters`, {
+        opening_ids: [o.id],
+        dry_run: false,
+      }, 120000);
+      if (genRes) {
+        // Re-fetch the application to get the generated letter
+        const refreshed = await apiGet(`/applications?limit=200`);
+        const app = refreshed?.data?.find(a => a.job_opening_id == o.id);
+        if (app?.cover_letter_body) letterText = app.cover_letter_body;
+        streamActivity('ok', 'Génération', 'Lettre générée par le LLM local');
+      }
+    }
+
+    // Display letter
+    if (letterText) {
+      letterPane.innerHTML = `<pre class="letter-body">${escHtml(letterText)}</pre>`;
+    } else {
+      // Final fallback: template
+      letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>
+        <p style="color:var(--text-muted);font-size:11px;margin-top:8px;">⚠️ Lettre template — lancez le workflow complet pour générer via le LLM local</p>`;
+    }
+
+    // Display CV
+    if (cvText) {
+      cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(cvText)}</pre>`;
+    } else {
+      cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>
+        <p style="color:var(--text-muted);font-size:11px;margin-top:8px;">⚠️ CV template — lancez cv/generate pour un CV adapté à cette offre</p>`;
+    }
+
+  } catch (err) {
+    letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
+    cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
+    streamActivity('warn', 'Génération', 'Erreur — fallback template');
+  }
 }
 function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
 function maybeCloseModal(e) { if (e.target === document.getElementById('modalBg')) closeModal(); }
