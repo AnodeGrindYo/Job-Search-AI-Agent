@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: deployment topology / beta operations
 - Branch: dev
 - Depends on: INIT-0135, INIT-0138
