@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0144 [INIT-0113 a INIT-0124 couvrent le backlog demo.html/API parity; INIT-0125 a INIT-0143 ajoutent la bascule commerciale beta: genericisation produit, comptes utilisateurs, isolation, observabilite, telemetry, bug reports, cloud/business model; INIT-0144 upgrade simulation entretien vers LLM local (Ollama) avec coaching contextualise]
 - Phase active : ULTRA-PRIORITE / commercial beta readiness: genericisation produit, comptes utilisateurs, isolation, observabilite et demo beta honnete
-- Dernier item complete : INIT-0126 DONE 2026-05-31 — TargetProfile domain cree (src/app/profile/target_profile.py); COMPATIBILITY_DEFAULT shim explicite; 33 tests OK; 5 profils de reference valides (Toulouse AI, Lille comptable, Berlin onsite, global remote, Paris PM) — audit dette hardcodee complete; 5 familles identifiees (scoring geo Toulouse, titres AI/Data, intelligence entreprise, seeds sources, profil singleton); inventaire dans docs/evolution/26_hardcoded_personalization_debt_inventory.md
-- Item en cours (autorité d'exécution) : INIT-0127 - Profile-driven scoring with no hardcoded Toulouse or AI/Data assumptions
-- Prochain prompt executable (PRIORITE) : INIT-0127-A - brancher TargetProfile dans score_job_opening() et supprimer _TOULOUSE_AREA_PATTERN hardcode
+- Dernier item complete : INIT-0127 DONE 2026-05-31 — score_job_opening() profile-driven; _TOULOUSE_AREA_PATTERN isole dans chemin compat; 42 tests OK (26 compat + 16 profile-driven) — TargetProfile domain cree (src/app/profile/target_profile.py); COMPATIBILITY_DEFAULT shim explicite; 33 tests OK; 5 profils de reference valides (Toulouse AI, Lille comptable, Berlin onsite, global remote, Paris PM) — audit dette hardcodee complete; 5 familles identifiees (scoring geo Toulouse, titres AI/Data, intelligence entreprise, seeds sources, profil singleton); inventaire dans docs/evolution/26_hardcoded_personalization_debt_inventory.md
+- Item en cours (autorité d'exécution) : INIT-0128 - Profile-driven company intelligence and evidence
+- Prochain prompt executable (PRIORITE) : INIT-0128-A - rendre compute_ai_data_relevance() et compute_toulouse_relevance() profile-driven
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -493,7 +493,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0124 | Demo interview and learning interactive surfaces | support / demo HTML API parity backlog | PLANNED | dev | pending |
 | INIT-0125 | Product genericization audit and commercial-readiness authority pivot | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
 | INIT-0126 | Generic target profile domain, schema and compatibility default | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
-| INIT-0127 | Profile-driven scoring with no hardcoded Toulouse or AI/Data assumptions | commercial beta readiness / generic product foundation | PLANNED | dev | pending |
+| INIT-0127 | Profile-driven scoring with no hardcoded Toulouse or AI/Data assumptions | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
 | INIT-0128 | Profile-driven company intelligence and evidence harvesting | commercial beta readiness / generic product foundation | PLANNED | dev | pending |
 | INIT-0129 | Profile-driven source packs and discovery seeds | commercial beta readiness / generic product foundation | PLANNED | dev | pending |
 | INIT-0130 | Generic reporting, exports and tracker columns | commercial beta readiness / generic product foundation | PLANNED | dev | pending |
