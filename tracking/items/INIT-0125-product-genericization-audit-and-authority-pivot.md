@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: commercial beta readiness / generic product foundation
 - Branch: dev
 - Depends on: INIT-0112, INIT-0113
-- Commits: pending
+- Commits: see docs/evolution/26_hardcoded_personalization_debt_inventory.md
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
