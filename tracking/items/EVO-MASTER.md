@@ -1,7 +1,7 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 EVO items + INIT support items through INIT-0143 [INIT-0113 a INIT-0124 couvrent le backlog demo.html/API parity; INIT-0125 a INIT-0143 ajoutent la bascule commerciale beta: genericisation produit, comptes utilisateurs, isolation, observabilite, telemetry, bug reports, cloud/business model]
+- Items totaux : 100 EVO items + INIT support items through INIT-0144 [INIT-0113 a INIT-0124 couvrent le backlog demo.html/API parity; INIT-0125 a INIT-0143 ajoutent la bascule commerciale beta: genericisation produit, comptes utilisateurs, isolation, observabilite, telemetry, bug reports, cloud/business model; INIT-0144 upgrade simulation entretien vers LLM local (Ollama) avec coaching contextualise]
 - Phase active : ULTRA-PRIORITE / commercial beta readiness: genericisation produit, comptes utilisateurs, isolation, observabilite et demo beta honnete
 - Dernier item complete : INIT-0106 DONE - RPG Maker MZ campaign, batch, exception HUD and notification contract; no product code modified
 - Item en cours (autorité d'exécution) : INIT-0125 - Product genericization audit and commercial-readiness authority pivot
@@ -510,3 +510,4 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0141 | Business model, pricing, unit economics and profitability gates | commercialization / industrialization | PLANNED | dev | pending |
 | INIT-0142 | Security, privacy, GDPR and abuse-readiness baseline | commercialization / safety and compliance baseline | PLANNED | dev | pending |
 | INIT-0143 | Beta launch readiness, feedback loop and quality gates | beta launch / quality gates | PLANNED | dev | pending |
+| INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | PLANNED | dev | pending |
