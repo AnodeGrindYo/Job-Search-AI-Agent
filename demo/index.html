@@ -2766,33 +2766,64 @@ async function startCrawl() {
     }
 
     const before = (await apiGet('/dashboard'))?.data?.counts || null;
+
+    // Connect WebSocket BEFORE starting so we catch all events
     connectWS(['discovery', 'workflow'], handleCrawlWSEvent);
 
-    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Exécution du step crawl_openings</span>');
-    document.getElementById('progFill').style.width = '18%';
-    document.getElementById('progPct').textContent = '18%';
+    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Lancement du workflow en arrière-plan</span>');
+    document.getElementById('progFill').style.width = '10%';
+    document.getElementById('progPct').textContent = '10%';
 
-    const scanRes = await apiPost('/workflow/step', {
-      step_name: 'crawl_openings',
+    // Use /workflow/start (async, returns immediately) instead of
+    // /workflow/step (synchronous, blocks HTTP thread for entire crawl)
+    const startRes = await apiPost('/workflow/start', {
       once: true,
       dry_run: false,
-    }, 600000);
+    });
 
-    if (!scanRes) {
-      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Échec du lancement du scan réel.</span>');
-    } else {
-      addLogItem('found', '✅', '<strong>Crawl</strong> <span>Scan des sources terminé.</span>');
+    if (!startRes) {
+      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Impossible de démarrer le workflow.</span>');
+      clearBusyStatus();
+      return;
     }
 
-    document.getElementById('progFill').style.width = '62%';
-    document.getElementById('progPct').textContent = '62%';
-    addLogItem('parse', '🧠', '<strong>Qualification</strong> <span>Exécution du scoring selon le profil courant</span>');
+    addLogItem('found', '✅', '<strong>Workflow</strong> <span>Lancé en arrière-plan — les événements apparaissent ci-dessous</span>');
+    document.getElementById('progFill').style.width = '20%';
+    document.getElementById('progPct').textContent = '20%';
 
-    const qualRes = await apiPost('/workflow/step', {
-      step_name: 'qualification',
-      once: true,
-      dry_run: false,
-    }, 600000);
+    // Poll workflow status until done, updating progress bar
+    let attempts = 0;
+    const maxAttempts = 120; // 10 min max (5s interval)
+    let scanDone = false;
+    let qualDone = false;
+
+    while (attempts < maxAttempts) {
+      await new Promise(r => setTimeout(r, 5000));
+      attempts++;
+      const status = await apiGet('/workflow/status');
+      const running = status?.data?.running;
+      const currentStep = status?.data?.current_step;
+
+      if (currentStep === 'crawl_openings' || currentStep === 'candidate_promotion') {
+        document.getElementById('progFill').style.width = '40%';
+        document.getElementById('progPct').textContent = '40%';
+        scanDone = true;
+      } else if (currentStep === 'qualification' || currentStep === 'cv_generation') {
+        document.getElementById('progFill').style.width = '70%';
+        document.getElementById('progPct').textContent = '70%';
+        qualDone = true;
+      }
+
+      if (!running) {
+        // Workflow finished
+        break;
+      }
+    }
+
+    const scanRes = scanDone;
+    const qualRes = qualDone;
+    document.getElementById('progFill').style.width = '90%';
+    document.getElementById('progPct').textContent = '90%';
 
     if (!qualRes) {
       addLogItem('warn', '❌', '<strong>Qualification</strong> <span>Échec de la qualification réelle.</span>');
