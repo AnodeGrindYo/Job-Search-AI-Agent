@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: PLANNED
+- Status: DONE
 - Phase: commercial beta readiness / generic product foundation
 - Branch: dev
 - Depends on: INIT-0127, INIT-0128
