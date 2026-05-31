@@ -43,36 +43,95 @@ def _sanitize_dirname(name: str) -> str:
 
 
 def build_user_context(user_data: dict[str, Any]) -> str:
-    """Build a concise user profile text block for the LLM prompt."""
+    """Build a rich candidate profile narrative for the LLM prompt.
+
+    Structured to give the LLM everything it needs to write a genuinely
+    personalized letter: identity, stack, achievements, trajectory.
+    """
     md = user_data.get("llm_ready_markdown", "")
     if md:
         return md
 
     profile = user_data.get("profile", {})
     account = user_data.get("account", {})
-    parts = [
-        f"Nom: {account.get('display_name', 'N/A')}",
-        f"Bio: {profile.get('bio', 'N/A')}",
-        f"Compétences: {', '.join(profile.get('skills', []))}",
-        f"Titres ciblés: {profile.get('target_titles', 'N/A')}",
-        f"Années d'expérience: {profile.get('years_experience', 'N/A')}",
-        f"Ville préférée: {account.get('preferred_city', 'N/A')}",
-        f"Contrat préféré: {account.get('preferred_contracts', 'N/A')}",
-    ]
-    for exp in profile.get("cv_experiences", []):
-        desc = str(exp.get("description", ""))[:200]
-        parts.append(
-            f"Expérience: {exp.get('role', '?')} chez {exp.get('company', '?')}"
-            f" ({exp.get('start_date', '?')}-{exp.get('end_date', '?')}): {desc}"
-        )
-    for edu in profile.get("cv_education", []):
-        parts.append(
-            f"Formation: {edu.get('degree', '?')}"
-            f" à {edu.get('institution', '?')} ({edu.get('year', '?')})"
-        )
-    for proj in profile.get("cv_projects", []):
-        desc = str(proj.get("description", ""))[:150]
-        parts.append(f"Projet: {proj.get('name', '?')}: {desc}")
+
+    parts: list[str] = []
+
+    # Identity
+    name = account.get("display_name") or profile.get("name", "")
+    if name:
+        parts.append(f"Candidat : {name}")
+
+    yoe = profile.get("years_experience")
+    titles = profile.get("target_titles") or profile.get("job_titles", "")
+    bio = profile.get("bio", "")
+    if bio:
+        parts.append(f"Profil synthétique : {bio}")
+    elif titles:
+        yoe_str = f"{yoe} ans d'expérience" if yoe else ""
+        parts.append(f"Profil : {titles}{(' — ' + yoe_str) if yoe_str else ''}")
+
+    # Skills — sorted, most relevant first
+    skills = profile.get("skills", []) or profile.get("core_skills", [])
+    if isinstance(skills, str):
+        skills = [s.strip() for s in skills.split(",") if s.strip()]
+    if skills:
+        parts.append(f"Stack technique : {', '.join(skills[:20])}")
+
+    # Location / availability
+    city = account.get("preferred_city") or profile.get("location", "")
+    contracts = account.get("preferred_contracts") or profile.get("contract_type", "")
+    remote = profile.get("remote_level", "")
+    avail_parts = []
+    if city:
+        avail_parts.append(city)
+    if contracts:
+        avail_parts.append(contracts)
+    if remote:
+        avail_parts.append(f"remote: {remote}")
+    if avail_parts:
+        parts.append(f"Disponibilité : {' · '.join(avail_parts)}")
+
+    # Experiences — full detail for LLM to extract achievements
+    parts.append("")
+    parts.append("=== EXPÉRIENCES PROFESSIONNELLES ===")
+    exps = profile.get("cv_experiences", []) or profile.get("experiences", [])
+    for exp in exps[:5]:  # top 5 most recent
+        role = exp.get("role") or exp.get("title", "?")
+        company = exp.get("company", "?")
+        start = exp.get("start_date") or exp.get("start", "?")
+        end = exp.get("end_date") or exp.get("end", "présent")
+        desc = str(exp.get("description", ""))[:400]
+        achievements = exp.get("achievements", [])
+        entry = f"• {role} @ {company} ({start} → {end})"
+        if desc:
+            entry += f"\n  {desc}"
+        if achievements:
+            for ach in achievements[:3]:
+                entry += f"\n  → {ach}"
+        parts.append(entry)
+
+    # Education
+    edu_list = profile.get("cv_education", []) or profile.get("education_entries", [])
+    if edu_list:
+        parts.append("")
+        parts.append("=== FORMATION ===")
+        for edu in edu_list[:3]:
+            degree = edu.get("degree", "?")
+            institution = edu.get("institution", "?")
+            year = edu.get("year", "")
+            parts.append(f"• {degree} — {institution}{(' (' + str(year) + ')') if year else ''}")
+
+    # Key projects
+    projects = profile.get("cv_projects", []) or profile.get("projects", [])
+    if projects:
+        parts.append("")
+        parts.append("=== PROJETS NOTABLES ===")
+        for proj in projects[:3]:
+            name_p = proj.get("name", "?")
+            desc_p = str(proj.get("description", ""))[:200]
+            parts.append(f"• {name_p}: {desc_p}")
+
     return "\n".join(parts)
 
 
@@ -80,31 +139,43 @@ def build_company_context(
     company: dict[str, Any],
     intelligence: dict[str, Any] | None = None,
 ) -> str:
-    """Build company context from DB fields + optional intelligence."""
-    parts = [f"Entreprise: {company.get('name', 'N/A')}"]
-    for key, label in (
-        ("sector", "Secteur"),
-        ("company_type", "Type"),
-        ("headquarters_city", "Siège"),
-        ("careers_url", "Page carrières"),
-        ("best_positioning_angle", "Meilleur angle de positionnement"),
-    ):
-        val = company.get(key)
-        if val:
-            parts.append(f"{label}: {val}")
+    """Build rich company context for the LLM.
+
+    Includes strategic positioning angle so the LLM can write a hook
+    that proves the candidate researched the company.
+    """
+    name = company.get("name", "N/A")
+    parts = [f"Entreprise : {name}"]
+
+    sector = company.get("sector")
+    ctype = company.get("company_type")
+    city = company.get("headquarters_city")
+    meta = " · ".join(filter(None, [sector, ctype, city]))
+    if meta:
+        parts.append(f"Profil : {meta}")
+
+    angle = company.get("best_positioning_angle") or company.get("secondary_positioning_angle")
+    if angle:
+        parts.append(f"Angle de positionnement clé : {angle}")
 
     if intelligence:
-        for key, label in (
-            ("summary_short", "Résumé"),
-            ("summary_long", "Description"),
-            ("products_or_services", "Produits/Services"),
-            ("technical_signals", "Signaux techniques"),
-            ("ai_signals", "Signaux IA"),
-            ("why_relevant_for_user", "Pourquoi pertinent"),
-        ):
-            val = intelligence.get(key)
-            if val:
-                parts.append(f"{label}: {val}")
+        # Most valuable for personalisation: what they do + why relevant
+        summary = intelligence.get("summary_long") or intelligence.get("summary_short")
+        if summary:
+            parts.append(f"Ce que fait l'entreprise : {summary[:400]}")
+
+        products = intelligence.get("products_or_services")
+        if products:
+            parts.append(f"Produits/Services : {products[:200]}")
+
+        why = intelligence.get("why_relevant_for_user")
+        if why:
+            parts.append(f"Pertinence pour ce candidat : {why[:300]}")
+
+        tech = intelligence.get("technical_signals")
+        if tech:
+            parts.append(f"Stack / signaux techniques : {tech[:200]}")
+
     return "\n".join(parts)
 
 
@@ -168,21 +239,31 @@ def detect_language(
 # LLM prompt templates
 # ---------------------------------------------------------------------------
 
-_SYSTEM_FR = (
-    "Tu es un expert en rédaction de lettres de motivation pour le secteur tech "
-    "et IA en France. Tu rédiges des lettres percutantes, personnalisées et "
-    "authentiques qui font la différence. Tu ne mets jamais de date dans les "
-    "lettres. Tu écris toujours en français."
+SYSTEM_FR = (
+    "Tu es un chasseur de têtes senior et expert en recrutement tech avec 20 ans d'expérience. "
+    "Tu as placé des centaines de candidats dans des entreprises exigeantes. "
+    "Tu sais exactement ce qui fait qu'un recruteur rappelle un candidat en moins de 24h. "
+    "Tu rédiges des lettres qui sonnent 100% humaines, jamais générées par IA. "
+    "Chaque lettre est unique, chirurgicalement adaptée à l'entreprise et au poste. "
+    "Tu ne mets JAMAIS de date, JAMAIS de placeholder entre crochets, JAMAIS de formule creuse. "
+    "Tu écris toujours en français."
 )
 
 _SYSTEM_EN = (
-    "You are an expert cover-letter writer for the tech and AI sector. "
-    "You write compelling, personalized and authentic letters that make a "
-    "difference. You never include dates in letters. You always write in English."
+    "You are a senior headhunter and tech recruitment expert with 20 years of experience. "
+    "You have placed hundreds of candidates at top companies. "
+    "You know exactly what makes a recruiter call back within 24 hours. "
+    "You write letters that sound 100% human, never AI-generated. "
+    "Every letter is unique, surgically tailored to the company and role. "
+    "You NEVER include dates, placeholders in brackets, or empty phrases. "
+    "You always write in English."
 )
 
+# Keep legacy alias for backward compatibility
+_SYSTEM_FR = SYSTEM_FR
+
 _LETTER_PROMPT_FR = """\
-Rédige une lettre de motivation exceptionnelle pour la candidature suivante.
+Tu dois rédiger une lettre de motivation qui obtient un entretien. Pas une lettre générique — une lettre qui fait que le recruteur pose tout ce qu'il fait et décroche son téléphone.
 
 ## Profil du candidat
 {user_context}
@@ -192,18 +273,29 @@ Rédige une lettre de motivation exceptionnelle pour la candidature suivante.
 
 {opening_section}
 
-## Consignes
-- La lettre doit être percutante, personnalisée et montrer une vraie compréhension de l'entreprise
-- Mets en valeur les compétences et projets les plus pertinents pour CE poste / CETTE entreprise
-- Établis un lien naturel entre le parcours du candidat et les besoins de l'entreprise
-- Sois authentique et enthousiaste mais professionnel
-- Ne mets AUCUNE date, AUCUN placeholder entre crochets
-- Écris en français
-- Format: lettre de motivation formelle, prête à être envoyée
-- Commence directement par "Madame, Monsieur," sans en-tête d'adresse"""
+## Ta mission
+
+Rédige une lettre en 3 paragraphes maximum (250-320 mots), structure obligatoire :
+
+**§1 — Accroche chirurgicale (3-4 phrases)**
+Commence par quelque chose de spécifique à CETTE entreprise : un projet récent, leur technologie, leur positionnement marché, un défi qu'ils ont publiquement. Pas "Je suis très intéressé par votre entreprise". Prouve que tu les connais vraiment. Pose le lien direct avec TA valeur unique.
+
+**§2 — Preuve par les faits (4-5 phrases)**
+2-3 réalisations concrètes avec chiffres et impact mesurable. Format : situation → action → résultat chiffré. Choisis uniquement ce qui est directement pertinent pour CE poste. Montre ce que l'entreprise gagne concrètement à te recruter.
+
+**§3 — Projection et closing (2-3 phrases)**
+Une phrase sur comment tu t'inscris dans leur trajectoire future. Appel à l'action direct et confiant. Pas de "En espérant que ma candidature retiendra votre attention".
+
+## Règles absolues
+- JAMAIS de date, JAMAIS de [Placeholder], JAMAIS de formule creuse
+- JAMAIS "passionné par", "dynamique", "rigoureux" sans preuve concrète derrière
+- JAMAIS de répétition mot pour mot du CV — la lettre apporte ce que le CV ne dit pas
+- Sonne comme un humain qui sait ce qu'il vaut, pas comme un candidat qui supplie
+- Les mots-clés du poste doivent apparaître naturellement (pour passer les ATS)
+- Commence directement par "Madame, Monsieur," — aucun en-tête d'adresse"""
 
 _LETTER_PROMPT_EN = """\
-Write an outstanding cover letter for the following application.
+Write a cover letter that gets an interview. Not a generic letter — one that makes the recruiter stop everything and pick up the phone.
 
 ## Candidate profile
 {user_context}
@@ -213,18 +305,29 @@ Write an outstanding cover letter for the following application.
 
 {opening_section}
 
-## Instructions
-- The letter must be compelling, personalized, and show genuine understanding of the company
-- Highlight the skills and projects most relevant to THIS position / THIS company
-- Draw a natural link between the candidate's background and the company's needs
-- Be authentic and enthusiastic yet professional
-- Do NOT include any date, any placeholder in brackets
-- Write in English
-- Format: formal cover letter, ready to send
-- Start directly with "Dear Hiring Manager," without address header"""
+## Your mission
+
+Write a letter in 3 paragraphs maximum (250-320 words), mandatory structure:
+
+**§1 — Surgical hook (3-4 sentences)**
+Start with something specific to THIS company: a recent project, their technology stack, their market positioning, a public challenge they face. Not "I am very interested in your company." Prove you know them. Immediately link to YOUR unique value.
+
+**§2 — Evidence (4-5 sentences)**
+2-3 concrete achievements with numbers and measurable impact. Format: situation → action → quantified result. Only pick what is directly relevant to THIS role. Show what the company gains by hiring you.
+
+**§3 — Projection and closing (2-3 sentences)**
+One sentence on how you fit into their future trajectory. Direct, confident call to action. Not "I hope my application will receive your favorable consideration."
+
+## Absolute rules
+- NEVER include a date, [Placeholder], or hollow phrases
+- NEVER "passionate about", "dynamic", "rigorous" without concrete proof
+- NEVER repeat the CV word for word — the letter says what the CV doesn't
+- Sound like someone who knows their worth, not a candidate begging
+- Job posting keywords must appear naturally (to pass ATS filters)
+- Start directly with "Dear Hiring Manager," — no address header"""
 
 _EMAIL_PROMPT_FR = """\
-Rédige un email de candidature court et percutant pour accompagner l'envoi d'un CV.
+Rédige l'email qui va décrocher un entretien. Pas un email poli qu'on archive sans lire — un email qui arrête le recruteur en plein scroll.
 
 ## Profil du candidat
 {user_context}
@@ -234,18 +337,26 @@ Rédige un email de candidature court et percutant pour accompagner l'envoi d'un
 
 {opening_section}
 
-## Consignes
-- L'email doit être court (10-15 lignes max), direct et captivant
-- Accroche percutante dès la première phrase
-- Mentionne 2-3 points forts clés du candidat en lien avec l'entreprise/le poste
-- Termine par un appel à l'action clair (proposition d'entretien)
-- Ne mets AUCUNE date, AUCUN placeholder entre crochets
-- Écris en français
-- Format: email prêt à envoyer avec objet et corps
-- Commence par "Objet: " puis saute une ligne et écris le corps de l'email"""
+## Structure obligatoire
+
+**Objet** (8 mots max) : accrocheur, spécifique, donne envie d'ouvrir. Pas "[Prénom Nom] — Candidature [Poste]". Quelque chose qui intrigue ou annonce une valeur précise.
+
+**Corps** (6-8 lignes maximum, rien de plus) :
+- Ligne 1 : une seule phrase d'ouverture percutante — une réalisation chiffrée OU une observation précise sur l'entreprise
+- Lignes 2-4 : 2 faits concrets sur le candidat en lien direct avec le besoin de l'entreprise
+- Ligne 5-6 : une phrase sur ce que le candidat peut apporter spécifiquement à leur situation actuelle
+- Ligne 7-8 : clôture directe et confiante ("Je serais disponible pour un échange de 20 minutes cette semaine.")
+
+## Règles absolues
+- JAMAIS de date, JAMAIS de [Placeholder]
+- JAMAIS "Je me permets de vous contacter", "Je vous soumets ma candidature", "En espérant"
+- L'email doit sonner comme écrit par un humain pressé et sûr de lui, pas par quelqu'un qui postule à 50 boîtes
+- Format final : commence par "Objet: " sur une ligne, ligne vide, puis le corps
+
+Commence par "Objet: " — rien d'autre avant."""
 
 _EMAIL_PROMPT_EN = """\
-Write a short, punchy application email to accompany a CV submission.
+Write the email that gets an interview. Not a polite email that gets archived unread — one that stops the recruiter mid-scroll.
 
 ## Candidate profile
 {user_context}
@@ -255,15 +366,23 @@ Write a short, punchy application email to accompany a CV submission.
 
 {opening_section}
 
-## Instructions
-- The email must be short (10-15 lines max), direct and captivating
-- Punchy hook right from the first sentence
-- Mention 2-3 key strengths of the candidate relevant to the company/position
-- End with a clear call to action (suggest an interview)
-- Do NOT include any date, any placeholder in brackets
-- Write in English
-- Format: ready-to-send email with subject line and body
-- Start with "Subject: " then skip a line and write the body"""
+## Mandatory structure
+
+**Subject line** (8 words max): compelling, specific, makes you want to open it. Not "[First Last] — Application [Role]". Something that intrigues or announces precise value.
+
+**Body** (6-8 lines maximum, no more):
+- Line 1: one punchy opening sentence — a quantified achievement OR a precise observation about the company
+- Lines 2-4: 2 concrete facts about the candidate directly tied to the company's need
+- Lines 5-6: one sentence on what the candidate can specifically bring to their current situation
+- Lines 7-8: direct, confident close ("I'm available for a 20-minute call this week.")
+
+## Absolute rules
+- NEVER include a date, [Placeholder]
+- NEVER "I am writing to apply", "Please find attached", "Hoping to hear from you"
+- Must sound written by a busy, confident human — not someone blasting 50 applications
+- Final format: start with "Subject: " on one line, blank line, then the body
+
+Start with "Subject: " — nothing else before that."""
 
 
 def _strip_thinking(text: str) -> str:
