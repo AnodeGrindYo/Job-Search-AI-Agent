@@ -48,6 +48,9 @@ MASTER_TRACKER_COLUMNS: tuple[str, ...] = (
     "intelligence_toulouse_relevance_score",
     "intelligence_france_relevance_score",
     "intelligence_international_friendliness_score",
+    # Generic profile-driven scores (INIT-0130 — populated when TargetProfile is provided)
+    "intelligence_role_relevance_score",
+    "intelligence_location_relevance_score",
     "intelligence_targeting_bucket",
     "intelligence_next_action",
     "intelligence_primary_application_mode",
@@ -110,6 +113,9 @@ class TrackerRow:
     intelligence_toulouse_relevance_score: float | None = None
     intelligence_france_relevance_score: float | None = None
     intelligence_international_friendliness_score: float | None = None
+    # Generic profile-driven scores (INIT-0130)
+    intelligence_role_relevance_score: float | None = None
+    intelligence_location_relevance_score: float | None = None
     intelligence_targeting_bucket: str | None = None
     intelligence_next_action: str | None = None
     intelligence_primary_application_mode: str | None = None
@@ -242,6 +248,9 @@ def _parse_intelligence_scores(
     intl = _extract_score_from_signals(technical_signals, "international")
     toulouse = _extract_score_from_signals(local_presence, "toulouse_relevance")
     france = _extract_score_from_signals(local_presence, "france_relevance")
+    # Generic profile-driven scores (INIT-0130 — written by company_intelligence when profile provided)
+    role_relevance = _extract_score_from_signals(technical_signals, "role_relevance")
+    location_relevance = _extract_score_from_signals(local_presence, "location_relevance")
 
     return {
         "ai_data_relevance": ai_data,
@@ -249,6 +258,8 @@ def _parse_intelligence_scores(
         "toulouse_relevance": toulouse,
         "france_relevance": france,
         "international_friendliness": intl,
+        "role_relevance": role_relevance,
+        "location_relevance": location_relevance,
     }
 
 
@@ -257,12 +268,31 @@ def _infer_targeting_bucket_from_signals(
     has_openings: bool,
     has_applications: bool,
 ) -> str:
-    """Infer targeting bucket from parsed signal scores."""
+    """Infer targeting bucket from parsed signal scores.
+
+    Prefers generic role/location scores (INIT-0130) when available;
+    falls back to ai_data/toulouse for compat path.
+    """
+    role = scores.get("role_relevance") or 0.0
+    location = scores.get("location_relevance") or 0.0
     ai = scores.get("ai_data_relevance") or 0.0
     toulouse = scores.get("toulouse_relevance") or 0.0
 
     if has_applications:
         return "active_pipeline"
+
+    # Profile-driven path: use generic scores when they carry signal
+    if role > 0.0 or location > 0.0:
+        primary = max(role, location)
+        if has_openings and primary >= 0.3:
+            return "high_priority"
+        if has_openings and primary >= 0.2:
+            return "medium_priority"
+        if has_openings:
+            return "low_priority"
+        return "watchlist"
+
+    # Compat path: ai_data + toulouse
     if has_openings and (ai >= 0.3 or toulouse >= 0.5):
         return "high_priority"
     if has_openings and (ai >= 0.2 or toulouse >= 0.3):
@@ -571,6 +601,8 @@ def build_master_tracker_projection(
             intelligence_toulouse_relevance_score=intel_scores.get("toulouse_relevance"),
             intelligence_france_relevance_score=intel_scores.get("france_relevance"),
             intelligence_international_friendliness_score=intel_scores.get("international_friendliness"),
+            intelligence_role_relevance_score=intel_scores.get("role_relevance"),
+            intelligence_location_relevance_score=intel_scores.get("location_relevance"),
             intelligence_targeting_bucket=targeting_bucket,
             intelligence_next_action=None,
             intelligence_primary_application_mode=app_mode_intel,
@@ -681,3 +713,56 @@ def count_row_types(rows: list[TrackerRow]) -> dict[str, int]:
     for r in rows:
         counts[r.row_type] = counts.get(r.row_type, 0) + 1
     return counts
+
+
+# ---------------------------------------------------------------------------
+# Export metadata (INIT-0130)
+# ---------------------------------------------------------------------------
+
+@dataclass(slots=True)
+class ReportMetadata:
+    """Profile snapshot attached to every export for reproducibility.
+
+    Allows a report consumer to know exactly which profile produced the scores
+    and which scoring version was in effect — making exports stable across
+    profile changes and auditable.
+    """
+    profile_display_name: str
+    profile_is_compat_default: bool
+    profile_target_roles: tuple[str, ...]
+    profile_target_locations: tuple[str, ...]
+    profile_target_countries: tuple[str, ...]
+    profile_remote_policy: str
+    scoring_version: str = "INIT-0130"
+    generated_at: str = ""
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "profile_display_name": self.profile_display_name,
+            "profile_is_compat_default": self.profile_is_compat_default,
+            "profile_target_roles": list(self.profile_target_roles),
+            "profile_target_locations": list(self.profile_target_locations),
+            "profile_target_countries": list(self.profile_target_countries),
+            "profile_remote_policy": self.profile_remote_policy,
+            "scoring_version": self.scoring_version,
+            "generated_at": self.generated_at,
+        }
+
+
+def build_report_metadata(
+    profile: "TargetProfile | None" = None,
+) -> ReportMetadata:
+    """Build export metadata from a TargetProfile (or compat default)."""
+    from datetime import datetime, timezone
+    from app.profile.target_profile import COMPATIBILITY_DEFAULT
+
+    p = profile if profile is not None else COMPATIBILITY_DEFAULT
+    return ReportMetadata(
+        profile_display_name=p.display_name,
+        profile_is_compat_default=p.is_compat_default,
+        profile_target_roles=p.target_roles[:10],
+        profile_target_locations=p.target_locations[:5],
+        profile_target_countries=p.target_countries,
+        profile_remote_policy=p.remote_policy,
+        generated_at=datetime.now(timezone.utc).isoformat(),
+    )
