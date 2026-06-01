@@ -9,7 +9,19 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="onboarding-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class TestOnboardingEndpoints(unittest.TestCase):
@@ -17,6 +29,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        self.auth_headers = _auth_headers(self.app)
 
     def tearDown(self):
         self.tmpdir.cleanup()
@@ -45,7 +58,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.assertEqual(payload["completed_steps"], [3])
         self.assertEqual(payload["current_step"], 1)
 
-        profile = self.client.get("/api/v1/profile").json()
+        profile = self.client.get("/api/v1/profile", headers=self.auth_headers).json()
         self.assertEqual(profile["remote_level"], "full")
         self.assertEqual(profile["min_salary"], 55000)
         self.assertEqual(profile["onsite_zones"], ["Toulouse"])
@@ -54,7 +67,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
             self.app.state.runtime_config.llm.primary_model,
         )
 
-        cv_profile = self.client.get("/api/v1/cv/profile").json()
+        cv_profile = self.client.get("/api/v1/cv/profile", headers=self.auth_headers).json()
         self.assertEqual(cv_profile["target_roles"], ["Backend Engineer"])
         self.assertIn("onboarding", cv_profile["guided_answers"])
         self.assertEqual(
@@ -66,6 +79,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.client.put(
             "/api/v1/profile",
             json={"blacklisted_keywords": ["Stage", "CDD"]},
+            headers=self.auth_headers,
         )
 
         with patch(
@@ -82,7 +96,7 @@ class TestOnboardingEndpoints(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        profile = self.client.get("/api/v1/profile").json()
+        profile = self.client.get("/api/v1/profile", headers=self.auth_headers).json()
         self.assertEqual(profile["blacklisted_keywords"], ["Stage", "CDD"])
 
     def test_progress_reports_language_and_completion_from_guided_answers(self):

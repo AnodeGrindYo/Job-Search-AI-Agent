@@ -195,6 +195,16 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python -m unittest discover tests -p "*auth*.py"` — OK, 37 tests.
   - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-01 CI repair after INIT-0151 route protection:
+  - GitHub Actions run `26779985003` for commit `6e2b1a7` failed in `python dev.py test` with two `tests/test_server_onboarding.py` errors. Both tests still read protected `/api/v1/profile` or `/api/v1/cv/profile` routes without a bearer token and then indexed fields from the `401` response body.
+  - Updated `tests/test_server_onboarding.py` to create a real test session through `create_session` and pass `Authorization: Bearer ...` only to the profile/CV routes protected by INIT-0151.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_onboarding tests.test_server_profile tests.test_server_auth` — OK, 21 tests.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- tests/test_server_onboarding.py tracking/items/INIT-0151-p0-api-auth-registration-current-user-dependency-route-protection.md tracking/items/EVO-MASTER.md` — OK with CRLF warnings only.
+    - `python dev.py test` — local Windows run timed out after 20 minutes without a final result; the CI failure itself was reproduced from GitHub Actions logs and the exact failing tests now pass locally.
+  - INIT-0151 is not DONE. Remaining work and the next executable prompt stay on INIT-0151-H unless CI reports another blocker.
+
 
 ## Prompt executable
 
