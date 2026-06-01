@@ -1,0 +1,87 @@
+﻿# INIT-0151 - P0 API auth registration, current-user dependency and route protection
+
+## Metadata
+
+- Status: IN PROGRESS
+- Phase: commercial agent hardening / API security foundation
+- Branch: dev
+- Depends on: INIT-0150, INIT-0131, INIT-0133
+- Commits: pending
+- Related docs:
+  - `tracking/items/EVO-MASTER.md`
+  - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
+  - `docs/evolution/23_target_profile_multi_user_contract.md`
+  - `docs/evolution/26_hardcoded_personalization_debt_inventory.md`
+  - `docs/evolution/27_cli_api_commercial_agent_corrective_audit.md`
+  - `docs/evolution/28_codex_commercial_hardening_prompt_packs.md`
+
+
+## Context
+
+`src/app/server/routes/auth.py` exists, but the audit found that `auth_router` is not included in `src/app/server/routes/__init__.py`. The created FastAPI app therefore does not expose `/api/v1/auth/*` routes.
+
+The audit also found that `src/app/auth/session.py` resolves the current user from `request.state.db`, while the rest of the API generally uses `Depends(get_db)`. If the auth router is mounted without fixing this boundary, authenticated routes can fail because no DB connection exists on `request.state.db`.
+
+Finally, sensitive routers are mounted without current-user or admin dependencies. A commercial API cannot expose profile, CV, workflow, applications, settings, GitHub skills, sources, admin reporting or WebSocket surfaces without authentication and authorization.
+
+## Scope
+
+- Mount `auth_router` under the existing `/api/v1` router surface.
+- Fix current-user resolution so it uses the same DB dependency model as the rest of the app, or add a tested request DB middleware if that is the chosen architecture.
+- Add explicit route protection for every sensitive router and endpoint.
+- Keep `/health` public and deliberately document any other public route.
+- Add `require_admin` or equivalent guard for admin/reporting/operator routes.
+- Add WebSocket authentication or reject unauthenticated WS connections cleanly.
+- Preserve local development mode only as a clearly named, tested, opt-in compatibility mode.
+
+## Out of scope
+
+- No billing or paid account system.
+- No public self-registration unless it already exists and is explicitly gated.
+- No UI redesign in this item.
+- No fake user injection in production/beta mode.
+
+## Acceptance criteria
+
+- [ ] `create_app()` exposes `/api/v1/auth/me`, `/api/v1/auth/sessions` and related intended auth routes.
+- [x] Auth routes do not crash because of missing `request.state.db`.
+- [ ] Unauthenticated requests to profile, CV, applications, workflow, settings, GitHub skills, sources, admin/reporting and write endpoints are rejected in multi-user/beta mode.
+- [ ] Admin routes require an admin user/session or are disabled in non-admin mode.
+- [ ] WebSocket connections require a valid auth token/session or fail with a clear unauthorized close/error.
+- [ ] Public routes are documented and covered by tests.
+- [ ] Local dev mode remains usable but cannot silently leak into beta/commercial mode.
+
+
+## Verification notes
+
+- Use `unittest`, not pytest.
+- Run the narrow impacted test suite first, then `python dev.py validate` before claiming DONE.
+- Run `python scripts/validate_tracking_governance.py` when available after tracker edits.
+- Run `git diff --check -- tracking docs src tests scripts` before commit.
+- No fake/fallback business data may be introduced to hide missing backend behavior.
+- Any live-send, crawler, token or CV handling change must include tests for failure and abuse boundaries, not only happy paths.
+
+## Progress notes
+
+- 2026-06-01 INIT-0151-A:
+  - Inspected `src/app/server/routes/__init__.py`: `auth_router` is already mounted under the API router, so no router include change was needed.
+  - Changed `src/app/auth/session.py::get_current_user` to use `Depends(get_db)` instead of opening an unmanaged SQLite connection from app state. This aligns current-user resolution with the repository DB dependency lifecycle and fixed a Windows temp DB handle leak exposed by the new test.
+  - Added `tests/test_server_auth.py` proving `create_app()` exposes `/api/v1/auth/me`; unauthenticated beta-mode requests return `401` with the expected Bearer-token detail, not `404`.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_auth -v` â€” OK, 1 test.
+    - `python -m unittest tests.test_server_health -v` â€” OK, 5 tests.
+    - `python -m unittest tests.test_server_auth tests.test_admin_console tests.test_server_admin_reporting -v` â€” RED: `tests.test_admin_console` has existing direct route-function tests that call FastAPI handlers without injecting `connection`, producing `AttributeError: 'Depends' object has no attribute 'execute/executescript'`; `tests.test_server_auth` and `tests.test_server_admin_reporting` passed inside that run. Not broadened in INIT-0151-A.
+    - `python -m unittest tests.test_server_auth tests.test_server_health tests.test_server_admin_reporting -v` â€” OK, 13 tests.
+    - `python scripts/validate_tracking_governance.py` â€” OK.
+    - `git diff --check -- tracking docs src tests` â€” OK with CRLF warnings only.
+    - `python dev.py validate` â€” TIMED OUT after 20 minutes; full repository validation did not complete, so this item is not ready/DONE.
+  - INIT-0151 is not DONE. Remaining work includes full auth route coverage, sensitive route protection, admin route dependency repair/coverage, WebSocket auth, and public route documentation.
+
+
+## Prompt executable
+
+```markdown
+ITEM: INIT-0151-B - expand auth route coverage and repair auth dependency boundaries
+BRANCH: dev
+Continue INIT-0151 with a narrow auth/API boundary slice. Add route-registration tests for the remaining intended auth endpoints such as /api/v1/auth/sessions and /api/v1/auth/users. Repair any auth route dependency-injection bug exposed by those tests, including the current /auth/users list handler if it still references an undeclared DB connection. Keep the scope limited to auth route coverage and DB/auth dependency boundaries. Do not protect every sensitive route yet, do not touch CLI/scoring/source discovery/CV generation/live automation, and do not introduce fake fallback business data. Run the targeted unittest suite and tracking validation before updating this tracker.
+```
