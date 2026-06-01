@@ -132,6 +132,25 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes/cv.py src/app/server/routes/applications.py src/app/server/routes/workflow.py src/app/server/routes/workflow_composite.py tests tracking/items/INIT-0151-p0-api-auth-registration-current-user-dependency-route-protection.md tracking/items/EVO-MASTER.md` — OK with CRLF warnings only.
   - INIT-0151 is not DONE. Remaining work includes the next minimal sensitive route group, full admin surface dependency cleanup, WebSocket auth, and public-route documentation.
 
+- 2026-06-01 INIT-0151-E:
+  - Audited mounted REST route groups in `src/app/server/routes`.
+  - Protected the admin/reporting/source operations route group with `require_admin`:
+    - `src/app/server/routes/admin_reporting.py` for admin exports, proof packs, and Google Sheets sync/init endpoints.
+    - `src/app/server/routes/admin_sources.py` for source seeding, readiness, coverage/catalog reports, crawl runs, registry expansion, harvest discovery, and active discovery.
+  - Added `docs/evolution/29_public_and_protected_rest_routes.md` to explicitly document public, auth-required, admin-required, and deferred REST groups. WebSocket auth remains deferred.
+  - Preserved INIT-0152/INIT-0153 boundaries: this slice did not add tenant `user_id` isolation, alter dry-run/live defaults, or implement live automation gates.
+  - Added/updated focused API tests:
+    - admin reporting routes return unauthenticated `401`, non-admin `403`, and existing admin behavior remains non-crashing.
+    - admin sources routes return unauthenticated `401`, non-admin `403`, and existing admin behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+    - `python -m unittest tests.test_auth_session tests.test_onboarding_wizard` — OK, 69 tests.
+    - `python -m unittest discover tests -p "*admin*.py"` — OK, 20 tests.
+    - `python -m unittest discover tests -p "*source*.py"` — OK, 387 tests with existing `ResourceWarning` messages for unclosed SQLite connections.
+    - `python -m unittest discover tests -p "*report*.py"` — OK, 11 tests.
+    - `python -m unittest discover tests -p "*follow*.py"` — OK, 56 tests.
+  - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -157,4 +176,10 @@ Continue INIT-0151 with the next minimal sensitive API route group. Protect CV p
 ITEM: INIT-0151-E - protect remaining sensitive REST route group and document public routes
 BRANCH: dev
 Continue INIT-0151 with the next minimal API security slice. Inspect the remaining mounted REST route groups outside auth/profile/settings/github/CV/applications/workflow and protect only routes that expose candidate data, operational controls, admin/reporting state, credentials, or automation triggers. Preserve public health/UI routes explicitly. Do not implement WebSocket auth, tenant isolation, CLI changes, scoring, source discovery, CV generation semantics, or live automation safety gates in this slice. Add focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior, then run targeted unittest suites and tracking validation.
+```
+
+```markdown
+ITEM: INIT-0151-F - protect deferred REST route group without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Choose the smallest coherent group, likely dashboard/analytics or sources/candidates/follow-up, and apply the existing auth/admin dependency model. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Keep public health/UI routes accessible and update the public/protected route document plus tracker evidence.
 ```

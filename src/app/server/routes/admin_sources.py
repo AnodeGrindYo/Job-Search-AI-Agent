@@ -13,6 +13,7 @@ from app.crawlers.crawl4ai_adapter import Crawl4AIAdapter
 from app.crawlers.run_sources import run_crawl_sources
 from app.db.persistence.source_candidates import upsert_source_candidate
 from app.db.persistence.sources_registry import list_sources as list_source_records
+from app.auth.session import require_admin
 from app.server.dependencies import get_db
 from app.sources import (
     CrawlTargetSelection,
@@ -39,7 +40,11 @@ from app.sources.expand_registry import (
 from app.sources.harvest import HarvestCandidate, run_harvest
 
 
-router = APIRouter(prefix="/admin/sources", tags=["admin-sources"])
+router = APIRouter(
+    prefix="/admin/sources",
+    tags=["admin-sources"],
+    dependencies=[Depends(require_admin)],
+)
 
 
 FetchFn = Callable[[str], str | None]

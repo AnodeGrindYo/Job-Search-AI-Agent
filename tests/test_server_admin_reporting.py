@@ -10,7 +10,8 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
 from app.config import load_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session, create_user
 from app.reporting.master_tracker import MASTER_TRACKER_COLUMNS
 from app.server.app import create_app
 
@@ -27,6 +28,29 @@ def _make_env() -> tuple[Path, Path, TestClient]:
 
 def _connect(sqlite_path: Path):
     return sqlite3.connect(sqlite_path)
+
+
+def _auth_headers(sqlite_path: Path, *, is_admin: bool = True) -> dict[str, str]:
+    conn = connect_database(sqlite_path)
+    try:
+        user_id = 1
+        if not is_admin:
+            user = create_user(
+                conn,
+                "admin-reporting-user@example.test",
+                "Reporting User",
+                is_admin=False,
+            )
+            user_id = user.id
+        token, _session = create_session(
+            conn,
+            user_id,
+            label="admin-reporting-api-test",
+        )
+        conn.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        conn.close()
 
 
 def _seed_company(sqlite_path: Path, company_id: int = 1) -> None:
@@ -106,6 +130,7 @@ def _seed_application(
 class AdminReportingExportTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root_dir, self.sqlite_path, self.client = _make_env()
+        self.client.headers.update(_auth_headers(self.sqlite_path))
         _seed_company(self.sqlite_path)
         _seed_opening(self.sqlite_path)
         _seed_application(self.sqlite_path)
@@ -113,6 +138,21 @@ class AdminReportingExportTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.client.close()
         shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def test_admin_reporting_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.get("/api/v1/admin/reporting/master-tracker")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_admin_reporting_rejects_non_admin_user(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.get(
+                "/api/v1/admin/reporting/master-tracker",
+                headers=_auth_headers(self.sqlite_path, is_admin=False),
+            )
+
+        self.assertEqual(response.status_code, 403)
 
     def test_master_tracker_export_requires_personal_data_consent(self) -> None:
         response = self.client.get("/api/v1/admin/reporting/master-tracker")
@@ -173,6 +213,7 @@ class AdminReportingExportTests(unittest.TestCase):
 class AdminReportingSheetsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root_dir, self.sqlite_path, self.client = _make_env()
+        self.client.headers.update(_auth_headers(self.sqlite_path))
         _seed_company(self.sqlite_path)
         _seed_opening(self.sqlite_path)
         self.captured_rows: list[list[object]] = []

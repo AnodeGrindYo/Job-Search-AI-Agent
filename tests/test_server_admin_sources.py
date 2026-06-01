@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.db import connect_database
 from app.db.persistence import create_job_opening, create_source
 from app.db.persistence.companies import create_company
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -19,11 +20,46 @@ class ServerAdminSourcesTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="admin-sources-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.client.close()
         self.connection.close()
         self._temp_dir.cleanup()
+
+    def test_admin_sources_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/admin/sources/readiness")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_admin_sources_rejects_non_admin_user(self) -> None:
+        user = create_user(
+            self.connection,
+            "admin-sources-user@example.test",
+            "Sources User",
+            is_admin=False,
+        )
+        token, _session = create_session(
+            self.connection,
+            user.id,
+            label="admin-sources-non-admin-test",
+        )
+        self.connection.commit()
+
+        with TestClient(self.app) as client:
+            response = client.get(
+                "/api/v1/admin/sources/readiness",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        self.assertEqual(response.status_code, 403)
 
     def test_seed_sources_populates_registry(self) -> None:
         response = self.client.post("/api/v1/admin/sources/seed")

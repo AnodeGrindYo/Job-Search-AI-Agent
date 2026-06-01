@@ -62,10 +62,11 @@ from app.reporting.master_tracker import (
     filter_tracker_rows,
 )
 from app.reporting.proof_pack import build_proof_pack
+from app.auth.session import require_admin
 from app.server.dependencies import get_db, get_runtime_config
 
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 ExportFormat = Literal["json", "csv"]
 SheetProjection = Literal["applications", "openings", "companies", "master-tracker"]
