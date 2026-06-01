@@ -1,0 +1,199 @@
+"""Persistence helpers for user accounts and API session tokens (INIT-0131)."""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+
+# ---------------------------------------------------------------------------
+# Domain records
+# ---------------------------------------------------------------------------
+
+@dataclass
+class UserRecord:
+    id: int
+    email: str
+    display_name: str
+    status: str          # 'active' | 'suspended' | 'pending'
+    is_admin: bool
+    created_at: str
+    updated_at: str
+
+
+@dataclass
+class UserSessionRecord:
+    id: int
+    user_id: int
+    token_hash: str
+    label: str | None
+    expires_at: str | None
+    revoked: bool
+    created_at: str
+
+
+# ---------------------------------------------------------------------------
+# Token helpers
+# ---------------------------------------------------------------------------
+
+TOKEN_BYTES = 32  # 256-bit entropy → 43-char URL-safe base64
+
+
+def generate_token() -> str:
+    """Generate a new cryptographically secure bearer token."""
+    return secrets.token_urlsafe(TOKEN_BYTES)
+
+
+def hash_token(token: str) -> str:
+    """Return SHA-256 hex digest of a bearer token (stored in DB)."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# User CRUD
+# ---------------------------------------------------------------------------
+
+def _row_to_user(row: tuple[Any, ...]) -> UserRecord:
+    return UserRecord(
+        id=row[0],
+        email=row[1],
+        display_name=row[2],
+        status=row[3],
+        is_admin=bool(row[4]),
+        created_at=row[5],
+        updated_at=row[6],
+    )
+
+
+def get_user_by_id(connection: sqlite3.Connection, user_id: int) -> UserRecord | None:
+    row = connection.execute(
+        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
+        "FROM users WHERE id = ?;",
+        (user_id,),
+    ).fetchone()
+    return _row_to_user(row) if row else None
+
+
+def get_user_by_email(connection: sqlite3.Connection, email: str) -> UserRecord | None:
+    row = connection.execute(
+        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
+        "FROM users WHERE email = ?;",
+        (email.strip().lower(),),
+    ).fetchone()
+    return _row_to_user(row) if row else None
+
+
+def create_user(
+    connection: sqlite3.Connection,
+    email: str,
+    display_name: str,
+    *,
+    status: str = "active",
+    is_admin: bool = False,
+) -> UserRecord:
+    """Create a new user account. Raises ValueError on duplicate email."""
+    now = datetime.now(timezone.utc).isoformat()
+    email_normalized = email.strip().lower()
+    try:
+        connection.execute(
+            """
+            INSERT INTO users (email, display_name, status, is_admin, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?);
+            """,
+            (email_normalized, display_name.strip(), status, int(is_admin), now, now),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise ValueError(f"Email already registered: {email_normalized}") from exc
+
+    row_id = connection.execute("SELECT last_insert_rowid();").fetchone()[0]
+    user = get_user_by_id(connection, row_id)
+    assert user is not None
+    return user
+
+
+def list_users(connection: sqlite3.Connection) -> list[UserRecord]:
+    rows = connection.execute(
+        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
+        "FROM users ORDER BY id ASC;",
+    ).fetchall()
+    return [_row_to_user(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Session CRUD
+# ---------------------------------------------------------------------------
+
+def _row_to_session(row: tuple[Any, ...]) -> UserSessionRecord:
+    return UserSessionRecord(
+        id=row[0],
+        user_id=row[1],
+        token_hash=row[2],
+        label=row[3],
+        expires_at=row[4],
+        revoked=bool(row[5]),
+        created_at=row[6],
+    )
+
+
+def create_session(
+    connection: sqlite3.Connection,
+    user_id: int,
+    *,
+    label: str | None = None,
+    expires_at: str | None = None,
+) -> tuple[str, UserSessionRecord]:
+    """Create a new session and return (raw_token, session_record).
+
+    The raw_token is returned ONCE and never stored — only its hash is persisted.
+    """
+    raw_token = generate_token()
+    token_hash = hash_token(raw_token)
+    now = datetime.now(timezone.utc).isoformat()
+
+    connection.execute(
+        """
+        INSERT INTO user_sessions (user_id, token_hash, label, expires_at, revoked, created_at)
+        VALUES (?, ?, ?, ?, 0, ?);
+        """,
+        (user_id, token_hash, label, expires_at, now),
+    )
+    row_id = connection.execute("SELECT last_insert_rowid();").fetchone()[0]
+    row = connection.execute(
+        "SELECT id, user_id, token_hash, label, expires_at, revoked, created_at "
+        "FROM user_sessions WHERE id = ?;",
+        (row_id,),
+    ).fetchone()
+    assert row is not None
+    return raw_token, _row_to_session(row)
+
+
+def get_session_by_token(
+    connection: sqlite3.Connection,
+    raw_token: str,
+) -> UserSessionRecord | None:
+    """Look up a session by the raw bearer token (hashes it internally)."""
+    token_hash = hash_token(raw_token)
+    row = connection.execute(
+        "SELECT id, user_id, token_hash, label, expires_at, revoked, created_at "
+        "FROM user_sessions WHERE token_hash = ?;",
+        (token_hash,),
+    ).fetchone()
+    return _row_to_session(row) if row else None
+
+
+def revoke_session(connection: sqlite3.Connection, session_id: int) -> None:
+    connection.execute(
+        "UPDATE user_sessions SET revoked = 1 WHERE id = ?;",
+        (session_id,),
+    )
+
+
+def revoke_all_user_sessions(connection: sqlite3.Connection, user_id: int) -> None:
+    connection.execute(
+        "UPDATE user_sessions SET revoked = 1 WHERE user_id = ?;",
+        (user_id,),
+    )

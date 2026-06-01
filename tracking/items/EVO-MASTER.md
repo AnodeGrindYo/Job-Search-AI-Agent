@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 EVO items + INIT support items through INIT-0112 [INIT-0112 ajoute en ultra-priorite apres preuve de goulot sendability sur campagne Serge Molina]
-- Phase active : ULTRA-PRIORITE / sendability target coverage for industrial campaigns
-- Dernier item complete : INIT-0106 DONE - RPG Maker MZ campaign, batch, exception HUD and notification contract; no product code modified
-- Item en cours (autorité d'exécution) : INIT-0112 - Sendability target coverage for industrial campaigns
-- Prochain prompt executable (PRIORITE) : INIT-0112-X - visual browser action planner for human-like public application flows
+- Items totaux : 100 EVO items + INIT support items through INIT-0144 [INIT-0113 a INIT-0124 couvrent le backlog demo.html/API parity; INIT-0125 a INIT-0143 ajoutent la bascule commerciale beta: genericisation produit, comptes utilisateurs, isolation, observabilite, telemetry, bug reports, cloud/business model; INIT-0144 upgrade simulation entretien vers LLM local (Ollama) avec coaching contextualise]
+- Phase active : ULTRA-PRIORITE / commercial beta readiness: genericisation produit, comptes utilisateurs, isolation, observabilite et demo beta honnete
+- Dernier item complete : INIT-0143 DONE 2026-05-31 — INIT-0140 doc cloud archi; INIT-0141 doc business model; INIT-0142 gdpr.py export/delete + data inventory; INIT-0143 launch_gates.py 14 gates go/no-go; 24 tests OK — topology.py: probe Ollama/GPU honnete, ServerTopology, ExecutionBoundary; /infra/topology admin + /infra/topology/brief workflow; 19 tests (probe mocks, degraded, no fake metrics) — admin_console.py: health/users/bug-reports/diagnostics/funnel/export-diagnostics; disable/enable/revoke-sessions; audit de chaque action; 21 tests OK (autorisation, audit, controles utilisateur) — bug_report.py: BugReport, create/get/list, codex handoff redacte (visible_error + description); log_snapshot depuis diagnostics; 27 tests OK — telemetry.py consent-gated, PII-free, profile segment anonymise, FunnelMetrics, list_event_counts; 23 tests OK — observability package: correlation.py (ContextVar), redaction.py (email/phone/token/cv PII), diagnostics.py (diagnostics_log table, log_event, list_recent_events); 41 tests OK — route /auth/me /auth/onboarding /auth/sessions /auth/users; demo.html couche auth Bearer token, barre beta, modal login, apiGet/apiPost avec Authorization header — user_onboarding table (schema v30); wizard.py 3 etapes (identity/profile/consent) + ConsentFlags + OnboardingGate; gate automation bloque sans profil+consentement; 37 tests OK — user_id additive sur 5 tables (user_profile, cv_profile, cv_documents, applications, workflow_runs); ownership.py avec assert_owner/list_owned/get_owned/count_owned/migrate_singleton; 23 tests isolation OK — users + user_sessions tables (schema v29); persistence CRUD; auth module LOCAL_DEV_MODE / Bearer token; 32 tests OK (tokens, CRUD, dev mode, securite) — colonnes generiques role/location_relevance dans reporting; ReportMetadata + build_report_metadata() pour exports reproductibles; 78 tests OK (56 compat + 22 profile-driven) — source_packs.py: 6 packs definis (fr_general, fr_tech, toulouse_local legacy, ai_data_global, remote_global, global_ats); select_packs_for_profile() + build_queries_from_target_profile(); 26 tests OK — compute_role_relevance() + compute_location_relevance() generiques; infer_targeting_bucket() et build_inclusion_reason() profile-driven; 122 tests OK (100 compat + 22 profile-driven) — score_job_opening() profile-driven; _TOULOUSE_AREA_PATTERN isole dans chemin compat; 42 tests OK (26 compat + 16 profile-driven) — TargetProfile domain cree (src/app/profile/target_profile.py); COMPATIBILITY_DEFAULT shim explicite; 33 tests OK; 5 profils de reference valides (Toulouse AI, Lille comptable, Berlin onsite, global remote, Paris PM) — audit dette hardcodee complete; 5 familles identifiees (scoring geo Toulouse, titres AI/Data, intelligence entreprise, seeds sources, profil singleton); inventaire dans docs/evolution/26_hardcoded_personalization_debt_inventory.md
+- Item en cours (autorité d'exécution) : INIT-0144 - LLM-powered interview simulation and coaching
+- Prochain prompt executable (PRIORITE) : INIT-0144-A - creer src/app/llm/interview_coach.py avec prompts LLM pour questions/feedback/bilan
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -28,6 +28,9 @@
 
 ## Autorité d'exécution et gel
 - Les seuls champs qui autorisent le prochain travail sont les trois lignes d'autorité d'exécution en tête de ce fichier.
+- PIVOT 2026-05-29 : la personnalisation codee en dur autour d'un seul profil utilisateur est un bloqueur commercial prioritaire. INIT-0112 reste important mais passe derriere INIT-0125 a INIT-0133 tant que le produit n'est pas profil-driven et beta-user-safe.
+- INIT-0125 a INIT-0143 forment la chaine de readiness commerciale beta : genericisation, comptes, isolation, onboarding, observabilite, telemetry, bug reports, operations serveur, cloud/business model, securite/privacy, beta gates.
+- INIT-0113 a INIT-0124 forment un backlog planifie de parite `demo/index.html` versus API, repris en backlog UI/UX operationnel; ils ne changent pas l item en cours, le prochain prompt prioritaire, ni la branche autorisee.
 - Ne jamais déduire le prochain item du plus grand numéro de phase, d'un prompt riche du catalogue, ou d'un doc phase 10 récemment modifié.
 - La chaîne `EVO-0050` à `EVO-0065` reste gelée pour l'implémentation. Les docs phase 10 sont du contexte de design uniquement tant que le présent fichier ne lève pas explicitement le gel.
 - La voie RPG Maker MZ agentic command-center est une voie de prototype/interface bornee. Elle ne degele pas automatiquement la chaine `EVO-0050` à `EVO-0065` et ne supprime pas les contrats historiques Godot.
@@ -38,6 +41,14 @@
 - `feature/init-0042-universal-onboarding` est une branche historique de parking/intégration. Elle reste utile en lecture, mais elle est interdite pour tout nouveau travail.
 - Les collisions d'identifiants de branches déjà présentes dans l'historique sont documentées dans `tracking/branch_governance.json`; elles ne doivent jamais servir de modèle pour de nouvelles branches.
 
+## Note UI/UX demo.html/API parity
+- 2026-05-27 UI/UX pass: `docs/evolution/21_demo_uiux_operational_backlog.md` ajoute le cadrage interface pour INIT-0113 a INIT-0124: etat avant action, batch-first, exception-driven, etiquettes honnetes, debug drawer, consent/preflight, preuve et drill-down. Principe corrige: pas de donnees inventees ni substituts navigateur en demo mode; afficher etats vides/erreur/manquant quand le backend ne fournit pas la donnee. Cette note est informative et ne modifie pas l'autorite d'execution.
+
+## Note commercial beta / genericisation
+- 2026-05-29 commercial beta pivot: le produit ne doit plus supposer qu'un utilisateur cherche un poste IA/Data/Software/DevOps a Toulouse/France. Toute logique de scoring, enrichissement, source discovery, reporting, demo UX ou automatisation doit derivere du `TargetProfile` actif, d'un source pack explicite, ou d'un profil de compatibilite/demo nomme.
+- Les zips de tracker places a la racine doivent etre integres sans implementer de code produit dans la meme passe. Apres integration tracker, lancer `python scripts/validate_tracking_governance.py` si disponible et `git diff --check -- tracking docs`.
+- Ordre prioritaire apres ce patch : INIT-0125 -> INIT-0126 -> INIT-0127 -> INIT-0128 -> INIT-0129 -> INIT-0130 -> INIT-0131 -> INIT-0132 -> INIT-0133. Les items demo.html/API parity INIT-0113 a INIT-0124 restent valides, mais leur implementation beta doit tenir compte de l'authentification, des workspaces, de la telemetry et des bug reports.
+
 ## Anomalies historiques à corriger sans dériver le produit
 - doublons de trackers supprimés : `EVO-0006`, `EVO-0007`, `EVO-0028`
 - collisions de branches historiques connues : `INIT-0026`, `INIT-0042`, `INIT-0072`
@@ -46,6 +57,11 @@
 ## Documents de conception
 - [00 Vision](../../../docs/evolution/00_vision.md)
 - [01 Audit etat actuel](../../../docs/evolution/01_current_state_audit.md)
+- [20 Demo HTML API gap backlog](../../../docs/evolution/20_demo_html_api_gap_backlog.md)
+- [22 Commercial beta genericization masterplan](../../../docs/evolution/22_commercial_beta_genericization_masterplan.md)
+- [23 Target profile and multi-user contract](../../../docs/evolution/23_target_profile_multi_user_contract.md)
+- [24 Observability, bug and telemetry contract](../../../docs/evolution/24_observability_bug_telemetry_contract.md)
+- [25 Commercialization, cloud and business model](../../../docs/evolution/25_commercialization_cloud_business_model.md)
 - [02 Architecture cible](../../../docs/evolution/02_target_architecture.md)
 - [03 Specification UI](../../../docs/evolution/03_ui_specification.md)
 - [04 Couche API](../../../docs/evolution/04_api_layer.md)
@@ -97,6 +113,10 @@
 - **PHASE 17 GAME API FOUNDATION (ACTIVE)** : EVO-0090 a EVO-0100 preparent la couche API locale destinee a un futur client Godot top-down packagable. Objectif : exposer une surface game-facing stable au-dessus du moteur FastAPI existant, tout en garantissant que les fonctionnalites CLI significatives disposent d'une API locale/admin ou d'une exemption explicite. Ordre obligatoire : EVO-0090 (contrat bridge + inventaire), EVO-0096 (audit parite CLI -> API locale/admin), EVO-0091 (`GET /api/v1/game/state`), EVO-0092 (commandes game-facing sûres), EVO-0093 (projection WebSocket `game`), EVO-0094 (session/consentement local), EVO-0095 (harness contractuel simulant Godot). Gaps admin/local planifies apres la facade jeu : EVO-0097 (reporting/export), EVO-0098 (sources/crawl/discovery), EVO-0099 (company/profile enrichment), EVO-0100 (workflow composites/artifacts). Cette phase ne debloque pas le gel EVO-0050+ et ne cree aucun scaffold Godot.
 
 ## Gaps techniques a ne pas oublier
+- **COMMERCIAL GENERICIZATION BLOCKER (2026-05-29)** : le code contient encore des hypotheses produit autour de Toulouse, France, AI/Data/Software/DevOps et d'un profil singleton. Ce n'est pas une dette cosmetique : cela bloque alpha/beta testers, comptes utilisateurs et commercialisation. Voir INIT-0125 a INIT-0130.
+- **BETA MULTI-USER BLOCKER (2026-05-29)** : `user_profile` et `cv_profile` sont encore des singletons locaux; les flux beta doivent introduire comptes, sessions, workspace ownership, consent, isolation et migration safe avant partage serveur. Voir INIT-0131 a INIT-0134.
+- **OBSERVABILITY/BUGFIX BLOCKER (2026-05-29)** : pour supporter des testers et des corrections Codex futures, demo.html/API/workflows doivent produire logs structures, correlation ids, telemetry consentie, bug reports et bundles diagnostics redactes. Voir INIT-0135 a INIT-0138.
+- **CLOUD/COMMERCIALIZATION BLOCKER (2026-05-29)** : le passage cloud/rentabilite doit etre gate par architecture de deploiement, securite/privacy, couts unitaires, business model et preuves beta. Voir INIT-0139 a INIT-0143.
 - `INIT-0070` : le depot persiste maintenant un `description_text` baseline, mais pas une architecture garantie de detail-fetch complet par offre. Si une future phase exige des descriptions exhaustives source-par-source, ouvrir un item dedie au fetch detail par annonce.
 - `INIT-0066` : l'API workflow expose maintenant `POST /api/v1/workflow/pause` et `POST /api/v1/workflow/resume`. Le controle reste gracieux via `request_stop()` puis redemarrage du worker, pas une suspension instantanee au milieu d'une etape.
 - `INIT-0067` : gap historique clos. `POST /api/v1/applications/{id}/followup` existe maintenant ; ne pas le redéclarer absent sans preuve de régression.
@@ -155,6 +175,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 - Suite de contracting INIT-0086 a INIT-0097 — valide en ARRIERE-PLAN uniquement ; NON prioritaire ; aucun nouveau contrat phase 10 ne doit etre produit en session active tant que la chaine moteur n'est pas fermee
 
 ## Notes de validation
+- 2026-05-29 tracker commercial beta patch prepared: INIT-0125 through INIT-0143 files added; docs/evolution/22 through 25 added; previous demo.html/API parity backlog INIT-0113 through INIT-0124 preserved from supplied patch; product code intentionally not modified. Required validation after applying: `python scripts/validate_tracking_governance.py` and `git diff --check -- tracking docs`.
 - 2026-05-03 EVO-0027-D response detector + escalator close:
   - `src/app/followup/response_detector.py` added for passive IMAP polling with injectable IMAP factory: OK
   - IMAP settings loaded from `user_data/imap_settings.json`; missing/incomplete settings return no config: OK
@@ -457,3 +478,36 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0109 | Playable vertical slice RPG Maker MZ agentic command center | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
 | INIT-0110 | Volume, batch, exception and human-visible validation contract | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
 | INIT-0111 | RPG Maker MZ to final engine cutover decision after agentic prototype | support / RPG Maker MZ agentic command-center track | PLANNED | dev | e637dcb |
+| INIT-0112 | Sendability target coverage for industrial campaigns | autonomous application engine / industrial campaign reliability | ULTRA-PRIORITY | dev | pending |
+| INIT-0113 | Demo runtime origin and API client hardening | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0114 | Demo CV import, profile, onboarding and settings parity | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0115 | Demo workflow command-center parity | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0116 | Demo real CV, letter, application and artifact wiring | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0117 | Demo send dry-run, follow-up and consent UX | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0118 | Demo openings and applications drill-down, filters and pagination | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0119 | Demo companies and intelligence surface | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0120 | Demo sources, candidates and discovery console | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0121 | Demo forms, GitHub skills, reporting, exports and Sheets surfaces | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0122 | Demo WebSocket channels and live event contract | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0123 | Demo game facade alignment for agentic command center | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0124 | Demo interview and learning interactive surfaces | support / demo HTML API parity backlog | PLANNED | dev | pending |
+| INIT-0125 | Product genericization audit and commercial-readiness authority pivot | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0126 | Generic target profile domain, schema and compatibility default | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0127 | Profile-driven scoring with no hardcoded Toulouse or AI/Data assumptions | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0128 | Profile-driven company intelligence and evidence harvesting | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0129 | Profile-driven source packs and discovery seeds | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0130 | Generic reporting, exports and tracker columns | commercial beta readiness / generic product foundation | DONE | dev | 2026-05-31 |
+| INIT-0131 | Secure user accounts, authentication and session foundation | beta tester access / secure multi-user foundation | DONE | dev | 2026-05-31 |
+| INIT-0132 | Tenant data isolation and per-user workspaces | beta tester access / secure multi-user foundation | DONE | dev | 2026-05-31 |
+| INIT-0133 | Beta onboarding, profile wizard and consent gates | beta tester access / secure multi-user foundation | DONE | dev | 2026-05-31 |
+| INIT-0134 | demo.html authenticated beta mode and full API coverage alignment | demo HTML UX and beta tester surface | DONE | dev | 2026-05-31 |
+| INIT-0135 | Structured logs, correlation IDs and privacy redaction | observability / beta diagnostics | DONE | dev | 2026-05-31 |
+| INIT-0136 | Privacy-aware telemetry and product analytics | observability / beta diagnostics | DONE | dev | 2026-05-31 |
+| INIT-0137 | Codex-ready bug reporting, diagnostics and replay bundles | observability / beta diagnostics | DONE | dev | 2026-05-31 |
+| INIT-0138 | Operator/admin console for the alpha-beta server machine | observability / beta operations | DONE | dev | 2026-05-31 |
+| INIT-0139 | Dedicated inference/server topology with neural accelerator awareness | deployment topology / beta operations | DONE | dev | 2026-05-31 |
+DONE
+DONE
+DONE
+DONE
+| INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | DONE | dev | 2026-05-31 |

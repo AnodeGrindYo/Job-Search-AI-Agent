@@ -33,6 +33,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "first_name", "last_name", "email", "phone", "address",
             "linkedin_url",
             "github_username", "github_token",
+            "user_id",  # INIT-0132 ownership column
         },
         "applications": {
             "cover_letter_body",
@@ -40,7 +41,11 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "last_followup_at",
             "response_detected_at",
             "response_channel",
+            "user_id",  # INIT-0132 ownership column
         },
+        "cv_profile": {"user_id"},   # INIT-0132 ownership column
+        "cv_documents": {"user_id"}, # INIT-0132 ownership column
+        "workflow_runs": {"user_id"}, # INIT-0132 ownership column
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -83,7 +88,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 30
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -359,6 +364,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "address",
         "github_username",
         "github_token",
+        "user_id",  # INIT-0132 ownership
     ),
     "cv_profile": (
         "id",
@@ -497,6 +503,40 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "skills_extracted",
         "status",
     ),
+    # INIT-0133 — beta onboarding state and consent gates
+    "user_onboarding": (
+        "id",
+        "user_id",
+        "step_identity_done",
+        "step_profile_done",
+        "step_consent_done",
+        "identity_json",
+        "profile_json",
+        "consent_json",
+        "wizard_started_at",
+        "wizard_completed_at",
+        "created_at",
+        "updated_at",
+    ),
+    # INIT-0131 — beta user accounts and API session tokens
+    "users": (
+        "id",
+        "email",
+        "display_name",
+        "status",
+        "is_admin",
+        "created_at",
+        "updated_at",
+    ),
+    "user_sessions": (
+        "id",
+        "user_id",
+        "token_hash",
+        "label",
+        "expires_at",
+        "revoked",
+        "created_at",
+    ),
 }
 
 
@@ -605,6 +645,61 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("evidence_url", "TEXT"),
         ],
     )
+    # INIT-0131 — seed local-dev user if users table is empty
+    _seed_local_dev_user(connection)
+    # INIT-0132 — add user_id ownership column to user-owned tables
+    _migrate_ownership_columns(connection)
+
+
+def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
+    """Add user_id ownership column to user-owned tables (INIT-0132).
+
+    Uses DEFAULT 1 so existing singleton rows are claimed by the local-dev user.
+    The column is nullable to avoid breaking existing DBs that predate INIT-0131.
+    New code must always supply user_id explicitly.
+    """
+    owned_tables = [
+        "user_profile",
+        "cv_profile",
+        "cv_documents",
+        "applications",
+        "workflow_runs",
+    ]
+    for table in owned_tables:
+        # Note: SQLite 3.37+ does not allow ALTER TABLE ADD COLUMN with
+        # both REFERENCES and a non-NULL DEFAULT. We add the column as
+        # plain INTEGER DEFAULT 1 — the FK relationship is enforced at
+        # the application layer (ownership.py assert_owner).
+        _migrate_table_columns(
+            connection,
+            table,
+            [("user_id", "INTEGER DEFAULT 1")],
+        )
+    # Back-fill any NULL rows (pre-migration DBs where DEFAULT didn't apply)
+    for table in owned_tables:
+        connection.execute(
+            f"UPDATE {table} SET user_id = 1 WHERE user_id IS NULL;"
+        )
+
+
+def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
+    """Ensure user id=1 exists for local single-user dev mode (INIT-0131).
+
+    This is the ONLY hardcoded user. It is created only if the users table
+    is empty. In multi-user beta mode this row still exists but is not used
+    for authentication — real sessions are required instead.
+    """
+    count = connection.execute("SELECT COUNT(*) FROM users;").fetchone()[0]
+    if count == 0:
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
+        connection.execute(
+            """
+            INSERT INTO users (id, email, display_name, status, is_admin, created_at, updated_at)
+            VALUES (1, 'local@dev', 'Local Dev User', 'active', 1, ?, ?);
+            """,
+            (now, now),
+        )
 
 
 def _migrate_table_columns(
@@ -631,7 +726,10 @@ def load_schema_sql(schema_path: Path | None = None) -> str:
 
 
 def connect_database(sqlite_path: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(sqlite_path.resolve())
+    # check_same_thread=False is required for FastAPI/uvicorn which uses
+    # a thread pool — each request gets a fresh connection via get_db()
+    # dependency so there is no cross-request sharing.
+    connection = sqlite3.connect(sqlite_path.resolve(), check_same_thread=False)
     connection.execute("PRAGMA foreign_keys = ON;")
     return connection
 
