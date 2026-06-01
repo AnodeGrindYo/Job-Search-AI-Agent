@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.applications import create_application
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -27,8 +28,16 @@ class FollowupAPITests(unittest.TestCase):
         self._seed_company(1)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="followup-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
+        self.client.close()
         self.connection.close()
         shutil.rmtree(self.root_dir, ignore_errors=True)
 
@@ -55,6 +64,15 @@ class FollowupAPITests(unittest.TestCase):
             (count, application_id),
         )
         self.connection.commit()
+
+    def test_followup_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.post(
+                "/api/v1/applications/1/followup",
+                json={"channel": "email"},
+            )
+
+        self.assertEqual(response.status_code, 401)
 
     def test_valid_followup_returns_200(self) -> None:
         app_id = self._seed_application(status="sent")

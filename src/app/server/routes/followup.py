@@ -13,10 +13,11 @@ from app.db.persistence import (
     get_application_by_id,
 )
 from app.followup.scheduler import MAX_FOLLOWUPS, FOLLOWUP_INTERVALS_DAYS
+from app.auth.session import get_current_user
 from app.server.dependencies import get_db
 
 
-router = APIRouter(tags=["followup"])
+router = APIRouter(tags=["followup"], dependencies=[Depends(get_current_user)])
 
 ELIGIBLE_STATUSES = {"sent", "awaiting_response"}
 

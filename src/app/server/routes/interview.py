@@ -32,10 +32,11 @@ from app.interview_coach import (
     get_technique,
     list_techniques,
 )
+from app.auth.session import get_current_user
 from app.server.dependencies import get_db
 
 
-router = APIRouter(tags=["interview"])
+router = APIRouter(tags=["interview"], dependencies=[Depends(get_current_user)])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 

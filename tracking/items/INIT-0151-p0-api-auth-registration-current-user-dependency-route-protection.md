@@ -151,6 +151,29 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python -m unittest discover tests -p "*follow*.py"` — OK, 56 tests.
   - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-01 INIT-0151-F:
+  - Protected the candidate/recruiter interaction REST group with the existing `get_current_user` dependency:
+    - `src/app/server/routes/followup.py` for manual follow-up creation on applications.
+    - `src/app/server/routes/forms.py` for known forms, form analysis, and fill-plan generation.
+    - `src/app/server/routes/interview.py` for interview scheduling, evidence briefs, salary preparation, simulation, feedback, and technique library access.
+  - Kept all routes in this group user-authenticated rather than admin-only; no route in this group is purely operator/admin control.
+  - Preserved INIT-0152/INIT-0153 boundaries: this slice did not add tenant `user_id` isolation, alter live/dry-run semantics, or add automation safety gates.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move follow-up, forms, and interview from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - follow-up route unauthenticated `401` and authenticated existing follow-up behavior.
+    - forms route unauthenticated `401` and authenticated existing form analysis/fill-plan behavior.
+    - interview route unauthenticated `401` and authenticated existing schedule/detail/simulation/brief/prep/technique behavior.
+  - Validation evidence:
+    - `python -m unittest tests.test_followup_api` — OK, 9 tests.
+    - `python -m unittest tests.test_server_forms` — OK, 9 tests.
+    - `python -m unittest tests.test_server_interview` — OK, 13 tests.
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+    - `python -m unittest tests.test_auth_session tests.test_onboarding_wizard` — OK, 69 tests.
+    - `python -m unittest discover tests -p "*follow*.py"` — OK, 57 tests.
+    - `python -m unittest discover tests -p "*form*.py"` — OK, 44 tests.
+    - `python -m unittest discover tests -p "*interview*.py"` — OK, 27 tests.
+  - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -182,4 +205,10 @@ Continue INIT-0151 with the next minimal API security slice. Inspect the remaini
 ITEM: INIT-0151-F - protect deferred REST route group without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Choose the smallest coherent group, likely dashboard/analytics or sources/candidates/follow-up, and apply the existing auth/admin dependency model. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Keep public health/UI routes accessible and update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-G - protect next deferred REST route group without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Choose the smallest coherent group, likely dashboard/analytics or companies/openings, and apply the existing auth/admin dependency model. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Keep public health/UI routes accessible and update the public/protected route document plus tracker evidence.
 ```

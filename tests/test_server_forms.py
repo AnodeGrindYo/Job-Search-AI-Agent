@@ -17,6 +17,7 @@ from app.db.persistence import (
     create_job_opening,
     get_form_template_by_signature,
 )
+from app.db.persistence.users import create_session
 from app.qualification.profile import upsert_profile
 from app.server import create_app
 
@@ -27,11 +28,20 @@ class ServerFormsTests(unittest.TestCase):
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
         self.conn = connect_database(self.app.state.sqlite_path)
+        token, _session = create_session(self.conn, 1, label="forms-api-test")
+        self.conn.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.conn.close()
         self.client.close()
         self.tmpdir.cleanup()
+
+    def test_forms_require_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/forms/known")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_get_known_forms_returns_only_learned_templates(self) -> None:
         learned = create_form_template(

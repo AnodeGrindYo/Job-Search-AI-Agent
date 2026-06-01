@@ -16,6 +16,7 @@ from app.db.persistence import (
     create_company_intelligence,
     create_job_opening,
 )
+from app.db.persistence.users import create_session
 from app.qualification.profile import upsert_profile
 from app.server import create_app
 
@@ -26,6 +27,9 @@ class ServerInterviewTests(unittest.TestCase):
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
         self.conn = connect_database(self.app.state.sqlite_path)
+        token, _session = create_session(self.conn, 1, label="interview-api-test")
+        self.conn.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
         self.company = create_company(
             self.conn,
             name="Example Tech",
@@ -87,6 +91,12 @@ class ServerInterviewTests(unittest.TestCase):
         self.conn.close()
         self.client.close()
         self.tmpdir.cleanup()
+
+    def test_interview_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/interview/upcoming")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_schedule_detail_start_respond_feedback_flow(self) -> None:
         schedule_response = self.client.post(

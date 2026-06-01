@@ -22,10 +22,11 @@ from app.db.persistence import (
 from app.cv_profile import get_cv_profile
 from app.form_filler import FormAnalysisError, analyze_form_structure, build_fill_plan
 from app.qualification.profile import get_profile
+from app.auth.session import get_current_user
 from app.server.dependencies import get_db
 
 
-router = APIRouter(tags=["forms"])
+router = APIRouter(tags=["forms"], dependencies=[Depends(get_current_user)])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 MAX_HTML_EVIDENCE_CHARS = 200_000

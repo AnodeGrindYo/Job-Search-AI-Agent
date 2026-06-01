@@ -19,7 +19,10 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 | settings | `GET /api/v1/settings` | Router-level `Depends(get_current_user)`. |
 | GitHub skills | `/api/v1/github/*` | Router-level `Depends(get_current_user)`. |
 | CV | `/api/v1/cv/*` | Router-level `Depends(get_current_user)`. |
-| applications | `/api/v1/applications*` except deferred follow-up route below | Router-level `Depends(get_current_user)`. |
+| applications | `/api/v1/applications*` | Router-level `Depends(get_current_user)`. |
+| follow-up | `POST /api/v1/applications/{application_id}/followup` | Router-level `Depends(get_current_user)`. |
+| forms | `/api/v1/forms/*` | Router-level `Depends(get_current_user)`. |
+| interview | `/api/v1/interview/*` | Router-level `Depends(get_current_user)`. |
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
 
@@ -33,7 +36,7 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 
 ## Deferred REST Groups
 
-These route groups remain explicitly deferred after INIT-0151-E. They are not public by policy; they require a later bounded slice to choose `auth-required` or `admin-required` and update tests.
+These route groups remain explicitly deferred after INIT-0151-F. They are not public by policy; they require a later bounded slice to choose `auth-required` or `admin-required` and update tests.
 
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
@@ -41,9 +44,6 @@ These route groups remain explicitly deferred after INIT-0151-E. They are not pu
 | companies | `/api/v1/companies*` | auth-required; mutation and intelligence routes may need admin-required. |
 | openings | `/api/v1/openings*` | auth-required. |
 | sources and candidates | `/api/v1/sources*`, `/api/v1/candidates*` | auth-required for reads; admin-required for mutations/promotions. |
-| forms | `/api/v1/forms/*` | auth-required; form analysis/fill-plan touches application data. |
-| follow-up | `POST /api/v1/applications/{application_id}/followup` | auth-required; live send/safety gates remain separate INIT-0153 scope. |
-| interview | `/api/v1/interview/*` | auth-required. |
 | learning | `/api/v1/learning/*` | auth-required. |
 | onboarding | `/api/v1/onboarding/*` | auth-required, but may require careful first-run bootstrap handling. |
 | game REST | `/api/v1/game/*` | defer until game/demo API contract is audited; WebSocket remains separate. |
