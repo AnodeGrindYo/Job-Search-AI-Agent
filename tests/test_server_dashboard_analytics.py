@@ -22,6 +22,7 @@ from app.db.persistence import (
     mark_candidate_promoted,
 )
 from app.db.persistence.sources_registry import update_source_yield
+from app.db.persistence.users import create_session
 from app.server import create_app
 from app.sources.discovery_audit import record_discovery_execution
 
@@ -33,6 +34,13 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="dashboard-analytics-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.client.close()
@@ -54,6 +62,18 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
             f"UPDATE {table} SET {assignments} WHERE id = ?;",
             parameters,
         )
+
+    def test_dashboard_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/dashboard")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_analytics_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/analytics/machine")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_dashboard_empty_state_is_stable(self) -> None:
         response = self.client.get("/api/v1/dashboard")

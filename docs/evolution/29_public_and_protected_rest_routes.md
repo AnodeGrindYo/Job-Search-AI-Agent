@@ -23,6 +23,7 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 | follow-up | `POST /api/v1/applications/{application_id}/followup` | Router-level `Depends(get_current_user)`. |
 | forms | `/api/v1/forms/*` | Router-level `Depends(get_current_user)`. |
 | interview | `/api/v1/interview/*` | Router-level `Depends(get_current_user)`. |
+| dashboard/analytics | `/api/v1/dashboard`, `/api/v1/analytics/*` | Router-level `Depends(get_current_user)`. |
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
 
@@ -36,11 +37,10 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 
 ## Deferred REST Groups
 
-These route groups remain explicitly deferred after INIT-0151-F. They are not public by policy; they require a later bounded slice to choose `auth-required` or `admin-required` and update tests.
+These route groups remain explicitly deferred after INIT-0151-G. They are not public by policy; they require a later bounded slice to choose `auth-required` or `admin-required` and update tests.
 
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
-| dashboard/analytics | `/api/v1/dashboard`, `/api/v1/analytics/*` | auth-required or admin-required depending on operational audience. |
 | companies | `/api/v1/companies*` | auth-required; mutation and intelligence routes may need admin-required. |
 | openings | `/api/v1/openings*` | auth-required. |
 | sources and candidates | `/api/v1/sources*`, `/api/v1/candidates*` | auth-required for reads; admin-required for mutations/promotions. |

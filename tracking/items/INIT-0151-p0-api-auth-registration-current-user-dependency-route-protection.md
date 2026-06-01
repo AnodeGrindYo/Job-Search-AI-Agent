@@ -174,6 +174,27 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python -m unittest discover tests -p "*interview*.py"` — OK, 27 tests.
   - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-01 INIT-0151-G:
+  - Audited the dashboard/analytics REST group in `src/app/server/routes/dashboard.py`.
+  - Protected the group with the existing `get_current_user` dependency:
+    - `GET /api/v1/dashboard` for operational counts, machine status, worker state, latest cycle, and discovery monitoring.
+    - `GET /api/v1/analytics/discovery`, `/discovery-monitoring`, `/pipeline`, `/sources`, `/funnel`, and `/machine` for pipeline, discovery, source, funnel, and machine metrics.
+  - Kept the group user-authenticated rather than admin-only; this slice did not introduce role logic.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, live/dry-run change, scoring/source-discovery internals, or workflow internals were changed.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move dashboard/analytics from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - dashboard route unauthenticated `401`.
+    - analytics route unauthenticated `401`.
+    - authenticated existing dashboard/analytics behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_dashboard_analytics` — OK, 9 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+    - `python -m unittest tests.test_auth_session` — OK, 32 tests.
+    - `python -m unittest discover tests -p "*dashboard*.py"` — OK, 9 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python -m unittest discover tests -p "*analytics*.py"` — OK, 9 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python -m unittest discover tests -p "*auth*.py"` — OK, 37 tests.
+  - INIT-0151 is not DONE. Remaining work includes deferred REST groups, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -211,4 +232,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-G - protect next deferred REST route group without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Choose the smallest coherent group, likely dashboard/analytics or companies/openings, and apply the existing auth/admin dependency model. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Keep public health/UI routes accessible and update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-H - protect companies and openings REST routes without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Protect companies and openings REST routes with the existing auth/admin dependency model, keeping simple read routes auth-required and using admin-required only for clearly operator-only mutation or crawl/intelligence actions. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Update the public/protected route document plus tracker evidence.
 ```

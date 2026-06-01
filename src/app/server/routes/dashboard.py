@@ -12,12 +12,13 @@ from app.db.persistence import (
     list_workflow_run_steps,
     list_workflow_runs,
 )
+from app.auth.session import get_current_user
 from app.server.dependencies import get_db, get_runtime_config
 from app.sources.discovery_monitoring import build_discovery_monitoring_snapshot
 from app.workers.continuous import is_stop_requested, read_lock
 
 
-router = APIRouter(tags=["dashboard", "analytics"])
+router = APIRouter(tags=["dashboard", "analytics"], dependencies=[Depends(get_current_user)])
 
 DEFAULT_ANALYTICS_DAYS = 30
 MAX_ANALYTICS_DAYS = 365
