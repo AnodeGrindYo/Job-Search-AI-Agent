@@ -14,7 +14,18 @@ from app.db.persistence import (
     create_company_intelligence,
     create_job_opening,
 )
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="companies-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class ServerCompaniesTests(unittest.TestCase):
@@ -24,6 +35,7 @@ class ServerCompaniesTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        self.client.headers.update(_auth_headers(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -132,6 +144,16 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertTrue(payload["data"][0]["has_intelligence"])
         self.assertEqual(payload["data"][0]["openings_count"], 1)
         self.assertEqual(payload["data"][0]["applications_count"], 1)
+
+    def test_list_companies_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/companies")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_list_companies_offset_paginates(self) -> None:
         first_id = self._seed_company(

@@ -8,7 +8,18 @@ from fastapi.testclient import TestClient
 
 from app.db import connect_database
 from app.db.persistence import create_company, create_job_opening, create_source
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="openings-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class ServerOpeningsTests(unittest.TestCase):
@@ -18,6 +29,7 @@ class ServerOpeningsTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        self.client.headers.update(_auth_headers(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -114,6 +126,16 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(record["contract_type"], "cdi")
         self.assertEqual(record["status"], "qualified")
         self.assertEqual(record["opening_url"], "https://acme.ai/jobs/1")
+
+    def test_list_openings_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/openings")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_list_openings_offset_paginates(self) -> None:
         company_id = self._seed_company(name="Delta", canonical_name="delta")

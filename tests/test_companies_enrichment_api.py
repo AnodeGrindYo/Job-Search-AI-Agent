@@ -19,7 +19,18 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
+
+
+def _auth_headers(sqlite_path: Path) -> dict[str, str]:
+    connection = connect_database(sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="companies-enrichment-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class CompanyEnrichmentAPIBase(unittest.TestCase):
@@ -32,6 +43,7 @@ class CompanyEnrichmentAPIBase(unittest.TestCase):
         self.connection = connect_database(config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        self.client.headers.update(_auth_headers(config.database.sqlite_path))
 
     def tearDown(self) -> None:
         self.connection.close()

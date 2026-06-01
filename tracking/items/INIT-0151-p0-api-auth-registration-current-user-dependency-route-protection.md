@@ -205,6 +205,29 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python dev.py test` — local Windows run timed out after 20 minutes without a final result; the CI failure itself was reproduced from GitHub Actions logs and the exact failing tests now pass locally.
   - INIT-0151 is not DONE. Remaining work and the next executable prompt stay on INIT-0151-H unless CI reports another blocker.
 
+- 2026-06-02 INIT-0151-H:
+  - Audited the companies/openings REST group:
+    - `src/app/server/routes/companies.py` exposes company list/detail/update, intelligence snapshot, recrawl, openings/applications linkage, import, sync, intelligence build, and evidence harvest routes.
+    - `src/app/server/routes/openings.py` exposes openings list/detail routes.
+  - Decision: both groups are `auth-required`; no route in this slice is admin-only.
+  - Protected both routers with router-level `Depends(get_current_user)` using the same pattern as previous INIT-0151 route groups.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, admin role conversion, scoring changes, source discovery/crawling changes, CV generation changes, workflow internals, or CLI changes.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move companies and openings from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - companies route unauthenticated `401` and authenticated existing company list/detail/update/intelligence/recrawl/linkage behavior.
+    - openings route unauthenticated `401` and authenticated existing opening list/detail/error behavior.
+    - company enrichment/import routes use a real bearer token and preserve existing consent/error behavior.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_companies` — OK, 15 tests.
+    - `python -m unittest tests.test_companies_enrichment_api` — OK, 15 tests.
+    - `python -m unittest tests.test_server_openings` — OK, 7 tests.
+    - `python -m unittest discover tests -p "*compan*.py"` — OK, 454 tests, with existing stdout API error messages for `Company not found: 999`.
+    - `python -m unittest discover tests -p "*opening*.py"` — RED on first local Windows run because subprocess tests isolated `APPDATA` and lost user-site package `bs4`; rerun with `PYTHONUSERBASE=(Join-Path $env:APPDATA 'Python')` was OK, 112 tests, with existing stdout API error messages for `Opening not found: 999`.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session tests.test_server_onboarding tests.test_server_dashboard_analytics` — OK, 51 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 is not DONE. Remaining work includes sources/candidates, learning, onboarding, game REST, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -248,4 +271,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-H - protect companies and openings REST routes without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Protect companies and openings REST routes with the existing auth/admin dependency model, keeping simple read routes auth-required and using admin-required only for clearly operator-only mutation or crawl/intelligence actions. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-I - protect next deferred REST route group without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely learning or onboarding depending on observed test risk. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
 ```

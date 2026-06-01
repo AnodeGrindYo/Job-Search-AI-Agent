@@ -24,6 +24,8 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 | forms | `/api/v1/forms/*` | Router-level `Depends(get_current_user)`. |
 | interview | `/api/v1/interview/*` | Router-level `Depends(get_current_user)`. |
 | dashboard/analytics | `/api/v1/dashboard`, `/api/v1/analytics/*` | Router-level `Depends(get_current_user)`. |
+| companies | `/api/v1/companies*` | Router-level `Depends(get_current_user)`. |
+| openings | `/api/v1/openings*` | Router-level `Depends(get_current_user)`. |
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
 
@@ -41,8 +43,6 @@ These route groups remain explicitly deferred after INIT-0151-G. They are not pu
 
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
-| companies | `/api/v1/companies*` | auth-required; mutation and intelligence routes may need admin-required. |
-| openings | `/api/v1/openings*` | auth-required. |
 | sources and candidates | `/api/v1/sources*`, `/api/v1/candidates*` | auth-required for reads; admin-required for mutations/promotions. |
 | learning | `/api/v1/learning/*` | auth-required. |
 | onboarding | `/api/v1/onboarding/*` | auth-required, but may require careful first-run bootstrap handling. |
