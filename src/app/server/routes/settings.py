@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, Depends
 
+from app.auth.session import get_current_user
 from app.cli._google_sheets_auth import (
     _default_oauth_credentials_path,
     resolve_credentials_path,
@@ -18,7 +19,7 @@ from app.server.config import ServerConfig
 from app.workers.continuous import WorkerConfig
 
 
-router = APIRouter(tags=["settings"])
+router = APIRouter(tags=["settings"], dependencies=[Depends(get_current_user)])
 
 OLLAMA_BASE_URL = "http://localhost:11434"
 OLLAMA_TIMEOUT_SECONDS = 2

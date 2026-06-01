@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -31,6 +32,13 @@ class ProfileEnrichmentAPIBase(unittest.TestCase):
         self.connection = connect_database(config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="profile-enrichment-api-test",
+        )
+        self.connection.commit()
+        self.auth_headers = {"Authorization": f"Bearer {token}"}
 
     def tearDown(self) -> None:
         self.connection.close()
@@ -43,7 +51,10 @@ class ProfileEnrichmentAPIBase(unittest.TestCase):
 
 class TestProfileSkillGaps(ProfileEnrichmentAPIBase):
     def test_returns_list_with_count(self) -> None:
-        response = self.client.get("/api/v1/profile/skill-gaps")
+        response = self.client.get(
+            "/api/v1/profile/skill-gaps",
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertIn("skill_gaps", data)
@@ -52,7 +63,10 @@ class TestProfileSkillGaps(ProfileEnrichmentAPIBase):
         self.assertEqual(data["count"], len(data["skill_gaps"]))
 
     def test_returns_200_with_empty_profile(self) -> None:
-        response = self.client.get("/api/v1/profile/skill-gaps")
+        response = self.client.get(
+            "/api/v1/profile/skill-gaps",
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
 
 
@@ -65,6 +79,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         response = self.client.post(
             "/api/v1/profile/import-cv",
             json={"cv_text": "# Mon CV\nPython, Django, FastAPI", "skip_llm": True},
+            headers=self.auth_headers,
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -80,6 +95,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
                 "skip_llm": False,
                 "confirm": False,
             },
+            headers=self.auth_headers,
         )
         self.assertEqual(response.status_code, 400)
         data = response.json()
@@ -106,6 +122,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
                     "skip_llm": False,
                     "confirm": True,
                 },
+                headers=self.auth_headers,
             )
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -115,7 +132,11 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         mock_apply.assert_called_once()
 
     def test_missing_cv_text_returns_422(self) -> None:
-        response = self.client.post("/api/v1/profile/import-cv", json={})
+        response = self.client.post(
+            "/api/v1/profile/import-cv",
+            json={},
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 422)
 
     def test_import_cv_file_preview_converts_uploaded_file(self) -> None:
@@ -127,6 +148,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
                 "/api/v1/profile/import-cv-file",
                 files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
                 data={"skip_llm": "true"},
+                headers=self.auth_headers,
             )
 
         self.assertEqual(response.status_code, 200)
@@ -141,6 +163,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
             "/api/v1/profile/import-cv-file",
             files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
             data={"skip_llm": "false", "confirm": "false"},
+            headers=self.auth_headers,
         )
 
         self.assertEqual(response.status_code, 400)
@@ -166,6 +189,7 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
                 "/api/v1/profile/import-cv-file",
                 files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
                 data={"skip_llm": "false", "confirm": "true"},
+                headers=self.auth_headers,
             )
 
         self.assertEqual(response.status_code, 200)
@@ -184,6 +208,7 @@ class TestProfileResearchDiplomas(ProfileEnrichmentAPIBase):
         response = self.client.post(
             "/api/v1/profile/research-diplomas",
             json={"dry_run": True},
+            headers=self.auth_headers,
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -197,6 +222,7 @@ class TestProfileResearchDiplomas(ProfileEnrichmentAPIBase):
         response = self.client.post(
             "/api/v1/profile/research-diplomas",
             json={"dry_run": False, "confirm": False},
+            headers=self.auth_headers,
         )
         self.assertEqual(response.status_code, 400)
         data = response.json()
@@ -216,6 +242,7 @@ class TestProfileResearchDiplomas(ProfileEnrichmentAPIBase):
             response = self.client.post(
                 "/api/v1/profile/research-diplomas",
                 json={"dry_run": False, "confirm": True},
+                headers=self.auth_headers,
             )
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -224,7 +251,11 @@ class TestProfileResearchDiplomas(ProfileEnrichmentAPIBase):
         mock_research.assert_called_once()
 
     def test_default_is_dry_run(self) -> None:
-        response = self.client.post("/api/v1/profile/research-diplomas", json={})
+        response = self.client.post(
+            "/api/v1/profile/research-diplomas",
+            json={},
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data["dry_run"])

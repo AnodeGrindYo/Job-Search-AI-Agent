@@ -8,7 +8,19 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="cv-profile-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class TestCVProfileEndpoints(unittest.TestCase):
@@ -16,6 +28,7 @@ class TestCVProfileEndpoints(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        self.auth_headers = _auth_headers(self.app)
 
     def tearDown(self):
         self.tmpdir.cleanup()
@@ -107,7 +120,7 @@ class TestCVProfileEndpoints(unittest.TestCase):
             json={"headline": "Lead Engineer", "target_roles": ["Architect"]},
         )
 
-        response = self.client.get("/api/v1/profile")
+        response = self.client.get("/api/v1/profile", headers=self.auth_headers)
 
         self.assertEqual(response.status_code, 200)
         data = response.json()

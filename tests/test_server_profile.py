@@ -10,7 +10,18 @@ from fastapi.testclient import TestClient
 
 from app.db import connect_database
 from app.db.persistence import create_company, create_job_opening, create_source
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="profile-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class TestProfileEndpoints(unittest.TestCase):
@@ -18,12 +29,21 @@ class TestProfileEndpoints(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        self.auth_headers = _auth_headers(self.app)
 
     def tearDown(self):
         self.tmpdir.cleanup()
 
-    def test_get_profile_returns_defaults_when_absent(self):
+    def test_get_profile_requires_authentication(self):
         response = self.client.get("/api/v1/profile")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_get_profile_returns_defaults_when_absent(self):
+        response = self.client.get("/api/v1/profile", headers=self.auth_headers)
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["onsite_zones"], [])
@@ -37,7 +57,11 @@ class TestProfileEndpoints(unittest.TestCase):
             "min_salary": 45000.0,
             "blacklisted_keywords": ["Stage", "CDD"],
         }
-        response = self.client.put("/api/v1/profile", json=payload)
+        response = self.client.put(
+            "/api/v1/profile",
+            json=payload,
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["onsite_zones"], ["Toulouse", "31"])
@@ -46,8 +70,12 @@ class TestProfileEndpoints(unittest.TestCase):
         self.assertEqual(data["blacklisted_keywords"], ["Stage", "CDD"])
 
     def test_put_profile_then_get_profile_returns_stored(self):
-        self.client.put("/api/v1/profile", json={"remote_level": "full"})
-        response = self.client.get("/api/v1/profile")
+        self.client.put(
+            "/api/v1/profile",
+            json={"remote_level": "full"},
+            headers=self.auth_headers,
+        )
+        response = self.client.get("/api/v1/profile", headers=self.auth_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["remote_level"], "full")
 
@@ -55,9 +83,14 @@ class TestProfileEndpoints(unittest.TestCase):
         self.client.put(
             "/api/v1/profile",
             json={"onsite_zones": ["Toulouse"], "min_salary": 50000.0},
+            headers=self.auth_headers,
         )
-        self.client.put("/api/v1/profile", json={"remote_level": "full"})
-        response = self.client.get("/api/v1/profile")
+        self.client.put(
+            "/api/v1/profile",
+            json={"remote_level": "full"},
+            headers=self.auth_headers,
+        )
+        response = self.client.get("/api/v1/profile", headers=self.auth_headers)
         data = response.json()
         # Previously stored values are preserved
         self.assertEqual(data["onsite_zones"], ["Toulouse"])
@@ -70,6 +103,7 @@ class TestQualificationEndpoints(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        self.auth_headers = _auth_headers(self.app)
         connection = connect_database(self.app.state.sqlite_path)
         try:
             company = create_company(
@@ -135,7 +169,10 @@ class TestQualificationEndpoints(unittest.TestCase):
             status="rejected",
             canonical_url="https://example.com/jobs/rejected",
         )
-        response = self.client.get("/api/v1/qualification/summary")
+        response = self.client.get(
+            "/api/v1/qualification/summary",
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["total"], 3)
@@ -154,7 +191,10 @@ class TestQualificationEndpoints(unittest.TestCase):
             status="qualified",
             canonical_url="https://example.com/jobs/qualified",
         )
-        response = self.client.get("/api/v1/qualification/queue")
+        response = self.client.get(
+            "/api/v1/qualification/queue",
+            headers=self.auth_headers,
+        )
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -184,8 +224,12 @@ class TestQualificationEndpoints(unittest.TestCase):
         matched_response = self.client.get(
             "/api/v1/qualification/matched",
             params={"limit": 1, "offset": 1},
+            headers=self.auth_headers,
         )
-        rejected_response = self.client.get("/api/v1/qualification/rejected")
+        rejected_response = self.client.get(
+            "/api/v1/qualification/rejected",
+            headers=self.auth_headers,
+        )
 
         self.assertEqual(matched_response.status_code, 200)
         matched_payload = matched_response.json()
@@ -220,9 +264,19 @@ class TestQualificationEndpoints(unittest.TestCase):
             status="rejected",
             canonical_url="https://example.com/jobs/rejected",
         )
-        stats_before = self.client.get("/api/v1/qualification/stats")
-        self.client.put("/api/v1/profile", json={"remote_level": "full"})
-        stats_after = self.client.get("/api/v1/qualification/stats")
+        stats_before = self.client.get(
+            "/api/v1/qualification/stats",
+            headers=self.auth_headers,
+        )
+        self.client.put(
+            "/api/v1/profile",
+            json={"remote_level": "full"},
+            headers=self.auth_headers,
+        )
+        stats_after = self.client.get(
+            "/api/v1/qualification/stats",
+            headers=self.auth_headers,
+        )
 
         self.assertEqual(stats_before.status_code, 200)
         before_payload = stats_before.json()
@@ -241,15 +295,27 @@ class TestQualificationEndpoints(unittest.TestCase):
         self.assertTrue(stats_after.json()["profile_configured"])
 
     def test_run_qualification_no_profile_returns_skipped(self):
-        response = self.client.post("/api/v1/qualification/run", json={"dry_run": False})
+        response = self.client.post(
+            "/api/v1/qualification/run",
+            json={"dry_run": False},
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["status"], "skipped")
         self.assertEqual(data["reason"], "no_profile")
 
     def test_run_qualification_dry_run(self):
-        self.client.put("/api/v1/profile", json={"remote_level": "any"})
-        response = self.client.post("/api/v1/qualification/run", json={"dry_run": True})
+        self.client.put(
+            "/api/v1/profile",
+            json={"remote_level": "any"},
+            headers=self.auth_headers,
+        )
+        response = self.client.post(
+            "/api/v1/qualification/run",
+            json={"dry_run": True},
+            headers=self.auth_headers,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["status"], "ok")

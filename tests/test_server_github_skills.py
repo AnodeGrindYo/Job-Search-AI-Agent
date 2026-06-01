@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.github_skills.persistence import (
     get_github_repos,
     get_github_skills,
@@ -32,6 +33,9 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.connection = connect_database(config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(self.connection, 1, label="github-api-test")
+        self.connection.commit()
+        self.auth_headers = {"Authorization": f"Bearer {token}"}
 
     def tearDown(self) -> None:
         self.connection.close()
@@ -45,10 +49,23 @@ class GithubSkillsAPITests(unittest.TestCase):
             time.sleep(0.02)
         self.fail("Timed out waiting for background extraction")
 
+    def test_github_token_requires_authentication(self) -> None:
+        response = self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "octocat", "github_token": "ghp_secret"},
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
     def test_put_token_stores_credentials_without_returning_token(self) -> None:
         response = self.client.put(
             "/api/v1/github/token",
             json={"github_username": " octocat ", "github_token": " ghp_secret "},
+            headers=self.auth_headers,
         )
 
         self.assertEqual(response.status_code, 200)
@@ -67,6 +84,7 @@ class GithubSkillsAPITests(unittest.TestCase):
         response = self.client.put(
             "/api/v1/github/token",
             json={"github_username": "", "github_token": "   "},
+            headers=self.auth_headers,
         )
 
         self.assertEqual(response.status_code, 400)
@@ -92,7 +110,10 @@ class GithubSkillsAPITests(unittest.TestCase):
             ],
         )
 
-        response = self.client.get("/api/v1/github/skills?category=backend&limit=1")
+        response = self.client.get(
+            "/api/v1/github/skills?category=backend&limit=1",
+            headers=self.auth_headers,
+        )
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -117,7 +138,7 @@ class GithubSkillsAPITests(unittest.TestCase):
             ],
         )
 
-        response = self.client.get("/api/v1/github/repos")
+        response = self.client.get("/api/v1/github/repos", headers=self.auth_headers)
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -135,7 +156,7 @@ class GithubSkillsAPITests(unittest.TestCase):
             [{"repo_name": "repo-a"}, {"repo_name": "repo-b"}],
         )
 
-        response = self.client.get("/api/v1/github/status")
+        response = self.client.get("/api/v1/github/status", headers=self.auth_headers)
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -145,7 +166,11 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertIn("latest_job", payload)
 
     def test_extract_requires_username(self) -> None:
-        response = self.client.post("/api/v1/github/extract", json={"max_repos": 5})
+        response = self.client.post(
+            "/api/v1/github/extract",
+            json={"max_repos": 5},
+            headers=self.auth_headers,
+        )
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "GITHUB_USERNAME_REQUIRED")
@@ -179,6 +204,7 @@ class GithubSkillsAPITests(unittest.TestCase):
             response = self.client.post(
                 "/api/v1/github/extract",
                 json={"max_repos": 7},
+                headers=self.auth_headers,
             )
             self.assertEqual(response.status_code, 202)
             payload = response.json()

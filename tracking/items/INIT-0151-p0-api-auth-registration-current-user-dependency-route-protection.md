@@ -90,6 +90,25 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python -m unittest tests.test_server_auth` — OK, 5 tests.
   - INIT-0151 is not DONE. Remaining work includes broader sensitive route protection, full admin surface dependency cleanup, WebSocket auth, and public-route documentation.
 
+- 2026-06-01 INIT-0151-C:
+  - Protected the first sensitive non-auth route group with the existing `get_current_user` dependency:
+    - `src/app/server/routes/profile.py` for profile reads/writes, qualification views, profile enrichment, CV import, and diploma research.
+    - `src/app/server/routes/settings.py` for runtime settings, local paths, Ollama and Google Sheets credential status.
+    - `src/app/server/routes/github_skills.py` for GitHub token storage, extraction, skills, repos, and extraction status.
+  - No public endpoint remains in this route group; unauthenticated requests now fail through the standard bearer-token `401`.
+  - Preserved INIT-0152 boundary: this slice did not implement tenant `user_id` isolation or rewrite persistence semantics.
+  - Added/updated focused API tests:
+    - profile route unauthenticated `401` and authenticated existing profile/qualification behavior.
+    - settings route unauthenticated `401` and authenticated existing settings behavior.
+    - GitHub token route unauthenticated `401` and authenticated existing token/skills/repos/status/extraction behavior.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+    - `python -m unittest tests.test_auth_session tests.test_onboarding_wizard` — OK, 69 tests.
+    - `python -m unittest discover tests -p "*profile*.py"` — OK, 48 tests after installing declared dependency `markitdown[all]`.
+    - `python -m unittest discover tests -p "*settings*.py"` — OK, 3 tests.
+    - `python -m unittest discover tests -p "*github*.py"` — OK, 41 tests, 1 skipped.
+  - INIT-0151 is not DONE. Remaining work includes CV/application/workflow route protection, admin surface dependency cleanup, WebSocket auth, and full public-route documentation.
+
 
 ## Prompt executable
 
@@ -103,4 +122,10 @@ Continue INIT-0151 with a narrow auth/API boundary slice. Add route-registration
 ITEM: INIT-0151-C - protect first sensitive API route group without broad hardening
 BRANCH: dev
 Continue INIT-0151 with the next minimal API security slice. Pick one sensitive route group with clear current-user or admin semantics, add the narrow auth dependency required for that group, and add focused unittest coverage for unauthenticated and authorized behavior. Do not attempt whole-API hardening, do not touch CLI/scoring/source discovery/CV generation/live automation, and do not change WebSocket auth yet unless the selected route group requires it. Run the targeted unittest suite and tracking validation before updating this tracker.
+```
+
+```markdown
+ITEM: INIT-0151-D - protect CV, applications, and workflow API route group
+BRANCH: dev
+Continue INIT-0151 with the next minimal sensitive API route group. Protect CV profile/document routes, application routes, and workflow routes with the existing auth dependency model, preserving existing behavior for authenticated requests. Add focused unittest coverage for unauthenticated 401 responses and authenticated non-crashing behavior. Do not implement tenant isolation, WebSocket auth, CLI changes, scoring, source discovery, CV generation semantics, or live automation safety gates in this slice.
 ```

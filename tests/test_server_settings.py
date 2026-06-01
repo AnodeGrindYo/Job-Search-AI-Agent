@@ -8,13 +8,39 @@ from urllib.error import URLError
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence.users import create_session
 from app.server import create_app
 
 
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="settings-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
+
+
 class ServerSettingsTests(unittest.TestCase):
+    def test_settings_route_requires_authentication(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.get("/api/v1/settings")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
     def test_settings_route_returns_runtime_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(root_dir=Path(tmp))
+            headers = _auth_headers(app)
 
             def fake_fetch(path: str) -> dict[str, object]:
                 if path == "/api/version":
@@ -44,7 +70,7 @@ class ServerSettingsTests(unittest.TestCase):
 
             with patch("app.server.routes.settings._fetch_ollama_json", side_effect=fake_fetch):
                 with TestClient(app) as client:
-                    response = client.get("/api/v1/settings")
+                    response = client.get("/api/v1/settings", headers=headers)
 
             self.assertEqual(response.status_code, 200)
             payload = response.json()["data"]
@@ -64,13 +90,14 @@ class ServerSettingsTests(unittest.TestCase):
     def test_settings_route_reports_ollama_unreachable_without_failing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(root_dir=Path(tmp))
+            headers = _auth_headers(app)
 
             with patch(
                 "app.server.routes.settings._fetch_ollama_json",
                 side_effect=URLError("connection refused"),
             ):
                 with TestClient(app) as client:
-                    response = client.get("/api/v1/settings")
+                    response = client.get("/api/v1/settings", headers=headers)
 
             self.assertEqual(response.status_code, 200)
             payload = response.json()["data"]

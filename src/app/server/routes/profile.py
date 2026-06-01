@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.auth.session import get_current_user
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
@@ -38,7 +39,7 @@ from app.qualification.qualifier import qualify_openings
 from app.server.dependencies import get_db, get_runtime_config
 
 
-router = APIRouter(tags=["profile"])
+router = APIRouter(tags=["profile"], dependencies=[Depends(get_current_user)])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 QUALIFICATION_SELECT = ", ".join(f"jo.{column}" for column in JOB_OPENING_COLUMNS)

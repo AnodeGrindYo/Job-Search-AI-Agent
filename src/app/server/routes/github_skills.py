@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.auth.session import get_current_user
 from app.db import connect_database
 from app.github_skills.miner import PortfolioMiner
 from app.github_skills.persistence import (
@@ -25,7 +26,11 @@ from app.qualification.profile import get_profile, upsert_profile
 from app.server.dependencies import get_db, get_sqlite_path
 
 
-router = APIRouter(prefix="/github", tags=["github"])
+router = APIRouter(
+    prefix="/github",
+    tags=["github"],
+    dependencies=[Depends(get_current_user)],
+)
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 
