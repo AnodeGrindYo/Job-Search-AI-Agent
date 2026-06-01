@@ -6,10 +6,43 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
 class ServerAuthRoutesTests(unittest.TestCase):
+    def _create_token(
+        self,
+        app,
+        *,
+        email: str,
+        display_name: str,
+        is_admin: bool = False,
+    ) -> str:
+        connection = connect_database(app.state.sqlite_path)
+        try:
+            user = create_user(
+                connection,
+                email,
+                display_name,
+                is_admin=is_admin,
+            )
+            token, _session = create_session(connection, user.id, label="test")
+            connection.commit()
+            return token
+        finally:
+            connection.close()
+
+    def _create_local_admin_token(self, app) -> str:
+        connection = connect_database(app.state.sqlite_path)
+        try:
+            token, _session = create_session(connection, 1, label="admin-test")
+            connection.commit()
+            return token
+        finally:
+            connection.close()
+
     def test_auth_me_route_is_mounted_by_create_app(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(root_dir=Path(tmp))
@@ -22,6 +55,79 @@ class ServerAuthRoutesTests(unittest.TestCase):
             response.json(),
             {"detail": "Authentication required. Provide a Bearer token."},
         )
+
+    def test_auth_users_requires_authentication_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.get("/api/v1/auth/users")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_auth_users_rejects_non_admin_user_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            token = self._create_token(
+                app,
+                email="member@example.com",
+                display_name="Member",
+                is_admin=False,
+            )
+
+            with TestClient(app) as client:
+                response = client.get(
+                    "/api/v1/auth/users",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), {"detail": "Admin access required."})
+
+    def test_auth_users_admin_receives_real_db_connection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            token = self._create_local_admin_token(app)
+
+            with TestClient(app) as client:
+                response = client.get(
+                    "/api/v1/auth/users",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json(), list)
+        self.assertTrue(
+            any(user["email"] == "local@dev" for user in response.json())
+        )
+
+    def test_auth_sessions_admin_route_receives_real_db_connection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            admin_token = self._create_local_admin_token(app)
+            self._create_token(
+                app,
+                email="target@example.com",
+                display_name="Target User",
+                is_admin=False,
+            )
+
+            with TestClient(app) as client:
+                response = client.post(
+                    "/api/v1/auth/sessions",
+                    headers={"Authorization": f"Bearer {admin_token}"},
+                    json={"email": "target@example.com", "label": "cli"},
+                )
+
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()
+        self.assertEqual(payload["email"], "target@example.com")
+        self.assertEqual(payload["label"], "cli")
+        self.assertIn("token", payload)
 
 
 if __name__ == "__main__":

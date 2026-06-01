@@ -253,6 +253,7 @@ def create_beta_user(
 @router.get("/users")
 def list_beta_users(
     request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> list[dict]:
     """List all user accounts (admin only)."""

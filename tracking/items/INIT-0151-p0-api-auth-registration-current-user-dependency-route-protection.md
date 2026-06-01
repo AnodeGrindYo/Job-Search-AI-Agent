@@ -77,6 +77,19 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python dev.py validate` â€” TIMED OUT after 20 minutes; full repository validation did not complete, so this item is not ready/DONE.
   - INIT-0151 is not DONE. Remaining work includes full auth route coverage, sensitive route protection, admin route dependency repair/coverage, WebSocket auth, and public route documentation.
 
+- 2026-06-01 INIT-0151-B:
+  - Repaired `GET /api/v1/auth/users`: the route now declares `connection: sqlite3.Connection = Depends(get_db)` instead of referencing an undeclared `connection` local.
+  - Preserved `src/app/auth/session.py` boundary: no `from app.server.dependencies import get_db`; `get_current_user` still closes its SQLite connection in `finally`.
+  - Expanded `tests/test_server_auth.py` route coverage through `create_app()`:
+    - `/api/v1/auth/me` unauthenticated returns `401`, not `404`.
+    - `/api/v1/auth/users` unauthenticated returns `401` without crashing.
+    - `/api/v1/auth/users` with a non-admin bearer token returns `403`.
+    - `/api/v1/auth/users` with an admin bearer token receives a real DB connection and returns users.
+    - `/api/v1/auth/sessions` with an admin bearer token receives a real DB connection and creates a session without a `Depends` object leak.
+  - Validation evidence for this slice:
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+  - INIT-0151 is not DONE. Remaining work includes broader sensitive route protection, full admin surface dependency cleanup, WebSocket auth, and public-route documentation.
+
 
 ## Prompt executable
 
@@ -84,4 +97,10 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
 ITEM: INIT-0151-B - expand auth route coverage and repair auth dependency boundaries
 BRANCH: dev
 Continue INIT-0151 with a narrow auth/API boundary slice. Add route-registration tests for the remaining intended auth endpoints such as /api/v1/auth/sessions and /api/v1/auth/users. Repair any auth route dependency-injection bug exposed by those tests, including the current /auth/users list handler if it still references an undeclared DB connection. Keep the scope limited to auth route coverage and DB/auth dependency boundaries. Do not protect every sensitive route yet, do not touch CLI/scoring/source discovery/CV generation/live automation, and do not introduce fake fallback business data. Run the targeted unittest suite and tracking validation before updating this tracker.
+```
+
+```markdown
+ITEM: INIT-0151-C - protect first sensitive API route group without broad hardening
+BRANCH: dev
+Continue INIT-0151 with the next minimal API security slice. Pick one sensitive route group with clear current-user or admin semantics, add the narrow auth dependency required for that group, and add focused unittest coverage for unauthenticated and authorized behavior. Do not attempt whole-API hardening, do not touch CLI/scoring/source discovery/CV generation/live automation, and do not change WebSocket auth yet unless the selected route group requires it. Run the targeted unittest suite and tracking validation before updating this tracker.
 ```
