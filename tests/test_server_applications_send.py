@@ -24,6 +24,7 @@ from app.applier.adapters.email import EmailTransportResult
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.applications import create_application
+from app.db.persistence.users import create_session
 from app.qualification.profile import upsert_profile
 from app.server.app import create_app
 
@@ -50,6 +51,13 @@ class ApplicationSendAPITests(unittest.TestCase):
         self.connection = connect_database(config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="applications-send-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.client.close()

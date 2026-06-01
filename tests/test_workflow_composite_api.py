@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -31,6 +32,13 @@ class WorkflowCompositeAPIBase(unittest.TestCase):
         self.connection = connect_database(config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="workflow-composite-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.connection.close()
@@ -47,6 +55,19 @@ class WorkflowCompositeAPIBase(unittest.TestCase):
             (name.lower(),),
         ).fetchone()
         return row[0]
+
+    def test_composite_workflow_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.post(
+                "/api/v1/workflow/composite/refresh-to-sheets",
+                json={
+                    "spreadsheet_id": "sheet123",
+                    "confirm_sheets_write": False,
+                    "confirm_sqlite_source_of_truth": True,
+                },
+            )
+
+        self.assertEqual(response.status_code, 401)
 
     def _seed_opening(self, company_id: int, posting_url: str = "https://testco.com/jobs/1") -> int:
         self.connection.execute(

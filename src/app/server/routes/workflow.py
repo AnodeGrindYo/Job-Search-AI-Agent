@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
+from app.auth.session import get_current_user
 from app.db.persistence import (
     WorkflowRunRecord,
     WorkflowRunStepRecord,
@@ -21,7 +22,7 @@ from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
 from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
-router = APIRouter(tags=["workflow"])
+router = APIRouter(tags=["workflow"], dependencies=[Depends(get_current_user)])
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500

@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.auth.session import get_current_user
 from app.cli._google_sheets_auth import build_sheets_client
 from app.cli._openings_export_common import (
     collect_filters as collect_opening_filters,
@@ -47,7 +48,7 @@ from app.llm.letter_pdf import convert_letters_dir
 from app.llm.motivation_writer import run_motivation_pipeline
 from app.server.dependencies import get_db, get_runtime_config
 
-router = APIRouter(tags=["workflow"])
+router = APIRouter(tags=["workflow"], dependencies=[Depends(get_current_user)])
 
 
 # ---------------------------------------------------------------------------

@@ -109,6 +109,29 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python -m unittest discover tests -p "*github*.py"` — OK, 41 tests, 1 skipped.
   - INIT-0151 is not DONE. Remaining work includes CV/application/workflow route protection, admin surface dependency cleanup, WebSocket auth, and full public-route documentation.
 
+- 2026-06-01 INIT-0151-D:
+  - Protected the next sensitive non-auth route group with the existing `get_current_user` dependency:
+    - `src/app/server/routes/cv.py` for CV profile reads/writes, CV generation, generated CV listing, and PDF reads.
+    - `src/app/server/routes/applications.py` for application listing/detail/create/update/letter/send routes.
+    - `src/app/server/routes/workflow.py` for workflow status, start/stop/pause/resume/step, and workflow run history.
+    - `src/app/server/routes/workflow_composite.py` for workflow composite Sheets actions and letter artifact generation/conversion.
+  - Preserved INIT-0152/INIT-0153 boundaries: this slice did not add tenant `user_id` isolation, change dry-run/live defaults, alter CLI behavior, or add live automation safety gates.
+  - Added/updated focused API tests:
+    - CV route unauthenticated `401` and authenticated existing CV profile/generation/document/PDF behavior.
+    - applications route unauthenticated `401` and authenticated existing list/detail/create/update/letter/send behavior.
+    - workflow route unauthenticated `401` and authenticated existing workflow control/run behavior.
+    - composite workflow route unauthenticated `401` and authenticated existing consent-gated workflow behavior.
+  - Kept workflow schema validation aligned with the current DB foundation by checking `PRAGMA user_version` against `SCHEMA_VERSION` instead of stale literal `28`.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_auth` — OK, 5 tests.
+    - `python -m unittest tests.test_auth_session tests.test_onboarding_wizard` — OK, 69 tests.
+    - `python -m unittest discover tests -p "*cv*.py"` — OK, 38 tests.
+    - `python -m unittest discover tests -p "*application*.py"` — OK, 193 tests with existing stdout noise; required `PYTHONUSERBASE` pinned because subprocess tests override `APPDATA`.
+    - `python -m unittest discover tests -p "*workflow*.py"` — OK, 279 tests with existing stdout noise; required `PYTHONUSERBASE` pinned because subprocess tests override `APPDATA`.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes/cv.py src/app/server/routes/applications.py src/app/server/routes/workflow.py src/app/server/routes/workflow_composite.py tests tracking/items/INIT-0151-p0-api-auth-registration-current-user-dependency-route-protection.md tracking/items/EVO-MASTER.md` — OK with CRLF warnings only.
+  - INIT-0151 is not DONE. Remaining work includes the next minimal sensitive route group, full admin surface dependency cleanup, WebSocket auth, and public-route documentation.
+
 
 ## Prompt executable
 
@@ -128,4 +151,10 @@ Continue INIT-0151 with the next minimal API security slice. Pick one sensitive 
 ITEM: INIT-0151-D - protect CV, applications, and workflow API route group
 BRANCH: dev
 Continue INIT-0151 with the next minimal sensitive API route group. Protect CV profile/document routes, application routes, and workflow routes with the existing auth dependency model, preserving existing behavior for authenticated requests. Add focused unittest coverage for unauthenticated 401 responses and authenticated non-crashing behavior. Do not implement tenant isolation, WebSocket auth, CLI changes, scoring, source discovery, CV generation semantics, or live automation safety gates in this slice.
+```
+
+```markdown
+ITEM: INIT-0151-E - protect remaining sensitive REST route group and document public routes
+BRANCH: dev
+Continue INIT-0151 with the next minimal API security slice. Inspect the remaining mounted REST route groups outside auth/profile/settings/github/CV/applications/workflow and protect only routes that expose candidate data, operational controls, admin/reporting state, credentials, or automation triggers. Preserve public health/UI routes explicitly. Do not implement WebSocket auth, tenant isolation, CLI changes, scoring, source discovery, CV generation semantics, or live automation safety gates in this slice. Add focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior, then run targeted unittest suites and tracking validation.
 ```

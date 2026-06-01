@@ -22,10 +22,11 @@ from app.db.persistence.cv_documents import (
     get_cv_document_by_id,
     list_cv_documents,
 )
+from app.auth.session import get_current_user
 from app.server.dependencies import get_db
 
 
-router = APIRouter(tags=["cv"])
+router = APIRouter(tags=["cv"], dependencies=[Depends(get_current_user)])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 

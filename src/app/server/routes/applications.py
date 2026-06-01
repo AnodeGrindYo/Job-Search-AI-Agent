@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.auth.session import get_current_user
 from app.db.persistence import (
     ApplicationRecord,
     get_application_by_id,
@@ -21,7 +22,7 @@ from app.db.persistence.applications import APPLICATION_COLUMNS
 from app.server.dependencies import get_db
 
 
-router = APIRouter(tags=["applications"])
+router = APIRouter(tags=["applications"], dependencies=[Depends(get_current_user)])
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500

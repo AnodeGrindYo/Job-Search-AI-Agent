@@ -16,6 +16,7 @@ from app.db.persistence import (
     finish_workflow_run,
     finish_workflow_run_step,
 )
+from app.db.persistence.users import create_session
 from app.server import create_app
 
 
@@ -26,6 +27,9 @@ class ServerWorkflowTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="workflow-api-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.client.close()
@@ -47,6 +51,12 @@ class ServerWorkflowTests(unittest.TestCase):
             json.dumps(payload, sort_keys=True),
             encoding="utf-8",
         )
+
+    def test_workflow_status_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/workflow/status")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_workflow_status_empty_state_is_stable(self) -> None:
         response = self.client.get("/api/v1/workflow/status")

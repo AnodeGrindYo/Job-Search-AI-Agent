@@ -29,9 +29,16 @@ class TestCVProfileEndpoints(unittest.TestCase):
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
         self.auth_headers = _auth_headers(self.app)
+        self.client.headers.update(self.auth_headers)
 
     def tearDown(self):
         self.tmpdir.cleanup()
+
+    def test_get_cv_profile_requires_authentication(self):
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/cv/profile")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_get_cv_profile_returns_defaults_when_absent(self):
         response = self.client.get("/api/v1/cv/profile")

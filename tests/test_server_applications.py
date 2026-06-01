@@ -13,6 +13,7 @@ from app.db.persistence import (
     create_company,
     create_job_opening,
 )
+from app.db.persistence.users import create_session
 from app.server import create_app
 
 
@@ -23,6 +24,13 @@ class ServerApplicationsTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="applications-api-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
         self.client.close()
@@ -37,6 +45,12 @@ class ServerApplicationsTests(unittest.TestCase):
         )
         self.connection.commit()
         return company.id
+
+    def test_list_applications_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/applications")
+
+        self.assertEqual(response.status_code, 401)
 
     def test_list_applications_returns_paginated_filtered_records(self) -> None:
         target_company_id = self._seed_company(name="ApplyCo", canonical_name="applyco")

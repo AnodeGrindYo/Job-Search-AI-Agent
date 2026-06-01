@@ -16,6 +16,7 @@ from app.db.persistence import (
     create_job_opening,
     list_cv_documents,
 )
+from app.db.persistence.users import create_session
 from app.server import create_app
 
 
@@ -25,6 +26,9 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
         self.conn = connect_database(self.app.state.sqlite_path)
+        token, _session = create_session(self.conn, 1, label="cv-generation-api-test")
+        self.conn.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
         self.company = create_company(
             self.conn,
             name="Example Tech",
@@ -71,6 +75,15 @@ class TestCVGenerationEndpoints(unittest.TestCase):
                 }
             ],
         )
+
+    def test_post_generate_cv_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.post(
+                "/api/v1/cv/generate",
+                json={"opening_id": 1},
+            )
+
+        self.assertEqual(response.status_code, 401)
 
     def test_post_generate_cv_requires_existing_profile(self) -> None:
         opening_id = self._create_opening()
