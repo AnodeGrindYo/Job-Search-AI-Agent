@@ -188,6 +188,34 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2868 tests OK, 9 skipped, UI build OK, validation smoke check completed.
 
+- 2026-06-02 INIT-0152-G implementation:
+  - Audited forms and interview routes/services for legacy profile/CV consumer defaults.
+  - Classified forms fill-plan, interview company brief, salary preparation, and simulation profile/CV context as user-owned consumers that must use authenticated `AuthUser.id`.
+  - Classified generic form templates and interview technique reference content as shared/global for this slice because they do not contain private profile/CV state by themselves.
+  - Deferred full form-template ownership and interview-session/domain ownership because this slice only fixes profile/CV/CV-document consumer leaks.
+  - Scoped `/api/v1/forms/fill-plan` so `cv_profile`, `user_profile`, and optional `cv_document_id` lookup use the authenticated user owner key; cross-user CV document access keeps the existing hidden-resource convention and returns `CV_DOCUMENT_NOT_FOUND` with HTTP 404.
+  - Scoped `/api/v1/interview/{id}/company-brief`, `/salary-prep`, and `/simulate` so their deterministic context builders use the authenticated user's CV profile and user profile instead of default `user_id=1`.
+  - Preserved legacy local/service compatibility through `user_id=1` defaults on lower-level interview helpers.
+  - Added A/B unittest coverage proving forms fill-plan uses only the authenticated user's profile/CV/CV document, rejects another user's CV document, and interview brief/salary/simulation context uses the authenticated user's profile/CV.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: applications/domain ownership, workflow/artifact ownership beyond generated CV documents, interview session ownership, form template ownership if persisted template evidence becomes user-specific, global game counters backed by domain tables, and full domain tenant isolation.
+  - Validation evidence recorded so far:
+    - `python -m unittest tests.test_server_forms_owner_scope` -> 2 tests OK.
+    - `python -m unittest tests.test_server_interview_owner_scope` -> 2 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms_owner_scope` -> 2 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_interview_owner_scope` -> 2 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_forms` -> 9 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan` -> 7 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_interview` -> 13 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*form*.py"` -> 46 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*interview*.py"` -> 29 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - First `.\.venv\Scripts\python.exe dev.py validate` attempt timed out at 20 minutes with no actionable failure output; no smoke process was left behind.
+    - Retried `.\.venv\Scripts\python.exe dev.py validate` with a longer timeout -> tracking governance passed, 2872 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+
 
 ## Prompt executable
 

@@ -32,7 +32,7 @@ from app.interview_coach import (
     get_technique,
     list_techniques,
 )
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.dependencies import get_db
 
 
@@ -154,10 +154,11 @@ def get_interview_session(
 @router.get("/interview/{interview_session_id}/company-brief", response_model=None)
 def get_company_brief(
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
-        brief = build_company_brief(db, interview_session_id)
+        brief = build_company_brief(db, interview_session_id, user_id=current_user.id)
     except InterviewSessionMissing as exc:
         return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
     return {"data": brief}
@@ -166,10 +167,15 @@ def get_company_brief(
 @router.post("/interview/{interview_session_id}/salary-prep", response_model=None)
 def post_salary_preparation(
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
-        preparation = build_salary_preparation(db, interview_session_id)
+        preparation = build_salary_preparation(
+            db,
+            interview_session_id,
+            user_id=current_user.id,
+        )
     except InterviewSessionMissing as exc:
         return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
     return {"data": preparation}
@@ -178,10 +184,15 @@ def post_salary_preparation(
 @router.post("/interview/{interview_session_id}/simulate", response_model=None)
 def post_start_simulation(
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
-        session = start_interview_simulation(db, interview_session_id)
+        session = start_interview_simulation(
+            db,
+            interview_session_id,
+            user_id=current_user.id,
+        )
     except InterviewSessionMissing as exc:
         return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
     first_question = session.questions[0] if session.questions else None

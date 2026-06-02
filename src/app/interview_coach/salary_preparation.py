@@ -22,6 +22,8 @@ from app.qualification.profile import UserProfileRecord, get_profile
 def build_salary_preparation(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int = 1,
 ) -> dict[str, Any]:
     """Build salary negotiation preparation without external benchmarks."""
 
@@ -42,8 +44,8 @@ def build_salary_preparation(
         if session.application_id is not None
         else None
     )
-    cv_profile = get_cv_profile(connection)
-    user_profile = get_profile(connection)
+    cv_profile = get_cv_profile(connection, user_id=user_id)
+    user_profile = get_profile(connection, user_id=user_id)
     warnings = _warnings(
         opening=opening,
         user_profile=user_profile,

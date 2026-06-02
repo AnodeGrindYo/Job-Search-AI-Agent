@@ -104,11 +104,13 @@ def schedule_interview_session(
 def start_interview_simulation(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int = 1,
 ) -> InterviewSessionRecord:
     session = _require_session(connection, interview_session_id)
     if session.questions:
         return session
-    context = _build_context_snapshot(connection, session)
+    context = _build_context_snapshot(connection, session, user_id=user_id)
     questions = _generate_questions(context)
     updated = update_interview_session_simulation(
         connection,
@@ -286,6 +288,8 @@ def _require_session(
 def _build_context_snapshot(
     connection: sqlite3.Connection,
     session: InterviewSessionRecord,
+    *,
+    user_id: int = 1,
 ) -> dict[str, Any]:
     company = get_company_by_id(connection, session.company_id)
     opening = (
@@ -298,7 +302,7 @@ def _build_context_snapshot(
         if session.application_id is not None
         else None
     )
-    profile = get_cv_profile(connection)
+    profile = get_cv_profile(connection, user_id=user_id)
 
     warnings: list[str] = []
     if opening is None:

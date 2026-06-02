@@ -5,7 +5,7 @@
 - Phase active : ULTRA-PRIORITE / commercial AI agent CLI/API hardening: securite API, isolation multi-user, dry-run/consent, genericite stricte et contrat produit
 - Dernier item complete : INIT-0151 DONE 2026-06-02 — API auth router/current-user dependency, REST route protection, admin route protection, public route contract, and authenticated WebSocket connection validation complete. Etat precedent conserve: INIT-0150 DONE BY TRACKING PATCH 2026-06-01 — corrective audit/pivot CLI/API commercial agent.
 - Item en cours (autorité d'exécution) : INIT-0152 - P0 tenant isolation completion and singleton profile elimination
-- Prochain prompt executable (PRIORITE) : INIT-0152-G - audit forms/interview consumers using legacy defaults
+- Prochain prompt executable (PRIORITE) : INIT-0152-H - audit application/domain ownership boundaries and plan the next minimal domain owner-scoping slice
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.

@@ -41,6 +41,8 @@ _STOP_WORDS = {
 def build_company_brief(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int = 1,
 ) -> dict[str, Any]:
     """Build an inspectable company brief without external lookups."""
 
@@ -66,7 +68,7 @@ def build_company_brief(
         if company is not None
         else None
     )
-    profile = get_cv_profile(connection)
+    profile = get_cv_profile(connection, user_id=user_id)
 
     warnings = _context_warnings(
         company=company,

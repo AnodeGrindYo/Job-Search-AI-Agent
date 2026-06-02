@@ -22,7 +22,7 @@ from app.db.persistence import (
 from app.cv_profile import get_cv_profile
 from app.form_filler import FormAnalysisError, analyze_form_structure, build_fill_plan
 from app.qualification.profile import get_profile
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.dependencies import get_db
 
 
@@ -178,6 +178,7 @@ def _source_count(payload: FormFillPlanPayload) -> int:
 @router.post("/forms/fill-plan", response_model=None)
 def post_form_fill_plan(
     payload: FormFillPlanPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     source_count = _source_count(payload)
@@ -255,7 +256,11 @@ def post_form_fill_plan(
 
     cv_document = None
     if payload.cv_document_id is not None:
-        cv_document = get_cv_document_by_id(connection, payload.cv_document_id)
+        cv_document = get_cv_document_by_id(
+            connection,
+            payload.cv_document_id,
+            user_id=current_user.id,
+        )
         if cv_document is None:
             return _error_response(
                 404,
@@ -272,8 +277,8 @@ def post_form_fill_plan(
         template_learned=template_learned,
         fields=fields,
         mapping=mapping,
-        cv_profile=get_cv_profile(connection),
-        user_profile=get_profile(connection),
+        cv_profile=get_cv_profile(connection, user_id=current_user.id),
+        user_profile=get_profile(connection, user_id=current_user.id),
         cv_document=cv_document,
         warnings=analysis_warnings,
     )
