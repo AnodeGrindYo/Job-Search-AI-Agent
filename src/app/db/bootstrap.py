@@ -368,6 +368,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "cv_profile": (
         "id",
+        "user_id",
         "headline",
         "summary",
         "target_roles",
@@ -650,6 +651,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     # INIT-0132 — add user_id ownership column to user-owned tables
     _migrate_ownership_columns(connection)
     _migrate_user_profile_owner_scope(connection)
+    _migrate_cv_profile_owner_scope(connection)
 
 
 def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
@@ -759,6 +761,72 @@ def _migrate_user_profile_owner_scope(connection: sqlite3.Connection) -> None:
     connection.execute("DROP TABLE user_profile_legacy;")
     connection.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id ON user_profile(user_id);"
+    )
+
+
+def _migrate_cv_profile_owner_scope(connection: sqlite3.Connection) -> None:
+    """Rebuild legacy singleton cv_profile tables into one row per user."""
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'table' AND name = 'cv_profile';
+        """
+    ).fetchone()
+    if row is None:
+        return
+
+    create_sql = str(row[0] or "")
+    if "CHECK(id = 1)" not in create_sql and "CHECK(id=1)" not in create_sql:
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_cv_profile_user_id ON cv_profile(user_id);"
+        )
+        return
+
+    connection.execute("ALTER TABLE cv_profile RENAME TO cv_profile_legacy;")
+    connection.execute(
+        """
+        CREATE TABLE cv_profile (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 1 UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            headline TEXT,
+            summary TEXT,
+            target_roles TEXT,
+            core_skills TEXT,
+            experiences TEXT,
+            education_entries TEXT,
+            languages TEXT,
+            certifications TEXT,
+            projects TEXT,
+            guided_answers TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+
+    legacy_columns = {
+        column[1]
+        for column in connection.execute("PRAGMA table_info(cv_profile_legacy);").fetchall()
+    }
+    user_id_expr = "COALESCE(user_id, 1)" if "user_id" in legacy_columns else "1"
+    connection.execute(
+        f"""
+        INSERT INTO cv_profile (
+            id, user_id, headline, summary, target_roles, core_skills,
+            experiences, education_entries, languages, certifications, projects,
+            guided_answers, created_at, updated_at
+        )
+        SELECT
+            id, {user_id_expr}, headline, summary, target_roles, core_skills,
+            experiences, education_entries, languages, certifications, projects,
+            guided_answers, created_at, updated_at
+        FROM cv_profile_legacy;
+        """
+    )
+    connection.execute("DROP TABLE cv_profile_legacy;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_cv_profile_user_id ON cv_profile(user_id);"
     )
 
 

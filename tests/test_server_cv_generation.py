@@ -16,7 +16,7 @@ from app.db.persistence import (
     create_job_opening,
     list_cv_documents,
 )
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -76,6 +76,16 @@ class TestCVGenerationEndpoints(unittest.TestCase):
             ],
         )
 
+    def _auth_headers_for_new_user(self, email: str, display_name: str) -> dict[str, str]:
+        user = create_user(self.conn, email, display_name)
+        token, _session = create_session(
+            self.conn,
+            user.id,
+            label=f"cv-generation-api-test-{user.id}",
+        )
+        self.conn.commit()
+        return {"Authorization": f"Bearer {token}"}
+
     def test_post_generate_cv_requires_authentication(self) -> None:
         with TestClient(self.app) as client:
             response = client.post(
@@ -91,6 +101,23 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         response = self.client.post(
             "/api/v1/cv/generate",
             json={"opening_id": opening_id},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "CV_PROFILE_MISSING")
+
+    def test_post_generate_cv_uses_authenticated_users_cv_profile(self) -> None:
+        self._store_profile()
+        opening_id = self._create_opening()
+        other_user_headers = self._auth_headers_for_new_user(
+            "other-cv-generation@example.test",
+            "Other CV Generation",
+        )
+
+        response = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id},
+            headers=other_user_headers,
         )
 
         self.assertEqual(response.status_code, 409)

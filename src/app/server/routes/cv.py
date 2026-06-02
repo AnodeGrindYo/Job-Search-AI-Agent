@@ -22,7 +22,7 @@ from app.db.persistence.cv_documents import (
     get_cv_document_by_id,
     list_cv_documents,
 )
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.dependencies import get_db
 
 
@@ -31,8 +31,8 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 
 
-def _default_cv_profile_dict() -> dict[str, Any]:
-    return asdict(CVProfileRecord())
+def _default_cv_profile_dict(*, user_id: int) -> dict[str, Any]:
+    return asdict(CVProfileRecord(user_id=user_id))
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
@@ -59,10 +59,16 @@ def _serialize_cv_document(document: CVDocumentRecord) -> dict[str, Any]:
 
 
 @router.get("/cv/profile")
-def get_current_cv_profile(db=Depends(get_db)):
-    profile = get_cv_profile(db)
+def get_current_cv_profile(
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
+    profile = get_cv_profile(db, user_id=current_user.id)
     if profile is None:
-        return JSONResponse(content=_default_cv_profile_dict(), status_code=200)
+        return JSONResponse(
+            content=_default_cv_profile_dict(user_id=current_user.id),
+            status_code=200,
+        )
     return JSONResponse(content=asdict(profile), status_code=200)
 
 
@@ -86,9 +92,14 @@ class CVGeneratePayload(BaseModel):
 
 
 @router.put("/cv/profile")
-def put_current_cv_profile(payload: CVProfilePayload, db=Depends(get_db)):
+def put_current_cv_profile(
+    payload: CVProfilePayload,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     profile = upsert_cv_profile(
         db,
+        user_id=current_user.id,
         headline=payload.headline,
         summary=payload.summary,
         target_roles=payload.target_roles,
@@ -104,13 +115,18 @@ def put_current_cv_profile(payload: CVProfilePayload, db=Depends(get_db)):
 
 
 @router.post("/cv/generate", response_model=None)
-def post_generate_cv(payload: CVGeneratePayload, db=Depends(get_db)):
+def post_generate_cv(
+    payload: CVGeneratePayload,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     try:
         document = generate_cv_for_opening(
             db,
             opening_id=payload.opening_id,
             template=payload.template,
             language=payload.language,
+            user_id=current_user.id,
         )
     except CVGenerationOpeningMissing:
         return _error_response(

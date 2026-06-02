@@ -1,4 +1,4 @@
-"""Persistence helpers for the singleton CV profile."""
+"""Persistence helpers for CV profiles scoped by owner user_id."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ def _dumps_json(value: Any) -> str | None:
 @dataclass
 class CVProfileRecord:
     id: int = 1
+    user_id: int = 1
     headline: str | None = None
     summary: str | None = None
     target_roles: list[str] = field(default_factory=list)
@@ -52,34 +53,55 @@ class CVProfileRecord:
 def _row_to_record(row: tuple[Any, ...]) -> CVProfileRecord:
     return CVProfileRecord(
         id=int(row[0]),
-        headline=row[1],
-        summary=row[2],
-        target_roles=[str(item) for item in _loads_json_list(row[3])],
-        core_skills=[str(item) for item in _loads_json_list(row[4])],
+        user_id=int(row[1]),
+        headline=row[2],
+        summary=row[3],
+        target_roles=[str(item) for item in _loads_json_list(row[4])],
+        core_skills=[str(item) for item in _loads_json_list(row[5])],
         experiences=[
-            dict(item) for item in _loads_json_list(row[5]) if isinstance(item, dict)
-        ],
-        education_entries=[
             dict(item) for item in _loads_json_list(row[6]) if isinstance(item, dict)
         ],
-        languages=[
+        education_entries=[
             dict(item) for item in _loads_json_list(row[7]) if isinstance(item, dict)
         ],
-        certifications=[
+        languages=[
             dict(item) for item in _loads_json_list(row[8]) if isinstance(item, dict)
         ],
-        projects=[
+        certifications=[
             dict(item) for item in _loads_json_list(row[9]) if isinstance(item, dict)
         ],
-        guided_answers=_loads_json_dict(row[10]),
+        projects=[
+            dict(item) for item in _loads_json_list(row[10]) if isinstance(item, dict)
+        ],
+        guided_answers=_loads_json_dict(row[11]),
     )
 
 
-def get_cv_profile(connection: sqlite3.Connection) -> CVProfileRecord | None:
+def _ensure_owner_column(connection: sqlite3.Connection) -> None:
+    """Upgrade small legacy/local cv_profile tables that skipped bootstrap."""
+    columns = {
+        str(column[1])
+        for column in connection.execute("PRAGMA table_info(cv_profile);").fetchall()
+    }
+    if "user_id" not in columns:
+        connection.execute("ALTER TABLE cv_profile ADD COLUMN user_id INTEGER;")
+        connection.execute("UPDATE cv_profile SET user_id = 1 WHERE user_id IS NULL;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_cv_profile_user_id ON cv_profile(user_id);"
+    )
+
+
+def get_cv_profile(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int = 1,
+) -> CVProfileRecord | None:
+    _ensure_owner_column(connection)
     row = connection.execute(
         """
         SELECT
             id,
+            user_id,
             headline,
             summary,
             target_roles,
@@ -91,8 +113,9 @@ def get_cv_profile(connection: sqlite3.Connection) -> CVProfileRecord | None:
             projects,
             guided_answers
         FROM cv_profile
-        WHERE id = 1;
-        """
+        WHERE user_id = ?;
+        """,
+        (user_id,),
     ).fetchone()
     if row is None:
         return None
@@ -112,10 +135,13 @@ def upsert_cv_profile(
     certifications: list[dict[str, Any]] | None = None,
     projects: list[dict[str, Any]] | None = None,
     guided_answers: dict[str, Any] | None = None,
+    user_id: int = 1,
 ) -> CVProfileRecord:
-    current = get_cv_profile(connection) or CVProfileRecord()
+    _ensure_owner_column(connection)
+    current = get_cv_profile(connection, user_id=user_id) or CVProfileRecord(user_id=user_id)
     record = CVProfileRecord(
-        id=1,
+        id=current.id,
+        user_id=user_id,
         headline=headline if headline is not None else current.headline,
         summary=summary if summary is not None else current.summary,
         target_roles=target_roles if target_roles is not None else current.target_roles,
@@ -139,7 +165,7 @@ def upsert_cv_profile(
     connection.execute(
         """
         INSERT INTO cv_profile (
-            id,
+            user_id,
             headline,
             summary,
             target_roles,
@@ -151,8 +177,8 @@ def upsert_cv_profile(
             projects,
             guided_answers,
             updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(id) DO UPDATE SET
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(user_id) DO UPDATE SET
             headline = excluded.headline,
             summary = excluded.summary,
             target_roles = excluded.target_roles,
@@ -166,6 +192,7 @@ def upsert_cv_profile(
             updated_at = CURRENT_TIMESTAMP;
         """,
         (
+            record.user_id,
             record.headline,
             record.summary,
             _dumps_json(record.target_roles),
@@ -179,4 +206,4 @@ def upsert_cv_profile(
         ),
     )
     connection.commit()
-    return record
+    return get_cv_profile(connection, user_id=user_id) or record

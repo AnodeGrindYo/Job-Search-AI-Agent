@@ -1,4 +1,4 @@
-"""Unit tests for the singleton CV profile persistence module."""
+"""Unit tests for the owner-scoped CV profile persistence module."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from app.config import load_config
 from app.cv_profile import CVProfileRecord, get_cv_profile, upsert_cv_profile
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_user
 
 
 class TestCVProfilePersistence(unittest.TestCase):
@@ -99,6 +100,28 @@ class TestCVProfilePersistence(unittest.TestCase):
         self.assertEqual(profile.languages[0]["language"], "French")
         self.assertEqual(profile.certifications[0]["issuer"], "Amazon")
         self.assertEqual(profile.projects[0]["name"], "FastJobCrawler")
+
+    def test_cv_profile_rows_are_scoped_by_user_id_with_legacy_default(self):
+        user = create_user(self.conn, "second-cv-profile@example.test", "Second CV")
+        self.conn.commit()
+        legacy_profile = upsert_cv_profile(
+            self.conn,
+            headline="Legacy Local User",
+            core_skills=["Python"],
+        )
+        second_profile = upsert_cv_profile(
+            self.conn,
+            user_id=user.id,
+            headline="Second User",
+            core_skills=["TypeScript"],
+        )
+
+        self.assertEqual(legacy_profile.user_id, 1)
+        self.assertEqual(second_profile.user_id, user.id)
+        self.assertEqual(get_cv_profile(self.conn).headline, "Legacy Local User")
+        self.assertEqual(get_cv_profile(self.conn, user_id=user.id).headline, "Second User")
+        self.assertEqual(get_cv_profile(self.conn).core_skills, ["Python"])
+        self.assertEqual(get_cv_profile(self.conn, user_id=user.id).core_skills, ["TypeScript"])
 
 
 if __name__ == "__main__":

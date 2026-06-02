@@ -250,6 +250,7 @@ def generate_cv_for_opening(
     opening_id: int,
     template: str = "modern",
     language: str = "fr",
+    user_id: int = 1,
 ) -> CVDocumentRecord:
     template, language = _validate_generation_options(template, language)
 
@@ -257,7 +258,7 @@ def generate_cv_for_opening(
     if opening is None:
         raise CVGenerationOpeningMissing(f"opening not found: {opening_id}")
 
-    profile = get_cv_profile(connection)
+    profile = get_cv_profile(connection, user_id=user_id)
     if profile is None:
         raise CVGenerationProfileMissing("CV profile is missing")
 
@@ -305,9 +306,10 @@ def run_cv_generation(
     status_filter: str = "qualified",
     template: str = "modern",
     language: str = "fr",
+    user_id: int = 1,
 ) -> dict[str, Any]:
     template, language = _validate_generation_options(template, language)
-    if get_cv_profile(connection) is None:
+    if get_cv_profile(connection, user_id=user_id) is None:
         return {
             "status": "skipped",
             "reason": "cv_profile_missing",
@@ -353,6 +355,7 @@ def run_cv_generation(
             opening_id=opening_id,
             template=template,
             language=language,
+            user_id=user_id,
         )
         generated_ids.append(document.id)
 

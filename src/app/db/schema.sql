@@ -410,9 +410,10 @@ CREATE TABLE IF NOT EXISTS user_profile (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id
 ON user_profile(user_id);
 
--- Singleton CV profile used by the CV generation pipeline
+-- CV profile, one row per authenticated user.
 CREATE TABLE IF NOT EXISTS cv_profile (
-    id INTEGER PRIMARY KEY CHECK(id = 1),
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 1 UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     headline TEXT,
     summary TEXT,
     target_roles TEXT,
@@ -426,6 +427,9 @@ CREATE TABLE IF NOT EXISTS cv_profile (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cv_profile_user_id
+ON cv_profile(user_id);
 
 CREATE TABLE IF NOT EXISTS cv_documents (
     id INTEGER PRIMARY KEY,

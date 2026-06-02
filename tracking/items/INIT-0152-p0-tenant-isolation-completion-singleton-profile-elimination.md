@@ -90,6 +90,25 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
   - Remaining tenant-isolation gaps intentionally deferred to next slices: `cv_profile` singleton, onboarding CV-profile reads/writes, generated CV documents, applications/workflow ownership, global extracted GitHub skill/repo rows, and full tenant isolation across domain entities.
 
+- 2026-06-02 INIT-0152-B implementation:
+  - Replaced `cv_profile` singleton persistence with `user_id`-scoped persistence in `src/app/cv_profile.py`.
+  - Updated `schema.sql` and bootstrap migration logic so legacy `CHECK(id = 1)` CV profile tables are rebuilt into one-row-per-user tables with a unique `user_id` owner key.
+  - Preserved legacy local/internal callers through `user_id=1` defaults on `get_cv_profile()`, `upsert_cv_profile()`, `generate_cv_for_opening()` and `run_cv_generation()`.
+  - Scoped direct `/api/v1/cv/profile` GET/PUT and `/api/v1/cv/generate` profile lookup to the authenticated `AuthUser.id`.
+  - Added unittest coverage proving user A and user B receive independent `/api/v1/cv/profile` rows and user B cannot use user A's CV profile to generate a CV.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_profile tests.test_server_cv_profile tests.test_server_cv_generation tests.test_cv_documents` -> 26 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_profile tests.test_auth_session tests.test_server_auth` -> 49 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 41 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*onboarding*.py"` -> 54 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration tests.test_workflow_run_ledger` -> 41 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 3 tests OK.
+    - `.\.venv\Scripts\python.exe scripts/validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2853 tests OK, UI build OK, validation smoke check completed.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: onboarding CV-profile reads/writes, generated CV document ownership/list/read access, applications/workflow ownership, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, and full tenant isolation across domain entities.
+
 
 ## Prompt executable
 

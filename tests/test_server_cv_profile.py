@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.db import connect_database
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -19,6 +19,21 @@ def _auth_headers(app) -> dict[str, str]:
         token, _session = create_session(connection, 1, label="cv-profile-api-test")
         connection.commit()
         return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
+
+
+def _auth_headers_for_new_user(app, email: str, display_name: str) -> tuple[int, dict[str, str]]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        user = create_user(connection, email, display_name)
+        token, _session = create_session(
+            connection,
+            user.id,
+            label=f"cv-profile-api-test-{user.id}",
+        )
+        connection.commit()
+        return user.id, {"Authorization": f"Bearer {token}"}
     finally:
         connection.close()
 
@@ -46,6 +61,7 @@ class TestCVProfileEndpoints(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["id"], 1)
+        self.assertEqual(data["user_id"], 1)
         self.assertIsNone(data["headline"])
         self.assertEqual(data["target_roles"], [])
         self.assertEqual(data["guided_answers"], {})
@@ -133,6 +149,59 @@ class TestCVProfileEndpoints(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["onsite_zones"], [])
         self.assertEqual(data["remote_level"], "any")
+
+    def test_cv_profile_rows_are_scoped_to_authenticated_user(self):
+        user_a_id, user_a_headers = _auth_headers_for_new_user(
+            self.app,
+            "alice-cv@example.test",
+            "Alice CV",
+        )
+        user_b_id, user_b_headers = _auth_headers_for_new_user(
+            self.app,
+            "bob-cv@example.test",
+            "Bob CV",
+        )
+
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={
+                "headline": "Alice Engineer",
+                "summary": "Alice builds APIs.",
+                "target_roles": ["Backend Engineer"],
+            },
+            headers=user_a_headers,
+        )
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={
+                "headline": "Bob Engineer",
+                "summary": "Bob builds data tools.",
+                "target_roles": ["Data Engineer"],
+            },
+            headers=user_b_headers,
+        )
+        self.client.put(
+            "/api/v1/cv/profile",
+            json={"headline": "Bob Updated"},
+            headers=user_b_headers,
+        )
+
+        response_a = self.client.get("/api/v1/cv/profile", headers=user_a_headers)
+        response_b = self.client.get("/api/v1/cv/profile", headers=user_b_headers)
+
+        self.assertEqual(response_a.status_code, 200)
+        self.assertEqual(response_b.status_code, 200)
+        payload_a = response_a.json()
+        payload_b = response_b.json()
+        self.assertEqual(payload_a["headline"], "Alice Engineer")
+        self.assertEqual(payload_a["summary"], "Alice builds APIs.")
+        self.assertEqual(payload_a["target_roles"], ["Backend Engineer"])
+        self.assertEqual(payload_a["user_id"], user_a_id)
+        self.assertEqual(payload_b["headline"], "Bob Updated")
+        self.assertEqual(payload_b["summary"], "Bob builds data tools.")
+        self.assertEqual(payload_b["target_roles"], ["Data Engineer"])
+        self.assertEqual(payload_b["user_id"], user_b_id)
+        self.assertNotEqual(payload_a["id"], payload_b["id"])
 
 
 if __name__ == "__main__":
