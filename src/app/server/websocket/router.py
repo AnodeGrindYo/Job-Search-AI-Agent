@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, status
 
+from app.auth.session import resolve_current_user_from_token
 from app.server.services import WebSocketManager, websocket_message
 
 
@@ -21,8 +22,29 @@ def _protocol_error(code: str, message: str) -> dict[str, Any]:
     )
 
 
+def _bearer_token_from_websocket(websocket: WebSocket) -> str | None:
+    authorization = websocket.headers.get("authorization", "").strip()
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    return token.strip()
+
+
+async def _reject_unauthenticated_websocket(websocket: WebSocket) -> None:
+    await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
+    try:
+        resolve_current_user_from_token(
+            _bearer_token_from_websocket(websocket),
+            sqlite_path=getattr(websocket.app.state, "sqlite_path", None),
+        )
+    except HTTPException:
+        await _reject_unauthenticated_websocket(websocket)
+        return
+
     manager: WebSocketManager = websocket.app.state.websocket_manager
     await manager.connect(websocket)
     await manager.send_payload(

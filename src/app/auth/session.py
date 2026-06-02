@@ -23,14 +23,14 @@ Usage in FastAPI routes::
 from __future__ import annotations
 
 import os
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
-
-import sqlite3
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.db import connect_database
 from app.db.persistence.users import (
     UserRecord,
     get_session_by_token,
@@ -59,6 +59,7 @@ def is_local_dev_mode() -> bool:
 @dataclass(frozen=True)
 class AuthUser:
     """Resolved current user, injected via Depends(get_current_user)."""
+
     id: int
     email: str
     display_name: str
@@ -83,6 +84,98 @@ def _user_record_to_auth(record: UserRecord, *, is_local_dev: bool = False) -> A
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def _resolve_auth_user(
+    connection: sqlite3.Connection | None,
+    raw_token: str | None,
+) -> AuthUser:
+    # Local dev bypass
+    if is_local_dev_mode():
+        if connection is not None:
+            user = get_user_by_id(connection, _LOCAL_DEV_USER_ID)
+            if user and user.status == "active":
+                return _user_record_to_auth(user, is_local_dev=True)
+        # Graceful fallback when no DB in test context
+        return AuthUser(
+            id=_LOCAL_DEV_USER_ID,
+            email="local@dev",
+            display_name="Local Dev User",
+            is_admin=True,
+            is_local_dev=True,
+        )
+
+    # Beta mode: require Bearer token
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Provide a Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if connection is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No database connection available for auth.",
+        )
+
+    session = get_session_by_token(connection, raw_token)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or unknown token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if session.revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if session.expires_at is not None:
+        try:
+            expiry = datetime.fromisoformat(session.expires_at)
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > expiry:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Token has expired.",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        except ValueError:
+            pass  # malformed expiry -> treat as no expiry
+
+    user = get_user_by_id(connection, session.user_id)
+    if user is None or user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive or does not exist.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return _user_record_to_auth(user)
+
+
+def resolve_current_user_from_token(
+    raw_token: str | None,
+    *,
+    sqlite_path: object | None = None,
+) -> AuthUser:
+    """Resolve the current user from a raw bearer token.
+
+    WebSocket handlers cannot use the HTTP bearer dependency directly, so this
+    helper keeps token/session validation shared with get_current_user.
+    """
+    connection = connect_database(sqlite_path) if sqlite_path is not None else None
+    try:
+        return _resolve_auth_user(connection, raw_token)
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
@@ -97,82 +190,11 @@ def get_current_user(
     sqlite_path = getattr(getattr(request, "app", None), "state", None)
     if sqlite_path is not None:
         sqlite_path = getattr(sqlite_path, "sqlite_path", None)
-    if sqlite_path is not None:
-        from app.db import connect_database
-        connection = connect_database(sqlite_path)
-    else:
-        connection = None
+    connection = connect_database(sqlite_path) if sqlite_path is not None else None
 
     try:
-        # Local dev bypass
-        if is_local_dev_mode():
-            if connection is not None:
-                user = get_user_by_id(connection, _LOCAL_DEV_USER_ID)
-                if user and user.status == "active":
-                    return _user_record_to_auth(user, is_local_dev=True)
-            # Graceful fallback when no DB in test context
-            return AuthUser(
-                id=_LOCAL_DEV_USER_ID,
-                email="local@dev",
-                display_name="Local Dev User",
-                is_admin=True,
-                is_local_dev=True,
-            )
-
-        # Beta mode — require Bearer token
-        if credentials is None or not credentials.credentials:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication required. Provide a Bearer token.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        if connection is None:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="No database connection available for auth.",
-            )
-
-        raw_token = credentials.credentials
-        session = get_session_by_token(connection, raw_token)
-
-        if session is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or unknown token.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        if session.revoked:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token has been revoked.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        if session.expires_at is not None:
-            try:
-                expiry = datetime.fromisoformat(session.expires_at)
-                if expiry.tzinfo is None:
-                    expiry = expiry.replace(tzinfo=timezone.utc)
-                if datetime.now(timezone.utc) > expiry:
-                    raise HTTPException(
-                        status_code=status.HTTP_401_UNAUTHORIZED,
-                        detail="Token has expired.",
-                        headers={"WWW-Authenticate": "Bearer"},
-                    )
-            except ValueError:
-                pass  # malformed expiry → treat as no expiry
-
-        user = get_user_by_id(connection, session.user_id)
-        if user is None or user.status != "active":
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User account is inactive or does not exist.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        return _user_record_to_auth(user)
+        raw_token = credentials.credentials if credentials is not None else None
+        return _resolve_auth_user(connection, raw_token)
     finally:
         if connection is not None:
             connection.close()

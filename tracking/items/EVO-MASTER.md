@@ -3,9 +3,9 @@
 ## Etat courant
 - Items totaux : 100 EVO items + INIT support items through INIT-0160 [INIT-0145 a INIT-0149 conservent les items preexistants candidature/demo; INIT-0150 a INIT-0160 ajoutent la couche corrective issue de l'audit CLI/API commercialisable: auth montee/protegee, isolation tenant, dry-run/consent/audit, genericite stricte, CLI produit, contrat API, runner persistant, hygiene secrets, matrice regression, readiness gate]
 - Phase active : ULTRA-PRIORITE / commercial AI agent CLI/API hardening: securite API, isolation multi-user, dry-run/consent, genericite stricte et contrat produit
-- Dernier item complete : INIT-0150 DONE BY TRACKING PATCH 2026-06-01 — corrective audit/pivot CLI/API commercial agent; docs/evolution/27 et 28 ajoutes; items INIT-0151 a INIT-0160 crees; product code intentionnellement non modifie. Etat precedent conserve: INIT-0145 DONE — elite cover letter and CV prompt rewrite; INIT-0148 DONE — demo workflow/start async mapping fix; INIT-0149 IN PROGRESS — demo API surface mapping.
-- Item en cours (autorité d'exécution) : INIT-0151 - P0 API auth registration, current-user dependency and route protection
-- Prochain prompt executable (PRIORITE) : INIT-0151-N - protect WebSocket connections with authenticated session/token validation
+- Dernier item complete : INIT-0151 DONE 2026-06-02 — API auth router/current-user dependency, REST route protection, admin route protection, public route contract, and authenticated WebSocket connection validation complete. Etat precedent conserve: INIT-0150 DONE BY TRACKING PATCH 2026-06-01 — corrective audit/pivot CLI/API commercial agent.
+- Item en cours (autorité d'exécution) : INIT-0152 - P0 tenant isolation completion and singleton profile elimination
+- Prochain prompt executable (PRIORITE) : INIT-0152-A - eliminate singleton profiles and enforce owner-scoped persistence
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -520,7 +520,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0148 | Demo.html API mapping complet + fix crawl asynchrone | demo UX / intégration API | DONE | dev | pending |
 | INIT-0149 | demo.html : mapping complet de l'API | commercial readiness / interface utilisable | IN PROGRESS | dev | pending |
 | INIT-0150 | CLI/API commercial agent corrective audit and execution pivot | commercial agent corrective hardening / execution authority | DONE BY TRACKING PATCH | dev | pending |
-| INIT-0151 | P0 API auth registration, current-user dependency and route protection | commercial agent hardening / API security foundation | IN PROGRESS | dev | pending |
+| INIT-0151 | P0 API auth registration, current-user dependency and route protection | commercial agent hardening / API security foundation | DONE | dev | pending |
 | INIT-0152 | P0 tenant isolation completion and singleton profile elimination | commercial agent hardening / tenant data isolation | ULTRA-PRIORITY | dev | pending |
 | INIT-0153 | P0 live automation safety gates, consent, quotas and audit logs | commercial agent hardening / safe automation | ULTRA-PRIORITY | dev | pending |
 | INIT-0154 | Profile-required generic behavior with no hidden Toulouse/AI/Data fallback | commercial agent hardening / generic job-search behavior | HIGH-PRIORITY | dev | pending |

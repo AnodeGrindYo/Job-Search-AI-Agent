@@ -1,10 +1,10 @@
 # Public And Protected REST Routes
 
-Date: 2026-06-01
+Date: 2026-06-02
 
-Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentication is intentionally deferred to a later INIT-0151 slice.
+Scope: REST routes mounted through `src/app/server/routes`, plus the separately mounted FastAPI WebSocket endpoint.
 
-Status after INIT-0151-M: REST route group protection is complete. The only intentionally public REST route is health. Auth account/session bootstrap is private-beta admin-required in the current product contract.
+Status after INIT-0151-N: REST route group protection is complete and WebSocket connections are authenticated. The only intentionally public REST route is health. Auth account/session bootstrap is private-beta admin-required in the current product contract.
 
 ## Explicitly Public
 
@@ -32,9 +32,15 @@ Status after INIT-0151-M: REST route group protection is complete. The only inte
 | onboarding | `/api/v1/onboarding/*` | Router-level `Depends(get_current_user)`. |
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
-| game REST | `/api/v1/game/*` | Router-level `Depends(get_current_user)`; WebSocket remains separate and deferred. |
+| game REST | `/api/v1/game/*` | Router-level `Depends(get_current_user)`. |
 | sources | `/api/v1/sources*` | Router-level `Depends(get_current_user)`; admin source operations remain separate. |
 | candidates | `/api/v1/candidates*` | Router-level `Depends(get_current_user)`. |
+
+## Auth-Required WebSocket
+
+| Endpoint | Evidence |
+| --- | --- |
+| `/ws` | Connection-level bearer token validation reuses the shared auth/session token resolver; missing or invalid credentials are closed with WebSocket policy violation `1008` before the socket is accepted. |
 
 ## Admin-Required
 
@@ -56,4 +62,4 @@ No REST route group is intentionally deferred after INIT-0151-M. The documented 
 
 - This document tracks route-level access decisions only. It does not implement tenant `user_id` isolation.
 - Consent, dry-run, live automation safety gates, and audit logs remain separate INIT-0153 work.
-- WebSocket authentication is excluded from this slice and must be handled separately.
+- WebSocket authentication is limited to connection/session validation. Per-user tenant isolation and channel-level authorization remain separate INIT-0152 work.

@@ -4,11 +4,24 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.db import connect_database
+from app.db.persistence.users import create_session
 from app.server import create_app
 from app.server.websocket import EventType
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="websocket-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class ServerWebSocketTests(unittest.TestCase):
@@ -17,6 +30,7 @@ class ServerWebSocketTests(unittest.TestCase):
         self.root_dir = Path(self._temp_dir.name)
         self.app = create_app(root_dir=self.root_dir)
         self.client = TestClient(self.app)
+        self.client.headers.update(_auth_headers(self.app))
 
     def tearDown(self) -> None:
         self.client.close()

@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS
+- Status: DONE
 - Phase: commercial agent hardening / API security foundation
 - Branch: dev
 - Depends on: INIT-0150, INIT-0131, INIT-0133
-- Commits: pending
+- Commits: INIT-0151-A through INIT-0151-N on `dev`
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -43,13 +43,13 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
 
 ## Acceptance criteria
 
-- [ ] `create_app()` exposes `/api/v1/auth/me`, `/api/v1/auth/sessions` and related intended auth routes.
+- [x] `create_app()` exposes `/api/v1/auth/me`, `/api/v1/auth/sessions` and related intended auth routes.
 - [x] Auth routes do not crash because of missing `request.state.db`.
-- [ ] Unauthenticated requests to profile, CV, applications, workflow, settings, GitHub skills, sources, admin/reporting and write endpoints are rejected in multi-user/beta mode.
-- [ ] Admin routes require an admin user/session or are disabled in non-admin mode.
-- [ ] WebSocket connections require a valid auth token/session or fail with a clear unauthorized close/error.
-- [ ] Public routes are documented and covered by tests.
-- [ ] Local dev mode remains usable but cannot silently leak into beta/commercial mode.
+- [x] Unauthenticated requests to profile, CV, applications, workflow, settings, GitHub skills, sources, admin/reporting and write endpoints are rejected in multi-user/beta mode.
+- [x] Admin routes require an admin user/session or are disabled in non-admin mode.
+- [x] WebSocket connections require a valid auth token/session or fail with a clear unauthorized close/error.
+- [x] Public routes are documented and covered by tests.
+- [x] Local dev mode remains usable but cannot silently leak into beta/commercial mode.
 
 
 ## Verification notes
@@ -363,6 +363,28 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `python scripts/validate_tracking_governance.py` — OK.
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 REST route protection is complete. Remaining INIT-0151 work is WebSocket auth.
+
+- 2026-06-02 INIT-0151-N:
+  - Audited WebSocket registration and found one FastAPI WebSocket endpoint:
+    - `/ws`, declared in `src/app/server/websocket/router.py` and mounted directly in `src/app/server/app.py` with `app.include_router(websocket_router)`.
+  - Before this slice, `/ws` accepted anonymous clients through `WebSocketManager.connect()` before any auth/session check.
+  - Added shared auth token resolution in `src/app/auth/session.py` so WebSocket code can reuse the existing session-token validation path without importing `app.server.dependencies` or reintroducing an auth/server/routes import cycle.
+  - Protected `/ws` by requiring a valid bearer token before accepting the WebSocket. Missing or invalid tokens now close the connection with WebSocket policy violation code `1008`.
+  - Preserved authenticated WebSocket behavior and protocol messages for workflow, game, and learning subscribers.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to record `/ws` as auth-required and no longer deferred.
+  - Added/updated focused tests:
+    - `tests/test_server_websocket_auth.py` enumerates WebSocket routes, proves anonymous and invalid-token `/ws` connections are rejected with `1008`, and proves a real session token receives `connection.ready`.
+    - `tests/test_server_websocket.py` now uses a real bearer token for existing authenticated WebSocket behavior.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_websocket_auth tests.test_server_websocket` - OK, 11 tests.
+    - `python -m unittest tests.test_server_game_websocket` - OK, 28 tests.
+    - `python -m unittest tests.test_game_bridge_contract` - OK, 7 tests.
+    - `python -m unittest tests.test_server_learning` - OK, 8 tests.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session` - OK, 37 tests.
+    - `python scripts/validate_tracking_governance.py` - OK.
+    - `git diff --check -- src tests docs tracking` - OK with CRLF warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` - OK, 2848 tests, 9 skipped, UI build and validation smoke check passed.
+  - INIT-0151 route protection is complete. Follow-up hardening moves to INIT-0152 tenant isolation; WebSocket channel/user ownership remains separate INIT-0152 work.
 
 
 ## Prompt executable
