@@ -12,7 +12,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.config import load_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -39,7 +40,18 @@ def _make_env() -> tuple[Path, object, TestClient]:
     app = create_app(root_dir=root_dir)
     app.state.workflow_controller = _MockWorkflowController()
     client = TestClient(app, raise_server_exceptions=True)
+    client.headers.update(_auth_headers(app))
     return root_dir, config, client
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="game-session-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class GameSessionDefaultTests(unittest.TestCase):
@@ -74,6 +86,15 @@ class GameSessionDefaultTests(unittest.TestCase):
         self.assertFalse(data["send_permission"])
         self.assertFalse(data["real_data_permission"])
         self.assertTrue(data["send_requires_explicit_consent"])
+
+    def test_game_session_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.get("/api/v1/game/session")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
 
 class GameSessionUpdateTests(unittest.TestCase):
@@ -171,6 +192,7 @@ class GameSessionPersistenceTests(unittest.TestCase):
         app = create_app(root_dir=self.root_dir)
         app.state.workflow_controller = _MockWorkflowController()
         self.client = TestClient(app, raise_server_exceptions=True)
+        self.client.headers.update(_auth_headers(app))
 
         session = self.client.get("/api/v1/game/session").json()
         consent = self.client.get("/api/v1/game/consent").json()

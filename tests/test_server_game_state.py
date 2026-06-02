@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -14,6 +15,7 @@ from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.applications import create_application
 from app.db.persistence.followup_attempts import create_followup_attempt
 from app.db.persistence.sources_registry import create_source
+from app.db.persistence.users import create_session
 from app.qualification.profile import upsert_profile
 from app.server.app import create_app
 
@@ -25,7 +27,18 @@ def _make_env() -> tuple[Path, object, object, TestClient]:
     connection = connect_database(config.database.sqlite_path)
     app = create_app(root_dir=root_dir)
     client = TestClient(app, raise_server_exceptions=True)
+    client.headers.update(_auth_headers(app))
     return root_dir, config, connection, client
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="game-state-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 _REQUIRED_TOP_KEYS = {
@@ -54,6 +67,15 @@ class GameStateEmptyDBTests(unittest.TestCase):
     def test_returns_200(self) -> None:
         resp = self.client.get("/api/v1/game/state")
         self.assertEqual(resp.status_code, 200)
+
+    def test_game_state_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            resp = client.get("/api/v1/game/state")
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(
+            resp.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_all_top_level_keys_present(self) -> None:
         resp = self.client.get("/api/v1/game/state")

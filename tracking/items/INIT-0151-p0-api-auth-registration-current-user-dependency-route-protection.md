@@ -276,6 +276,40 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 is not DONE. Remaining work includes sources/candidates, game REST, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-02 INIT-0151-K:
+  - Audited the game REST group in `src/app/server/routes/game.py`:
+    - `GET /api/v1/game/session`
+    - `PUT /api/v1/game/session`
+    - `GET /api/v1/game/consent`
+    - `PUT /api/v1/game/consent`
+    - `GET /api/v1/game/state`
+    - `POST /api/v1/game/commands/scan`
+    - `POST /api/v1/game/commands/qualify`
+    - `POST /api/v1/game/commands/build-drafts`
+    - `POST /api/v1/game/commands/pause`
+    - `POST /api/v1/game/commands/resume`
+  - Decision: game REST is `auth-required`; no route in this slice is admin-only or intentionally public.
+  - Confirmed WebSocket routes live separately in `src/app/server/websocket/router.py` and were left deferred.
+  - Protected the game REST router with router-level `Depends(get_current_user)` using the same pattern as previous INIT-0151 route groups.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, admin role conversion, game mechanics/snapshot semantics, consent rules, workflow mapping, command handling, source discovery/crawling, CV generation, WebSocket auth, or CLI changes.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move game REST from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - game session read route unauthenticated `401`.
+    - game state read route unauthenticated `401`.
+    - game command route unauthenticated `401`.
+    - authenticated existing game session, state, command, bridge contract, and WebSocket event-trigger behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_game_session` — OK, 15 tests.
+    - `python -m unittest tests.test_server_game_state` — OK, 20 tests.
+    - `python -m unittest tests.test_server_game_commands` — OK, 21 tests.
+    - `python -m unittest tests.test_game_bridge_contract tests.test_server_game_websocket` — OK, 35 tests.
+    - `python -m unittest discover tests -p "*game*.py"` — OK, 91 tests.
+    - `python -m unittest discover tests -p "*hud*.py"` — no HUD tests found; command returned `NO TESTS RAN`.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session tests.test_server_onboarding tests.test_server_learning tests.test_server_dashboard_analytics tests.test_server_companies tests.test_server_openings` — OK, 83 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 is not DONE. Remaining work includes sources/candidates REST, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -337,4 +371,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-K - protect next deferred REST route group without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely game REST if onboarding passed cleanly, or sources/candidates if the team wants to finish high-risk API data surfaces first. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-L - protect sources/candidates REST routes without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with the remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Protect sources and candidates REST routes with the existing auth/admin dependency model, keeping reads auth-required and using admin-required only for clearly operator-only mutations/promotions. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Update the public/protected route document plus tracker evidence.
 ```

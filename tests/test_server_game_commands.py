@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -78,7 +79,18 @@ def _make_env() -> tuple[Path, object, TestClient, _MockWorkflowController]:
     mock_controller = _MockWorkflowController()
     app.state.workflow_controller = mock_controller
     client = TestClient(app, raise_server_exceptions=True)
+    client.headers.update(_auth_headers(app))
     return root_dir, config, client, mock_controller
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="game-commands-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +149,15 @@ class GameCommandStepAcceptedTests(unittest.TestCase):
     def test_build_drafts_calls_candidate_generation_step(self) -> None:
         self.client.post("/api/v1/game/commands/build-drafts", json={})
         self.assertEqual(self.mock.last_step_name, "candidate_generation")
+
+    def test_game_command_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            resp = client.post("/api/v1/game/commands/scan", json={})
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(
+            resp.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
 
 # ---------------------------------------------------------------------------

@@ -22,7 +22,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.config import load_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 
 
@@ -108,7 +109,18 @@ def _make_env() -> tuple[Path, object, TestClient, _GodotBridgeMockWorkflowContr
     controller = _GodotBridgeMockWorkflowController()
     app.state.workflow_controller = controller
     client = TestClient(app, raise_server_exceptions=True)
+    client.headers.update(_auth_headers(app))
     return root_dir, config, client, controller
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="game-bridge-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 def _consume_ready(websocket: Any) -> dict[str, Any]:

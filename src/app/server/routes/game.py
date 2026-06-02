@@ -20,13 +20,14 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.auth.session import get_current_user
 from app.qualification.profile import UserProfileRecord, get_profile
 from app.server.dependencies import get_db, get_event_bus, get_runtime_config, get_workflow_controller
 from app.server.services import EventBus
 from app.server.websocket.events import EventType
 from app.workers.continuous import WorkerConfig, is_stop_requested, read_lock
 
-router = APIRouter(tags=["game"])
+router = APIRouter(tags=["game"], dependencies=[Depends(get_current_user)])
 
 # Profile fields that determine player readiness
 _IDENTITY_FIELDS = ("first_name", "last_name", "email", "phone")

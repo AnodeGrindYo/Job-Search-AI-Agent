@@ -20,7 +20,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.config import load_config
-from app.db import bootstrap_from_config
+from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_session
 from app.server.app import create_app
 from app.server.websocket import EventChannel, EventType
 
@@ -78,7 +79,18 @@ def _make_env() -> tuple[Path, TestClient, _MockWorkflowController]:
     mock_controller = _MockWorkflowController()
     app.state.workflow_controller = mock_controller
     client = TestClient(app, raise_server_exceptions=True)
+    client.headers.update(_auth_headers(app))
     return root_dir, client, mock_controller
+
+
+def _auth_headers(app: Any) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="game-websocket-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 def _subscribe(ws: Any, channels: list[str]) -> dict[str, Any]:
