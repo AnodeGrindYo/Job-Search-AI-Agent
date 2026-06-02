@@ -30,9 +30,33 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
         self.auth_headers = _auth_headers(self.app)
+        self.client.headers.update(self.auth_headers)
 
     def tearDown(self):
         self.tmpdir.cleanup()
+
+    def test_onboarding_progress_requires_authentication(self):
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/onboarding/progress")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_onboarding_step_requires_authentication(self):
+        with TestClient(self.app) as client:
+            response = client.post(
+                "/api/v1/onboarding/step/1",
+                json={"language": "fr", "answers": {"background": "Dev"}},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_step_route_uses_api_prefix_once_and_persists_profile_fields(self):
         structured = {

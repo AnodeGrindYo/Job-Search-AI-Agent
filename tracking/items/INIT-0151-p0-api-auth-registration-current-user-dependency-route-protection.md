@@ -252,6 +252,30 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 is not DONE. Remaining work includes sources/candidates, onboarding, game REST, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-02 INIT-0151-J:
+  - Audited the onboarding REST group in `src/app/server/routes/onboarding.py`:
+    - `POST /api/v1/onboarding/step/{step}`
+    - `GET /api/v1/onboarding/progress`
+    - `PUT /api/v1/onboarding/complete`
+  - Decision: onboarding is `auth-required`; no route in this slice is admin-only, and no onboarding endpoint appeared intentionally public for account bootstrap.
+  - Protected the onboarding router with router-level `Depends(get_current_user)` using the same pattern as previous INIT-0151 route groups.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, admin role conversion, onboarding parsing/reformulation/profile consolidation changes, profile/CV internals, source discovery/crawling changes, CV generation changes, workflow internals, or CLI changes.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move onboarding from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - onboarding progress route unauthenticated `401`.
+    - onboarding step route unauthenticated `401`.
+    - authenticated existing onboarding step/progress/complete/error behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_onboarding` — OK, 7 tests.
+    - `python -m unittest tests.test_onboarding_wizard` — OK, 37 tests.
+    - `python -m unittest discover tests -p "*onboarding*.py"` — OK, 54 tests.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session` — OK, 37 tests.
+    - `python -m unittest tests.test_server_profile tests.test_server_dashboard_analytics tests.test_server_companies tests.test_server_openings tests.test_server_learning` — OK, 50 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `tests.test_server_cv` — not present in this repository.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 is not DONE. Remaining work includes sources/candidates, game REST, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -307,4 +331,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-J - protect next deferred REST route group without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely onboarding if learning passed cleanly, otherwise sources/candidates depending on observed test risk. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-K - protect next deferred REST route group without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely game REST if onboarding passed cleanly, or sources/candidates if the team wants to finish high-risk API data surfaces first. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
 ```

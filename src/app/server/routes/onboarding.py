@@ -15,10 +15,11 @@ from app.llm.onboarding_reformulator import (
     build_accumulated_profile,
     reformulate_step,
 )
+from app.auth.session import get_current_user
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.server.dependencies import get_db, get_runtime_config
 
-router = APIRouter(tags=["onboarding"])
+router = APIRouter(tags=["onboarding"], dependencies=[Depends(get_current_user)])
 
 ONBOARDING_TOTAL_STEPS = 5
 ONBOARDING_GUIDED_KEY = "onboarding"

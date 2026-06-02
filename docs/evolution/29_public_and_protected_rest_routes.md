@@ -27,6 +27,7 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 | companies | `/api/v1/companies*` | Router-level `Depends(get_current_user)`. |
 | openings | `/api/v1/openings*` | Router-level `Depends(get_current_user)`. |
 | learning | `/api/v1/learning/*` | Router-level `Depends(get_current_user)`. |
+| onboarding | `/api/v1/onboarding/*` | Router-level `Depends(get_current_user)`. |
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
 
@@ -45,7 +46,6 @@ These route groups remain explicitly deferred after INIT-0151-G. They are not pu
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
 | sources and candidates | `/api/v1/sources*`, `/api/v1/candidates*` | auth-required for reads; admin-required for mutations/promotions. |
-| onboarding | `/api/v1/onboarding/*` | auth-required, but may require careful first-run bootstrap handling. |
 | game REST | `/api/v1/game/*` | defer until game/demo API contract is audited; WebSocket remains separate. |
 
 ## Notes
