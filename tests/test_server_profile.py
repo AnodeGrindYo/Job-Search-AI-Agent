@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from app.db import connect_database
 from app.db.persistence import create_company, create_job_opening, create_source
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
+from app.qualification.profile import get_profile
 from app.server import create_app
 
 
@@ -20,6 +21,21 @@ def _auth_headers(app) -> dict[str, str]:
         token, _session = create_session(connection, 1, label="profile-api-test")
         connection.commit()
         return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
+
+
+def _auth_headers_for_new_user(app, email: str, display_name: str) -> tuple[int, dict[str, str]]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        user = create_user(connection, email, display_name)
+        token, _session = create_session(
+            connection,
+            user.id,
+            label=f"profile-api-test-{user.id}",
+        )
+        connection.commit()
+        return user.id, {"Authorization": f"Bearer {token}"}
     finally:
         connection.close()
 
@@ -96,6 +112,57 @@ class TestProfileEndpoints(unittest.TestCase):
         self.assertEqual(data["onsite_zones"], ["Toulouse"])
         self.assertEqual(data["min_salary"], 50000.0)
         self.assertEqual(data["remote_level"], "full")
+
+    def test_profile_rows_are_scoped_to_authenticated_user(self):
+        user_a_id, user_a_headers = _auth_headers_for_new_user(
+            self.app,
+            "alice-profile@example.test",
+            "Alice Profile",
+        )
+        user_b_id, user_b_headers = _auth_headers_for_new_user(
+            self.app,
+            "bob-profile@example.test",
+            "Bob Profile",
+        )
+
+        self.client.put(
+            "/api/v1/profile",
+            json={"first_name": "Alice", "remote_level": "full"},
+            headers=user_a_headers,
+        )
+        self.client.put(
+            "/api/v1/profile",
+            json={"first_name": "Bob", "remote_level": "none"},
+            headers=user_b_headers,
+        )
+        self.client.put(
+            "/api/v1/profile",
+            json={"first_name": "Mallory"},
+            headers=user_b_headers,
+        )
+
+        response_a = self.client.get("/api/v1/profile", headers=user_a_headers)
+        response_b = self.client.get("/api/v1/profile", headers=user_b_headers)
+
+        self.assertEqual(response_a.status_code, 200)
+        self.assertEqual(response_b.status_code, 200)
+        self.assertEqual(response_a.json()["first_name"], "Alice")
+        self.assertEqual(response_a.json()["remote_level"], "full")
+        self.assertEqual(response_b.json()["first_name"], "Mallory")
+        self.assertEqual(response_b.json()["remote_level"], "none")
+
+        connection = connect_database(self.app.state.sqlite_path)
+        try:
+            profile_a = get_profile(connection, user_id=user_a_id)
+            profile_b = get_profile(connection, user_id=user_b_id)
+        finally:
+            connection.close()
+
+        self.assertIsNotNone(profile_a)
+        self.assertIsNotNone(profile_b)
+        self.assertNotEqual(profile_a.id, profile_b.id)
+        self.assertEqual(profile_a.user_id, user_a_id)
+        self.assertEqual(profile_b.user_id, user_b_id)
 
 
 class TestQualificationEndpoints(unittest.TestCase):

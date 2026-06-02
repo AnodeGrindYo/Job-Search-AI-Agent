@@ -1,4 +1,4 @@
-"""User profile persistence — singleton row (id=1) in the user_profile table."""
+"""User profile persistence scoped by owner user_id."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 @dataclass
 class UserProfileRecord:
     id: int = 1
+    user_id: int = 1
     onsite_zones: list[str] = field(default_factory=list)
     remote_level: str = "any"  # 'none' | 'partial' | 'full' | 'worldwide' | 'any'
     min_salary: float | None = None
@@ -64,19 +65,35 @@ def _row_to_record(row: tuple[Any, ...]) -> UserProfileRecord:
         blacklisted_sectors=_loads_list(row[9]),
         blacklisted_keywords=_loads_list(row[10]),
         portfolio_url=row[11],
-        linkedin_url=row[12] if len(row) > 12 else None,
-        first_name=row[13] if len(row) > 13 else None,
-        last_name=row[14] if len(row) > 14 else None,
-        email=row[15] if len(row) > 15 else None,
-        phone=row[16] if len(row) > 16 else None,
-        address=row[17] if len(row) > 17 else None,
-        github_username=row[18] if len(row) > 18 else None,
-        github_token=row[19] if len(row) > 19 else None,
+        linkedin_url=row[12],
+        first_name=row[13],
+        last_name=row[14],
+        email=row[15],
+        phone=row[16],
+        address=row[17],
+        github_username=row[18],
+        github_token=row[19],
+        user_id=row[20],
     )
 
 
-def get_profile(connection: sqlite3.Connection) -> UserProfileRecord | None:
-    """Return the user profile, or None if not yet configured."""
+def _ensure_owner_column(connection: sqlite3.Connection) -> None:
+    """Upgrade small legacy/local user_profile tables that skipped bootstrap."""
+    columns = {
+        str(column[1])
+        for column in connection.execute("PRAGMA table_info(user_profile);").fetchall()
+    }
+    if "user_id" not in columns:
+        connection.execute("ALTER TABLE user_profile ADD COLUMN user_id INTEGER;")
+        connection.execute("UPDATE user_profile SET user_id = 1 WHERE user_id IS NULL;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id ON user_profile(user_id);"
+    )
+
+
+def get_profile(connection: sqlite3.Connection, *, user_id: int = 1) -> UserProfileRecord | None:
+    """Return the user profile for user_id, or None if not yet configured."""
+    _ensure_owner_column(connection)
     row = connection.execute(
         """
         SELECT id, onsite_zones, remote_level, min_salary, max_salary,
@@ -84,9 +101,10 @@ def get_profile(connection: sqlite3.Connection) -> UserProfileRecord | None:
                blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
                portfolio_url, linkedin_url,
                first_name, last_name, email, phone, address,
-               github_username, github_token
-        FROM user_profile WHERE id = 1;
-        """
+               github_username, github_token, user_id
+        FROM user_profile WHERE user_id = ?;
+        """,
+        (user_id,),
     ).fetchone()
     if row is None:
         return None
@@ -115,15 +133,22 @@ def upsert_profile(
     address: str | None = None,
     github_username: str | None = None,
     github_token: str | None = None,
+    user_id: int = 1,
 ) -> UserProfileRecord:
-    """Create or replace the singleton user profile (id=1)."""
-    existing = get_profile(connection)
+    """Create or replace the user profile for user_id.
 
-    # Merge with existing values so a partial PUT preserves unspecified fields
-    current = existing or UserProfileRecord()
+    The default owner remains user_id=1 for legacy local CLI/internal callers.
+    API routes must pass the authenticated user's id explicitly.
+    """
+    _ensure_owner_column(connection)
+    existing = get_profile(connection, user_id=user_id)
+
+    # Merge with existing values so a partial PUT preserves unspecified fields.
+    current = existing or UserProfileRecord(user_id=user_id)
 
     new = UserProfileRecord(
-        id=1,
+        id=current.id,
+        user_id=user_id,
         onsite_zones=onsite_zones if onsite_zones is not None else current.onsite_zones,
         remote_level=remote_level if remote_level is not None else current.remote_level,
         min_salary=min_salary if min_salary is not None else current.min_salary,
@@ -148,14 +173,14 @@ def upsert_profile(
     connection.execute(
         """
         INSERT INTO user_profile (
-            id, onsite_zones, remote_level, min_salary, max_salary,
+            user_id, onsite_zones, remote_level, min_salary, max_salary,
             salary_currency, skills_required, skills_nice_to_have,
             blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
             portfolio_url, linkedin_url, first_name, last_name, email, phone, address,
             github_username, github_token,
             updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(id) DO UPDATE SET
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(user_id) DO UPDATE SET
             onsite_zones = excluded.onsite_zones,
             remote_level = excluded.remote_level,
             min_salary = excluded.min_salary,
@@ -178,6 +203,7 @@ def upsert_profile(
             updated_at = CURRENT_TIMESTAMP;
         """,
         (
+            new.user_id,
             _dumps_list(new.onsite_zones),
             new.remote_level,
             new.min_salary,
@@ -200,4 +226,4 @@ def upsert_profile(
         ),
     )
     connection.commit()
-    return new
+    return get_profile(connection, user_id=user_id) or new

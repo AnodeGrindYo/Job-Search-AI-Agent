@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.github_skills.persistence import (
     get_github_repos,
     get_github_skills,
@@ -79,6 +79,43 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertIsNotNone(profile)
         self.assertEqual(profile.github_username, "octocat")
         self.assertEqual(profile.github_token, "ghp_secret")
+
+    def test_github_token_is_scoped_to_authenticated_user(self) -> None:
+        user_a = create_user(
+            self.connection,
+            "alice-github@example.test",
+            "Alice GitHub",
+        )
+        user_b = create_user(
+            self.connection,
+            "bob-github@example.test",
+            "Bob GitHub",
+        )
+        token_a, _ = create_session(self.connection, user_a.id, label="github-a")
+        token_b, _ = create_session(self.connection, user_b.id, label="github-b")
+        self.connection.commit()
+
+        response_a = self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "alicehub", "github_token": "ghp_alice"},
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
+        response_b = self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "bobhub", "github_token": "ghp_bob"},
+            headers={"Authorization": f"Bearer {token_b}"},
+        )
+
+        self.assertEqual(response_a.status_code, 200)
+        self.assertEqual(response_b.status_code, 200)
+        profile_a = get_profile(self.connection, user_id=user_a.id)
+        profile_b = get_profile(self.connection, user_id=user_b.id)
+        self.assertIsNotNone(profile_a)
+        self.assertIsNotNone(profile_b)
+        self.assertEqual(profile_a.github_username, "alicehub")
+        self.assertEqual(profile_a.github_token, "ghp_alice")
+        self.assertEqual(profile_b.github_username, "bobhub")
+        self.assertEqual(profile_b.github_token, "ghp_bob")
 
     def test_put_token_rejects_empty_credentials(self) -> None:
         response = self.client.put(

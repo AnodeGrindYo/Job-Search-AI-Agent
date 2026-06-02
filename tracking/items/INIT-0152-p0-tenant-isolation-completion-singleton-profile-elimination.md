@@ -56,6 +56,41 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
 - Any live-send, crawler, token or CV handling change must include tests for failure and abuse boundaries, not only happy paths.
 
 
+## Progress notes
+
+- 2026-06-02 INIT-0152-A audit:
+  - Preconditions confirmed: `dev` at `b774987`, clean worktree, `origin/dev` at `b774987`, GitHub Actions CI run `26815623474` success.
+  - Singleton/profile-like persistence audit:
+
+| Area | Storage | Singleton evidence | Sensitivity | Owner key | Risk | Suggested slice |
+| --- | --- | --- | --- | --- | --- | --- |
+| user profile | SQLite `user_profile`; `app.qualification.profile.get_profile` / `upsert_profile`; API `/api/v1/profile`; GitHub token stored on same row | schema comment says singleton; `id INTEGER PRIMARY KEY CHECK(id = 1)`; helpers read/write `WHERE id = 1` | high: identity, salary/preferences, blacklists, portfolio, LinkedIn, GitHub username/token | `user_id` | medium: many internal callers still expect local single-user default | INIT-0152-A |
+| CV profile | SQLite `cv_profile`; `app.cv_profile.get_cv_profile` / `upsert_cv_profile`; API `/api/v1/cv/profile`; onboarding progress stores guided answers in CV profile | schema comment says singleton; `id INTEGER PRIMARY KEY CHECK(id = 1)`; helpers read/write singleton | high: CV content, skills, education, guided onboarding answers | `user_id` | medium/high: used by CV generation, forms, interview, onboarding and CLI | INIT-0152-B |
+| onboarding state | SQLite `user_onboarding`; `app.onboarding.wizard` | already stores `user_id INTEGER NOT NULL UNIQUE` and functions require `user_id` | high: identity/profile/consent onboarding state | `user_id` | low for wizard table; API onboarding still reads singleton profile/CV helpers | follow CV/profile slices |
+| GitHub credentials | `user_profile.github_username`, `user_profile.github_token`; API `/api/v1/github/token` and `/api/v1/github/extract` | inherited from singleton `user_profile` helpers | high: personal access token | `user_id` | medium: direct API profile fix can scope token storage; extracted skills/repos remain global | INIT-0152-A for token row, later slice for extracted skills/repos |
+| runtime settings endpoint | `src/app/server/routes/settings.py` returns config/runtime state, not persisted user preferences | no persistent user-specific settings table found in this slice | medium: exposes paths/credential status, but no user preference row | pending if preferences added | low/currently shared runtime state | defer |
+| generated CV documents | SQLite `cv_documents`; migration adds `user_id`; persistence/API coverage not fully audited here | user_id column exists by migration but not fully enforced in all APIs | high: generated documents and profile snapshots | `user_id` | medium/high: document listing/read/generation path | later INIT-0152 slice |
+
+  - Chosen first correction: owner-scope `user_profile` persistence and the direct profile/GitHub API routes. This is the smallest coherent slice because it removes the most central `id = 1` user-data singleton while preserving legacy local/CLI behavior through `user_id=1` defaults.
+  - Out of scope for INIT-0152-A: `cv_profile`, onboarding API's CV-profile reads/writes, generated documents, extracted GitHub skill/repo tables, applications/workflows, and full tenant isolation across domain entities.
+
+- 2026-06-02 INIT-0152-A implementation:
+  - Replaced `user_profile` singleton persistence with `user_id`-scoped persistence in `src/app/qualification/profile.py`.
+  - Updated `schema.sql` and bootstrap migration logic so legacy `CHECK(id = 1)` profile tables are rebuilt into one-row-per-user tables with a unique `user_id` owner key.
+  - Scoped direct profile API reads/writes and GitHub token/profile lookup to the authenticated `AuthUser.id`.
+  - Preserved legacy local/internal callers through explicit `user_id=1` defaults on `get_profile()` and `upsert_profile()`.
+  - Added unittest coverage proving user A and user B receive independent `/api/v1/profile` rows and independent `/api/v1/github/token` storage.
+  - Validation evidence:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_profile tests.test_server_github_skills tests.test_qualification` -> 50 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_clarification_tasks tests.test_skills_dialogue` -> 33 tests OK after adding legacy `user_profile` owner-column compatibility for small in-memory tables.
+    - `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> 2850 tests OK, 9 skipped.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2850 tests OK, UI build OK, validation smoke check completed.
+    - `.\.venv\Scripts\python.exe scripts/validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: `cv_profile` singleton, onboarding CV-profile reads/writes, generated CV documents, applications/workflow ownership, global extracted GitHub skill/repo rows, and full tenant isolation across domain entities.
+
+
 ## Prompt executable
 
 ```markdown

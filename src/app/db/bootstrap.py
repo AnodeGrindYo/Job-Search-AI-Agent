@@ -649,6 +649,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _seed_local_dev_user(connection)
     # INIT-0132 — add user_id ownership column to user-owned tables
     _migrate_ownership_columns(connection)
+    _migrate_user_profile_owner_scope(connection)
 
 
 def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
@@ -680,6 +681,85 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         connection.execute(
             f"UPDATE {table} SET user_id = 1 WHERE user_id IS NULL;"
         )
+
+
+def _migrate_user_profile_owner_scope(connection: sqlite3.Connection) -> None:
+    """Rebuild legacy singleton user_profile tables into one row per user."""
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'table' AND name = 'user_profile';
+        """
+    ).fetchone()
+    if row is None:
+        return
+
+    create_sql = str(row[0] or "")
+    if "CHECK(id = 1)" not in create_sql and "CHECK(id=1)" not in create_sql:
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id ON user_profile(user_id);"
+        )
+        return
+
+    connection.execute("ALTER TABLE user_profile RENAME TO user_profile_legacy;")
+    connection.execute(
+        """
+        CREATE TABLE user_profile (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            onsite_zones TEXT,
+            remote_level TEXT,
+            min_salary REAL,
+            max_salary REAL,
+            salary_currency TEXT NOT NULL DEFAULT 'EUR',
+            skills_required TEXT,
+            skills_nice_to_have TEXT,
+            blacklisted_companies TEXT,
+            blacklisted_sectors TEXT,
+            blacklisted_keywords TEXT,
+            portfolio_url TEXT,
+            linkedin_url TEXT,
+            first_name TEXT,
+            last_name TEXT,
+            email TEXT,
+            phone TEXT,
+            address TEXT,
+            github_username TEXT,
+            github_token TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+
+    legacy_columns = {
+        column[1]
+        for column in connection.execute("PRAGMA table_info(user_profile_legacy);").fetchall()
+    }
+    user_id_expr = "COALESCE(user_id, 1)" if "user_id" in legacy_columns else "1"
+    connection.execute(
+        f"""
+        INSERT INTO user_profile (
+            id, user_id, onsite_zones, remote_level, min_salary, max_salary,
+            salary_currency, skills_required, skills_nice_to_have,
+            blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
+            portfolio_url, linkedin_url, first_name, last_name, email, phone, address,
+            github_username, github_token, created_at, updated_at
+        )
+        SELECT
+            id, {user_id_expr}, onsite_zones, remote_level, min_salary, max_salary,
+            COALESCE(salary_currency, 'EUR'), skills_required, skills_nice_to_have,
+            blacklisted_companies, blacklisted_sectors, blacklisted_keywords,
+            portfolio_url, linkedin_url, first_name, last_name, email, phone, address,
+            github_username, github_token, created_at, updated_at
+        FROM user_profile_legacy;
+        """
+    )
+    connection.execute("DROP TABLE user_profile_legacy;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id ON user_profile(user_id);"
+    )
 
 
 def _seed_local_dev_user(connection: sqlite3.Connection) -> None:

@@ -380,9 +380,10 @@ ON workflow_run_steps(workflow_run_id);
 
 CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_step_name
 ON workflow_run_steps(step_name);
--- Singleton user profile (only one row allowed, id must be 1)
+-- User profile, one row per authenticated user.
 CREATE TABLE IF NOT EXISTS user_profile (
-    id INTEGER PRIMARY KEY CHECK(id = 1),
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     onsite_zones TEXT,
     remote_level TEXT,
     min_salary REAL,
@@ -405,6 +406,9 @@ CREATE TABLE IF NOT EXISTS user_profile (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profile_user_id
+ON user_profile(user_id);
 
 -- Singleton CV profile used by the CV generation pipeline
 CREATE TABLE IF NOT EXISTS cv_profile (

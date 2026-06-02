@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.db import connect_database
 from app.github_skills.miner import PortfolioMiner
 from app.github_skills.persistence import (
@@ -135,7 +135,11 @@ def _run_extraction_job(
 
 
 @router.put("/token")
-def put_github_token(payload: GithubTokenPayload, db=Depends(get_db)):
+def put_github_token(
+    payload: GithubTokenPayload,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     username = payload.github_username.strip()
     token = payload.github_token.strip()
     if not username or not token:
@@ -144,7 +148,12 @@ def put_github_token(payload: GithubTokenPayload, db=Depends(get_db)):
             status_code=400,
         )
 
-    upsert_profile(db, github_username=username, github_token=token)
+    upsert_profile(
+        db,
+        user_id=current_user.id,
+        github_username=username,
+        github_token=token,
+    )
     return JSONResponse(
         content={"github_username": username, "token_configured": True},
         status_code=200,
@@ -157,11 +166,12 @@ def post_github_extract(
     request: Request,
     db=Depends(get_db),
     sqlite_path: Path = Depends(get_sqlite_path),
+    current_user: AuthUser = Depends(get_current_user),
 ):
     if payload.max_repos < 1 or payload.max_repos > MAX_LIMIT:
         return JSONResponse(content={"code": "INVALID_MAX_REPOS"}, status_code=400)
 
-    profile = get_profile(db)
+    profile = get_profile(db, user_id=current_user.id)
     username = (payload.username or (profile.github_username if profile else "") or "").strip()
     token = (payload.token or (profile.github_token if profile else "") or "").strip()
     if not username:

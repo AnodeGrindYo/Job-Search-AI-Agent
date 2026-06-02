@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
@@ -153,9 +153,12 @@ def _qualification_counts(connection: sqlite3.Connection) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 
 @router.get("/profile")
-def get_user_profile(db=Depends(get_db)):
+def get_user_profile(
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     conn = db
-    profile = get_profile(conn)
+    profile = get_profile(conn, user_id=current_user.id)
     if profile is None:
         return JSONResponse(content=_default_profile_dict(), status_code=200)
     return JSONResponse(content=_profile_to_dict(profile), status_code=200)
@@ -179,10 +182,15 @@ class ProfilePayload(BaseModel):
 
 
 @router.put("/profile")
-def put_user_profile(payload: ProfilePayload, db=Depends(get_db)):
+def put_user_profile(
+    payload: ProfilePayload,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     conn = db
     profile = upsert_profile(
         conn,
+        user_id=current_user.id,
         first_name=payload.first_name,
         last_name=payload.last_name,
         onsite_zones=payload.onsite_zones,
@@ -240,8 +248,11 @@ def get_qualification_summary(db=Depends(get_db)):
 
 
 @router.get("/qualification/stats")
-def get_qualification_stats(db=Depends(get_db)):
-    profile = get_profile(db)
+def get_qualification_stats(
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
+    profile = get_profile(db, user_id=current_user.id)
     counts = _qualification_counts(db)
     total = sum(counts.values())
     processed_total = counts["qualified"] + counts["rejected"]
