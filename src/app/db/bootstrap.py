@@ -382,6 +382,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "cv_documents": (
         "id",
+        "user_id",
         "opening_id",
         "template",
         "language",
@@ -683,6 +684,9 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         connection.execute(
             f"UPDATE {table} SET user_id = 1 WHERE user_id IS NULL;"
         )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cv_documents_user_id ON cv_documents(user_id);"
+    )
 
 
 def _migrate_user_profile_owner_scope(connection: sqlite3.Connection) -> None:

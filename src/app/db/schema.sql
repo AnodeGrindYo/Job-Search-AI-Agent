@@ -433,6 +433,7 @@ ON cv_profile(user_id);
 
 CREATE TABLE IF NOT EXISTS cv_documents (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
     opening_id INTEGER NOT NULL,
     template TEXT NOT NULL DEFAULT 'modern',
     language TEXT NOT NULL DEFAULT 'fr',
@@ -451,6 +452,9 @@ CREATE TABLE IF NOT EXISTS cv_documents (
 
 CREATE INDEX IF NOT EXISTS idx_cv_documents_opening_id
 ON cv_documents(opening_id);
+
+CREATE INDEX IF NOT EXISTS idx_cv_documents_user_id
+ON cv_documents(user_id);
 
 CREATE INDEX IF NOT EXISTS idx_cv_documents_template_language
 ON cv_documents(template, language);

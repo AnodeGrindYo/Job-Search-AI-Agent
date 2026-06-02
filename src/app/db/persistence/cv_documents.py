@@ -12,6 +12,7 @@ from ._common import fetch_optional_single
 
 CV_DOCUMENT_COLUMNS = (
     "id",
+    "user_id",
     "opening_id",
     "template",
     "language",
@@ -72,30 +73,33 @@ class CVDocumentRecord:
     status: str = "generated"
     created_at: str | None = None
     updated_at: str | None = None
+    user_id: int = 1
 
     @classmethod
     def from_row(cls, row: tuple[Any, ...]) -> "CVDocumentRecord":
         return cls(
             id=int(row[0]),
-            opening_id=int(row[1]),
-            template=str(row[2]),
-            language=str(row[3]),
-            profile_snapshot=_loads_json_dict(row[4]),
-            opening_snapshot=_loads_json_dict(row[5]),
-            content=_loads_json_dict(row[6]),
-            ats_score=float(row[7]),
-            ats_keywords=[str(item) for item in _loads_json_list(row[8])],
-            ats_missing_keywords=[str(item) for item in _loads_json_list(row[9])],
-            generation_notes=_loads_json_dict(row[10]),
-            status=str(row[11]),
-            created_at=row[12],
-            updated_at=row[13],
+            user_id=int(row[1]),
+            opening_id=int(row[2]),
+            template=str(row[3]),
+            language=str(row[4]),
+            profile_snapshot=_loads_json_dict(row[5]),
+            opening_snapshot=_loads_json_dict(row[6]),
+            content=_loads_json_dict(row[7]),
+            ats_score=float(row[8]),
+            ats_keywords=[str(item) for item in _loads_json_list(row[9])],
+            ats_missing_keywords=[str(item) for item in _loads_json_list(row[10])],
+            generation_notes=_loads_json_dict(row[11]),
+            status=str(row[12]),
+            created_at=row[13],
+            updated_at=row[14],
         )
 
 
 def create_cv_document(
     connection: sqlite3.Connection,
     *,
+    user_id: int = 1,
     opening_id: int,
     template: str,
     language: str,
@@ -111,6 +115,7 @@ def create_cv_document(
     cursor = connection.execute(
         """
         INSERT INTO cv_documents (
+            user_id,
             opening_id,
             template,
             language,
@@ -123,9 +128,10 @@ def create_cv_document(
             generation_notes_json,
             status,
             updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP);
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP);
         """,
         (
+            user_id,
             opening_id,
             template,
             language,
@@ -148,14 +154,23 @@ def create_cv_document(
 def get_cv_document_by_id(
     connection: sqlite3.Connection,
     cv_document_id: int,
+    *,
+    user_id: int | None = None,
 ) -> CVDocumentRecord | None:
+    filters = ["id = ?"]
+    params: list[object] = [cv_document_id]
+    lookup_description = f"id={cv_document_id}"
+    if user_id is not None:
+        filters.append("user_id = ?")
+        params.append(user_id)
+        lookup_description = f"id={cv_document_id}, user_id={user_id}"
     return fetch_optional_single(
         connection,
-        f"SELECT {CV_DOCUMENT_SELECT} FROM cv_documents WHERE id = ?;",
-        (cv_document_id,),
+        f"SELECT {CV_DOCUMENT_SELECT} FROM cv_documents WHERE {' AND '.join(filters)};",
+        params,
         CVDocumentRecord.from_row,
         entity_name="CV document",
-        lookup_description=f"id={cv_document_id}",
+        lookup_description=lookup_description,
     )
 
 
@@ -165,21 +180,23 @@ def get_latest_cv_document_for_opening(
     opening_id: int,
     template: str,
     language: str,
+    user_id: int = 1,
 ) -> CVDocumentRecord | None:
     return fetch_optional_single(
         connection,
         f"""
         SELECT {CV_DOCUMENT_SELECT}
         FROM cv_documents
-        WHERE opening_id = ? AND template = ? AND language = ?
+        WHERE opening_id = ? AND template = ? AND language = ? AND user_id = ?
         ORDER BY id DESC
         LIMIT 1;
         """,
-        (opening_id, template, language),
+        (opening_id, template, language, user_id),
         CVDocumentRecord.from_row,
         entity_name="CV document",
         lookup_description=(
-            f"opening_id={opening_id}, template={template!r}, language={language!r}"
+            f"opening_id={opening_id}, template={template!r}, "
+            f"language={language!r}, user_id={user_id}"
         ),
     )
 
@@ -190,6 +207,7 @@ def list_cv_documents(
     opening_id: int | None = None,
     template: str | None = None,
     language: str | None = None,
+    user_id: int | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[CVDocumentRecord], int]:
@@ -205,6 +223,9 @@ def list_cv_documents(
     if language:
         filters.append("language = ?")
         params.append(language)
+    if user_id is not None:
+        filters.append("user_id = ?")
+        params.append(user_id)
 
     where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
     total_row = connection.execute(

@@ -279,6 +279,7 @@ def generate_cv_for_opening(
     )
     document = create_cv_document(
         connection,
+        user_id=user_id,
         opening_id=opening.id,
         template=template,
         language=language,
@@ -344,6 +345,7 @@ def run_cv_generation(
             opening_id=opening_id,
             template=template,
             language=language,
+            user_id=user_id,
         )
         if existing is not None:
             skipped_existing += 1

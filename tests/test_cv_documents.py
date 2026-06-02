@@ -24,6 +24,7 @@ from app.db.persistence import (
     get_latest_cv_document_for_opening,
     list_cv_documents,
 )
+from app.db.persistence.users import create_user
 
 
 class CVDocumentTests(unittest.TestCase):
@@ -113,6 +114,7 @@ class CVDocumentTests(unittest.TestCase):
 
         fetched = get_cv_document_by_id(self.conn, created.id)
         self.assertIsNotNone(fetched)
+        self.assertEqual(fetched.user_id, 1)
         self.assertEqual(fetched.content["skills"], ["Python"])
         self.assertEqual(fetched.ats_score, 92.5)
         self.assertEqual(fetched.ats_keywords, ["python", "fastapi"])
@@ -130,6 +132,76 @@ class CVDocumentTests(unittest.TestCase):
         documents, total = list_cv_documents(self.conn, opening_id=opening.id)
         self.assertEqual(total, 1)
         self.assertEqual([doc.id for doc in documents], [created.id])
+
+    def test_cv_document_queries_can_filter_by_owner(self) -> None:
+        user_two = create_user(self.conn, "cv-document-owner@example.test", "CV Owner")
+        opening = self._create_opening(
+            title="Python Backend Engineer",
+            description="Python FastAPI SQLite backend role.",
+        )
+
+        user_one_doc = create_cv_document(
+            self.conn,
+            user_id=1,
+            opening_id=opening.id,
+            template="modern",
+            language="fr",
+            profile_snapshot={"headline": "User One"},
+            opening_snapshot={"raw_title": opening.raw_title},
+            content={"headline": "User One", "skills": ["Python"]},
+            ats_score=90.0,
+            ats_keywords=["python"],
+            ats_missing_keywords=[],
+        )
+        user_two_doc = create_cv_document(
+            self.conn,
+            user_id=user_two.id,
+            opening_id=opening.id,
+            template="modern",
+            language="fr",
+            profile_snapshot={"headline": "User Two"},
+            opening_snapshot={"raw_title": opening.raw_title},
+            content={"headline": "User Two", "skills": ["FastAPI"]},
+            ats_score=80.0,
+            ats_keywords=["fastapi"],
+            ats_missing_keywords=[],
+        )
+        self.conn.commit()
+
+        self.assertIsNotNone(get_cv_document_by_id(self.conn, user_one_doc.id, user_id=1))
+        self.assertIsNone(get_cv_document_by_id(self.conn, user_one_doc.id, user_id=user_two.id))
+
+        latest_user_one = get_latest_cv_document_for_opening(
+            self.conn,
+            opening_id=opening.id,
+            template="modern",
+            language="fr",
+            user_id=1,
+        )
+        latest_user_two = get_latest_cv_document_for_opening(
+            self.conn,
+            opening_id=opening.id,
+            template="modern",
+            language="fr",
+            user_id=user_two.id,
+        )
+        self.assertEqual(latest_user_one.id, user_one_doc.id)
+        self.assertEqual(latest_user_two.id, user_two_doc.id)
+
+        user_one_documents, user_one_total = list_cv_documents(
+            self.conn,
+            opening_id=opening.id,
+            user_id=1,
+        )
+        user_two_documents, user_two_total = list_cv_documents(
+            self.conn,
+            opening_id=opening.id,
+            user_id=user_two.id,
+        )
+        self.assertEqual(user_one_total, 1)
+        self.assertEqual([document.id for document in user_one_documents], [user_one_doc.id])
+        self.assertEqual(user_two_total, 1)
+        self.assertEqual([document.id for document in user_two_documents], [user_two_doc.id])
 
     def test_generate_cv_varies_content_between_different_openings(self) -> None:
         self._store_profile()

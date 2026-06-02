@@ -43,6 +43,7 @@ def _serialize_cv_document(document: CVDocumentRecord) -> dict[str, Any]:
     return {
         "id": document.id,
         "cv_id": document.id,
+        "user_id": document.user_id,
         "opening_id": document.opening_id,
         "template": document.template,
         "language": document.language,
@@ -154,9 +155,11 @@ def get_cv_documents(
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
     db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     documents, total = list_cv_documents(
         db,
+        user_id=current_user.id,
         opening_id=opening_id,
         template=template,
         language=language,
@@ -175,8 +178,9 @@ def get_cv_documents(
 def get_cv_document_pdf(
     cv_document_id: int = Path(..., ge=1),
     db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> Response:
-    document = get_cv_document_by_id(db, cv_document_id)
+    document = get_cv_document_by_id(db, cv_document_id, user_id=current_user.id)
     if document is None:
         return _error_response(
             404,

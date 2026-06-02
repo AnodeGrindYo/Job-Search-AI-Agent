@@ -109,6 +109,28 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2853 tests OK, UI build OK, validation smoke check completed.
   - Remaining tenant-isolation gaps intentionally deferred to next slices: onboarding CV-profile reads/writes, generated CV document ownership/list/read access, applications/workflow ownership, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, and full tenant isolation across domain entities.
 
+- 2026-06-02 INIT-0152-C implementation:
+  - Scoped generated CV document persistence with `user_id` ownership in `src/app/db/persistence/cv_documents.py`.
+  - Updated `schema.sql` and bootstrap migration behavior so `cv_documents.user_id` is present on new and migrated databases, with legacy rows claimed by `user_id=1`.
+  - Preserved legacy/local internal callers through `user_id=1` defaults on CV document helpers and generation flows.
+  - Scoped `/api/v1/cv/documents` listing to the authenticated `AuthUser.id`.
+  - Scoped `/api/v1/cv/documents/{cv_document_id}/pdf` to the authenticated owner and kept the existing hidden-resource convention: cross-user PDF access returns `CV_DOCUMENT_NOT_FOUND` with HTTP 404.
+  - Scoped `/api/v1/cv/generate` document creation and duplicate-generation checks to the authenticated user.
+  - Added unittest coverage proving user A and user B generate independent CV documents for the same opening, list only their own documents, and user B cannot download user A's CV PDF.
+  - Validation evidence:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_cv_generation tests.test_cv_documents` -> 17 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_form_filler_plan tests.test_cv_pdf tests.test_server_cv_generation tests.test_cv_documents` -> 28 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback tests.test_learning_feedback_summary tests.test_server_forms tests.test_server_learning` -> 28 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration tests.test_workflow_run_ledger` -> 41 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_cv_documents tests.test_server_cv_generation tests.test_server_cv_profile tests.test_cv_profile tests.test_auth_session tests.test_server_auth` -> 66 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 3 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2856 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: onboarding CV/profile state, applications/domain ownership, workflow/artifact ownership beyond CV documents, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, and full domain tenant isolation.
+
 
 ## Prompt executable
 

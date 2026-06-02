@@ -60,13 +60,20 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         self.conn.commit()
         return opening.id
 
-    def _store_profile(self) -> None:
+    def _store_profile(
+        self,
+        *,
+        user_id: int = 1,
+        headline: str = "Senior Python Engineer",
+        skills: list[str] | None = None,
+    ) -> None:
         upsert_cv_profile(
             self.conn,
-            headline="Senior Python Engineer",
+            user_id=user_id,
+            headline=headline,
             summary="Builds local-first automation platforms.",
             target_roles=["Backend Engineer"],
-            core_skills=["Python", "FastAPI", "SQLite", "React"],
+            core_skills=skills or ["Python", "FastAPI", "SQLite", "React"],
             experiences=[
                 {
                     "title": "Lead Engineer",
@@ -94,6 +101,14 @@ class TestCVGenerationEndpoints(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 401)
+
+    def test_cv_documents_require_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            list_response = client.get("/api/v1/cv/documents")
+            pdf_response = client.get("/api/v1/cv/documents/1/pdf")
+
+        self.assertEqual(list_response.status_code, 401)
+        self.assertEqual(pdf_response.status_code, 401)
 
     def test_post_generate_cv_requires_existing_profile(self) -> None:
         opening_id = self._create_opening()
@@ -153,6 +168,67 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         documents, total = list_cv_documents(self.conn, opening_id=opening_id)
         self.assertEqual(total, 1)
         self.assertEqual(documents[0].id, document["id"])
+        self.assertEqual(documents[0].user_id, 1)
+
+    def test_cv_documents_are_scoped_to_authenticated_user(self) -> None:
+        opening_id = self._create_opening()
+        user_b = create_user(
+            self.conn,
+            "cv-document-api-owner-b@example.test",
+            "CV Document Owner B",
+        )
+        token_b, _session_b = create_session(
+            self.conn,
+            user_b.id,
+            label="cv-document-api-owner-b",
+        )
+        self._store_profile(
+            headline="User A Python Engineer",
+            skills=["Python", "FastAPI", "SQLite"],
+        )
+        self._store_profile(
+            user_id=user_b.id,
+            headline="User B React Engineer",
+            skills=["React", "TypeScript", "API"],
+        )
+        self.conn.commit()
+        headers_b = {"Authorization": f"Bearer {token_b}"}
+
+        response_a = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id, "template": "modern", "language": "fr"},
+        )
+        response_b = self.client.post(
+            "/api/v1/cv/generate",
+            json={"opening_id": opening_id, "template": "classic", "language": "en"},
+            headers=headers_b,
+        )
+
+        self.assertEqual(response_a.status_code, 200)
+        self.assertEqual(response_b.status_code, 200)
+        document_a = response_a.json()["data"]
+        document_b = response_b.json()["data"]
+        self.assertEqual(document_a["user_id"], 1)
+        self.assertEqual(document_b["user_id"], user_b.id)
+
+        list_a = self.client.get("/api/v1/cv/documents").json()
+        list_b_response = self.client.get("/api/v1/cv/documents", headers=headers_b)
+        self.assertEqual(list_b_response.status_code, 200)
+        list_b = list_b_response.json()
+        self.assertEqual(list_a["total"], 1)
+        self.assertEqual([item["id"] for item in list_a["data"]], [document_a["id"]])
+        self.assertEqual(list_b["total"], 1)
+        self.assertEqual([item["id"] for item in list_b["data"]], [document_b["id"]])
+
+        own_pdf = self.client.get(f"/api/v1/cv/documents/{document_a['id']}/pdf")
+        cross_user_pdf = self.client.get(
+            f"/api/v1/cv/documents/{document_a['id']}/pdf",
+            headers=headers_b,
+        )
+        self.assertEqual(own_pdf.status_code, 200)
+        self.assertEqual(own_pdf.headers["content-type"], "application/pdf")
+        self.assertEqual(cross_user_pdf.status_code, 404)
+        self.assertEqual(cross_user_pdf.json()["code"], "CV_DOCUMENT_NOT_FOUND")
 
     def test_post_generate_cv_reports_missing_opening(self) -> None:
         self._store_profile()
