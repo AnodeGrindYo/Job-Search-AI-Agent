@@ -10,7 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.db import connect_database
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -20,6 +20,21 @@ def _auth_headers(app) -> dict[str, str]:
         token, _session = create_session(connection, 1, label="onboarding-api-test")
         connection.commit()
         return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
+
+
+def _auth_headers_for_new_user(app, email: str, display_name: str) -> tuple[int, dict[str, str]]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        user = create_user(connection, email, display_name)
+        token, _session = create_session(
+            connection,
+            user.id,
+            label=f"onboarding-api-test-{user.id}",
+        )
+        connection.commit()
+        return user.id, {"Authorization": f"Bearer {token}"}
     finally:
         connection.close()
 
@@ -157,6 +172,106 @@ class TestOnboardingEndpoints(unittest.TestCase):
         complete = self.client.put("/api/v1/onboarding/complete", json={"language": "es"})
         self.assertEqual(complete.status_code, 200)
         self.assertEqual(complete.json()["message"], "Onboarding complete.")
+
+    def test_onboarding_profile_and_cv_state_are_scoped_to_authenticated_user(self):
+        user_b_id, user_b_headers = _auth_headers_for_new_user(
+            self.app,
+            "onboarding-owner-b@example.test",
+            "Onboarding Owner B",
+        )
+        user_a_structured = [
+            {"headline": "User A Backend Engineer"},
+            {"skills_required": ["Python"], "core_skills": ["Python", "FastAPI"]},
+            {"remote_level": "full", "onsite_zones": ["Toulouse"]},
+            {"target_roles": ["Backend Engineer"], "summary": "User A builds APIs."},
+            {"portfolio_url": "https://a.example.test"},
+        ]
+        user_b_structured = [
+            {"headline": "User B Data Analyst"},
+            {"skills_required": ["SQL"], "core_skills": ["SQL", "Power BI"]},
+            {"remote_level": "partial", "onsite_zones": ["Lyon"]},
+            {"target_roles": ["Data Analyst"], "summary": "User B analyzes data."},
+            {"portfolio_url": "https://b.example.test"},
+        ]
+
+        with patch(
+            "app.server.routes.onboarding.reformulate_step",
+            side_effect=[*user_a_structured, *user_b_structured],
+        ):
+            for step in range(1, 6):
+                response = self.client.post(
+                    f"/api/v1/onboarding/step/{step}",
+                    json={
+                        "language": "fr",
+                        "answers": {f"a{step}": f"user-a-answer-{step}"},
+                        "complete": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+            for step in range(1, 6):
+                response = self.client.post(
+                    f"/api/v1/onboarding/step/{step}",
+                    json={
+                        "language": "en",
+                        "answers": {f"b{step}": f"user-b-answer-{step}"},
+                        "complete": True,
+                    },
+                    headers=user_b_headers,
+                )
+                self.assertEqual(response.status_code, 200)
+
+        progress_a = self.client.get("/api/v1/onboarding/progress")
+        progress_b = self.client.get(
+            "/api/v1/onboarding/progress",
+            headers=user_b_headers,
+        )
+        self.assertEqual(progress_a.status_code, 200)
+        self.assertEqual(progress_b.status_code, 200)
+        payload_a = progress_a.json()
+        payload_b = progress_b.json()
+        self.assertEqual(payload_a["completed_steps"], [1, 2, 3, 4, 5])
+        self.assertEqual(payload_b["completed_steps"], [1, 2, 3, 4, 5])
+        self.assertEqual(payload_a["language"], "fr")
+        self.assertEqual(payload_b["language"], "en")
+        self.assertEqual(payload_a["profile"]["user_id"], 1)
+        self.assertEqual(payload_b["profile"]["user_id"], user_b_id)
+        self.assertEqual(payload_a["profile"]["cv"]["user_id"], 1)
+        self.assertEqual(payload_b["profile"]["cv"]["user_id"], user_b_id)
+        self.assertEqual(payload_a["profile"]["remote_level"], "full")
+        self.assertEqual(payload_b["profile"]["remote_level"], "partial")
+        self.assertEqual(payload_a["profile"]["cv"]["target_roles"], ["Backend Engineer"])
+        self.assertEqual(payload_b["profile"]["cv"]["target_roles"], ["Data Analyst"])
+
+        complete_a = self.client.put("/api/v1/onboarding/complete", json={"language": "fr"})
+        complete_b = self.client.put(
+            "/api/v1/onboarding/complete",
+            json={"language": "en"},
+            headers=user_b_headers,
+        )
+        self.assertEqual(complete_a.status_code, 200)
+        self.assertEqual(complete_b.status_code, 200)
+
+        profile_a = self.client.get("/api/v1/profile").json()
+        profile_b = self.client.get("/api/v1/profile", headers=user_b_headers).json()
+        cv_profile_a = self.client.get("/api/v1/cv/profile").json()
+        cv_profile_b = self.client.get(
+            "/api/v1/cv/profile",
+            headers=user_b_headers,
+        ).json()
+        self.assertEqual(profile_a["portfolio_url"], "https://a.example.test")
+        self.assertEqual(profile_b["portfolio_url"], "https://b.example.test")
+        self.assertEqual(cv_profile_a["user_id"], 1)
+        self.assertEqual(cv_profile_b["user_id"], user_b_id)
+        self.assertEqual(cv_profile_a["headline"], "User A Backend Engineer")
+        self.assertEqual(cv_profile_b["headline"], "User B Data Analyst")
+        self.assertEqual(
+            cv_profile_a["guided_answers"]["onboarding"]["raw_answers"]["1"],
+            {"a1": "user-a-answer-1"},
+        )
+        self.assertEqual(
+            cv_profile_b["guided_answers"]["onboarding"]["raw_answers"]["1"],
+            {"b1": "user-b-answer-1"},
+        )
 
     def test_reformulation_failure_returns_bad_gateway(self):
         with patch("app.server.routes.onboarding.reformulate_step", return_value=None):

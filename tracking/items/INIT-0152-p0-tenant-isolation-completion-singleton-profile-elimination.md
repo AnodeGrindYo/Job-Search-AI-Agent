@@ -131,6 +131,25 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2856 tests OK, 9 skipped, UI build OK, validation smoke check completed.
   - Remaining tenant-isolation gaps intentionally deferred to next slices: onboarding CV/profile state, applications/domain ownership, workflow/artifact ownership beyond CV documents, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, and full domain tenant isolation.
 
+- 2026-06-02 INIT-0152-D implementation:
+  - Scoped API onboarding profile/CV state to the authenticated `AuthUser.id` in `src/app/server/routes/onboarding.py`.
+  - Confirmed the lower-level `app.onboarding.wizard` state table is already keyed by `user_onboarding.user_id`; this slice corrected the API onboarding flow that stores guided answers in `cv_profile` and structured profile fields in `user_profile`.
+  - Preserved legacy/internal defaults through `user_id=1` helper defaults, while authenticated API routes now pass the real owner key.
+  - Scoped `/api/v1/onboarding/step/{step}` reads/writes so structured profile fields and guided onboarding answers update the authenticated user's `user_profile` and `cv_profile`.
+  - Scoped `/api/v1/onboarding/progress` and `/api/v1/onboarding/complete` so progress and completion use only the authenticated user's owner-scoped profile and CV profile rows.
+  - Added unittest coverage proving user A and user B can complete separate onboarding flows with different answers, languages, profile fields and CV profile fields without overwriting or reading each other's state.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_onboarding tests.test_onboarding_wizard` -> 45 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_profile tests.test_server_cv_profile tests.test_cv_profile tests.test_auth_session tests.test_server_auth` -> 61 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*onboarding*.py"` -> 55 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 3 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2857 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: applications/domain ownership, workflow/artifact ownership beyond CV documents, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, game session state ownership, and full domain tenant isolation.
+
 
 ## Prompt executable
 
