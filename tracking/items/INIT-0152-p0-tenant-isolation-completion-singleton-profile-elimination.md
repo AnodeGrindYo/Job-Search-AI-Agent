@@ -150,6 +150,25 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2857 tests OK, 9 skipped, UI build OK, validation smoke check completed.
   - Remaining tenant-isolation gaps intentionally deferred to next slices: applications/domain ownership, workflow/artifact ownership beyond CV documents, extracted GitHub skill/repo rows, forms/interview consumers using legacy defaults, game session state ownership, and full domain tenant isolation.
 
+- 2026-06-02 INIT-0152-E implementation:
+  - Scoped extracted GitHub skills and analyzed repository rows by authenticated owner.
+  - Updated `github_skills` and `github_repos` schema/migration behavior so new databases store `user_id`, while legacy global rows are safely claimed by `user_id=1` and the old global `UNIQUE(skill)` / `UNIQUE(repo_name)` constraints are rebuilt into per-user unique indexes.
+  - Preserved legacy local/CLI/internal behavior through `user_id=1` defaults on GitHub extraction persistence and `PortfolioMiner.run()` / `run_sync()`.
+  - Scoped `/api/v1/github/skills`, `/api/v1/github/repos`, `/api/v1/github/status`, and `/api/v1/github/extract` persistence/status/job rows to `AuthUser.id`.
+  - Added unittest coverage proving user A and user B can store the same GitHub skill/repo names without cross-reading each other's extracted rows, and that extraction jobs persist results under the authenticated user.
+  - Remaining tenant-isolation gaps intentionally deferred to next slices: applications/domain ownership, workflow/artifact ownership beyond CV documents, forms/interview consumers using legacy defaults, game session state ownership, and full domain tenant isolation.
+  - Validation evidence recorded so far:
+    - `python -m unittest tests.test_server_github_skills tests.test_github_skills_persistence tests.test_db_bootstrap_regression_migration` -> 29 tests OK.
+    - `python -m unittest tests.test_server_github_skills tests.test_github_skills_persistence tests.test_auth_session tests.test_server_auth` -> 62 tests OK.
+    - `python -m unittest discover tests -p "*github*.py"` -> 48 tests OK, 1 skipped.
+    - `python -m unittest discover tests -p "*skill*.py"` -> 105 tests OK, 9 skipped.
+    - `python -m unittest discover tests -p "*repo*.py"` -> 11 tests OK.
+    - `python -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `python -m unittest tests.test_db_bootstrap_regression_migration` -> 4 tests OK.
+    - `python scripts/validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2864 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+
 
 ## Prompt executable
 

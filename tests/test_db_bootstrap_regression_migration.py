@@ -96,5 +96,92 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_scopes_legacy_github_extraction_tables_by_owner(self):
+        connection = sqlite3.connect(self.sqlite_path)
+        try:
+            connection.execute(
+                """
+                CREATE TABLE github_skills (
+                    id INTEGER PRIMARY KEY,
+                    skill TEXT NOT NULL UNIQUE,
+                    score REAL NOT NULL,
+                    repo_count INTEGER NOT NULL DEFAULT 0,
+                    evidence_json TEXT,
+                    category TEXT,
+                    extracted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE github_repos (
+                    id INTEGER PRIMARY KEY,
+                    repo_name TEXT NOT NULL UNIQUE,
+                    full_name TEXT,
+                    description TEXT,
+                    stars INTEGER DEFAULT 0,
+                    forks INTEGER DEFAULT 0,
+                    languages_json TEXT,
+                    topics_json TEXT,
+                    skills_json TEXT,
+                    summary TEXT,
+                    last_pushed_at TEXT,
+                    is_fork INTEGER NOT NULL DEFAULT 0 CHECK (is_fork IN (0, 1)),
+                    analyzed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            connection.execute(
+                "INSERT INTO github_skills (skill, score) VALUES ('Python', 0.9);"
+            )
+            connection.execute(
+                "INSERT INTO github_repos (repo_name, stars) VALUES ('shared', 3);"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(self.sqlite_path)
+        connection = connect_database(self.sqlite_path)
+        try:
+            skill_columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(github_skills);").fetchall()
+            }
+            repo_columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(github_repos);").fetchall()
+            }
+            self.assertIn("user_id", skill_columns)
+            self.assertIn("user_id", repo_columns)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, skill FROM github_skills;"
+                ).fetchone(),
+                (1, "Python"),
+            )
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, repo_name FROM github_repos;"
+                ).fetchone(),
+                (1, "shared"),
+            )
+            connection.execute(
+                """
+                INSERT INTO users (id, email, display_name, status, is_admin)
+                VALUES (2, 'github-owner@example.test', 'GitHub Owner', 'active', 0);
+                """
+            )
+            connection.execute(
+                "INSERT INTO github_skills (user_id, skill, score) VALUES (2, 'Python', 0.4);"
+            )
+            connection.execute(
+                "INSERT INTO github_repos (user_id, repo_name) VALUES (2, 'shared');"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
 if __name__ == "__main__":
     unittest.main()

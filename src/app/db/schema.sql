@@ -583,7 +583,8 @@ ON form_templates(source_url);
 -- GitHub skills extracted from user's GitHub repos
 CREATE TABLE IF NOT EXISTS github_skills (
     id INTEGER PRIMARY KEY,
-    skill TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+    skill TEXT NOT NULL,
     score REAL NOT NULL,
     repo_count INTEGER NOT NULL DEFAULT 0,
     evidence_json TEXT,
@@ -604,7 +605,8 @@ ON github_skills(category);
 -- Summary of GitHub repos analyzed during skill extraction
 CREATE TABLE IF NOT EXISTS github_repos (
     id INTEGER PRIMARY KEY,
-    repo_name TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+    repo_name TEXT NOT NULL,
     full_name TEXT,
     description TEXT,
     stars INTEGER DEFAULT 0,

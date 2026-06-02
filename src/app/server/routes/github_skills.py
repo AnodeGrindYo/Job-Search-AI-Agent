@@ -103,6 +103,7 @@ def _run_extraction_job(
     jobs: dict[str, dict[str, Any]],
     lock: threading.Lock,
     job_id: str,
+    user_id: int,
     username: str,
     token: str,
     max_repos: int,
@@ -118,7 +119,7 @@ def _run_extraction_job(
             username=username,
             token=token,
             max_repos=max_repos,
-        ).run_sync(connection=connection)
+        ).run_sync(connection=connection, user_id=user_id)
         with lock:
             jobs[job_id]["status"] = "succeeded"
             jobs[job_id]["finished_at"] = _now_iso()
@@ -184,6 +185,7 @@ def post_github_extract(
             "job_id": job_id,
             "status": "queued",
             "username": username,
+            "user_id": current_user.id,
             "max_repos": payload.max_repos,
             "created_at": _now_iso(),
             "started_at": None,
@@ -199,6 +201,7 @@ def post_github_extract(
             "jobs": jobs,
             "lock": lock,
             "job_id": job_id,
+            "user_id": current_user.id,
             "username": username,
             "token": token,
             "max_repos": payload.max_repos,
@@ -224,8 +227,12 @@ def list_github_skills(
     category: str | None = Query(default=None),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ):
-    rows = [_serialize_skill(row) for row in get_github_skills(db)]
+    rows = [
+        _serialize_skill(row)
+        for row in get_github_skills(db, user_id=current_user.id)
+    ]
     if category is not None:
         rows = [row for row in rows if row["category"] == category]
     total = len(rows)
@@ -236,16 +243,27 @@ def list_github_skills(
 def list_github_repos(
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ):
-    rows = [_serialize_repo(row) for row in get_github_repos(db)]
+    rows = [
+        _serialize_repo(row)
+        for row in get_github_repos(db, user_id=current_user.id)
+    ]
     total = len(rows)
     return {"data": rows[:limit], "total": total, "limit": limit}
 
 
 @router.get("/status")
-def get_github_status(request: Request, db=Depends(get_db)):
-    payload = get_github_extraction_status(db)
+def get_github_status(
+    request: Request,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
+    payload = get_github_extraction_status(db, user_id=current_user.id)
     jobs, lock = _job_store(request)
     with lock:
-        payload["latest_job"] = next(reversed(jobs.values()), None)
+        user_jobs = [
+            job for job in jobs.values() if job.get("user_id") == current_user.id
+        ]
+        payload["latest_job"] = user_jobs[-1] if user_jobs else None
     return payload

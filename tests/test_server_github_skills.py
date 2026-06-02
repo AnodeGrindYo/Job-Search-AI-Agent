@@ -49,6 +49,11 @@ class GithubSkillsAPITests(unittest.TestCase):
             time.sleep(0.02)
         self.fail("Timed out waiting for background extraction")
 
+    def _auth_headers_for_user(self, user_id: int, label: str) -> dict[str, str]:
+        token, _session = create_session(self.connection, user_id, label=label)
+        self.connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+
     def test_github_token_requires_authentication(self) -> None:
         response = self.client.put(
             "/api/v1/github/token",
@@ -127,6 +132,16 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "INVALID_GITHUB_CREDENTIALS")
 
+    def test_github_data_routes_require_authentication(self) -> None:
+        for path in (
+            "/api/v1/github/skills",
+            "/api/v1/github/repos",
+            "/api/v1/github/status",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 401)
+
     def test_get_skills_returns_decoded_evidence_with_filter_and_limit(self) -> None:
         upsert_github_skills(
             self.connection,
@@ -202,6 +217,55 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertIsNotNone(payload["last_run"])
         self.assertIn("latest_job", payload)
 
+    def test_github_skills_repos_and_status_are_scoped_to_authenticated_user(self) -> None:
+        user_b = create_user(
+            self.connection,
+            "github-scope-b@example.test",
+            "GitHub Scope B",
+        )
+        headers_b = self._auth_headers_for_user(user_b.id, "github-scope-b")
+        upsert_github_skills(
+            self.connection,
+            [{"skill": "Python", "score": 0.9, "category": "backend"}],
+            user_id=1,
+        )
+        upsert_github_skills(
+            self.connection,
+            [{"skill": "Rust", "score": 0.8, "category": "systems"}],
+            user_id=user_b.id,
+        )
+        upsert_github_repos(
+            self.connection,
+            [{"repo_name": "repo-a", "stars": 10}],
+            user_id=1,
+        )
+        upsert_github_repos(
+            self.connection,
+            [{"repo_name": "repo-b", "stars": 4}],
+            user_id=user_b.id,
+        )
+
+        skills_a = self.client.get(
+            "/api/v1/github/skills",
+            headers=self.auth_headers,
+        )
+        skills_b = self.client.get("/api/v1/github/skills", headers=headers_b)
+        repos_a = self.client.get("/api/v1/github/repos", headers=self.auth_headers)
+        repos_b = self.client.get("/api/v1/github/repos", headers=headers_b)
+        status_a = self.client.get("/api/v1/github/status", headers=self.auth_headers)
+        status_b = self.client.get("/api/v1/github/status", headers=headers_b)
+
+        self.assertEqual(skills_a.status_code, 200)
+        self.assertEqual(skills_b.status_code, 200)
+        self.assertEqual([row["skill"] for row in skills_a.json()["data"]], ["Python"])
+        self.assertEqual([row["skill"] for row in skills_b.json()["data"]], ["Rust"])
+        self.assertEqual([row["repo_name"] for row in repos_a.json()["data"]], ["repo-a"])
+        self.assertEqual([row["repo_name"] for row in repos_b.json()["data"]], ["repo-b"])
+        self.assertEqual(status_a.json()["skill_count"], 1)
+        self.assertEqual(status_a.json()["repo_count"], 1)
+        self.assertEqual(status_b.json()["skill_count"], 1)
+        self.assertEqual(status_b.json()["repo_count"], 1)
+
     def test_extract_requires_username(self) -> None:
         response = self.client.post(
             "/api/v1/github/extract",
@@ -226,12 +290,18 @@ class GithubSkillsAPITests(unittest.TestCase):
                     {"username": username, "token": token, "max_repos": max_repos}
                 )
 
-            def run_sync(self, connection):
+            def run_sync(self, connection, *, user_id=1):
+                calls[-1]["user_id"] = user_id
                 upsert_github_skills(
                     connection,
                     [{"skill": "Python", "score": 0.9, "repo_count": 1}],
+                    user_id=user_id,
                 )
-                upsert_github_repos(connection, [{"repo_name": "example", "stars": 4}])
+                upsert_github_repos(
+                    connection,
+                    [{"repo_name": "example", "stars": 4}],
+                    user_id=user_id,
+                )
                 return {"repo_count": 1, "skill_count": 1}
 
         with patch(
@@ -258,9 +328,69 @@ class GithubSkillsAPITests(unittest.TestCase):
 
         self.assertEqual(
             calls,
-            [{"username": "octocat", "token": "ghp_secret", "max_repos": 7}],
+            [{"username": "octocat", "token": "ghp_secret", "max_repos": 7, "user_id": 1}],
         )
         self.assertEqual(get_github_repos(self.connection)[0]["repo_name"], "example")
+
+    def test_extract_persists_results_for_authenticated_user(self) -> None:
+        user_b = create_user(
+            self.connection,
+            "github-extract-b@example.test",
+            "GitHub Extract B",
+        )
+        headers_b = self._auth_headers_for_user(user_b.id, "github-extract-b")
+        upsert_profile(
+            self.connection,
+            user_id=user_b.id,
+            github_username="bobhub",
+            github_token="ghp_bob",
+        )
+
+        class FakePortfolioMiner:
+            def __init__(self, *, username: str, token: str, max_repos: int):
+                self.username = username
+                self.token = token
+                self.max_repos = max_repos
+
+            def run_sync(self, connection, *, user_id=1):
+                upsert_github_skills(
+                    connection,
+                    [{"skill": "Rust", "score": 0.8, "repo_count": 1}],
+                    user_id=user_id,
+                )
+                upsert_github_repos(
+                    connection,
+                    [{"repo_name": "bob-repo", "stars": 2}],
+                    user_id=user_id,
+                )
+                return {"repo_count": 1, "skill_count": 1}
+
+        with patch(
+            "app.server.routes.github_skills.PortfolioMiner",
+            FakePortfolioMiner,
+        ):
+            response = self.client.post(
+                "/api/v1/github/extract",
+                json={"max_repos": 3},
+                headers=headers_b,
+            )
+            self.assertEqual(response.status_code, 202)
+            self._wait_until(
+                lambda: (
+                    len(get_github_skills(self.connection, user_id=user_b.id)) == 1
+                    and len(get_github_repos(self.connection, user_id=user_b.id)) == 1
+                )
+            )
+
+        self.assertEqual(get_github_skills(self.connection), [])
+        self.assertEqual(get_github_repos(self.connection), [])
+        self.assertEqual(
+            get_github_skills(self.connection, user_id=user_b.id)[0]["skill"],
+            "Rust",
+        )
+        status_b = self.client.get("/api/v1/github/status", headers=headers_b)
+        self.assertEqual(status_b.status_code, 200)
+        self.assertEqual(status_b.json()["latest_job"]["user_id"], user_b.id)
 
 
 if __name__ == "__main__":

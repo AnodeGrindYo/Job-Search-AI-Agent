@@ -10,6 +10,8 @@ import sqlite3
 def upsert_github_skills(
     connection: sqlite3.Connection,
     skills: list[dict],
+    *,
+    user_id: int = 1,
 ) -> None:
     """Insert or update rows in github_skills.
 
@@ -20,9 +22,14 @@ def upsert_github_skills(
     for skill in skills:
         connection.execute(
             """
-            INSERT INTO github_skills (skill, score, repo_count, evidence_json, category, updated_at)
-            VALUES (:skill, :score, :repo_count, :evidence_json, :category, CURRENT_TIMESTAMP)
-            ON CONFLICT(skill) DO UPDATE SET
+            INSERT INTO github_skills (
+                user_id, skill, score, repo_count, evidence_json, category, updated_at
+            )
+            VALUES (
+                :user_id, :skill, :score, :repo_count, :evidence_json,
+                :category, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT(user_id, skill) DO UPDATE SET
                 score = excluded.score,
                 repo_count = excluded.repo_count,
                 evidence_json = excluded.evidence_json,
@@ -30,6 +37,7 @@ def upsert_github_skills(
                 updated_at = CURRENT_TIMESTAMP;
             """,
             {
+                "user_id": user_id,
                 "skill": skill["skill"],
                 "score": skill["score"],
                 "repo_count": skill.get("repo_count", 0),
@@ -40,26 +48,29 @@ def upsert_github_skills(
     connection.commit()
 
 
-def get_github_skills(connection: sqlite3.Connection) -> list[dict]:
-    """Return all rows from github_skills ordered by score descending."""
+def get_github_skills(connection: sqlite3.Connection, *, user_id: int = 1) -> list[dict]:
+    """Return rows from github_skills for one user ordered by score descending."""
     rows = connection.execute(
         """
-        SELECT id, skill, score, repo_count, evidence_json, category,
+        SELECT id, user_id, skill, score, repo_count, evidence_json, category,
                extracted_at, updated_at
         FROM github_skills
+        WHERE user_id = ?
         ORDER BY score DESC;
-        """
+        """,
+        (user_id,),
     ).fetchall()
     return [
         {
             "id": row[0],
-            "skill": row[1],
-            "score": row[2],
-            "repo_count": row[3],
-            "evidence_json": row[4],
-            "category": row[5],
-            "extracted_at": row[6],
-            "updated_at": row[7],
+            "user_id": row[1],
+            "skill": row[2],
+            "score": row[3],
+            "repo_count": row[4],
+            "evidence_json": row[5],
+            "category": row[6],
+            "extracted_at": row[7],
+            "updated_at": row[8],
         }
         for row in rows
     ]
@@ -68,6 +79,8 @@ def get_github_skills(connection: sqlite3.Connection) -> list[dict]:
 def upsert_github_repos(
     connection: sqlite3.Connection,
     repos: list[dict],
+    *,
+    user_id: int = 1,
 ) -> None:
     """Insert or update rows in github_repos.
 
@@ -79,15 +92,15 @@ def upsert_github_repos(
         connection.execute(
             """
             INSERT INTO github_repos (
-                repo_name, full_name, description, stars, forks,
+                user_id, repo_name, full_name, description, stars, forks,
                 languages_json, topics_json, skills_json, summary,
                 last_pushed_at, is_fork
             ) VALUES (
-                :repo_name, :full_name, :description, :stars, :forks,
+                :user_id, :repo_name, :full_name, :description, :stars, :forks,
                 :languages_json, :topics_json, :skills_json, :summary,
                 :last_pushed_at, :is_fork
             )
-            ON CONFLICT(repo_name) DO UPDATE SET
+            ON CONFLICT(user_id, repo_name) DO UPDATE SET
                 full_name = excluded.full_name,
                 description = excluded.description,
                 stars = excluded.stars,
@@ -101,6 +114,7 @@ def upsert_github_repos(
                 analyzed_at = CURRENT_TIMESTAMP;
             """,
             {
+                "user_id": user_id,
                 "repo_name": repo["repo_name"],
                 "full_name": repo.get("full_name"),
                 "description": repo.get("description"),
@@ -117,44 +131,53 @@ def upsert_github_repos(
     connection.commit()
 
 
-def get_github_repos(connection: sqlite3.Connection) -> list[dict]:
-    """Return all rows from github_repos ordered by stars descending."""
+def get_github_repos(connection: sqlite3.Connection, *, user_id: int = 1) -> list[dict]:
+    """Return rows from github_repos for one user ordered by stars descending."""
     rows = connection.execute(
         """
-        SELECT id, repo_name, full_name, description, stars, forks,
+        SELECT id, user_id, repo_name, full_name, description, stars, forks,
                languages_json, topics_json, skills_json, summary,
                last_pushed_at, is_fork, analyzed_at
         FROM github_repos
+        WHERE user_id = ?
         ORDER BY stars DESC;
-        """
+        """,
+        (user_id,),
     ).fetchall()
     return [
         {
             "id": row[0],
-            "repo_name": row[1],
-            "full_name": row[2],
-            "description": row[3],
-            "stars": row[4],
-            "forks": row[5],
-            "languages_json": row[6],
-            "topics_json": row[7],
-            "skills_json": row[8],
-            "summary": row[9],
-            "last_pushed_at": row[10],
-            "is_fork": bool(row[11]),
-            "analyzed_at": row[12],
+            "user_id": row[1],
+            "repo_name": row[2],
+            "full_name": row[3],
+            "description": row[4],
+            "stars": row[5],
+            "forks": row[6],
+            "languages_json": row[7],
+            "topics_json": row[8],
+            "skills_json": row[9],
+            "summary": row[10],
+            "last_pushed_at": row[11],
+            "is_fork": bool(row[12]),
+            "analyzed_at": row[13],
         }
         for row in rows
     ]
 
 
-def get_github_extraction_status(connection: sqlite3.Connection) -> dict:
-    """Return a summary dict with last_run, skill_count, repo_count."""
+def get_github_extraction_status(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int = 1,
+) -> dict:
+    """Return a per-user summary dict with last_run, skill_count, repo_count."""
     skill_row = connection.execute(
-        "SELECT COUNT(*), MAX(updated_at) FROM github_skills;"
+        "SELECT COUNT(*), MAX(updated_at) FROM github_skills WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     repo_row = connection.execute(
-        "SELECT COUNT(*) FROM github_repos;"
+        "SELECT COUNT(*) FROM github_repos WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
 
     skill_count = skill_row[0] if skill_row else 0

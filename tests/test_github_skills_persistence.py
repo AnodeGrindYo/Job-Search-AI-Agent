@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.users import create_user
 from app.github_skills.persistence import (
     get_github_extraction_status,
     get_github_repos,
@@ -28,6 +29,8 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         self.sqlite_path = config.database.sqlite_path
         bootstrap_from_config(config)
         self.conn = connect_database(self.sqlite_path)
+        create_user(self.conn, "github-owner-two@example.test", "GitHub Owner Two")
+        self.conn.commit()
 
     def tearDown(self):
         self.conn.close()
@@ -54,6 +57,7 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         # Ordered by score descending
         self.assertEqual(rows[0]["skill"], "Python")
+        self.assertEqual(rows[0]["user_id"], 1)
         self.assertAlmostEqual(rows[0]["score"], 0.95)
         self.assertEqual(rows[0]["repo_count"], 5)
         self.assertEqual(rows[0]["category"], "backend")
@@ -79,6 +83,20 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         )
         rows = get_github_skills(self.conn)
         self.assertEqual(rows[0]["evidence_json"], '["repo1","repo2"]')
+
+    def test_github_skills_are_scoped_by_user(self):
+        upsert_github_skills(self.conn, [{"skill": "Python", "score": 0.95}], user_id=1)
+        upsert_github_skills(self.conn, [{"skill": "Python", "score": 0.40}], user_id=2)
+
+        user_one_rows = get_github_skills(self.conn, user_id=1)
+        user_two_rows = get_github_skills(self.conn, user_id=2)
+
+        self.assertEqual(len(user_one_rows), 1)
+        self.assertEqual(len(user_two_rows), 1)
+        self.assertEqual(user_one_rows[0]["user_id"], 1)
+        self.assertEqual(user_two_rows[0]["user_id"], 2)
+        self.assertAlmostEqual(user_one_rows[0]["score"], 0.95)
+        self.assertAlmostEqual(user_two_rows[0]["score"], 0.40)
 
     # --- github_repos ---
 
@@ -109,6 +127,7 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         # Ordered by stars descending
         self.assertEqual(rows[0]["repo_name"], "my-app")
+        self.assertEqual(rows[0]["user_id"], 1)
         self.assertEqual(rows[0]["stars"], 42)
         self.assertEqual(rows[0]["full_name"], "user/my-app")
         self.assertFalse(rows[0]["is_fork"])
@@ -141,6 +160,20 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         self.assertEqual(rows[0]["languages_json"], '{"Python": 8000, "Shell": 400}')
         self.assertEqual(rows[0]["topics_json"], '["machine-learning","python"]')
 
+    def test_github_repos_are_scoped_by_user(self):
+        upsert_github_repos(self.conn, [{"repo_name": "shared", "stars": 10}], user_id=1)
+        upsert_github_repos(self.conn, [{"repo_name": "shared", "stars": 3}], user_id=2)
+
+        user_one_rows = get_github_repos(self.conn, user_id=1)
+        user_two_rows = get_github_repos(self.conn, user_id=2)
+
+        self.assertEqual(len(user_one_rows), 1)
+        self.assertEqual(len(user_two_rows), 1)
+        self.assertEqual(user_one_rows[0]["user_id"], 1)
+        self.assertEqual(user_two_rows[0]["user_id"], 2)
+        self.assertEqual(user_one_rows[0]["stars"], 10)
+        self.assertEqual(user_two_rows[0]["stars"], 3)
+
     # --- extraction status ---
 
     def test_get_github_extraction_status_empty(self):
@@ -169,6 +202,24 @@ class TestGithubSkillsPersistence(unittest.TestCase):
         self.assertEqual(status["skill_count"], 2)
         self.assertEqual(status["repo_count"], 3)
         self.assertIsNotNone(status["last_run"])
+
+    def test_get_github_extraction_status_is_scoped_by_user(self):
+        upsert_github_skills(self.conn, [{"skill": "Python", "score": 0.9}], user_id=1)
+        upsert_github_skills(self.conn, [{"skill": "Rust", "score": 0.8}], user_id=2)
+        upsert_github_repos(self.conn, [{"repo_name": "repo-a"}], user_id=1)
+        upsert_github_repos(
+            self.conn,
+            [{"repo_name": "repo-b"}, {"repo_name": "repo-c"}],
+            user_id=2,
+        )
+
+        user_one_status = get_github_extraction_status(self.conn, user_id=1)
+        user_two_status = get_github_extraction_status(self.conn, user_id=2)
+
+        self.assertEqual(user_one_status["skill_count"], 1)
+        self.assertEqual(user_one_status["repo_count"], 1)
+        self.assertEqual(user_two_status["skill_count"], 1)
+        self.assertEqual(user_two_status["repo_count"], 2)
 
 
 if __name__ == "__main__":

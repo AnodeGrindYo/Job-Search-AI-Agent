@@ -46,6 +46,8 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "cv_profile": {"user_id"},   # INIT-0132 ownership column
         "cv_documents": {"user_id"}, # INIT-0132 ownership column
         "workflow_runs": {"user_id"}, # INIT-0132 ownership column
+        "github_skills": {"user_id"}, # INIT-0152 ownership column
+        "github_repos": {"user_id"}, # INIT-0152 ownership column
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -88,7 +90,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -453,6 +455,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "github_skills": (
         "id",
+        "user_id",
         "skill",
         "score",
         "repo_count",
@@ -463,6 +466,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "github_repos": (
         "id",
+        "user_id",
         "repo_name",
         "full_name",
         "description",
@@ -653,6 +657,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _migrate_ownership_columns(connection)
     _migrate_user_profile_owner_scope(connection)
     _migrate_cv_profile_owner_scope(connection)
+    _migrate_github_extraction_owner_scope(connection)
 
 
 def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
@@ -831,6 +836,176 @@ def _migrate_cv_profile_owner_scope(connection: sqlite3.Connection) -> None:
     connection.execute("DROP TABLE cv_profile_legacy;")
     connection.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_cv_profile_user_id ON cv_profile(user_id);"
+    )
+
+
+def _migrate_github_extraction_owner_scope(connection: sqlite3.Connection) -> None:
+    """Scope legacy GitHub extraction tables by user without losing local rows."""
+    _migrate_github_skills_owner_scope(connection)
+    _migrate_github_repos_owner_scope(connection)
+
+
+def _table_create_sql(connection: sqlite3.Connection, table_name: str) -> str:
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'table' AND name = ?;
+        """,
+        (table_name,),
+    ).fetchone()
+    return str(row[0] or "") if row is not None else ""
+
+
+def _migrate_github_skills_owner_scope(connection: sqlite3.Connection) -> None:
+    create_sql = _table_create_sql(connection, "github_skills")
+    if not create_sql:
+        return
+
+    legacy_unique = "skill TEXT NOT NULL UNIQUE" in create_sql
+    if not legacy_unique:
+        _migrate_table_columns(
+            connection,
+            "github_skills",
+            [("user_id", "INTEGER DEFAULT 1")],
+        )
+        connection.execute("UPDATE github_skills SET user_id = 1 WHERE user_id IS NULL;")
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_skills_user_skill "
+            "ON github_skills(user_id, skill);"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_github_skills_user_id ON github_skills(user_id);"
+        )
+        return
+
+    connection.execute("ALTER TABLE github_skills RENAME TO github_skills_legacy;")
+    connection.execute(
+        """
+        CREATE TABLE github_skills (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+            skill TEXT NOT NULL,
+            score REAL NOT NULL,
+            repo_count INTEGER NOT NULL DEFAULT 0,
+            evidence_json TEXT,
+            category TEXT,
+            extracted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+    legacy_columns = {
+        column[1]
+        for column in connection.execute("PRAGMA table_info(github_skills_legacy);").fetchall()
+    }
+    user_id_expr = "COALESCE(user_id, 1)" if "user_id" in legacy_columns else "1"
+    connection.execute(
+        f"""
+        INSERT INTO github_skills (
+            id, user_id, skill, score, repo_count, evidence_json, category,
+            extracted_at, updated_at
+        )
+        SELECT
+            id, {user_id_expr}, skill, score, repo_count, evidence_json, category,
+            extracted_at, updated_at
+        FROM github_skills_legacy;
+        """
+    )
+    connection.execute("DROP TABLE github_skills_legacy;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_skills_user_skill "
+        "ON github_skills(user_id, skill);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_skills_user_id ON github_skills(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_skills_skill ON github_skills(skill);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_skills_score ON github_skills(score);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_skills_category ON github_skills(category);"
+    )
+
+
+def _migrate_github_repos_owner_scope(connection: sqlite3.Connection) -> None:
+    create_sql = _table_create_sql(connection, "github_repos")
+    if not create_sql:
+        return
+
+    legacy_unique = "repo_name TEXT NOT NULL UNIQUE" in create_sql
+    if not legacy_unique:
+        _migrate_table_columns(
+            connection,
+            "github_repos",
+            [("user_id", "INTEGER DEFAULT 1")],
+        )
+        connection.execute("UPDATE github_repos SET user_id = 1 WHERE user_id IS NULL;")
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_repo_name "
+            "ON github_repos(user_id, repo_name);"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_github_repos_user_id ON github_repos(user_id);"
+        )
+        return
+
+    connection.execute("ALTER TABLE github_repos RENAME TO github_repos_legacy;")
+    connection.execute(
+        """
+        CREATE TABLE github_repos (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+            repo_name TEXT NOT NULL,
+            full_name TEXT,
+            description TEXT,
+            stars INTEGER DEFAULT 0,
+            forks INTEGER DEFAULT 0,
+            languages_json TEXT,
+            topics_json TEXT,
+            skills_json TEXT,
+            summary TEXT,
+            last_pushed_at TEXT,
+            is_fork INTEGER NOT NULL DEFAULT 0 CHECK (is_fork IN (0, 1)),
+            analyzed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+    legacy_columns = {
+        column[1]
+        for column in connection.execute("PRAGMA table_info(github_repos_legacy);").fetchall()
+    }
+    user_id_expr = "COALESCE(user_id, 1)" if "user_id" in legacy_columns else "1"
+    connection.execute(
+        f"""
+        INSERT INTO github_repos (
+            id, user_id, repo_name, full_name, description, stars, forks,
+            languages_json, topics_json, skills_json, summary, last_pushed_at,
+            is_fork, analyzed_at
+        )
+        SELECT
+            id, {user_id_expr}, repo_name, full_name, description, stars, forks,
+            languages_json, topics_json, skills_json, summary, last_pushed_at,
+            is_fork, analyzed_at
+        FROM github_repos_legacy;
+        """
+    )
+    connection.execute("DROP TABLE github_repos_legacy;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_repo_name "
+        "ON github_repos(user_id, repo_name);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_repos_user_id ON github_repos(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_repos_repo_name ON github_repos(repo_name);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_github_repos_analyzed_at ON github_repos(analyzed_at);"
     )
 
 

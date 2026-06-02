@@ -40,7 +40,12 @@ class PortfolioMiner:
         self.llm_base_url = llm_base_url
         self.llm_timeout = llm_timeout
 
-    async def run(self, connection: sqlite3.Connection | None = None) -> dict[str, Any]:
+    async def run(
+        self,
+        connection: sqlite3.Connection | None = None,
+        *,
+        user_id: int = 1,
+    ) -> dict[str, Any]:
         repos = self._filter_repos(self.gh.get_repos(max_repos=self.max_repos))
         global_index = SkillIndex()
         repo_rows: list[dict] = []
@@ -77,13 +82,18 @@ class PortfolioMiner:
         }
 
         if connection is not None:
-            upsert_github_skills(connection, skill_rows)
-            upsert_github_repos(connection, repo_rows)
+            upsert_github_skills(connection, skill_rows, user_id=user_id)
+            upsert_github_repos(connection, repo_rows, user_id=user_id)
 
         return result
 
-    def run_sync(self, connection: sqlite3.Connection | None = None) -> dict[str, Any]:
-        return asyncio.run(self.run(connection))
+    def run_sync(
+        self,
+        connection: sqlite3.Connection | None = None,
+        *,
+        user_id: int = 1,
+    ) -> dict[str, Any]:
+        return asyncio.run(self.run(connection, user_id=user_id))
 
     def _filter_repos(self, repos: list[dict[str, Any]]) -> list[dict[str, Any]]:
         filtered = [
