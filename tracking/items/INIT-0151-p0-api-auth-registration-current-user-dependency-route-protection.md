@@ -338,6 +338,32 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 REST route protection is ready for a final public/protected REST contract audit. Remaining work includes WebSocket auth and final route-specific public contract cleanup.
 
+- 2026-06-02 INIT-0151-M:
+  - Performed a final REST public/protected contract audit after all REST route groups were protected.
+  - Audit methods:
+    - static route scan of `APIRouter`, `include_router`, route decorators, `Depends(get_current_user)`, and `Depends(require_admin)` under `src/app/server/routes`.
+    - dynamic FastAPI inspection via `create_app(root_dir=...)`, enumerating mounted `/api/v1` REST routes.
+    - contract unittest coverage in `tests/test_rest_route_protection_contract.py`.
+  - Public REST contract verified:
+    - `GET /api/v1/health` remains public.
+    - no auth bootstrap route is public in the current private-beta contract; `POST /api/v1/auth/sessions`, `POST /api/v1/auth/users`, and `GET /api/v1/auth/users` remain admin-required.
+  - Auth-required REST groups verified by representative unauthenticated `401` coverage:
+    - auth current user, profile, settings, GitHub, CV, applications, dashboard/analytics, companies, openings, sources, candidates, learning, onboarding, game REST, workflow, forms, and interview.
+  - Admin-required REST groups verified by representative unauthenticated `401` and authenticated non-admin `403` coverage:
+    - auth admin, admin reporting, admin sources.
+  - No ambiguous `/api/v1` REST route was found in the final route-prefix audit.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to state REST route group protection is complete after INIT-0151-M and WebSocket auth remains deferred.
+  - Validation evidence:
+    - `python -m unittest tests.test_rest_route_protection_contract` — OK, 5 tests.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session` — OK, 37 tests.
+    - `python -m unittest tests.test_server_profile tests.test_server_onboarding tests.test_server_learning tests.test_server_dashboard_analytics tests.test_server_companies tests.test_server_openings tests.test_server_sources_candidates` — OK, 80 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python -m unittest tests.test_server_game_session tests.test_server_game_state tests.test_server_game_commands tests.test_server_admin_sources tests.test_server_admin_reporting` — OK, 76 tests.
+    - `python -m unittest discover tests -p "*auth*.py"` — OK, 37 tests.
+    - `python -m unittest discover tests -p "*admin*.py"` — OK, 20 tests.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 REST route protection is complete. Remaining INIT-0151 work is WebSocket auth.
+
 
 ## Prompt executable
 
@@ -411,4 +437,10 @@ Continue INIT-0151 with the remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-M - verify public/protected REST contract after route protection
 BRANCH: dev
 Continue INIT-0151 with a final REST-only audit slice. Enumerate all REST routes mounted through `src/app/server/routes`, compare the mounted surface against `docs/evolution/29_public_and_protected_rest_routes.md`, and add or adjust minimal unittest coverage only where the documented public/auth/admin contract is missing evidence. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Keep WebSocket auth explicitly deferred to a separate slice.
+```
+
+```markdown
+ITEM: INIT-0151-N - protect WebSocket connections with authenticated session/token validation
+BRANCH: dev
+Continue INIT-0151 with a WebSocket-only auth slice. Protect WebSocket connections using the existing session/token model without changing REST route protection, tenant isolation, business logic, source discovery, CV generation, workflow internals, live automation safety gates, CLI, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated WebSocket rejection and authenticated WebSocket connection/subscription behavior. Keep the change minimal and do not broaden into tenant isolation.
 ```

@@ -4,6 +4,8 @@ Date: 2026-06-01
 
 Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentication is intentionally deferred to a later INIT-0151 slice.
 
+Status after INIT-0151-M: REST route group protection is complete. The only intentionally public REST route is health. Auth account/session bootstrap is private-beta admin-required in the current product contract.
+
 ## Explicitly Public
 
 | Route group | Endpoints | Rationale |
@@ -44,11 +46,11 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 
 ## Deferred REST Groups
 
-No REST route group is intentionally deferred after INIT-0151-L. A final bounded audit should verify that the documented public/protected REST contract still matches the mounted route surface.
+No REST route group is intentionally deferred after INIT-0151-M. The documented public/protected REST contract has been checked against the mounted `/api/v1` route surface.
 
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
-| none | none | final audit only. |
+| none | none | REST route protection complete. |
 
 ## Notes
 
