@@ -16,7 +16,18 @@ from app.db.persistence import (
     create_job_opening,
     list_learning_feedback,
 )
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(connection, 1, label="learning-api-test")
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class ServerLearningFeedbackTests(unittest.TestCase):
@@ -24,6 +35,7 @@ class ServerLearningFeedbackTests(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.app = create_app(root_dir=Path(self.tmpdir.name))
         self.client = TestClient(self.app)
+        self.client.headers.update(_auth_headers(self.app))
         self.conn = connect_database(self.app.state.sqlite_path)
         self.company = create_company(
             self.conn,
@@ -76,6 +88,29 @@ class ServerLearningFeedbackTests(unittest.TestCase):
         self.conn.close()
         self.client.close()
         self.tmpdir.cleanup()
+
+    def test_list_learning_feedback_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/learning/feedback")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_create_learning_feedback_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.post(
+                "/api/v1/learning/feedback",
+                json={"application_id": self.application.id, "outcome": "reply"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_create_learning_feedback_persists_and_emits_learning_event(self) -> None:
         with self.client.websocket_connect("/ws") as websocket:

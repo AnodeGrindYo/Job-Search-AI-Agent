@@ -20,13 +20,14 @@ from app.db.persistence import (
     create_learning_feedback,
     list_learning_feedback,
 )
+from app.auth.session import get_current_user
 from app.reporting.learning_feedback import build_learning_feedback_summary
 from app.server.dependencies import get_db, get_event_bus
 from app.server.services import EventBus
 from app.server.websocket import EventType
 
 
-router = APIRouter(tags=["learning"])
+router = APIRouter(tags=["learning"], dependencies=[Depends(get_current_user)])
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 DEFAULT_MIN_FEEDBACK = 5

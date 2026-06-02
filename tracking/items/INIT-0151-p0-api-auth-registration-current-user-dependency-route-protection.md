@@ -228,6 +228,30 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 is not DONE. Remaining work includes sources/candidates, learning, onboarding, game REST, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-02 INIT-0151-I:
+  - Audited the learning REST group in `src/app/server/routes/learning.py`:
+    - `GET /api/v1/learning/feedback/summary`
+    - `GET /api/v1/learning/feedback`
+    - `POST /api/v1/learning/feedback`
+  - Decision: learning is `auth-required`; no route in this slice is admin-only.
+  - Protected the learning router with router-level `Depends(get_current_user)` using the same pattern as previous INIT-0151 route groups.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, admin role conversion, learning aggregation/scoring changes, feedback attribution changes, source discovery/crawling changes, CV generation changes, workflow internals, or CLI changes.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move learning from deferred to auth-required while keeping WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - learning feedback list route unauthenticated `401`.
+    - learning feedback create route unauthenticated `401`.
+    - authenticated existing feedback creation, listing, summary, error mapping, and WebSocket event behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_learning` — OK, 8 tests.
+    - `python -m unittest tests.test_learning_feedback` — OK, 8 tests.
+    - `python -m unittest tests.test_learning_feedback_summary` — OK, 3 tests.
+    - `python -m unittest discover tests -p "*learn*.py"` — OK, 19 tests.
+    - `python -m unittest discover tests -p "*feedback*.py"` — OK, 32 tests.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session tests.test_server_onboarding tests.test_server_dashboard_analytics tests.test_server_companies tests.test_server_openings` — OK, 73 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 is not DONE. Remaining work includes sources/candidates, onboarding, game REST, WebSocket auth, and any route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -277,4 +301,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-I - protect next deferred REST route group without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely learning or onboarding depending on observed test risk. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-J - protect next deferred REST route group without WebSocket auth
+BRANCH: dev
+Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md, likely onboarding if learning passed cleanly, otherwise sources/candidates depending on observed test risk. Apply the existing auth/admin dependency model with focused unittest coverage for unauthenticated refusal and authenticated non-crashing behavior. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Update the public/protected route document plus tracker evidence.
 ```
