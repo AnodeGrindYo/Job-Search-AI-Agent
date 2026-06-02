@@ -169,6 +169,25 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2864 tests OK, 9 skipped, UI build OK, validation smoke check completed.
 
+- 2026-06-02 INIT-0152-F implementation:
+  - Scoped game session and consent preferences by authenticated owner.
+  - Replaced the single shared `data/game_preferences.json` API storage path with per-user `data/game_preferences/user_{user_id}.json` storage for authenticated game REST users.
+  - Preserved legacy compatibility by allowing user `1` to read the old shared `game_preferences.json` file when the new per-user file does not exist.
+  - Scoped `/api/v1/game/session`, `/api/v1/game/consent`, `/api/v1/game/state`, and `/api/v1/game/commands/*` route context to `AuthUser.id`.
+  - Scoped the game state's player/profile readiness to the authenticated user's `user_profile` row.
+  - Added `user_id` to game command events and filtered user-scoped WebSocket events so an authenticated game WebSocket connection receives only matching owner-tagged events; non-user-tagged broadcast events remain compatible.
+  - Added unittest coverage proving user A and user B have separate game session preferences, separate consent flags, separate profile-derived game state, and user-scoped command/WebSocket event context.
+  - Deferred underlying domain counters in `/api/v1/game/state` (`applications`, `workflow`, `sources`, `notifications`) because application/domain/workflow ownership remains a later INIT-0152 slice.
+  - Validation evidence recorded so far:
+    - `python -m unittest tests.test_server_game_owner_scope tests.test_server_game_session tests.test_server_game_state tests.test_server_game_commands tests.test_server_game_websocket tests.test_server_websocket_auth` -> 91 tests OK.
+    - `python -m unittest discover tests -p "*websocket*.py"` -> 39 tests OK.
+    - `python -m unittest discover tests -p "*auth*.py"` -> 40 tests OK.
+    - `python -m unittest discover tests -p "*game*.py"` -> 95 tests OK.
+    - `python -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `python scripts/validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2868 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+
 
 ## Prompt executable
 

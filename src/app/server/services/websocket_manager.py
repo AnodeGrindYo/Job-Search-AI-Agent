@@ -16,6 +16,7 @@ from app.server.websocket.events import EventChannel
 @dataclass
 class ConnectionSession:
     websocket: WebSocket
+    user_id: int
     loop: asyncio.AbstractEventLoop
     sender_task: asyncio.Task[None]
     queue: asyncio.Queue[dict[str, Any]] = field(default_factory=asyncio.Queue)
@@ -27,13 +28,14 @@ class WebSocketManager:
         self._sessions: dict[int, ConnectionSession] = {}
         self._lock = RLock()
 
-    async def connect(self, websocket: WebSocket) -> None:
+    async def connect(self, websocket: WebSocket, *, user_id: int) -> None:
         await websocket.accept()
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         sender_task = asyncio.create_task(self._sender_loop(websocket, queue))
         session = ConnectionSession(
             websocket=websocket,
+            user_id=user_id,
             loop=loop,
             sender_task=sender_task,
             queue=queue,
@@ -71,7 +73,12 @@ class WebSocketManager:
     def handle_event(self, message: EventMessage) -> None:
         payload = self._event_payload(message)
         with self._lock:
-            sessions = [session for session in self._sessions.values() if message.channel in session.channels]
+            sessions = [
+                session
+                for session in self._sessions.values()
+                if message.channel in session.channels
+                and self._message_matches_session(message, session)
+            ]
 
         for session in sessions:
             self._enqueue_threadsafe(session, payload)
@@ -126,6 +133,19 @@ class WebSocketManager:
             "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
             "data": dict(message.data),
         }
+
+    @staticmethod
+    def _message_matches_session(
+        message: EventMessage,
+        session: ConnectionSession,
+    ) -> bool:
+        event_user_id = message.data.get("user_id")
+        if event_user_id is None:
+            return True
+        try:
+            return int(event_user_id) == session.user_id
+        except (TypeError, ValueError):
+            return False
 
 
 def websocket_message(message_type: str, data: dict[str, Any]) -> dict[str, Any]:

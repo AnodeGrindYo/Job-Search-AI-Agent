@@ -37,7 +37,7 @@ async def _reject_unauthenticated_websocket(websocket: WebSocket) -> None:
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     try:
-        resolve_current_user_from_token(
+        current_user = resolve_current_user_from_token(
             _bearer_token_from_websocket(websocket),
             sqlite_path=getattr(websocket.app.state, "sqlite_path", None),
         )
@@ -46,7 +46,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         return
 
     manager: WebSocketManager = websocket.app.state.websocket_manager
-    await manager.connect(websocket)
+    await manager.connect(websocket, user_id=current_user.id)
     await manager.send_payload(
         websocket,
         websocket_message("connection.ready", {"channels": []}),

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.qualification.profile import UserProfileRecord, get_profile
 from app.server.dependencies import get_db, get_event_bus, get_runtime_config, get_workflow_controller
 from app.server.services import EventBus
@@ -33,6 +33,7 @@ router = APIRouter(tags=["game"], dependencies=[Depends(get_current_user)])
 _IDENTITY_FIELDS = ("first_name", "last_name", "email", "phone")
 _PREFERENCE_FIELDS = ("onsite_zones", "remote_level", "skills_required")
 _GAME_PREFERENCES_FILENAME = "game_preferences.json"
+_GAME_PREFERENCES_DIRNAME = "game_preferences"
 
 _DEFAULT_SESSION_PREFERENCES: dict[str, Any] = {
     "first_launch": True,
@@ -50,8 +51,16 @@ def _emit_sync(event_bus: EventBus, event_type: EventType, data: dict[str, Any])
     asyncio.run(event_bus.emit(event_type, data))
 
 
-def _game_preferences_path(runtime_config: Any) -> Path:
+def _legacy_game_preferences_path(runtime_config: Any) -> Path:
     return Path(runtime_config.paths.data_dir) / _GAME_PREFERENCES_FILENAME
+
+
+def _game_preferences_path(runtime_config: Any, *, user_id: int = 1) -> Path:
+    return (
+        Path(runtime_config.paths.data_dir)
+        / _GAME_PREFERENCES_DIRNAME
+        / f"user_{user_id}.json"
+    )
 
 
 def _default_game_preferences() -> dict[str, Any]:
@@ -61,11 +70,19 @@ def _default_game_preferences() -> dict[str, Any]:
     }
 
 
-def _read_game_preferences(runtime_config: Any) -> dict[str, Any]:
-    path = _game_preferences_path(runtime_config)
+def _read_game_preferences(runtime_config: Any, *, user_id: int = 1) -> dict[str, Any]:
+    path = _game_preferences_path(runtime_config, user_id=user_id)
+    legacy_path = _legacy_game_preferences_path(runtime_config)
     defaults = _default_game_preferences()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if user_id != 1:
+            return defaults
+        try:
+            raw = json.loads(legacy_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return defaults
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return defaults
     if not isinstance(raw, dict):
@@ -99,8 +116,13 @@ def _read_game_preferences(runtime_config: Any) -> dict[str, Any]:
     return defaults
 
 
-def _write_game_preferences(runtime_config: Any, preferences: dict[str, Any]) -> None:
-    path = _game_preferences_path(runtime_config)
+def _write_game_preferences(
+    runtime_config: Any,
+    preferences: dict[str, Any],
+    *,
+    user_id: int = 1,
+) -> None:
+    path = _game_preferences_path(runtime_config, user_id=user_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(preferences, indent=2, sort_keys=True) + "\n",
@@ -108,7 +130,12 @@ def _write_game_preferences(runtime_config: Any, preferences: dict[str, Any]) ->
     )
 
 
-def _serialize_game_session(runtime_config: Any, preferences: dict[str, Any]) -> dict[str, Any]:
+def _serialize_game_session(
+    runtime_config: Any,
+    preferences: dict[str, Any],
+    *,
+    user_id: int = 1,
+) -> dict[str, Any]:
     session = preferences["session"]
     consent = preferences["consent"]
     return {
@@ -122,7 +149,7 @@ def _serialize_game_session(runtime_config: Any, preferences: dict[str, Any]) ->
         "local_data": {
             "visible": True,
             "data_dir": str(runtime_config.paths.data_dir),
-            "preferences_path": str(_game_preferences_path(runtime_config)),
+            "preferences_path": str(_game_preferences_path(runtime_config, user_id=user_id)),
         },
         "game_preferences_reset_available": True,
     }
@@ -434,10 +461,15 @@ def _make_step_config(dry_run: bool) -> WorkerConfig:
 @router.get("/game/session")
 def get_game_session(
     runtime_config: Any = Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return local game session preferences and visibility metadata."""
-    preferences = _read_game_preferences(runtime_config)
-    return _serialize_game_session(runtime_config, preferences)
+    preferences = _read_game_preferences(runtime_config, user_id=current_user.id)
+    return _serialize_game_session(
+        runtime_config,
+        preferences,
+        user_id=current_user.id,
+    )
 
 
 @router.put("/game/session", response_model=None)
@@ -445,27 +477,37 @@ def put_game_session(
     payload: _GameSessionPayload,
     runtime_config: Any = Depends(get_runtime_config),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Update or reset game-only session preferences without mutating core data."""
     if payload.reset_game_preferences:
         preferences = _default_game_preferences()
     else:
-        preferences = _read_game_preferences(runtime_config)
+        preferences = _read_game_preferences(runtime_config, user_id=current_user.id)
     if payload.first_launch is not None:
         preferences["session"]["first_launch"] = payload.first_launch
     if payload.mode is not None:
         preferences["session"]["mode"] = payload.mode
-    _write_game_preferences(runtime_config, preferences)
-    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "session"})
-    return _serialize_game_session(runtime_config, preferences)
+    _write_game_preferences(runtime_config, preferences, user_id=current_user.id)
+    _emit_sync(
+        event_bus,
+        EventType.GAME_STATE_CHANGED,
+        {"trigger": "session", "user_id": current_user.id},
+    )
+    return _serialize_game_session(
+        runtime_config,
+        preferences,
+        user_id=current_user.id,
+    )
 
 
 @router.get("/game/consent")
 def get_game_consent(
     runtime_config: Any = Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return explicit local permissions required by a packaged game client."""
-    preferences = _read_game_preferences(runtime_config)
+    preferences = _read_game_preferences(runtime_config, user_id=current_user.id)
     return _serialize_game_consent(preferences)
 
 
@@ -474,9 +516,10 @@ def put_game_consent(
     payload: _GameConsentPayload,
     runtime_config: Any = Depends(get_runtime_config),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any] | JSONResponse:
     """Update explicit consent flags for automation and real sending."""
-    preferences = _read_game_preferences(runtime_config)
+    preferences = _read_game_preferences(runtime_config, user_id=current_user.id)
     consent = preferences["consent"]
 
     if payload.automation_permission is not None:
@@ -492,8 +535,12 @@ def put_game_consent(
             )
         consent["send_permission"] = payload.send_permission
 
-    _write_game_preferences(runtime_config, preferences)
-    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "consent"})
+    _write_game_preferences(runtime_config, preferences, user_id=current_user.id)
+    _emit_sync(
+        event_bus,
+        EventType.GAME_STATE_CHANGED,
+        {"trigger": "consent", "user_id": current_user.id},
+    )
     return _serialize_game_consent(preferences)
 
 
@@ -527,13 +574,14 @@ def game_command_scan(
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a job-board scan (crawl_openings step)."""
     result = _run_step_command("scan", "crawl_openings", payload, connection, workflow_controller)
     if isinstance(result, dict):
-        _emit_sync(event_bus, EventType.GAME_SCAN_STARTED, {"dry_run": payload.dry_run})
-        _emit_sync(event_bus, EventType.GAME_SCAN_COMPLETED, {"dry_run": payload.dry_run, "result": result.get("result")})
-        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "scan"})
+        _emit_sync(event_bus, EventType.GAME_SCAN_STARTED, {"dry_run": payload.dry_run, "user_id": current_user.id})
+        _emit_sync(event_bus, EventType.GAME_SCAN_COMPLETED, {"dry_run": payload.dry_run, "result": result.get("result"), "user_id": current_user.id})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "scan", "user_id": current_user.id})
     return result
 
 
@@ -543,12 +591,13 @@ def game_command_qualify(
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a qualification pass (qualification step)."""
     result = _run_step_command("qualify", "qualification", payload, connection, workflow_controller)
     if isinstance(result, dict):
-        _emit_sync(event_bus, EventType.GAME_OPPORTUNITY_FOUND, {"dry_run": payload.dry_run, "result": result.get("result")})
-        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "qualify"})
+        _emit_sync(event_bus, EventType.GAME_OPPORTUNITY_FOUND, {"dry_run": payload.dry_run, "result": result.get("result"), "user_id": current_user.id})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "qualify", "user_id": current_user.id})
     return result
 
 
@@ -558,12 +607,13 @@ def game_command_build_drafts(
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger draft generation (candidate_generation step)."""
     result = _run_step_command("build-drafts", "candidate_generation", payload, connection, workflow_controller)
     if isinstance(result, dict):
-        _emit_sync(event_bus, EventType.GAME_DRAFT_CREATED, {"dry_run": payload.dry_run, "result": result.get("result")})
-        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "build-drafts"})
+        _emit_sync(event_bus, EventType.GAME_DRAFT_CREATED, {"dry_run": payload.dry_run, "result": result.get("result"), "user_id": current_user.id})
+        _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "build-drafts", "user_id": current_user.id})
     return result
 
 
@@ -571,12 +621,13 @@ def game_command_build_drafts(
 def game_command_pause(
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Request the running worker to pause gracefully."""
     result = workflow_controller.pause()
     if result["status"] == "no_worker":
         return _game_no_worker_response()
-    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "pause"})
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "pause", "user_id": current_user.id})
     return {"status": "accepted", "command": "pause"}
 
 
@@ -585,13 +636,14 @@ def game_command_resume(
     payload: _GameCommandPayload,
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Resume (re-start) the worker in once mode."""
     config = WorkerConfig(mode="once", dry_run=payload.dry_run)
     result = workflow_controller.start(config)
     if result["status"] == "rejected":
         return _game_busy_response()
-    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "resume"})
+    _emit_sync(event_bus, EventType.GAME_STATE_CHANGED, {"trigger": "resume", "user_id": current_user.id})
     return {"status": "accepted", "command": "resume", "dry_run": payload.dry_run}
 
 
@@ -604,9 +656,12 @@ def game_command_resume(
 def get_game_state(
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return a compact read-only snapshot of local state for the Godot client."""
-    profile = get_profile(connection) or UserProfileRecord()
+    profile = get_profile(connection, user_id=current_user.id) or UserProfileRecord(
+        user_id=current_user.id,
+    )
 
     player = _player_readiness(profile)
     building = _building_state(runtime_config)

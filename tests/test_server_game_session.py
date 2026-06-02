@@ -76,7 +76,10 @@ class GameSessionDefaultTests(unittest.TestCase):
         data = response.json()
         self.assertTrue(data["local_data"]["visible"])
         self.assertEqual(data["local_data"]["data_dir"], str(self.config.paths.data_dir))
-        self.assertTrue(data["local_data"]["preferences_path"].endswith("game_preferences.json"))
+        self.assertEqual(
+            Path(data["local_data"]["preferences_path"]).name,
+            "user_1.json",
+        )
 
     def test_consent_defaults_to_no_permissions(self) -> None:
         response = self.client.get("/api/v1/game/consent")
@@ -224,7 +227,7 @@ class GameSessionPersistenceTests(unittest.TestCase):
 
     def test_preferences_file_contains_only_game_preferences(self) -> None:
         self.client.put("/api/v1/game/session", json={"first_launch": False})
-        preferences_path = self.config.paths.data_dir / "game_preferences.json"
+        preferences_path = self.config.paths.data_dir / "game_preferences" / "user_1.json"
         payload = json.loads(preferences_path.read_text(encoding="utf-8"))
         self.assertEqual(set(payload.keys()), {"session", "consent"})
 

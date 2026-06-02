@@ -182,17 +182,18 @@ class GameBridgeContractHappyPathTests(unittest.TestCase):
 
             event = websocket.receive_json()
             self.assertEqual(event["type"], "game.scan.started")
-            self.assertEqual(event["data"], {"dry_run": True})
+            self.assertEqual(event["data"], {"dry_run": True, "user_id": 1})
             self.assertIn("timestamp", event)
 
             event = websocket.receive_json()
             self.assertEqual(event["type"], "game.scan.completed")
             self.assertTrue(event["data"]["dry_run"])
             self.assertEqual(event["data"]["result"], {"processed": 2})
+            self.assertEqual(event["data"]["user_id"], 1)
 
             event = websocket.receive_json()
             self.assertEqual(event["type"], "game.state.changed")
-            self.assertEqual(event["data"], {"trigger": "scan"})
+            self.assertEqual(event["data"], {"trigger": "scan", "user_id": 1})
 
 
 class GameBridgeContractPayloadTests(unittest.TestCase):
