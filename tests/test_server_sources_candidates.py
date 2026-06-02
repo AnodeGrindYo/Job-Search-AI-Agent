@@ -18,7 +18,22 @@ from app.db.persistence import (
     upsert_source_crawl_planning_override,
 )
 from app.db.persistence.source_candidates import mark_candidate_promoted
+from app.db.persistence.users import create_session
 from app.server import create_app
+
+
+def _auth_headers(app) -> dict[str, str]:
+    connection = connect_database(app.state.sqlite_path)
+    try:
+        token, _session = create_session(
+            connection,
+            1,
+            label="sources-candidates-api-test",
+        )
+        connection.commit()
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        connection.close()
 
 
 class ServerSourcesCandidatesTests(unittest.TestCase):
@@ -28,11 +43,61 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.app = create_app(root_dir=self.root_dir)
         self.connection = connect_database(self.app.state.sqlite_path)
         self.client = TestClient(self.app)
+        self.client.headers.update(_auth_headers(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
         self.connection.close()
         self._temp_dir.cleanup()
+
+    def test_sources_list_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/sources")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_sources_create_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.post(
+                "/api/v1/sources",
+                json={
+                    "source_name": "Unauth Source",
+                    "source_type": "job_board",
+                },
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_candidates_list_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.get("/api/v1/candidates")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
+
+    def test_candidate_review_requires_authentication(self) -> None:
+        with TestClient(self.app) as client:
+            response = client.patch(
+                "/api/v1/candidates/1/review",
+                json={"review_status": "accepted"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Authentication required. Provide a Bearer token."},
+        )
 
     def test_list_sources_returns_paginated_filtered_records(self) -> None:
         active_source = create_source(

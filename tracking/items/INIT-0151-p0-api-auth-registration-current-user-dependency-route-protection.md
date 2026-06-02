@@ -310,6 +310,34 @@ Finally, sensitive routers are mounted without current-user or admin dependencie
     - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
   - INIT-0151 is not DONE. Remaining work includes sources/candidates REST, WebSocket auth, and any route-specific public contract cleanup.
 
+- 2026-06-02 INIT-0151-L:
+  - Audited the non-admin sources/candidates REST group in `src/app/server/routes/sources.py`:
+    - sources: `GET /api/v1/sources`, `GET /api/v1/sources/{source_id}`, `POST /api/v1/sources`, `PUT /api/v1/sources/{source_id}`, `PATCH /api/v1/sources/{source_id}/status`, `POST /api/v1/sources/{source_id}/crawl`, `PUT /api/v1/sources/{source_id}/planning`, `DELETE /api/v1/sources/{source_id}/planning`
+    - candidates: `GET /api/v1/candidates`, `GET /api/v1/candidates/{candidate_id}`, `PATCH /api/v1/candidates/{candidate_id}/review`, `POST /api/v1/candidates/{candidate_id}/promote`, `POST /api/v1/candidates/bulk-promote`
+  - Decision: sources and candidates are `auth-required`; no route in this slice appeared intentionally public.
+  - Confirmed `src/app/server/routes/admin_sources.py` is separate, already uses router-level `Depends(require_admin)`, and was left unchanged.
+  - Protected `sources_router` and `candidates_router` with router-level `Depends(get_current_user)` using the same pattern as previous INIT-0151 route groups.
+  - Preserved INIT-0152/INIT-0153 boundaries: no tenant `user_id` isolation, admin role conversion, source discovery/crawl/parser/promotion/readiness/catalog business logic changes, consent gate changes, WebSocket auth, CV generation, workflow internals, or CLI changes.
+  - Updated `docs/evolution/29_public_and_protected_rest_routes.md` to move sources and candidates from deferred to auth-required while keeping admin sources admin-required and WebSocket auth deferred.
+  - Added/updated focused API tests:
+    - sources list route unauthenticated `401`.
+    - sources create route unauthenticated `401`.
+    - candidates list route unauthenticated `401`.
+    - candidate review route unauthenticated `401`.
+    - authenticated existing sources/candidates read, mutation, crawl, planning, review, promote, and bulk-promote behavior remains non-crashing.
+  - Validation evidence:
+    - `python -m unittest tests.test_server_sources_candidates` — OK, 23 tests.
+    - `python -m unittest tests.test_server_sources_candidates tests.test_server_admin_sources` — OK, 34 tests.
+    - `python -m unittest discover tests -p "*source*.py"` — OK, 391 tests, with existing `ResourceWarning` messages for unclosed SQLite connections in discovered source suites.
+    - `python -m unittest discover tests -p "*candidate*.py"` — OK, 147 tests.
+    - `python -m unittest discover tests -p "*discovery*.py"` — OK, 170 tests.
+    - `python -m unittest tests.test_server_auth tests.test_auth_session` — OK, 37 tests.
+    - `python -m unittest tests.test_server_game_session tests.test_server_game_state tests.test_server_game_commands` — OK, 56 tests.
+    - `python -m unittest tests.test_server_onboarding tests.test_server_learning tests.test_server_dashboard_analytics tests.test_server_companies tests.test_server_openings` — OK, 46 tests, with existing `datetime.utcnow()` deprecation warnings.
+    - `python scripts/validate_tracking_governance.py` — OK.
+    - `git diff --check -- src/app/server/routes tests docs tracking` — OK with CRLF warnings only.
+  - INIT-0151 REST route protection is ready for a final public/protected REST contract audit. Remaining work includes WebSocket auth and final route-specific public contract cleanup.
+
 
 ## Prompt executable
 
@@ -377,4 +405,10 @@ Continue INIT-0151 with one remaining deferred REST group from docs/evolution/29
 ITEM: INIT-0151-L - protect sources/candidates REST routes without WebSocket auth
 BRANCH: dev
 Continue INIT-0151 with the remaining deferred REST group from docs/evolution/29_public_and_protected_rest_routes.md. Protect sources and candidates REST routes with the existing auth/admin dependency model, keeping reads auth-required and using admin-required only for clearly operator-only mutations/promotions. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Add focused unittest coverage for unauthenticated refusal and authenticated/admin non-crashing behavior. Update the public/protected route document plus tracker evidence.
+```
+
+```markdown
+ITEM: INIT-0151-M - verify public/protected REST contract after route protection
+BRANCH: dev
+Continue INIT-0151 with a final REST-only audit slice. Enumerate all REST routes mounted through `src/app/server/routes`, compare the mounted surface against `docs/evolution/29_public_and_protected_rest_routes.md`, and add or adjust minimal unittest coverage only where the documented public/auth/admin contract is missing evidence. Do not treat WebSocket auth, tenant isolation, live automation safety gates, CLI, scoring, source discovery internals, CV generation internals, demo UI, tracking_viewer, tools/data, or PDFs. Keep WebSocket auth explicitly deferred to a separate slice.
 ```

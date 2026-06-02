@@ -31,6 +31,8 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 | workflow REST | `/api/v1/workflow/*` | Router-level `Depends(get_current_user)`. |
 | workflow composite/artifacts | `/api/v1/workflow/composite/*`, `/api/v1/workflow/artifacts/*` | Router-level `Depends(get_current_user)`. |
 | game REST | `/api/v1/game/*` | Router-level `Depends(get_current_user)`; WebSocket remains separate and deferred. |
+| sources | `/api/v1/sources*` | Router-level `Depends(get_current_user)`; admin source operations remain separate. |
+| candidates | `/api/v1/candidates*` | Router-level `Depends(get_current_user)`. |
 
 ## Admin-Required
 
@@ -42,11 +44,11 @@ Scope: REST routes mounted through `src/app/server/routes`. WebSocket authentica
 
 ## Deferred REST Groups
 
-These route groups remain explicitly deferred after INIT-0151-K. They are not public by policy; they require a later bounded slice to choose `auth-required` or `admin-required` and update tests.
+No REST route group is intentionally deferred after INIT-0151-L. A final bounded audit should verify that the documented public/protected REST contract still matches the mounted route surface.
 
 | Route group | Endpoints | Likely decision |
 | --- | --- | --- |
-| sources and candidates | `/api/v1/sources*`, `/api/v1/candidates*` | auth-required for reads; admin-required for mutations/promotions. |
+| none | none | final audit only. |
 
 ## Notes
 

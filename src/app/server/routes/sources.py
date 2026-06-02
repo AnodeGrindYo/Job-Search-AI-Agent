@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.auth.session import get_current_user
 from app.db.persistence import (
     SourceCandidateRecord,
     SourceRecord,
@@ -28,8 +29,8 @@ from app.sources.planning import SourceCrawlPlanningOverride
 from app.sources.registry import SourceRegistryRepository
 
 
-sources_router = APIRouter(tags=["sources"])
-candidates_router = APIRouter(tags=["candidates"])
+sources_router = APIRouter(tags=["sources"], dependencies=[Depends(get_current_user)])
+candidates_router = APIRouter(tags=["candidates"], dependencies=[Depends(get_current_user)])
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
