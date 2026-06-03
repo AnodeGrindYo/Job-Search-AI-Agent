@@ -507,3 +507,13 @@ ITEM: INIT-0152-R - restrict source/candidate non-admin mutation routes to admin
 BRANCH: dev
 Restrict the following non-admin source/candidate routes to admin users only (move them to the admin router or add require_admin dependency): POST /sources (create source), PUT /sources/{id} (update source), PATCH /sources/{id}/status (update status), PUT /sources/{id}/planning (set planning override), DELETE /sources/{id}/planning (clear planning override), POST /sources/{id}/crawl (trigger crawl), PATCH /candidates/{id}/review (review candidate), POST /candidates/{id}/promote (promote candidate), POST /candidates/bulk-promote (bulk promote). Keep GET /sources, GET /sources/{id}, GET /candidates, GET /candidates/{id} accessible to all authenticated users. Add A/B unittest coverage proving non-admin users get 403 on all restricted mutation routes and admin users retain full access. Run targeted source/candidate/admin/auth tests, tracking governance, git diff --check, and python dev.py validate.
 ```
+
+## INIT-0152-R — Implementation notes
+
+- **Scope**: Restrict 9 source catalog and candidate mutation routes in `src/app/server/routes/sources.py` to admin-only access.
+- **Files changed**:
+  - `src/app/server/routes/sources.py`: Added `require_admin` to import from `app.auth.session`; added `dependencies=[Depends(require_admin)]` to all 9 mutation route decorators (POST/PUT/PATCH/DELETE source routes + PATCH/POST/POST candidate routes). The 4 GET read routes remain accessible to any authenticated user.
+  - `tests/test_server_sources_candidates.py`: Added `create_user` import; added new class `SourcesCandidatesAdminOnlyTests` with 9 tests confirming non-admin users get HTTP 403 (`"Admin access required."`) on all restricted routes, plus 4 tests confirming non-admin users can still access all GET read routes.
+- **Bootstrap user**: `_seed_local_dev_user` seeds user id=1 with `is_admin=1`; all existing mutation tests use user 1 and continue passing without modification.
+- **Test count**: 36 tests total in `test_server_sources_candidates.py` (was 23). All pass.
+- **Validation**: `validate_tracking_governance.py` passed; `python dev.py validate` pending CI.

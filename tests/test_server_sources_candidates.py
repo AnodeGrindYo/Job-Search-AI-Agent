@@ -18,7 +18,7 @@ from app.db.persistence import (
     upsert_source_crawl_planning_override,
 )
 from app.db.persistence.source_candidates import mark_candidate_promoted
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -685,6 +685,138 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         )
         self.connection.commit()
         return company.id
+
+
+class SourcesCandidatesAdminOnlyTests(unittest.TestCase):
+    """INIT-0152-R: verify non-admin authenticated users get 403 on all mutation routes."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        # Create a non-admin user and a session for it
+        non_admin = create_user(
+            self.connection,
+            email="non-admin@test.example",
+            display_name="Non Admin",
+            is_admin=False,
+        )
+        self.connection.commit()
+        token, _session = create_session(
+            self.connection,
+            non_admin.id,
+            label="non-admin-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+        # Seed a source and candidate for routes that need an existing object
+        from app.db.persistence import create_source, create_source_candidate
+        self.source = create_source(
+            self.connection,
+            source_name="Admin-Only Source",
+            source_type="job_board",
+            root_url="https://admin-only.example/jobs",
+            status="active",
+        )
+        self.candidate = create_source_candidate(
+            self.connection,
+            discovered_url="https://admin-only-candidate.example/jobs",
+            source_name="Admin Only Candidate",
+            is_promotable=True,
+        )
+        self.connection.commit()
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _assert_admin_required(self, response) -> None:
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json().get("detail"), "Admin access required.")
+
+    # --- source mutation routes ---
+
+    def test_post_sources_requires_admin(self) -> None:
+        response = self.client.post(
+            "/api/v1/sources",
+            json={"source_name": "Forbidden", "source_type": "job_board"},
+        )
+        self._assert_admin_required(response)
+
+    def test_put_source_requires_admin(self) -> None:
+        response = self.client.put(
+            f"/api/v1/sources/{self.source.id}",
+            json={"source_name": "Forbidden Update"},
+        )
+        self._assert_admin_required(response)
+
+    def test_patch_source_status_requires_admin(self) -> None:
+        response = self.client.patch(
+            f"/api/v1/sources/{self.source.id}/status",
+            json={"status": "inactive"},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_source_crawl_requires_admin(self) -> None:
+        response = self.client.post(
+            f"/api/v1/sources/{self.source.id}/crawl",
+            json={},
+        )
+        self._assert_admin_required(response)
+
+    def test_put_source_planning_requires_admin(self) -> None:
+        response = self.client.put(
+            f"/api/v1/sources/{self.source.id}/planning",
+            json={"crawl_priority": "high"},
+        )
+        self._assert_admin_required(response)
+
+    def test_delete_source_planning_requires_admin(self) -> None:
+        response = self.client.delete(f"/api/v1/sources/{self.source.id}/planning")
+        self._assert_admin_required(response)
+
+    # --- candidate mutation routes ---
+
+    def test_patch_candidate_review_requires_admin(self) -> None:
+        response = self.client.patch(
+            f"/api/v1/candidates/{self.candidate.id}/review",
+            json={"review_status": "accepted"},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_candidate_promote_requires_admin(self) -> None:
+        response = self.client.post(
+            f"/api/v1/candidates/{self.candidate.id}/promote",
+        )
+        self._assert_admin_required(response)
+
+    def test_post_candidates_bulk_promote_requires_admin(self) -> None:
+        response = self.client.post(
+            "/api/v1/candidates/bulk-promote",
+            json={},
+        )
+        self._assert_admin_required(response)
+
+    # --- read routes still accessible to non-admin ---
+
+    def test_get_sources_accessible_to_non_admin(self) -> None:
+        response = self.client.get("/api/v1/sources")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_source_detail_accessible_to_non_admin(self) -> None:
+        response = self.client.get(f"/api/v1/sources/{self.source.id}")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_candidates_accessible_to_non_admin(self) -> None:
+        response = self.client.get("/api/v1/candidates")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_candidate_detail_accessible_to_non_admin(self) -> None:
+        response = self.client.get(f"/api/v1/candidates/{self.candidate.id}")
+        self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":

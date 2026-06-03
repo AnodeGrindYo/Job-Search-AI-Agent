@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.auth.session import get_current_user
+from app.auth.session import get_current_user, require_admin
 from app.db.persistence import (
     SourceCandidateRecord,
     SourceRecord,
@@ -645,7 +645,7 @@ def get_source(
     return {"data": _get_source_detail(connection, source)}
 
 
-@sources_router.post("/sources")
+@sources_router.post("/sources", dependencies=[Depends(require_admin)])
 def create_registered_source(
     payload: SourceCreatePayload,
     connection: sqlite3.Connection = Depends(get_db),
@@ -676,7 +676,7 @@ def create_registered_source(
     return {"data": _get_source_detail(connection, source)}
 
 
-@sources_router.put("/sources/{source_id}")
+@sources_router.put("/sources/{source_id}", dependencies=[Depends(require_admin)])
 def update_source(
     source_id: int,
     payload: SourceUpdatePayload,
@@ -722,7 +722,7 @@ def update_source(
     return {"data": _get_source_detail(connection, updated)}
 
 
-@sources_router.patch("/sources/{source_id}/status")
+@sources_router.patch("/sources/{source_id}/status", dependencies=[Depends(require_admin)])
 def update_source_status(
     source_id: int,
     payload: SourceStatusPayload,
@@ -745,7 +745,7 @@ def update_source_status(
     return {"data": _get_source_detail(connection, updated)}
 
 
-@sources_router.post("/sources/{source_id}/crawl")
+@sources_router.post("/sources/{source_id}/crawl", dependencies=[Depends(require_admin)])
 def crawl_source_now(
     source_id: int,
     payload: SourceCrawlPayload,
@@ -780,7 +780,7 @@ def crawl_source_now(
     return {"data": summary}
 
 
-@sources_router.put("/sources/{source_id}/planning")
+@sources_router.put("/sources/{source_id}/planning", dependencies=[Depends(require_admin)])
 def set_source_planning_override(
     source_id: int,
     payload: SourcePlanningPayload,
@@ -812,7 +812,7 @@ def set_source_planning_override(
     return {"data": _get_source_detail(connection, source)}
 
 
-@sources_router.delete("/sources/{source_id}/planning")
+@sources_router.delete("/sources/{source_id}/planning", dependencies=[Depends(require_admin)])
 def clear_source_planning_override(
     source_id: int,
     connection: sqlite3.Connection = Depends(get_db),
@@ -909,7 +909,7 @@ def get_candidate(
     return {"data": _get_candidate_detail(connection, candidate)}
 
 
-@candidates_router.patch("/candidates/{candidate_id}/review")
+@candidates_router.patch("/candidates/{candidate_id}/review", dependencies=[Depends(require_admin)])
 def review_candidate(
     candidate_id: int,
     payload: CandidateReviewPayload,
@@ -950,7 +950,7 @@ def review_candidate(
     return {"data": _get_candidate_detail(connection, updated)}
 
 
-@candidates_router.post("/candidates/{candidate_id}/promote")
+@candidates_router.post("/candidates/{candidate_id}/promote", dependencies=[Depends(require_admin)])
 def promote_candidate(
     candidate_id: int,
     connection: sqlite3.Connection = Depends(get_db),
@@ -980,7 +980,7 @@ def promote_candidate(
     }
 
 
-@candidates_router.post("/candidates/bulk-promote")
+@candidates_router.post("/candidates/bulk-promote", dependencies=[Depends(require_admin)])
 def bulk_promote(
     payload: BulkPromotePayload,
     connection: sqlite3.Connection = Depends(get_db),
