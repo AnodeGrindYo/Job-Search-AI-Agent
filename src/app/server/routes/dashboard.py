@@ -12,7 +12,7 @@ from app.db.persistence import (
     list_workflow_run_steps,
     list_workflow_runs,
 )
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.dependencies import get_db, get_runtime_config
 from app.sources.discovery_monitoring import build_discovery_monitoring_snapshot
 from app.workers.continuous import is_stop_requested, read_lock
@@ -86,26 +86,29 @@ def _extract_cycle_deltas(last_run: WorkflowRunRecord | None) -> dict[str, int]:
     }
 
 
-def _count_applications_started(connection: sqlite3.Connection) -> int:
+def _count_applications_started(connection: sqlite3.Connection, *, user_id: int) -> int:
     row = connection.execute(
         """
         SELECT COUNT(*)
         FROM applications
-        WHERE applied_at IS NOT NULL OR status <> 'draft';
-        """
+        WHERE user_id = ?
+          AND (applied_at IS NOT NULL OR status <> 'draft');
+        """,
+        (user_id,),
     ).fetchone()
     return int(row[0]) if row is not None else 0
 
 
-def _count_application_responses(connection: sqlite3.Connection) -> int:
+def _count_application_responses(connection: sqlite3.Connection, *, user_id: int) -> int:
     placeholders = ", ".join("?" for _ in RESPONSE_STATUSES)
     row = connection.execute(
         f"""
         SELECT COUNT(*)
         FROM applications
-        WHERE result IS NOT NULL OR status IN ({placeholders});
+        WHERE user_id = ?
+          AND (result IS NOT NULL OR status IN ({placeholders}));
         """,
-        RESPONSE_STATUSES,
+        (user_id, *RESPONSE_STATUSES),
     ).fetchone()
     return int(row[0]) if row is not None else 0
 
@@ -136,13 +139,18 @@ def _build_worker_status(runtime_config: Any) -> dict[str, Any]:
     }
 
 
-def _build_machine_metrics(connection: sqlite3.Connection, runtime_config: Any) -> dict[str, Any]:
+def _build_machine_metrics(
+    connection: sqlite3.Connection,
+    runtime_config: Any,
+    *,
+    user_id: int,
+) -> dict[str, Any]:
     qualified_row = connection.execute(
         "SELECT COUNT(*) FROM job_openings WHERE status = 'qualified';"
     ).fetchone()
     qualified_openings = int(qualified_row[0]) if qualified_row is not None else 0
-    applications_started = _count_applications_started(connection)
-    responses_total = _count_application_responses(connection)
+    applications_started = _count_applications_started(connection, user_id=user_id)
+    responses_total = _count_application_responses(connection, user_id=user_id)
 
     remote_placeholders = ", ".join("?" for _ in REMOTE_TYPES)
     remote_row = connection.execute(
@@ -189,14 +197,14 @@ def _build_machine_metrics(connection: sqlite3.Connection, runtime_config: Any) 
     }
 
 
-def _build_last_cycle(connection: sqlite3.Connection) -> dict[str, Any] | None:
-    runs = list_workflow_runs(connection, limit=1)
+def _build_last_cycle(connection: sqlite3.Connection, *, user_id: int) -> dict[str, Any] | None:
+    runs = list_workflow_runs(connection, user_id=user_id, limit=1)
     if not runs:
         return None
 
     last_run = runs[0]
     steps = []
-    for step in list_workflow_run_steps(connection, last_run.id):
+    for step in list_workflow_run_steps(connection, last_run.id, user_id=user_id):
         steps.append(
             {
                 "step_name": step.step_name,
@@ -223,6 +231,7 @@ def _build_last_cycle(connection: sqlite3.Connection) -> dict[str, Any] | None:
 def get_dashboard(
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     counts_row = connection.execute(
         """
@@ -235,9 +244,9 @@ def get_dashboard(
         """
     ).fetchone()
 
-    machine = _build_machine_metrics(connection, runtime_config)
-    last_cycle = _build_last_cycle(connection)
-    last_run = list_workflow_runs(connection, limit=1)
+    machine = _build_machine_metrics(connection, runtime_config, user_id=current_user.id)
+    last_cycle = _build_last_cycle(connection, user_id=current_user.id)
+    last_run = list_workflow_runs(connection, user_id=current_user.id, limit=1)
     deltas = _extract_cycle_deltas(last_run[0] if last_run else None)
     discovery_monitoring = build_discovery_monitoring_snapshot(connection)
 
@@ -366,15 +375,17 @@ def get_discovery_monitoring_analytics(
 def get_pipeline_analytics(
     days: int = Query(default=DEFAULT_ANALYTICS_DAYS, ge=1, le=MAX_ANALYTICS_DAYS),
     connection: sqlite3.Connection = Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     modifier = f"-{days - 1} days"
     total_runs_row = connection.execute(
         """
         SELECT COUNT(DISTINCT wr.id)
         FROM workflow_runs wr
-        WHERE date(wr.started_at) >= date('now', ?);
+        WHERE wr.user_id = ?
+          AND date(wr.started_at) >= date('now', ?);
         """,
-        (modifier,),
+        (current_user.id, modifier),
     ).fetchone()
     rows = connection.execute(
         """
@@ -387,11 +398,12 @@ def get_pipeline_analytics(
             MAX(wrs.duration_seconds) AS max_duration_seconds
         FROM workflow_run_steps wrs
         INNER JOIN workflow_runs wr ON wr.id = wrs.workflow_run_id
-        WHERE date(wr.started_at) >= date('now', ?)
+        WHERE wr.user_id = ?
+          AND date(wr.started_at) >= date('now', ?)
         GROUP BY wrs.step_name
         ORDER BY avg_duration_seconds DESC, wrs.step_name ASC;
         """,
-        (modifier,),
+        (current_user.id, modifier),
     ).fetchall()
 
     steps = [
@@ -483,6 +495,7 @@ def get_sources_analytics(
 @router.get("/analytics/funnel")
 def get_funnel_analytics(
     connection: sqlite3.Connection = Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     opening_row = connection.execute(
         """
@@ -492,23 +505,26 @@ def get_funnel_analytics(
         FROM job_openings;
         """
     ).fetchone()
-    applications_total = _count_applications_started(connection)
-    responses_total = _count_application_responses(connection)
+    applications_total = _count_applications_started(connection, user_id=current_user.id)
+    responses_total = _count_application_responses(connection, user_id=current_user.id)
 
     interview_row = connection.execute(
         """
         SELECT COUNT(*)
         FROM applications
-        WHERE status = 'interview';
-        """
+        WHERE user_id = ? AND status = 'interview';
+        """,
+        (current_user.id,),
     ).fetchone()
     status_rows = connection.execute(
         """
         SELECT status, COUNT(*)
         FROM applications
+        WHERE user_id = ?
         GROUP BY status
         ORDER BY COUNT(*) DESC, status ASC;
-        """
+        """,
+        (current_user.id,),
     ).fetchall()
 
     openings_total = int(opening_row[0]) if opening_row is not None else 0
@@ -540,8 +556,9 @@ def get_funnel_analytics(
 def get_machine_analytics(
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    machine = _build_machine_metrics(connection, runtime_config)
+    machine = _build_machine_metrics(connection, runtime_config, user_id=current_user.id)
     sources_row = connection.execute("SELECT COUNT(*) FROM sources_registry;").fetchone()
     candidates_row = connection.execute("SELECT COUNT(*) FROM source_candidates;").fetchone()
     return {

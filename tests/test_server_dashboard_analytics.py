@@ -22,7 +22,7 @@ from app.db.persistence import (
     mark_candidate_promoted,
 )
 from app.db.persistence.sources_registry import update_source_yield
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 from app.sources.discovery_audit import record_discovery_execution
 
@@ -62,6 +62,20 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
             f"UPDATE {table} SET {assignments} WHERE id = ?;",
             parameters,
         )
+
+    def _create_auth_headers(self, email: str) -> tuple[dict[str, str], int]:
+        user = create_user(
+            self.connection,
+            email=email,
+            display_name=email.split("@", 1)[0],
+        )
+        token, _session = create_session(
+            self.connection,
+            user.id,
+            label="dashboard-analytics-secondary-test",
+        )
+        self.connection.commit()
+        return {"Authorization": f"Bearer {token}"}, user.id
 
     def test_dashboard_requires_authentication(self) -> None:
         with TestClient(self.app) as client:
@@ -246,6 +260,136 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertEqual(payload["last_cycle"]["status"], "ok")
         self.assertEqual(len(payload["last_cycle"]["steps"]), 2)
 
+    def test_dashboard_and_owner_backed_analytics_scope_user_counters(self) -> None:
+        headers_b, user_b_id = self._create_auth_headers("dashboard-b@example.test")
+        company = create_company(self.connection, name="TenantCo", canonical_name="tenantco")
+        opening = create_job_opening(
+            self.connection,
+            company_id=company.id,
+            raw_title="Tenant Engineer",
+            posting_url="https://tenant.example/jobs/1",
+            canonical_url="https://tenant.example/jobs/1",
+            status="qualified",
+        )
+        create_application(
+            self.connection,
+            user_id=1,
+            company_id=company.id,
+            job_opening_id=opening.id,
+            application_type="email",
+            applied_at="2026-04-08T09:30:00",
+            status="sent",
+        )
+        create_application(
+            self.connection,
+            user_id=user_b_id,
+            company_id=company.id,
+            job_opening_id=opening.id,
+            application_type="email",
+            applied_at="2026-04-08T10:30:00",
+            status="interview",
+            result="positive",
+        )
+        today_text = datetime.now(timezone.utc).date().isoformat()
+        run_a = create_workflow_run(
+            self.connection,
+            user_id=1,
+            workflow_name="continuous-worker",
+            started_at=f"{today_text} 09:00:00",
+        )
+        step_a = create_workflow_run_step(
+            self.connection,
+            workflow_run_id=run_a.id,
+            step_name="crawl_openings",
+            started_at=f"{today_text} 09:00:05",
+        )
+        finish_workflow_run_step(
+            self.connection,
+            step_a.id,
+            status="ok",
+            finished_at=f"{today_text} 09:00:15",
+            duration_seconds=10.0,
+        )
+        finish_workflow_run(
+            self.connection,
+            run_a.id,
+            status="ok",
+            finished_at=f"{today_text} 09:01:00",
+            duration_seconds=60.0,
+            summary_json=json.dumps(
+                {"deltas_since_last_cycle": {"openings": 1, "qualified": 1, "applied": 1, "responses": 0}},
+                sort_keys=True,
+            ),
+        )
+        run_b = create_workflow_run(
+            self.connection,
+            user_id=user_b_id,
+            workflow_name="continuous-worker",
+            started_at=f"{today_text} 10:00:00",
+        )
+        step_b = create_workflow_run_step(
+            self.connection,
+            workflow_run_id=run_b.id,
+            step_name="candidate_generation",
+            started_at=f"{today_text} 10:00:05",
+        )
+        finish_workflow_run_step(
+            self.connection,
+            step_b.id,
+            status="error",
+            finished_at=f"{today_text} 10:00:25",
+            duration_seconds=20.0,
+        )
+        finish_workflow_run(
+            self.connection,
+            run_b.id,
+            status="error",
+            finished_at=f"{today_text} 10:01:00",
+            duration_seconds=60.0,
+            summary_json=json.dumps(
+                {"deltas_since_last_cycle": {"openings": 0, "qualified": 0, "applied": 1, "responses": 1}},
+                sort_keys=True,
+            ),
+        )
+        self.connection.commit()
+
+        dashboard_a = self.client.get("/api/v1/dashboard").json()["data"]
+        dashboard_b = self.client.get("/api/v1/dashboard", headers=headers_b).json()["data"]
+        pipeline_a = self.client.get("/api/v1/analytics/pipeline", params={"days": 30}).json()["data"]
+        pipeline_b = self.client.get(
+            "/api/v1/analytics/pipeline",
+            params={"days": 30},
+            headers=headers_b,
+        ).json()["data"]
+        funnel_a = self.client.get("/api/v1/analytics/funnel").json()["data"]
+        funnel_b = self.client.get("/api/v1/analytics/funnel", headers=headers_b).json()["data"]
+        machine_a = self.client.get("/api/v1/analytics/machine").json()["data"]
+        machine_b = self.client.get("/api/v1/analytics/machine", headers=headers_b).json()["data"]
+
+        self.assertEqual(dashboard_a["counts"]["applied"], 1)
+        self.assertEqual(dashboard_a["counts"]["responses"], 0)
+        self.assertEqual(dashboard_a["last_cycle"]["workflow_run_id"], run_a.id)
+        self.assertEqual(dashboard_a["deltas_since_last_cycle"]["responses"], 0)
+        self.assertEqual(dashboard_b["counts"]["applied"], 1)
+        self.assertEqual(dashboard_b["counts"]["responses"], 1)
+        self.assertEqual(dashboard_b["last_cycle"]["workflow_run_id"], run_b.id)
+        self.assertEqual(dashboard_b["deltas_since_last_cycle"]["responses"], 1)
+        self.assertEqual(dashboard_a["counts"]["companies"], 1)
+        self.assertEqual(dashboard_b["counts"]["companies"], 1)
+
+        self.assertEqual(pipeline_a["workflow_runs"], 1)
+        self.assertEqual(pipeline_a["steps"][0]["step_name"], "crawl_openings")
+        self.assertEqual(pipeline_b["workflow_runs"], 1)
+        self.assertEqual(pipeline_b["steps"][0]["step_name"], "candidate_generation")
+        self.assertEqual(funnel_a["applications_total"], 1)
+        self.assertEqual(funnel_a["responses_total"], 0)
+        self.assertEqual(funnel_b["applications_total"], 1)
+        self.assertEqual(funnel_b["responses_total"], 1)
+        self.assertEqual(machine_a["applications_started"], 1)
+        self.assertEqual(machine_a["responses_total"], 0)
+        self.assertEqual(machine_b["applications_started"], 1)
+        self.assertEqual(machine_b["responses_total"], 1)
+
     def test_discovery_analytics_returns_daily_series(self) -> None:
         today = datetime.now(timezone.utc).date()
         first_day = today - timedelta(days=1)
@@ -378,8 +522,8 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertIn("duplicate_spike", alert_codes)
 
     def test_pipeline_analytics_returns_step_averages(self) -> None:
-        day_a = (datetime.utcnow() - timedelta(days=2)).strftime("%Y-%m-%d")
-        day_b = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
+        day_a = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%d")
+        day_b = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
         run_a = create_workflow_run(
             self.connection,
             workflow_name="continuous-worker",

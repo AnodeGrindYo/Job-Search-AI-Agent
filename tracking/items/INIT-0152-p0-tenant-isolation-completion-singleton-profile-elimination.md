@@ -400,11 +400,40 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-O - audit dashboard/game counters and owner-scope user-facing counters`.
   - Rationale: high-sensitivity REST artifacts now use owner-specific paths; dashboard/game counters are the next visible surface that may still aggregate over backing tables that are partially owner-scoped.
 
+- 2026-06-03 INIT-0152-O implementation:
+  - Audited dashboard, analytics, and game-state projection routes in `src/app/server/routes/dashboard.py` and `src/app/server/routes/game.py`.
+  - Owner-scoped user-facing counters backed by owner-known tables:
+    - dashboard `applied` and `responses` counts now filter `applications.user_id`.
+    - dashboard `last_cycle` and `deltas_since_last_cycle` now use the authenticated user's latest `workflow_runs.user_id`.
+    - analytics pipeline run/step counts now filter `workflow_runs.user_id`.
+    - analytics funnel and machine application/response counts now filter `applications.user_id`.
+    - game-state workflow, application, due-followup, and sent-followup counters now filter through `workflow_runs.user_id` or `applications.user_id`.
+  - Owner key used: authenticated `AuthUser.id` / table `user_id`.
+  - Intentionally global/shared counters left global: companies, openings, qualified openings, source registry counts, source candidate counts, source coverage/yield, discovery monitoring, country coverage, worker lock/PID/stop state, generic catalog/source analytics.
+  - Ambiguous/deferred projection cases remain: Google Sheets/admin projections, source discovery ownership, company/opening overlays, browser proof output dirs, admin proof packs, and application evidence files.
+  - Added A/B unittest coverage proving user A and user B see separate owner-backed dashboard, pipeline, funnel, machine, game workflow, game application, and game follow-up counters while shared catalog counts remain shared.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_dashboard_analytics` -> 10 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_game_state` -> 20 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_game_owner_scope` -> 5 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*dashboard*.py"` -> 10 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*analytics*.py"` -> 10 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*game*.py"` -> 96 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*learning*.py"` -> 23 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*workflow*.py"` -> 288 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK, with existing noisy JSON/Google Sheets test output.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2905 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-P - audit Google Sheets/admin projections for owner leakage`.
+  - Rationale: user-facing dashboard/game projections now respect existing owner keys; admin and Google Sheets projections remain the next visible export surfaces that could leak owner-scoped data if they aggregate applications/workflow/feedback globally.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-O - audit dashboard/game counters and owner-scope user-facing counters
+ITEM: INIT-0152-P - audit Google Sheets/admin projections for owner leakage
 BRANCH: dev
-Audit dashboard, analytics, and game-state counters now that profile, CV, GitHub, forms/interview, applications, learning feedback, workflow runs, clarification tasks, and REST workflow letter artifacts have owner boundaries. Owner-scope user-facing counters where backing tables are already user-owned; explicitly defer counters backed by still-global catalogs or projections. Add focused A/B unittest coverage and run targeted dashboard/game/application/workflow/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Audit Google Sheets sync/export routes, admin reporting exports, proof-pack projections, and CLI/admin projection helpers for owner leakage now that applications, CV documents, learning feedback, workflow runs, clarification tasks, and REST artifacts have owner boundaries. Do not change shared catalog semantics; scope user-owned export/projection rows where authenticated user context exists, classify admin-global exports explicitly, add focused A/B unittest coverage, and run targeted export/admin/application/workflow/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

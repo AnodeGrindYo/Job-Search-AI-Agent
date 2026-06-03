@@ -12,7 +12,11 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.applications import create_application
+from app.db.persistence.companies import create_company
+from app.db.persistence.followup_attempts import create_followup_attempt
 from app.db.persistence.users import create_session, create_user
+from app.db.persistence.workflow_runs import create_workflow_run, create_workflow_run_step
 from app.qualification.profile import upsert_profile
 from app.server.app import create_app
 
@@ -131,6 +135,78 @@ class GameOwnerScopeTests(unittest.TestCase):
         self.assertEqual(state_b.status_code, 200)
         self.assertTrue(state_a.json()["player"]["has_skills"])
         self.assertFalse(state_b.json()["player"]["has_skills"])
+
+    def test_game_state_owner_scopes_workflow_application_and_followup_counters(self) -> None:
+        company = create_company(self.connection, name="Game Tenant", canonical_name="game-tenant")
+        app_a = create_application(
+            self.connection,
+            user_id=1,
+            company_id=company.id,
+            application_type="email",
+            status="sent",
+            next_followup_at="2026-04-09T09:00:00",
+            followup_count=1,
+        )
+        create_followup_attempt(
+            self.connection,
+            application_id=app_a.id,
+            followup_number=1,
+            status="sent",
+        )
+        create_application(
+            self.connection,
+            user_id=self.user_b.id,
+            company_id=company.id,
+            application_type="email",
+            status="interview",
+        )
+        run_a = create_workflow_run(
+            self.connection,
+            user_id=1,
+            workflow_name="game-owner-a",
+            started_at="2026-04-08 09:00:00",
+        )
+        create_workflow_run_step(
+            self.connection,
+            workflow_run_id=run_a.id,
+            step_name="crawl_openings",
+            started_at="2026-04-08 09:00:05",
+        )
+        run_b = create_workflow_run(
+            self.connection,
+            user_id=self.user_b.id,
+            workflow_name="game-owner-b",
+            started_at="2026-04-08 10:00:00",
+        )
+        create_workflow_run_step(
+            self.connection,
+            workflow_run_id=run_b.id,
+            step_name="candidate_generation",
+            started_at="2026-04-08 10:00:05",
+        )
+        self.connection.commit()
+
+        state_a = self.client.get("/api/v1/game/state", headers=self.headers_a)
+        state_b = self.client.get("/api/v1/game/state", headers=self.headers_b)
+
+        self.assertEqual(state_a.status_code, 200)
+        self.assertEqual(state_b.status_code, 200)
+        payload_a = state_a.json()
+        payload_b = state_b.json()
+        self.assertEqual(payload_a["workflow"]["last_run_id"], run_a.id)
+        self.assertEqual(payload_a["workflow"]["total_runs"], 1)
+        self.assertEqual(payload_a["workflow"]["active_step"], "crawl_openings")
+        self.assertEqual(payload_a["applications"]["campaigns_sent"], 1)
+        self.assertEqual(payload_a["applications"]["journal_responses"], 0)
+        self.assertEqual(payload_a["notifications"]["due_followups"], 1)
+        self.assertEqual(payload_a["notifications"]["sent_followups"], 1)
+        self.assertEqual(payload_b["workflow"]["last_run_id"], run_b.id)
+        self.assertEqual(payload_b["workflow"]["total_runs"], 1)
+        self.assertEqual(payload_b["workflow"]["active_step"], "candidate_generation")
+        self.assertEqual(payload_b["applications"]["campaigns_sent"], 0)
+        self.assertEqual(payload_b["applications"]["journal_responses"], 1)
+        self.assertEqual(payload_b["notifications"]["due_followups"], 0)
+        self.assertEqual(payload_b["notifications"]["sent_followups"], 0)
 
     def test_game_command_does_not_mutate_other_users_consent(self) -> None:
         self.client.put(

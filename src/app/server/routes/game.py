@@ -225,15 +225,17 @@ def _building_state(runtime_config: Any) -> dict[str, Any]:
     }
 
 
-def _workflow_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
+def _workflow_snapshot(connection: sqlite3.Connection, *, user_id: int) -> dict[str, Any]:
     """Return last completed workflow run summary and current active step."""
     last_run_row = connection.execute(
         """
         SELECT id, status, started_at, finished_at
         FROM workflow_runs
+        WHERE user_id = ?
         ORDER BY id DESC
         LIMIT 1;
-        """
+        """,
+        (user_id,),
     ).fetchone()
 
     if last_run_row is None:
@@ -246,7 +248,10 @@ def _workflow_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
             "total_runs": 0,
         }
 
-    total_row = connection.execute("SELECT COUNT(*) FROM workflow_runs;").fetchone()
+    total_row = connection.execute(
+        "SELECT COUNT(*) FROM workflow_runs WHERE user_id = ?;",
+        (user_id,),
+    ).fetchone()
     total_runs = int(total_row[0]) if total_row else 0
 
     active_step_row = connection.execute(
@@ -286,10 +291,11 @@ def _opportunities_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
-def _applications_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
+def _applications_snapshot(connection: sqlite3.Connection, *, user_id: int) -> dict[str, Any]:
     """Map application statuses to forge/campaign/journal concepts."""
     rows = connection.execute(
-        "SELECT status, COUNT(*) FROM applications GROUP BY status;"
+        "SELECT status, COUNT(*) FROM applications WHERE user_id = ? GROUP BY status;",
+        (user_id,),
     ).fetchall()
     by_status: dict[str, int] = {row[0]: int(row[1]) for row in rows}
 
@@ -337,21 +343,29 @@ def _sources_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
-def _notifications_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
+def _notifications_snapshot(connection: sqlite3.Connection, *, user_id: int) -> dict[str, Any]:
     """Surface due followups as game notifications."""
     due_followup_row = connection.execute(
         """
         SELECT COUNT(*)
         FROM applications
-        WHERE next_followup_at IS NOT NULL
+        WHERE user_id = ?
+          AND next_followup_at IS NOT NULL
           AND followup_count < 2
           AND status IN ('sent', 'submitted', 'applied');
-        """
+        """,
+        (user_id,),
     ).fetchone()
     due_followups = int(due_followup_row[0]) if due_followup_row else 0
 
     sent_followups_row = connection.execute(
-        "SELECT COUNT(*) FROM application_followup_attempts WHERE status = 'sent';"
+        """
+        SELECT COUNT(*)
+        FROM application_followup_attempts afa
+        INNER JOIN applications a ON a.id = afa.application_id
+        WHERE a.user_id = ? AND afa.status = 'sent';
+        """,
+        (user_id,),
     ).fetchone()
     sent_followups = int(sent_followups_row[0]) if sent_followups_row else 0
 
@@ -665,11 +679,11 @@ def get_game_state(
 
     player = _player_readiness(profile)
     building = _building_state(runtime_config)
-    workflow = _workflow_snapshot(connection)
+    workflow = _workflow_snapshot(connection, user_id=current_user.id)
     opportunities = _opportunities_snapshot(connection)
-    applications = _applications_snapshot(connection)
+    applications = _applications_snapshot(connection, user_id=current_user.id)
     sources = _sources_snapshot(connection)
-    notifications = _notifications_snapshot(connection)
+    notifications = _notifications_snapshot(connection, user_id=current_user.id)
     degraded = _is_degraded(player, workflow, sources)
 
     return {
