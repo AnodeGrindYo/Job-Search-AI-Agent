@@ -17,7 +17,8 @@ def make_connection() -> sqlite3.Connection:
         """
         CREATE TABLE application_clarification_tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            clarification_key TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL DEFAULT 1,
+            clarification_key TEXT NOT NULL,
             question TEXT NOT NULL,
             target_field TEXT NOT NULL,
             reason TEXT NOT NULL,
@@ -33,6 +34,12 @@ def make_connection() -> sqlite3.Connection:
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             answered_at TEXT
         );
+        """
+    )
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX idx_application_clarification_tasks_user_key
+        ON application_clarification_tasks(user_id, clarification_key);
         """
     )
     connection.execute(

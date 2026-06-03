@@ -234,7 +234,8 @@ ON application_followup_attempts(application_id);
 
 CREATE TABLE IF NOT EXISTS application_clarification_tasks (
     id INTEGER PRIMARY KEY,
-    clarification_key TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL DEFAULT 1,
+    clarification_key TEXT NOT NULL,
     question TEXT NOT NULL,
     target_field TEXT NOT NULL,
     reason TEXT NOT NULL,

@@ -349,11 +349,37 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-M - scope application clarification tasks by authenticated owner`.
   - Rationale: application clarification tasks store sensitive answer values and application id references, and applications now carry owner keys that can be used to bound this smaller persistence surface before broader artifact/projection work.
 
+- 2026-06-03 INIT-0152-M implementation:
+  - Added `user_id` ownership to `application_clarification_tasks` in `schema.sql`, bootstrap validation, and clarification task persistence records.
+  - Legacy clarification task rows are claimed by `user_id=1`; bootstrap rebuilds legacy tables with global `clarification_key UNIQUE` into a table with a per-owner unique index on `(user_id, clarification_key)`.
+  - Preserved legacy CLI/internal behavior through `user_id=1` defaults on clarification task import, list and answer helpers.
+  - Scoped clarification task list/read/update/answer helper behavior by owner; the same `clarification_key` can now exist independently for different users.
+  - Validated `application_ids_json` through `applications.user_id` whenever the `applications` table exists; cross-user application references raise the existing hidden-resource style `LookupError("application not found: ...")`.
+  - Normalized task `evidence_json.application_ids` to contain only owned application ids, so stored task payloads do not leak another user's application ids.
+  - Reusable clarification answers update the owner-scoped `user_profile` row by passing the same `user_id` to `upsert_profile`.
+  - No REST clarification route exists in this slice; exposed paths are persistence helpers and existing CLI handlers, with default owner `1` retained for local/internal use.
+  - Preserved shared/global catalog behavior for companies, openings and application targets; only clarification tasks and their application references were scoped.
+  - Deferred references remain intentionally unscoped in this slice: workflow artifacts/files, dashboard/game counters, Google Sheets/admin projections, company/opening per-user overlays, source discovery ownership, and full workflow-generated artifact ownership.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_clarification_tasks_owner_scope` -> 5 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_clarification_tasks` -> 4 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 9 tests OK after correcting the legacy-safe index placement.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications_owner_scope` -> 4 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*clarification*.py"` -> 9 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*workflow*.py"` -> 284 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> first parallel attempt timed out at 244 seconds; solo rerun -> 197 tests OK in 363 seconds, with existing noisy JSON/Google Sheets test output.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2899 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-N - scope workflow artifacts/files by authenticated owner`.
+  - Rationale: workflow run/step metadata and clarification tasks are now owner-scoped; generated workflow artifacts/files remain the next high-sensitivity workflow surface that can leak user-specific documents or evidence.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-M - scope application clarification tasks by authenticated owner
+ITEM: INIT-0152-N - scope workflow artifacts/files by authenticated owner
 BRANCH: dev
-Scope `application_clarification_tasks` by authenticated owner without broad application/export redesign. Ensure clarification task reads, writes, reusable answers, and application id references are bounded to the authenticated user's applications; preserve shared companies/openings and admin/global projections for later slices. Add focused A/B unittest coverage and run targeted clarification/application/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Scope workflow-generated artifacts/files by authenticated owner without changing workflow run/step metadata semantics already closed in INIT-0152-L. Identify DB/path references to generated letters, PDFs, proof/evidence files and workflow output artifacts; ensure normal user API reads only expose artifacts owned through the authenticated user's applications/workflow context; preserve admin/global projections and shared catalogs for later slices. Add focused A/B unittest coverage and run targeted workflow/artifact/application/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

@@ -440,5 +440,83 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_scopes_legacy_clarification_tasks_by_owner(self):
+        sqlite_path = self.root_dir / "legacy_clarification_tasks.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            legacy_schema = load_schema_sql().replace(
+                "CREATE TABLE IF NOT EXISTS application_clarification_tasks (\n"
+                "    id INTEGER PRIMARY KEY,\n"
+                "    user_id INTEGER NOT NULL DEFAULT 1,\n"
+                "    clarification_key TEXT NOT NULL,\n",
+                "CREATE TABLE IF NOT EXISTS application_clarification_tasks (\n"
+                "    id INTEGER PRIMARY KEY,\n"
+                "    clarification_key TEXT NOT NULL UNIQUE,\n",
+                1,
+            )
+            connection.executescript(legacy_schema)
+            connection.execute(
+                """
+                INSERT INTO application_clarification_tasks (
+                    id, clarification_key, question, target_field, reason,
+                    application_ids_json, blocker_count, reusable, sensitive, status
+                ) VALUES (
+                    1, 'missing_linkedin', 'LinkedIn?', 'profile.linkedin_url',
+                    'missing_linkedin', '[1]', 1, 1, 0, 'open'
+                );
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(application_clarification_tasks);"
+                ).fetchall()
+            }
+            self.assertIn("user_id", columns)
+            self.assertEqual(
+                connection.execute(
+                    """
+                    SELECT user_id, clarification_key, application_ids_json
+                    FROM application_clarification_tasks;
+                    """
+                ).fetchone(),
+                (1, "missing_linkedin", "[1]"),
+            )
+            indexes = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA index_list(application_clarification_tasks);"
+                ).fetchall()
+            }
+            self.assertIn("idx_application_clarification_tasks_user_key", indexes)
+            self.assertIn("idx_application_clarification_tasks_user_id", indexes)
+            connection.execute(
+                """
+                INSERT INTO users (id, email, display_name, status, is_admin)
+                VALUES (2, 'clarification-owner@example.test', 'Clarification Owner', 'active', 0);
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO application_clarification_tasks (
+                    user_id, clarification_key, question, target_field, reason,
+                    application_ids_json
+                ) VALUES (
+                    2, 'missing_linkedin', 'LinkedIn?', 'profile.linkedin_url',
+                    'missing_linkedin', '[]'
+                );
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
 if __name__ == "__main__":
     unittest.main()

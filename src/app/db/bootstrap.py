@@ -50,6 +50,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "github_repos": {"user_id"}, # INIT-0152 ownership column
         "interview_sessions": {"user_id"}, # INIT-0152 ownership column
         "learning_feedback": {"user_id"}, # INIT-0152 ownership column
+        "application_clarification_tasks": {"user_id"}, # INIT-0152 ownership column
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -245,6 +246,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "application_clarification_tasks": (
         "id",
+        "user_id",
         "clarification_key",
         "question",
         "target_field",
@@ -681,6 +683,7 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         "applications",
         "learning_feedback",
         "workflow_runs",
+        "application_clarification_tasks",
     ]
     for table in owned_tables:
         # Note: SQLite 3.37+ does not allow ALTER TABLE ADD COLUMN with
@@ -708,6 +711,97 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_learning_feedback_user_id ON learning_feedback(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_interview_sessions_user_id ON interview_sessions(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_user_id "
+        "ON application_clarification_tasks(user_id);"
+    )
+    _migrate_clarification_tasks_owner_scope(connection)
+
+
+def _migrate_clarification_tasks_owner_scope(connection: sqlite3.Connection) -> None:
+    create_sql = _table_create_sql(connection, "application_clarification_tasks")
+    if not create_sql:
+        return
+
+    global_unique_key = "clarification_key TEXT NOT NULL UNIQUE" in create_sql
+    if not global_unique_key:
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS "
+            "idx_application_clarification_tasks_user_key "
+            "ON application_clarification_tasks(user_id, clarification_key);"
+        )
+        return
+
+    connection.execute(
+        "ALTER TABLE application_clarification_tasks RENAME TO application_clarification_tasks_legacy;"
+    )
+    connection.execute(
+        """
+        CREATE TABLE application_clarification_tasks (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+            clarification_key TEXT NOT NULL,
+            question TEXT NOT NULL,
+            target_field TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            application_ids_json TEXT NOT NULL,
+            blocker_count INTEGER NOT NULL DEFAULT 0,
+            reusable INTEGER NOT NULL DEFAULT 1 CHECK(reusable IN (0, 1)),
+            sensitive INTEGER NOT NULL DEFAULT 0 CHECK(sensitive IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'answered', 'dismissed')),
+            answer_value TEXT,
+            answer_source TEXT,
+            evidence_json TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            answered_at TEXT
+        );
+        """
+    )
+    legacy_columns = {
+        column[1]
+        for column in connection.execute(
+            "PRAGMA table_info(application_clarification_tasks_legacy);"
+        ).fetchall()
+    }
+    user_id_expr = "COALESCE(user_id, 1)" if "user_id" in legacy_columns else "1"
+    connection.execute(
+        f"""
+        INSERT INTO application_clarification_tasks (
+            id, user_id, clarification_key, question, target_field, reason,
+            application_ids_json, blocker_count, reusable, sensitive, status,
+            answer_value, answer_source, evidence_json, created_at, updated_at,
+            answered_at
+        )
+        SELECT
+            id, {user_id_expr}, clarification_key, question, target_field, reason,
+            application_ids_json, blocker_count, reusable, sensitive, status,
+            answer_value, answer_source, evidence_json, created_at, updated_at,
+            answered_at
+        FROM application_clarification_tasks_legacy;
+        """
+    )
+    connection.execute("DROP TABLE application_clarification_tasks_legacy;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS "
+        "idx_application_clarification_tasks_user_key "
+        "ON application_clarification_tasks(user_id, clarification_key);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_user_id "
+        "ON application_clarification_tasks(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_status "
+        "ON application_clarification_tasks(status);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_application_clarification_tasks_reason "
+        "ON application_clarification_tasks(reason);"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_interview_sessions_user_id ON interview_sessions(user_id);"
