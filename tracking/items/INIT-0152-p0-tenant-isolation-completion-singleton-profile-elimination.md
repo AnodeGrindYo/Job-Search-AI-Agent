@@ -464,11 +464,46 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-Q - audit source discovery ownership and classify shared catalog vs user-triggered discovery data`.
   - Rationale: projection/export leakage is now bounded for authenticated user-facing Sheets application rows; source discovery remains the next visible surface where shared catalog data and user-triggered discovery state need explicit ownership classification.
 
+- 2026-06-03 INIT-0152-Q audit:
+  - Preconditions confirmed: `dev` at `d10a57c`, clean worktree, `origin/dev` at `d10a57c`, prior INIT-0152-P validate: 2908 tests OK.
+  - Audit scope: `sources_registry`, `source_crawl_planning_overrides`, `source_candidates`, `execution_logs`, and all associated routes in `src/app/server/routes/sources.py` and `src/app/server/routes/admin_sources.py`.
+
+  - Source discovery ownership classification:
+
+| Area | Tables / routes | Owner key required | Classification | Security risk | Recommended next action |
+| --- | --- | --- | --- | --- | --- |
+| Source registry catalog | `sources_registry`; `GET /sources`, `GET /sources/{id}` | none | shared global catalog — curated/seeded reference data, no private user content | low | keep global read access for all authenticated users |
+| Source registry mutations | `POST /sources`, `PUT /sources/{id}`, `PATCH /sources/{id}/status` | none | global catalog mutation | medium: any authenticated non-admin user can create/update global catalog entries | INIT-0152-R: restrict to admin-only |
+| Source crawl planning overrides | `source_crawl_planning_overrides`; `PUT /sources/{id}/planning`, `DELETE /sources/{id}/planning` | none | admin-level system configuration | medium: any authenticated non-admin user can set/clear admin-level crawl planning | INIT-0152-R: restrict to admin-only |
+| Source crawl trigger | `POST /sources/{id}/crawl` | none | privileged operational action | medium: any authenticated non-admin user can trigger live crawls (dry_run default guards one path, but non-dry_run is accessible) | INIT-0152-R: restrict to admin-only |
+| Source candidates catalog | `source_candidates`; `GET /candidates`, `GET /candidates/{id}` | none | shared global discovery catalog — system-generated URLs, no private user content | low | keep global read access for all authenticated users |
+| Source candidate review | `PATCH /candidates/{id}/review` | none | global catalog annotation | medium: any authenticated non-admin user can accept/reject global discovery candidates | INIT-0152-R: restrict to admin-only |
+| Source candidate promotion | `POST /candidates/{id}/promote`, `POST /candidates/bulk-promote` | none | privileged catalog operation | medium: any authenticated non-admin user can promote candidates to the source registry | INIT-0152-R: restrict to admin-only |
+| Admin discovery routes | `/admin/sources/seed`, `/admin/sources/readiness`, `/admin/sources/coverage-report`, `/admin/sources/catalog-summary`, `/admin/sources/crawl-run`, `/admin/sources/expand-registry`, `/admin/sources/harvest-discovery`, `/admin/sources/discover-active` | none | admin-only protected | low: already protected by `require_admin` dependency on all routes in the admin router | keep admin-restricted |
+| Execution logs | `execution_logs` | none | global operational log — records system-level crawl/discovery runs, no private user data | low | keep global; logs are admin-visible operational metadata |
+| Discovery session IDs | `source_candidates.discovery_session_id` | none | global discovery trace key — system-generated IDs tag admin-triggered discovery runs | low | keep global; session IDs are operational identifiers, not user-identity anchors |
+| Active discovery query seeds | `ActiveDiscoveryPayload.query_seeds`; admin `POST /admin/sources/discover-active` | none | admin-only privileged — query seeds are API payload, not stored per-user profile state | low: already admin-restricted | keep admin-restricted; profile-driven query seed generation can be added in a future product slice without changing ownership semantics |
+
+  - Key findings:
+    1. `sources_registry`, `source_crawl_planning_overrides`, `source_candidates`, and `execution_logs` are **shared/global catalog and operational tables** — no `user_id` owner key is required or appropriate.
+    2. Discovery session IDs (`discovery_session_id`) are admin-triggered system run keys, not user-identity anchors.
+    3. Source candidate `review_status`, `review_notes`, and `reviewed_at` are **catalog-level annotations** (used to drive promotion eligibility), not private per-user decisions — they correctly remain global.
+    4. The only confirmed multi-user security risk in this surface is **non-admin write access to global catalog mutation routes**: any authenticated non-admin user can currently create/update sources, set/clear planning overrides, trigger live crawls, review candidates, and promote candidates — operations that should be restricted to admin users.
+    5. No user-private data was found in source discovery tables. No `user_id` scoping is needed on any source discovery table.
+
+  - No schema changes, no persistence changes, no new tests in this audit slice.
+  - Next minimal slice decision: `INIT-0152-R - restrict source/candidate non-admin mutation routes to admin-only access`.
+  - Rationale: source discovery tables are confirmed global catalog data; the only actionable security gap is that authenticated non-admin users have unchecked write access to global catalog mutation routes (`POST /sources`, `PUT /sources/{id}`, `PATCH /sources/{id}/status`, `PUT/DELETE /sources/{id}/planning`, `POST /sources/{id}/crawl`, `PATCH /candidates/{id}/review`, `POST /candidates/{id}/promote`, `POST /candidates/bulk-promote`). Restricting these to admin-only is the smallest correct fix that closes the privilege-escalation surface without adding user_id scoping to shared catalog data.
+  - Validation evidence:
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_sources_candidates tests.test_server_admin_sources tests.test_auth_session tests.test_server_auth` -> all tests OK (no regression from audit-only changes).
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-Q - audit source discovery ownership and classify shared catalog vs user-triggered discovery data
+ITEM: INIT-0152-R - restrict source/candidate non-admin mutation routes to admin-only access
 BRANCH: dev
-Audit source discovery, source candidate, crawl-run, source monitoring, parser-readiness, and source coverage persistence/routes to classify shared catalog data versus user-triggered discovery state. Do not owner-scope shared companies/openings/sources/candidates broadly in this slice; identify any user-owned discovery state that can leak across authenticated users, add focused A/B unittest coverage for corrected paths, and run targeted source/discovery/crawl/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Restrict the following non-admin source/candidate routes to admin users only (move them to the admin router or add require_admin dependency): POST /sources (create source), PUT /sources/{id} (update source), PATCH /sources/{id}/status (update status), PUT /sources/{id}/planning (set planning override), DELETE /sources/{id}/planning (clear planning override), POST /sources/{id}/crawl (trigger crawl), PATCH /candidates/{id}/review (review candidate), POST /candidates/{id}/promote (promote candidate), POST /candidates/bulk-promote (bulk promote). Keep GET /sources, GET /sources/{id}, GET /candidates, GET /candidates/{id} accessible to all authenticated users. Add A/B unittest coverage proving non-admin users get 403 on all restricted mutation routes and admin users retain full access. Run targeted source/candidate/admin/auth tests, tracking governance, git diff --check, and python dev.py validate.
 ```
