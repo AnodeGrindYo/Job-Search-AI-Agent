@@ -24,7 +24,7 @@ from app.enrichment.company_evidence_harvest import (
     simple_http_fetcher,
 )
 from app.enrichment.company_intelligence import run_intelligence_pipeline
-from app.auth.session import get_current_user
+from app.auth.session import get_current_user, require_admin
 from app.server.dependencies import get_db
 
 
@@ -375,7 +375,7 @@ def get_company(
     return {"data": _build_company_detail(connection, company)}
 
 
-@router.put("/companies/{company_id}")
+@router.put("/companies/{company_id}", dependencies=[Depends(require_admin)])
 def update_company(
     company_id: int,
     payload: CompanyUpdatePayload,
@@ -425,7 +425,7 @@ def get_company_intelligence(
     return {"data": asdict(intelligence)}
 
 
-@router.post("/companies/{company_id}/recrawl")
+@router.post("/companies/{company_id}/recrawl", dependencies=[Depends(require_admin)])
 def recrawl_company(
     company_id: int,
     payload: CompanyRecrawlPayload,
@@ -478,7 +478,7 @@ class CompanyImportPayload(BaseModel):
     register_sources: bool = True
 
 
-@router.post("/companies/import")
+@router.post("/companies/import", dependencies=[Depends(require_admin)])
 def import_companies(
     payload: CompanyImportPayload,
     connection: sqlite3.Connection = Depends(get_db),
@@ -502,7 +502,7 @@ def import_companies(
     return result
 
 
-@router.post("/companies/sync-from-openings")
+@router.post("/companies/sync-from-openings", dependencies=[Depends(require_admin)])
 def sync_companies_from_openings_route(
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict:
@@ -526,7 +526,7 @@ class CompanyBatchBuildPayload(BaseModel):
     confirm: bool = False
 
 
-@router.post("/companies/batch/build-intelligence")
+@router.post("/companies/batch/build-intelligence", dependencies=[Depends(require_admin)])
 def batch_build_intelligence(
     payload: CompanyBatchBuildPayload,
     connection: sqlite3.Connection = Depends(get_db),
@@ -572,7 +572,7 @@ class CompanyBatchHarvestPayload(BaseModel):
     confirm: bool = False
 
 
-@router.post("/companies/batch/harvest-intelligence")
+@router.post("/companies/batch/harvest-intelligence", dependencies=[Depends(require_admin)])
 def batch_harvest_intelligence(
     payload: CompanyBatchHarvestPayload,
     connection: sqlite3.Connection = Depends(get_db),

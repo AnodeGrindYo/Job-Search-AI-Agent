@@ -517,3 +517,30 @@ Restrict the following non-admin source/candidate routes to admin users only (mo
 - **Bootstrap user**: `_seed_local_dev_user` seeds user id=1 with `is_admin=1`; all existing mutation tests use user 1 and continue passing without modification.
 - **Test count**: 36 tests total in `test_server_sources_candidates.py` (was 23). All pass.
 - **Validation**: `validate_tracking_governance.py` passed; `python dev.py validate` pending CI.
+
+## INIT-0152-S — Audit and implementation notes
+
+- **Scope**: Audit company/opening user-specific overlays and restrict company catalog mutation routes to admin-only access.
+- **Audit findings**:
+
+| Surface | Type | user_id present? | Action |
+|---------|------|-----------------|--------|
+| `companies` table fields (`fit_score`, `priority_score`, `notes`, etc.) | Catalog admin-curated | No | No change — catalog fields, not user overlays |
+| `job_openings` table fields (`relevance_score`, `status`, etc.) | Catalog admin-curated | No | No change — catalog fields, not user overlays |
+| `company_intelligence` (`why_relevant_for_user`, `llm_fit_score`, etc.) | Admin LLM enrichment singleton | No | No change — UNIQUE constraint on `company_id`; admin-generated catalog data |
+| `PUT /companies/{id}` | Mutation | — | Added `require_admin` ✓ |
+| `POST /companies/{id}/recrawl` | Mutation | — | Added `require_admin` ✓ |
+| `POST /companies/import` | Mutation | — | Added `require_admin` ✓ |
+| `POST /companies/sync-from-openings` | Mutation | — | Added `require_admin` ✓ |
+| `POST /companies/batch/build-intelligence` | Mutation | — | Added `require_admin` ✓ |
+| `POST /companies/batch/harvest-intelligence` | Mutation | — | Added `require_admin` ✓ |
+| `GET /openings`, `GET /openings/{id}` | Read-only | — | No change — `openings.py` has only 2 GET routes, no mutations |
+| `GET /companies`, `GET /companies/{id}`, `GET /companies/{id}/intelligence`, `GET /companies/{id}/openings`, `GET /companies/{id}/applications` | Read-only | — | No change — accessible to all authenticated users |
+
+- **Classification decision**: `companies`, `job_openings`, and `company_intelligence` are shared catalog tables owned and maintained by the admin pipeline. Fields like `fit_score`, `priority_score`, `why_relevant_for_user`, and `llm_fit_score` are admin-curated enrichments, not per-user overlays. No `user_id` scoping is needed in the current single-user/admin design. Future multi-tenant SaaS would require a separate per-user overlay table.
+- **Files changed**:
+  - `src/app/server/routes/companies.py`: Added `require_admin` to import from `app.auth.session`; added `dependencies=[Depends(require_admin)]` to all 6 mutation route decorators. The 5 GET read routes remain accessible to any authenticated user.
+  - `tests/test_server_companies.py`: Added `create_user` import; added new class `CompaniesAdminOnlyTests` with 6 tests confirming non-admin users get HTTP 403 (`"Admin access required."`) on all restricted mutation routes, plus 4 tests confirming non-admin users can still access all GET read routes.
+- **Bootstrap user**: `_seed_local_dev_user` seeds user id=1 with `is_admin=1`; all existing mutation tests use user 1 and continue passing without modification.
+- **Test count**: 25 tests total in `test_server_companies.py` (was 15). All pass.
+- **Validation**: `python -m unittest tests.test_server_companies -v` → 25/25 OK. Full suite pending.

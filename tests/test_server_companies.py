@@ -14,7 +14,7 @@ from app.db.persistence import (
     create_company_intelligence,
     create_job_opening,
 )
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -502,6 +502,106 @@ class ServerCompaniesTests(unittest.TestCase):
                 "code": "INVALID_SORT",
             },
         )
+
+
+class CompaniesAdminOnlyTests(unittest.TestCase):
+    """INIT-0152-S: verify non-admin authenticated users get 403 on all mutation routes."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        non_admin = create_user(
+            self.connection,
+            email="non-admin@test.example",
+            display_name="Non Admin",
+            is_admin=False,
+        )
+        self.connection.commit()
+        token, _session = create_session(
+            self.connection,
+            non_admin.id,
+            label="non-admin-companies-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+        company = create_company(
+            self.connection,
+            name="Admin Gate Corp",
+            canonical_name="admin-gate-corp",
+        )
+        self.connection.commit()
+        self.company_id = company.id
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _assert_admin_required(self, response) -> None:
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json().get("detail"), "Admin access required.")
+
+    # --- mutation routes: must return 403 for non-admin ---
+
+    def test_put_company_requires_admin(self) -> None:
+        response = self.client.put(
+            f"/api/v1/companies/{self.company_id}",
+            json={"notes": "should be forbidden"},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_company_recrawl_requires_admin(self) -> None:
+        response = self.client.post(
+            f"/api/v1/companies/{self.company_id}/recrawl",
+            json={},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_companies_import_requires_admin(self) -> None:
+        response = self.client.post(
+            "/api/v1/companies/import",
+            json={"rows": [{"Entreprise": "Forbidden Co"}]},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_companies_sync_from_openings_requires_admin(self) -> None:
+        response = self.client.post("/api/v1/companies/sync-from-openings")
+        self._assert_admin_required(response)
+
+    def test_post_companies_batch_build_intelligence_requires_admin(self) -> None:
+        response = self.client.post(
+            "/api/v1/companies/batch/build-intelligence",
+            json={"skip_llm": True},
+        )
+        self._assert_admin_required(response)
+
+    def test_post_companies_batch_harvest_intelligence_requires_admin(self) -> None:
+        response = self.client.post(
+            "/api/v1/companies/batch/harvest-intelligence",
+            json={"dry_run": True},
+        )
+        self._assert_admin_required(response)
+
+    # --- read routes: non-admin must be allowed ---
+
+    def test_get_companies_allowed_for_non_admin(self) -> None:
+        response = self.client.get("/api/v1/companies")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_company_allowed_for_non_admin(self) -> None:
+        response = self.client.get(f"/api/v1/companies/{self.company_id}")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_company_openings_allowed_for_non_admin(self) -> None:
+        response = self.client.get(f"/api/v1/companies/{self.company_id}/openings")
+        self.assertEqual(response.status_code, 200)
+
+    def test_get_company_applications_allowed_for_non_admin(self) -> None:
+        response = self.client.get(f"/api/v1/companies/{self.company_id}/applications")
+        self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":
