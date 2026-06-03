@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.auth.session import get_current_user
+from app.auth.session import AuthUser
 from app.db.persistence import (
     ApplicationRecord,
     get_application_by_id,
@@ -125,12 +126,13 @@ def _application_target_not_found(application_target_id: int) -> JSONResponse:
 
 def _build_application_filters(
     *,
+    user_id: int,
     status: str | None,
     company_id: int | None,
     opening_id: int | None,
 ) -> tuple[list[str], list[object]]:
-    filters: list[str] = []
-    params: list[object] = []
+    filters: list[str] = ["a.user_id = ?"]
+    params: list[object] = [user_id]
 
     if status:
         filters.append("a.status = ?")
@@ -161,6 +163,7 @@ def _serialize_application_row(row: tuple[object, ...]) -> dict[str, object]:
 def _list_applications(
     connection: sqlite3.Connection,
     *,
+    user_id: int,
     status: str | None,
     company_id: int | None,
     opening_id: int | None,
@@ -170,6 +173,7 @@ def _list_applications(
     offset: int,
 ) -> tuple[list[dict[str, object]], int]:
     filters, params = _build_application_filters(
+        user_id=user_id,
         status=status,
         company_id=company_id,
         opening_id=opening_id,
@@ -227,9 +231,10 @@ def _get_application_detail(
         FROM applications a
         LEFT JOIN companies c ON c.id = a.company_id
         LEFT JOIN job_openings jo ON jo.id = a.job_opening_id
-        WHERE a.id = ?;
+        WHERE a.id = ?
+          AND a.user_id = ?;
         """,
-        (application.id,),
+        (application.id, application.user_id),
     ).fetchone()
     if row is None:  # pragma: no cover - defensive guard
         raise RuntimeError(f"failed to load application detail for id={application.id}")
@@ -345,6 +350,7 @@ def _resolve_application_target(
 def _find_existing_application_id(
     connection: sqlite3.Connection,
     *,
+    user_id: int,
     company_id: int,
     opening_id: int | None,
     application_type: str,
@@ -354,22 +360,25 @@ def _find_existing_application_id(
             """
             SELECT id
             FROM applications
-            WHERE company_id = ? AND job_opening_id = ?
+            WHERE user_id = ? AND company_id = ? AND job_opening_id = ?
             ORDER BY id ASC
             LIMIT 1;
             """,
-            (company_id, opening_id),
+            (user_id, company_id, opening_id),
         ).fetchone()
     else:
         row = connection.execute(
             """
             SELECT id
             FROM applications
-            WHERE company_id = ? AND job_opening_id IS NULL AND application_type = ?
+            WHERE user_id = ?
+              AND company_id = ?
+              AND job_opening_id IS NULL
+              AND application_type = ?
             ORDER BY id ASC
             LIMIT 1;
             """,
-            (company_id, application_type),
+            (user_id, company_id, application_type),
         ).fetchone()
     return int(row[0]) if row is not None else None
 
@@ -377,6 +386,7 @@ def _find_existing_application_id(
 def _save_application(
     connection: sqlite3.Connection,
     *,
+    user_id: int,
     application_id: int | None,
     company_id: int,
     opening_id: int | None,
@@ -398,6 +408,7 @@ def _save_application(
 
         application = create_application(
             connection,
+            user_id=user_id,
             company_id=company_id,
             job_opening_id=opening_id,
             application_target_id=application_target_id,
@@ -417,6 +428,7 @@ def _save_application(
         application = update_application(
             connection,
             application_id=application_id,
+            user_id=user_id,
             company_id=company_id,
             job_opening_id=opening_id,
             application_target_id=application_target_id,
@@ -462,6 +474,7 @@ def list_applications(
     order: str = Query(default="desc"),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
     if sort not in SORT_SQL:
@@ -479,6 +492,7 @@ def list_applications(
 
     data, total = _list_applications(
         connection,
+        user_id=current_user.id,
         status=status,
         company_id=company_id,
         opening_id=opening_id,
@@ -493,9 +507,14 @@ def list_applications(
 @router.get("/applications/{application_id}")
 def get_application(
     application_id: int,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    application = get_application_by_id(connection, application_id)
+    application = get_application_by_id(
+        connection,
+        application_id,
+        user_id=current_user.id,
+    )
     if application is None:
         return _application_not_found(application_id)
     return {"data": _get_application_detail(connection, application)}
@@ -504,6 +523,7 @@ def get_application(
 @router.post("/applications")
 def create_application(
     payload: ApplicationCreatePayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
     try:
@@ -541,12 +561,14 @@ def create_application(
 
     existing_application_id = _find_existing_application_id(
         connection,
+        user_id=current_user.id,
         company_id=int(company_id),
         opening_id=int(opening_id) if opening_id is not None else None,
         application_type=application_type,
     )
     application = _save_application(
         connection,
+        user_id=current_user.id,
         application_id=existing_application_id,
         company_id=int(company_id),
         opening_id=int(opening_id) if opening_id is not None else None,
@@ -571,9 +593,14 @@ def create_application(
 def patch_application(
     application_id: int,
     payload: ApplicationPatchPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    application = get_application_by_id(connection, application_id)
+    application = get_application_by_id(
+        connection,
+        application_id,
+        user_id=current_user.id,
+    )
     if application is None:
         return _application_not_found(application_id)
 
@@ -588,6 +615,7 @@ def patch_application(
 
     updated = _save_application(
         connection,
+        user_id=current_user.id,
         application_id=application_id,
         company_id=application.company_id,
         opening_id=application.job_opening_id,
@@ -611,9 +639,14 @@ def patch_application(
 def update_application_letter(
     application_id: int,
     payload: ApplicationLetterPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    application = get_application_by_id(connection, application_id)
+    application = get_application_by_id(
+        connection,
+        application_id,
+        user_id=current_user.id,
+    )
     if application is None:
         return _application_not_found(application_id)
 
@@ -628,6 +661,7 @@ def update_application_letter(
 
     updated = _save_application(
         connection,
+        user_id=current_user.id,
         application_id=application_id,
         company_id=application.company_id,
         opening_id=application.job_opening_id,
@@ -656,6 +690,7 @@ def update_application_letter(
 def send_application_email(
     application_id: int,
     dry_run: bool = Query(default=False),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
     """Manually trigger an email send for a single draft application.
@@ -669,7 +704,11 @@ def send_application_email(
     )
 
     if dry_run:
-        preflight = build_email_send_preflight(connection, application_id)
+        preflight = build_email_send_preflight(
+            connection,
+            application_id,
+            user_id=current_user.id,
+        )
         if any(i.code == "application_not_found" for i in preflight.issues):
             return _application_not_found(application_id)
         status = "dry_run_ready" if preflight.ready else "dry_run_blocked"
@@ -698,7 +737,12 @@ def send_application_email(
             code="SMTP_NOT_CONFIGURED",
         )
 
-    result = send_email_application(connection, application_id, transport=transport)
+    result = send_email_application(
+        connection,
+        application_id,
+        transport=transport,
+        user_id=current_user.id,
+    )
 
     if any(i.code == "application_not_found" for i in result.issues):
         return _application_not_found(application_id)

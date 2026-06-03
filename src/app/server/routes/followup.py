@@ -13,7 +13,7 @@ from app.db.persistence import (
     get_application_by_id,
 )
 from app.followup.scheduler import MAX_FOLLOWUPS, FOLLOWUP_INTERVALS_DAYS
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.dependencies import get_db
 
 
@@ -40,6 +40,7 @@ def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
 def trigger_followup(
     application_id: int,
     payload: FollowupPayload,
+    current_user: AuthUser = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> JSONResponse:
     """Trigger a follow-up attempt for an application.
@@ -48,7 +49,11 @@ def trigger_followup(
     - 409 if MAX_FOLLOWUPS already reached
     - 200 on success (status 'pending_generation' if message_body absent)
     """
-    application = get_application_by_id(db, application_id)
+    application = get_application_by_id(
+        db,
+        application_id,
+        user_id=current_user.id,
+    )
     if application is None or application.status not in ELIGIBLE_STATUSES:
         return _error_response(
             404,
@@ -94,9 +99,16 @@ def trigger_followup(
         SET followup_count = ?,
             last_followup_at = ?,
             next_followup_at = ?
-        WHERE id = ?;
+        WHERE id = ?
+          AND user_id = ?;
         """,
-        (followup_number, last_followup_at, next_followup_at, application_id),
+        (
+            followup_number,
+            last_followup_at,
+            next_followup_at,
+            application_id,
+            current_user.id,
+        ),
     )
 
     return JSONResponse(

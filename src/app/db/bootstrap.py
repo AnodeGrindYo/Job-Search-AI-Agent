@@ -212,6 +212,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "applications": (
         "id",
+        "user_id",
         "company_id",
         "job_opening_id",
         "application_target_id",
@@ -694,6 +695,9 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_cv_documents_user_id ON cv_documents(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_interview_sessions_user_id ON interview_sessions(user_id);"

@@ -186,6 +186,8 @@ def _select_application_target_email(
 def build_email_send_preflight(
     connection: sqlite3.Connection,
     application_id: int,
+    *,
+    user_id: int = 1,
 ) -> EmailPreflightResult:
     """Build a send-ready email draft or explicit blocking issues.
 
@@ -213,9 +215,10 @@ def build_email_send_preflight(
         JOIN companies c ON c.id = a.company_id
         LEFT JOIN job_openings jo ON jo.id = a.job_opening_id
         LEFT JOIN application_targets at ON at.id = a.application_target_id
-        WHERE a.id = ?;
+        WHERE a.id = ?
+          AND a.user_id = ?;
         """,
-        (application_id,),
+        (application_id, user_id),
     ).fetchone()
 
     if row is None:
@@ -247,7 +250,7 @@ def build_email_send_preflight(
         target_name,
     ) = row
 
-    profile = get_profile(connection)
+    profile = get_profile(connection, user_id=user_id)
     sender_email = _clean(profile.email if profile is not None else None)
     sender_name = _build_sender_name(
         profile.first_name if profile is not None else None,
@@ -334,29 +337,32 @@ def _get_successful_send_attempt(
     *,
     application_id: int,
     channel: str,
+    user_id: int = 1,
 ) -> EmailSendAttemptRecord | None:
     row = connection.execute(
         """
         SELECT
-            id,
-            application_id,
-            channel,
-            recipient,
-            sender,
-            subject,
-            status,
-            provider_message_id,
-            error_code,
-            error_message,
-            attempted_at
-        FROM application_send_attempts
-        WHERE application_id = ?
-          AND channel = ?
-          AND status = 'sent'
-        ORDER BY id ASC
+            asa.id,
+            asa.application_id,
+            asa.channel,
+            asa.recipient,
+            asa.sender,
+            asa.subject,
+            asa.status,
+            asa.provider_message_id,
+            asa.error_code,
+            asa.error_message,
+            asa.attempted_at
+        FROM application_send_attempts asa
+        JOIN applications a ON a.id = asa.application_id
+        WHERE asa.application_id = ?
+          AND asa.channel = ?
+          AND asa.status = 'sent'
+          AND a.user_id = ?
+        ORDER BY asa.id ASC
         LIMIT 1;
         """,
-        (application_id, channel),
+        (application_id, channel, user_id),
     ).fetchone()
     if row is None:
         return None
@@ -427,6 +433,7 @@ def _mark_application_sent(
     connection: sqlite3.Connection,
     *,
     draft: EmailApplicationDraft,
+    user_id: int = 1,
 ) -> None:
     connection.execute(
         """
@@ -440,9 +447,10 @@ def _mark_application_sent(
                 WHEN instr(notes, 'sent via email adapter') > 0 THEN notes
                 ELSE notes || char(10) || 'sent via email adapter'
             END
-        WHERE id = ?;
+        WHERE id = ?
+          AND user_id = ?;
         """,
-        (draft.recipient_email, draft.application_id),
+        (draft.recipient_email, draft.application_id, user_id),
     )
 
 
@@ -451,6 +459,7 @@ def send_email_application(
     application_id: int,
     *,
     transport: EmailTransport,
+    user_id: int = 1,
 ) -> EmailSendResult:
     """Send one draft application email through an injected transport.
 
@@ -463,6 +472,7 @@ def send_email_application(
         connection,
         application_id=application_id,
         channel=EMAIL_CHANNEL,
+        user_id=user_id,
     )
     if existing is not None:
         return EmailSendResult(
@@ -479,7 +489,11 @@ def send_email_application(
             ),
         )
 
-    preflight = build_email_send_preflight(connection, application_id)
+    preflight = build_email_send_preflight(
+        connection,
+        application_id,
+        user_id=user_id,
+    )
     if not preflight.ready or preflight.draft is None:
         return EmailSendResult(
             application_id=application_id,
@@ -522,7 +536,7 @@ def send_email_application(
         status="sent",
         provider_message_id=transport_result.provider_message_id,
     )
-    _mark_application_sent(connection, draft=draft)
+    _mark_application_sent(connection, draft=draft, user_id=user_id)
     connection.commit()
     return EmailSendResult(
         application_id=application_id,

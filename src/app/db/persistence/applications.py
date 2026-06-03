@@ -8,6 +8,7 @@ from ._common import fetch_optional_single
 
 APPLICATION_COLUMNS = (
     "id",
+    "user_id",
     "company_id",
     "job_opening_id",
     "application_target_id",
@@ -34,6 +35,7 @@ APPLICATION_SELECT = ", ".join(APPLICATION_COLUMNS)
 @dataclass(frozen=True, slots=True)
 class ApplicationRecord:
     id: int
+    user_id: int
     company_id: int
     job_opening_id: int | None
     application_target_id: int | None
@@ -57,53 +59,70 @@ class ApplicationRecord:
     def from_row(cls, row: tuple[object, ...]) -> "ApplicationRecord":
         return cls(
             id=row[0],
-            company_id=row[1],
-            job_opening_id=row[2],
-            application_target_id=row[3],
-            applied_at=row[4],
-            application_type=row[5],
-            cv_version=row[6],
-            message_version=row[7],
-            contact_used=row[8],
-            status=row[9],
-            next_followup_at=row[10],
-            followup_count=int(row[11]) if row[11] is not None else 0,
-            last_followup_at=row[12],
-            response_detected_at=row[13],
-            response_channel=row[14],
-            result=row[15],
-            evidence_path=row[16],
-            notes=row[17],
-            cover_letter_body=row[18],
+            user_id=int(row[1]) if row[1] is not None else 1,
+            company_id=row[2],
+            job_opening_id=row[3],
+            application_target_id=row[4],
+            applied_at=row[5],
+            application_type=row[6],
+            cv_version=row[7],
+            message_version=row[8],
+            contact_used=row[9],
+            status=row[10],
+            next_followup_at=row[11],
+            followup_count=int(row[12]) if row[12] is not None else 0,
+            last_followup_at=row[13],
+            response_detected_at=row[14],
+            response_channel=row[15],
+            result=row[16],
+            evidence_path=row[17],
+            notes=row[18],
+            cover_letter_body=row[19],
         )
 
 
 def get_application_by_id(
     connection: sqlite3.Connection,
     application_id: int,
+    *,
+    user_id: int | None = None,
 ) -> ApplicationRecord | None:
+    owner_clause = " AND user_id = ?" if user_id is not None else ""
+    params: tuple[object, ...] = (
+        (application_id, user_id) if user_id is not None else (application_id,)
+    )
     return fetch_optional_single(
         connection,
-        f"SELECT {APPLICATION_SELECT} FROM applications WHERE id = ?;",
-        (application_id,),
+        f"SELECT {APPLICATION_SELECT} FROM applications WHERE id = ?{owner_clause};",
+        params,
         ApplicationRecord.from_row,
         entity_name="application",
-        lookup_description=f"id={application_id}",
+        lookup_description=(
+            f"id={application_id}, user_id={user_id}"
+            if user_id is not None
+            else f"id={application_id}"
+        ),
     )
 
 
 def list_applications_for_company(
     connection: sqlite3.Connection,
     company_id: int,
+    *,
+    user_id: int | None = None,
 ) -> tuple[ApplicationRecord, ...]:
+    owner_clause = " AND user_id = ?" if user_id is not None else ""
+    params: tuple[object, ...] = (
+        (company_id, user_id) if user_id is not None else (company_id,)
+    )
     rows = connection.execute(
         f"""
         SELECT {APPLICATION_SELECT}
         FROM applications
-        WHERE company_id = ?
+        WHERE company_id = ?{owner_clause}
         ORDER BY id;
         """,
-        (company_id,),
+        params,
     ).fetchall()
     return tuple(ApplicationRecord.from_row(row) for row in rows)
 
@@ -111,15 +130,23 @@ def list_applications_for_company(
 def list_applications_for_target(
     connection: sqlite3.Connection,
     application_target_id: int,
+    *,
+    user_id: int | None = None,
 ) -> tuple[ApplicationRecord, ...]:
+    owner_clause = " AND user_id = ?" if user_id is not None else ""
+    params: tuple[object, ...] = (
+        (application_target_id, user_id)
+        if user_id is not None
+        else (application_target_id,)
+    )
     rows = connection.execute(
         f"""
         SELECT {APPLICATION_SELECT}
         FROM applications
-        WHERE application_target_id = ?
+        WHERE application_target_id = ?{owner_clause}
         ORDER BY id;
         """,
-        (application_target_id,),
+        params,
     ).fetchall()
     return tuple(ApplicationRecord.from_row(row) for row in rows)
 
@@ -127,6 +154,7 @@ def list_applications_for_target(
 def create_application(
     connection: sqlite3.Connection,
     *,
+    user_id: int = 1,
     company_id: int,
     application_type: str,
     job_opening_id: int | None = None,
@@ -149,6 +177,7 @@ def create_application(
     cursor = connection.execute(
         """
         INSERT INTO applications (
+            user_id,
             company_id,
             job_opening_id,
             application_target_id,
@@ -168,9 +197,10 @@ def create_application(
             notes,
             cover_letter_body
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
+            user_id,
             company_id,
             job_opening_id,
             application_target_id,
@@ -191,7 +221,7 @@ def create_application(
             cover_letter_body,
         ),
     )
-    application = get_application_by_id(connection, cursor.lastrowid)
+    application = get_application_by_id(connection, cursor.lastrowid, user_id=user_id)
     if application is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load application after insert")
     return application
@@ -201,6 +231,7 @@ def update_application(
     connection: sqlite3.Connection,
     *,
     application_id: int,
+    user_id: int | None = None,
     company_id: int,
     application_type: str,
     job_opening_id: int | None = None,
@@ -242,7 +273,8 @@ def update_application(
             evidence_path = ?,
             notes = ?,
             cover_letter_body = ?
-        WHERE id = ?;
+        WHERE id = ?
+          AND (? IS NULL OR user_id = ?);
         """,
         (
             company_id,
@@ -264,9 +296,11 @@ def update_application(
             notes,
             cover_letter_body,
             application_id,
+            user_id,
+            user_id,
         ),
     )
-    application = get_application_by_id(connection, application_id)
+    application = get_application_by_id(connection, application_id, user_id=user_id)
     if application is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load application after update")
     return application

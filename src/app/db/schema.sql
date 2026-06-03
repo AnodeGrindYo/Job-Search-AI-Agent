@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS company_intelligence (
 
 CREATE TABLE IF NOT EXISTS applications (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
     company_id INTEGER NOT NULL,
     job_opening_id INTEGER,
     application_target_id INTEGER,

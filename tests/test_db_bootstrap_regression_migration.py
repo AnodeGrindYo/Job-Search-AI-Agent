@@ -242,5 +242,63 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_scopes_legacy_applications_by_owner(self):
+        sqlite_path = self.root_dir / "legacy_applications.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            legacy_schema = load_schema_sql().replace(
+                "    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,\n"
+                "    company_id INTEGER NOT NULL,\n",
+                "    company_id INTEGER NOT NULL,\n",
+                1,
+            ).replace(
+                "\nCREATE INDEX IF NOT EXISTS idx_applications_user_id\n"
+                "ON applications(user_id);\n",
+                "\n",
+            )
+            connection.executescript(legacy_schema)
+            connection.execute(
+                """
+                INSERT INTO companies (
+                    id, name, canonical_name, has_toulouse_presence,
+                    spontaneous_application_possible
+                ) VALUES (1, 'Application Co', 'application-co', 0, 0);
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO applications (
+                    id, company_id, application_type, status
+                ) VALUES (1, 1, 'spontaneous_application', 'draft');
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(applications);").fetchall()
+            }
+            self.assertIn("user_id", columns)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, company_id FROM applications;"
+                ).fetchone(),
+                (1, 1),
+            )
+            indexes = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA index_list(applications);"
+                ).fetchall()
+            }
+            self.assertIn("idx_applications_user_id", indexes)
+        finally:
+            connection.close()
+
 if __name__ == "__main__":
     unittest.main()

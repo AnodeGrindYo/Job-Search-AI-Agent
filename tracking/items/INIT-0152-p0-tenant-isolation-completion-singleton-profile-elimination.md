@@ -277,11 +277,34 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-J - scope applications and dependent send/follow-up records by owner`.
   - Rationale: learning feedback cannot be safely scoped first because it is linked to unowned `applications`; application ownership is the next foundational owner key needed before feedback, clarification tasks, workflow artifacts, dashboard/game counters, and exports can inherit a reliable owner.
 
+- 2026-06-03 INIT-0152-J implementation:
+  - Added `user_id` ownership to `applications` in `schema.sql`, bootstrap validation, and application persistence records.
+  - Legacy application rows are claimed by `user_id=1`; bootstrap creates `idx_applications_user_id` after additive migration so older tables without the column do not fail while executing `schema.sql`.
+  - Kept `application_send_attempts` and `application_followup_attempts` owned through their parent `application_id` instead of duplicating a second owner key in this slice.
+  - Scoped application list, detail, create/upsert, patch, letter update, email send preflight/send, and follow-up trigger routes by authenticated `AuthUser.id`.
+  - Made application create/upsert idempotency owner-aware so user A and user B can each create an application for the same shared/global opening or company without colliding.
+  - Cross-user application detail/mutation/send access returns the existing hidden-resource style: HTTP 404 with `APPLICATION_NOT_FOUND`; cross-user follow-up keeps the existing follow-up route error convention with HTTP 404 and `APPLICATION_NOT_ELIGIBLE`.
+  - Preserved shared/global catalog behavior for `companies`, `job_openings`, and `application_targets`; only user-specific application rows and direct send/follow-up paths were scoped.
+  - Deferred references remain intentionally unscoped in this slice: learning feedback, application clarification tasks, workflow runs/steps and artifacts, dashboard/game counters, Google Sheets/admin projections, company/opening per-user overlays, source discovery ownership, and physical artifact/file layout beyond direct DB metadata.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications_owner_scope` -> 4 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications_owner_scope tests.test_server_applications tests.test_followup_api tests.test_auth_session tests.test_server_auth` -> 65 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*follow*.py"` -> 57 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*letter*.py"` -> 39 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*email*.py"` -> 36 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK on rerun after fixing an ambiguous `ORDER BY` in the send-attempt ownership join.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 6 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2882 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-K - scope learning feedback by authenticated owner`.
+  - Rationale: applications now carry the owner key that learning feedback can validate against; feedback ownership can be scoped next without broad workflow/artifact migration.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-J - scope applications and dependent send/follow-up records by owner
+ITEM: INIT-0152-K - scope learning feedback by authenticated owner
 BRANCH: dev
-Scope `applications` by authenticated owner and make dependent send/follow-up records inherit application ownership. Add a safe migration/claim path for legacy application rows to `user_id=1`, preserve legacy local/CLI defaults only where required, and ensure normal application API reads/writes/sends/follow-ups pass `AuthUser.id`. Do not scope companies, openings, learning feedback, workflow runs/artifacts, dashboard/game counters, or source discovery in this slice except where a tiny application ownership check is strictly required. Add focused A/B unittest coverage proving user A cannot list, read, update, send, or follow up user B applications. Run targeted application/followup/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Scope `learning_feedback` by authenticated owner using the already owner-scoped `applications.user_id` and `cv_documents.user_id` where applicable. Ensure feedback create/list/read/summary routes and persistence validate the authenticated owner without broad workflow/artifact migration. Preserve shared/global companies and openings as catalog references. Add focused A/B unittest coverage proving user A cannot create, list, read, or summarize user B learning feedback. Run targeted learning/application/CV/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```
