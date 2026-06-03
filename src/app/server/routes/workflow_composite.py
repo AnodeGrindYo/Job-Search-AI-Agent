@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.cli._google_sheets_auth import build_sheets_client
 from app.cli._openings_export_common import (
     collect_filters as collect_opening_filters,
@@ -80,6 +80,11 @@ def _require_sheet_write_consent(
             code="SQLITE_SOURCE_OF_TRUTH_CONFIRMATION_REQUIRED",
         )
     return None
+
+
+def _letters_dir_for_user(runtime_config, *, user_id: int) -> Path:
+    """Return the owner-scoped REST letters artifact directory."""
+    return runtime_config.paths.data_dir / "letters" / f"user_{user_id}"
 
 
 # ---------------------------------------------------------------------------
@@ -312,6 +317,7 @@ def composite_refresh_to_sheets(
 @router.post("/workflow/artifacts/generate-letters")
 def artifact_generate_letters(
     payload: GenerateLettersPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config=Depends(get_runtime_config),
 ):
@@ -324,7 +330,7 @@ def artifact_generate_letters(
         )
 
     user_data_dir: Path = runtime_config.paths.root_dir / "user_data"
-    output_dir: Path = runtime_config.paths.data_dir / "letters"
+    output_dir: Path = _letters_dir_for_user(runtime_config, user_id=current_user.id)
 
     model_name = payload.model or "qwen3:8b"
 
@@ -343,10 +349,11 @@ def artifact_generate_letters(
 @router.post("/workflow/artifacts/convert-letters-pdf")
 def artifact_convert_letters_pdf(
     payload: ConvertLettersPdfPayload,
+    current_user: AuthUser = Depends(get_current_user),
     runtime_config=Depends(get_runtime_config),
 ):
     """Convert generated Markdown letters to PDF."""
-    letters_dir: Path = runtime_config.paths.data_dir / "letters"
+    letters_dir: Path = _letters_dir_for_user(runtime_config, user_id=current_user.id)
 
     if not letters_dir.exists():
         return _error_response(

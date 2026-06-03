@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.server.app import create_app
 
 
@@ -43,6 +43,20 @@ class WorkflowCompositeAPIBase(unittest.TestCase):
     def tearDown(self) -> None:
         self.connection.close()
         shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _create_auth_headers(self, email: str) -> tuple[dict[str, str], int]:
+        user = create_user(
+            self.connection,
+            email=email,
+            display_name=email.split("@", 1)[0],
+        )
+        token, _session = create_session(
+            self.connection,
+            user.id,
+            label="workflow-composite-api-secondary-test",
+        )
+        self.connection.commit()
+        return {"Authorization": f"Bearer {token}"}, user.id
 
     def _seed_company(self, name: str = "TestCo") -> int:
         self.connection.execute(
@@ -313,6 +327,15 @@ class TestRefreshToSheetsConsentGates(WorkflowCompositeAPIBase):
 
 
 class TestGenerateLettersConsentGates(WorkflowCompositeAPIBase):
+    def test_generate_letters_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.post(
+                "/api/v1/workflow/artifacts/generate-letters",
+                json={"confirm_llm_usage": True, "dry_run": True},
+            )
+
+        self.assertEqual(response.status_code, 401)
+
     def test_missing_confirm_llm_usage_returns_403(self) -> None:
         response = self.client.post(
             "/api/v1/workflow/artifacts/generate-letters",
@@ -334,9 +357,27 @@ class TestGenerateLettersConsentGates(WorkflowCompositeAPIBase):
         data = response.json()["data"]
         self.assertEqual(data["status"], "ok")
         mock_pipeline.assert_called_once()
+        _connection, _user_data_dir, output_dir = mock_pipeline.call_args.args[:3]
+        self.assertEqual(output_dir, self.root_dir / "var" / "letters" / "user_1")
         _, kwargs = mock_pipeline.call_args
         self.assertTrue(kwargs.get("dry_run"))
         self.assertEqual(kwargs.get("limit"), 5)
+
+    @patch("app.server.routes.workflow_composite.run_motivation_pipeline")
+    def test_generate_letters_uses_authenticated_user_artifact_dir(self, mock_pipeline: MagicMock) -> None:
+        mock_pipeline.return_value = {"generated": 1, "skipped": 0, "errors": 0}
+        headers, user_id = self._create_auth_headers("letters-b@example.test")
+
+        response = self.client.post(
+            "/api/v1/workflow/artifacts/generate-letters",
+            headers=headers,
+            json={"confirm_llm_usage": True, "dry_run": True},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        _connection, _user_data_dir, output_dir = mock_pipeline.call_args.args[:3]
+        self.assertEqual(output_dir, self.root_dir / "var" / "letters" / f"user_{user_id}")
+        self.assertNotEqual(output_dir, self.root_dir / "var" / "letters" / "user_1")
 
     @patch("app.server.routes.workflow_composite.run_motivation_pipeline")
     def test_custom_model_is_passed_through(self, mock_pipeline: MagicMock) -> None:
@@ -358,6 +399,12 @@ class TestGenerateLettersConsentGates(WorkflowCompositeAPIBase):
 
 
 class TestConvertLettersPdf(WorkflowCompositeAPIBase):
+    def test_convert_letters_requires_authentication(self) -> None:
+        with TestClient(self.client.app, raise_server_exceptions=True) as client:
+            response = client.post("/api/v1/workflow/artifacts/convert-letters-pdf", json={})
+
+        self.assertEqual(response.status_code, 401)
+
     def test_letters_dir_not_found_returns_404(self) -> None:
         response = self.client.post("/api/v1/workflow/artifacts/convert-letters-pdf", json={})
         self.assertEqual(response.status_code, 404)
@@ -367,14 +414,29 @@ class TestConvertLettersPdf(WorkflowCompositeAPIBase):
     @patch("app.server.routes.workflow_composite.convert_letters_dir")
     def test_success_calls_convert(self, mock_convert: MagicMock) -> None:
         mock_convert.return_value = {"converted": 1, "skipped": 0, "errors": 0}
-        letters_dir = self.root_dir / "var" / "letters"
+        letters_dir = self.root_dir / "var" / "letters" / "user_1"
         letters_dir.mkdir(parents=True, exist_ok=True)
 
         response = self.client.post("/api/v1/workflow/artifacts/convert-letters-pdf", json={})
         self.assertEqual(response.status_code, 200)
         data = response.json()["data"]
         self.assertEqual(data["status"], "ok")
-        mock_convert.assert_called_once()
+        mock_convert.assert_called_once_with(letters_dir)
+
+    @patch("app.server.routes.workflow_composite.convert_letters_dir")
+    def test_user_cannot_convert_another_users_letters(self, mock_convert: MagicMock) -> None:
+        (self.root_dir / "var" / "letters" / "user_1").mkdir(parents=True, exist_ok=True)
+        headers, _user_id = self._create_auth_headers("letters-b@example.test")
+
+        response = self.client.post(
+            "/api/v1/workflow/artifacts/convert-letters-pdf",
+            headers=headers,
+            json={},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "LETTERS_DIR_NOT_FOUND")
+        mock_convert.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -375,11 +375,36 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-N - scope workflow artifacts/files by authenticated owner`.
   - Rationale: workflow run/step metadata and clarification tasks are now owner-scoped; generated workflow artifacts/files remain the next high-sensitivity workflow surface that can leak user-specific documents or evidence.
 
+- 2026-06-03 INIT-0152-N implementation:
+  - Audited workflow artifact/file surfaces and found no dedicated workflow artifact metadata table in `schema.sql`, bootstrap, or persistence helpers.
+  - Confirmed the REST-exposed workflow artifact routes are `POST /api/v1/workflow/artifacts/generate-letters` and `POST /api/v1/workflow/artifacts/convert-letters-pdf` in `src/app/server/routes/workflow_composite.py`.
+  - Scoped those REST artifact routes by authenticated `AuthUser.id` using owner-specific artifact directories under `var/letters/user_{user_id}`.
+  - `generate-letters` now passes the authenticated user's letters directory to `run_motivation_pipeline`; no file paths are added to the API response.
+  - `convert-letters-pdf` now checks only the authenticated user's letters directory and returns the existing hidden-resource style `LETTERS_DIR_NOT_FOUND` 404 if another user's directory is the only one present.
+  - No parent workflow run inheritance was added because these letter artifact routes are path-only and do not persist artifact rows linked to `workflow_runs`.
+  - Legacy/internal/CLI letter commands intentionally remain on the existing global `var/letters` path with the local/default owner convention deferred, because this slice only protects authenticated REST access.
+  - Deferred artifact/file cases remain: browser automation proof output directories, application evidence paths, admin proof packs/reporting exports, Google Sheets projections, source discovery outputs, and any broad physical file migration.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_composite_api` -> 26 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger` -> 38 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow_owner_scope` -> 5 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot` -> 42 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*workflow*.py"` -> 288 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*artifact*.py"` -> no matching test modules (`NO TESTS RAN`).
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*report*.py"` -> 11 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK, with existing noisy JSON/Google Sheets test output.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2903 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-O - audit dashboard/game counters and owner-scope user-facing counters`.
+  - Rationale: high-sensitivity REST artifacts now use owner-specific paths; dashboard/game counters are the next visible surface that may still aggregate over backing tables that are partially owner-scoped.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-N - scope workflow artifacts/files by authenticated owner
+ITEM: INIT-0152-O - audit dashboard/game counters and owner-scope user-facing counters
 BRANCH: dev
-Scope workflow-generated artifacts/files by authenticated owner without changing workflow run/step metadata semantics already closed in INIT-0152-L. Identify DB/path references to generated letters, PDFs, proof/evidence files and workflow output artifacts; ensure normal user API reads only expose artifacts owned through the authenticated user's applications/workflow context; preserve admin/global projections and shared catalogs for later slices. Add focused A/B unittest coverage and run targeted workflow/artifact/application/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Audit dashboard, analytics, and game-state counters now that profile, CV, GitHub, forms/interview, applications, learning feedback, workflow runs, clarification tasks, and REST workflow letter artifacts have owner boundaries. Owner-scope user-facing counters where backing tables are already user-owned; explicitly defer counters backed by still-global catalogs or projections. Add focused A/B unittest coverage and run targeted dashboard/game/application/workflow/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```
