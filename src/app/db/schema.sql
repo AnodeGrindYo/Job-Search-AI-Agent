@@ -343,6 +343,7 @@ ON source_candidates(duplicate_of_source_id);
 
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
     workflow_name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'running',
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

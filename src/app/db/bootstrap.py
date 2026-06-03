@@ -327,6 +327,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "workflow_runs": (
         "id",
+        "user_id",
         "workflow_name",
         "status",
         "started_at",
@@ -701,6 +702,9 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_id ON workflow_runs(user_id);"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_learning_feedback_user_id ON learning_feedback(user_id);"

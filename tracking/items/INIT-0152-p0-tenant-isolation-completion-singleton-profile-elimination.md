@@ -324,11 +324,36 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-L - scope workflow runs and workflow steps by authenticated owner`.
   - Rationale: application and learning-feedback owner boundaries are now present; workflow run history is the next user-triggered operational surface still exposing global run state.
 
+- 2026-06-03 INIT-0152-L implementation:
+  - Added `user_id` ownership to `workflow_runs` in `schema.sql`, bootstrap validation, and workflow run persistence records.
+  - Legacy workflow run rows are claimed by `user_id=1`; bootstrap creates `idx_workflow_runs_user_id` after additive migration so older tables without the column do not fail while executing `schema.sql`.
+  - Kept `workflow_run_steps` owned through their parent `workflow_run_id` instead of duplicating a second owner key in this slice.
+  - Scoped workflow run list, latest-run lookup, run detail, and status-derived run metadata by authenticated `AuthUser.id`.
+  - Scoped REST-started/resumed background worker configs to authenticated `AuthUser.id`; CLI/local/internal worker paths keep the `user_id=1` default for compatibility.
+  - Kept global singleton worker lock/stop/PID state operational/global; `/api/v1/workflow/status` still reports the process lock while filtering `current_cycle`, `current_step`, and run status metadata to the authenticated owner.
+  - Preserved shared/global catalog behavior for companies, openings, sources, candidates, and static workflow step definitions.
+  - Deferred references remain intentionally unscoped in this slice: workflow artifacts/files beyond run/step DB rows, application clarification tasks, dashboard/game counters, Google Sheets/admin projections, company/opening per-user overlays, source discovery ownership, and full single-worker multi-user scheduling semantics.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow_owner_scope` -> 5 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_run_ledger` -> 38 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow` -> 23 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_autopilot` -> 42 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 8 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*workflow*.py"` -> 284 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*autopilot*.py"` -> 42 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2893 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-M - scope application clarification tasks by authenticated owner`.
+  - Rationale: application clarification tasks store sensitive answer values and application id references, and applications now carry owner keys that can be used to bound this smaller persistence surface before broader artifact/projection work.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-L - scope workflow runs and workflow steps by authenticated owner
+ITEM: INIT-0152-M - scope application clarification tasks by authenticated owner
 BRANCH: dev
-Scope `workflow_runs` and `workflow_run_steps` by authenticated owner without broad workflow-runner redesign. Ensure workflow REST list/detail/status surfaces only expose the authenticated user's runs, preserve admin/global operational handling where explicitly required, keep shared catalog data unchanged, and add focused A/B unittest coverage. Run targeted workflow/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Scope `application_clarification_tasks` by authenticated owner without broad application/export redesign. Ensure clarification task reads, writes, reusable answers, and application id references are bounded to the authenticated user's applications; preserve shared companies/openings and admin/global projections for later slices. Add focused A/B unittest coverage and run targeted clarification/application/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

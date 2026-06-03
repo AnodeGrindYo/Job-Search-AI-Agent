@@ -376,5 +376,69 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_scopes_legacy_workflow_runs_by_owner(self):
+        sqlite_path = self.root_dir / "legacy_workflow_runs.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            legacy_schema = load_schema_sql().replace(
+                "CREATE TABLE IF NOT EXISTS workflow_runs (\n"
+                "    id INTEGER PRIMARY KEY,\n"
+                "    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,\n",
+                "CREATE TABLE IF NOT EXISTS workflow_runs (\n"
+                "    id INTEGER PRIMARY KEY,\n",
+                1,
+            )
+            connection.executescript(legacy_schema)
+            connection.execute(
+                """
+                INSERT INTO workflow_runs (
+                    id, workflow_name, status, triggered_by, dry_run
+                ) VALUES (1, 'legacy-worker', 'ok', 'cli', 0);
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO workflow_run_steps (
+                    id, workflow_run_id, step_name, status
+                ) VALUES (1, 1, 'legacy-step', 'ok');
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(workflow_runs);").fetchall()
+            }
+            self.assertIn("user_id", columns)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, workflow_name FROM workflow_runs;"
+                ).fetchone(),
+                (1, "legacy-worker"),
+            )
+            self.assertEqual(
+                connection.execute(
+                    """
+                    SELECT s.step_name
+                    FROM workflow_run_steps s
+                    JOIN workflow_runs wr ON wr.id = s.workflow_run_id
+                    WHERE wr.user_id = 1;
+                    """
+                ).fetchone(),
+                ("legacy-step",),
+            )
+            indexes = {
+                row[1]
+                for row in connection.execute("PRAGMA index_list(workflow_runs);").fetchall()
+            }
+            self.assertIn("idx_workflow_runs_user_id", indexes)
+        finally:
+            connection.close()
+
 if __name__ == "__main__":
     unittest.main()

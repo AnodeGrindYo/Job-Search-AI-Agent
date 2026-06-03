@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.db.persistence import (
     WorkflowRunRecord,
     WorkflowRunStepRecord,
@@ -142,11 +142,12 @@ def _serialize_run_detail(
 
 def _build_workflow_filters(
     *,
+    user_id: int,
     workflow_name: str | None,
     status: str | None,
 ) -> tuple[list[str], list[object]]:
-    filters: list[str] = []
-    params: list[object] = []
+    filters: list[str] = ["user_id = ?"]
+    params: list[object] = [user_id]
 
     if workflow_name:
         filters.append("workflow_name = ?")
@@ -162,12 +163,14 @@ def _build_workflow_filters(
 def _list_workflow_runs(
     connection: sqlite3.Connection,
     *,
+    user_id: int,
     workflow_name: str | None,
     status: str | None,
     limit: int,
     offset: int,
 ) -> tuple[list[dict[str, Any]], int]:
     filters, params = _build_workflow_filters(
+        user_id=user_id,
         workflow_name=workflow_name,
         status=status,
     )
@@ -183,6 +186,7 @@ def _list_workflow_runs(
         f"""
         SELECT
             id,
+            user_id,
             workflow_name,
             status,
             started_at,
@@ -207,29 +211,36 @@ def _list_workflow_runs(
 def _find_current_step(
     connection: sqlite3.Connection,
     workflow_run_id: int,
+    *,
+    user_id: int,
 ) -> str | None:
     row = connection.execute(
         """
-        SELECT step_name
-        FROM workflow_run_steps
-        WHERE workflow_run_id = ? AND status = 'running'
-        ORDER BY id DESC
+        SELECT s.step_name
+        FROM workflow_run_steps s
+        JOIN workflow_runs wr ON wr.id = s.workflow_run_id
+        WHERE s.workflow_run_id = ?
+          AND wr.user_id = ?
+          AND s.status = 'running'
+        ORDER BY s.id DESC
         LIMIT 1;
         """,
-        (workflow_run_id,),
+        (workflow_run_id, user_id),
     ).fetchone()
     if row is not None:
         return row[0]
 
     fallback = connection.execute(
         """
-        SELECT step_name
-        FROM workflow_run_steps
-        WHERE workflow_run_id = ?
-        ORDER BY id DESC
+        SELECT s.step_name
+        FROM workflow_run_steps s
+        JOIN workflow_runs wr ON wr.id = s.workflow_run_id
+        WHERE s.workflow_run_id = ?
+          AND wr.user_id = ?
+        ORDER BY s.id DESC
         LIMIT 1;
         """,
-        (workflow_run_id,),
+        (workflow_run_id, user_id),
     ).fetchone()
     return fallback[0] if fallback is not None else None
 
@@ -251,6 +262,8 @@ def _compute_uptime_seconds(started_at: str | None) -> int | None:
 def _build_workflow_status(
     connection: sqlite3.Connection,
     runtime_config: Any,
+    *,
+    user_id: int,
 ) -> dict[str, Any]:
     data_dir = runtime_config.paths.data_dir
     lock_info = read_lock(data_dir)
@@ -260,32 +273,7 @@ def _build_workflow_status(
         """
         SELECT
             id,
-            workflow_name,
-            status,
-            started_at,
-            finished_at,
-            duration_seconds,
-            triggered_by,
-            dry_run,
-            summary_json,
-            error_message
-        FROM workflow_runs
-        WHERE workflow_name = ? AND status = 'running'
-        ORDER BY id DESC
-        LIMIT 1;
-        """,
-        (_WORKFLOW_NAME,),
-    ).fetchone()
-    current_run = (
-        WorkflowRunRecord.from_row(running_run_row)
-        if running_run_row is not None
-        else None
-    )
-
-    latest_run_row = connection.execute(
-        """
-        SELECT
-            id,
+            user_id,
             workflow_name,
             status,
             started_at,
@@ -297,10 +285,40 @@ def _build_workflow_status(
             error_message
         FROM workflow_runs
         WHERE workflow_name = ?
+          AND user_id = ?
+          AND status = 'running'
         ORDER BY id DESC
         LIMIT 1;
         """,
-        (_WORKFLOW_NAME,),
+        (_WORKFLOW_NAME, user_id),
+    ).fetchone()
+    current_run = (
+        WorkflowRunRecord.from_row(running_run_row)
+        if running_run_row is not None
+        else None
+    )
+
+    latest_run_row = connection.execute(
+        """
+        SELECT
+            id,
+            user_id,
+            workflow_name,
+            status,
+            started_at,
+            finished_at,
+            duration_seconds,
+            triggered_by,
+            dry_run,
+            summary_json,
+            error_message
+        FROM workflow_runs
+        WHERE workflow_name = ?
+          AND user_id = ?
+        ORDER BY id DESC
+        LIMIT 1;
+        """,
+        (_WORKFLOW_NAME, user_id),
     ).fetchone()
     latest_run = (
         WorkflowRunRecord.from_row(latest_run_row)
@@ -310,7 +328,7 @@ def _build_workflow_status(
 
     current_cycle = current_run.id if current_run is not None else (latest_run.id if latest_run is not None else None)
     current_step = (
-        _find_current_step(connection, current_run.id)
+        _find_current_step(connection, current_run.id, user_id=user_id)
         if current_run is not None
         else None
     )
@@ -350,7 +368,7 @@ def _build_cycle_budget(payload: WorkflowControlPayload) -> CycleBudget:
     )
 
 
-def _build_worker_config(payload: WorkflowControlPayload) -> WorkerConfig:
+def _build_worker_config(payload: WorkflowControlPayload, *, user_id: int) -> WorkerConfig:
     mode = "once" if payload.once else "loop"
     worksheet_name = payload.worksheet_name or "master_tracker"
     return WorkerConfig(
@@ -359,6 +377,7 @@ def _build_worker_config(payload: WorkflowControlPayload) -> WorkerConfig:
         sleep_seconds=payload.sleep_seconds,
         continue_on_error=payload.continue_on_error,
         dry_run=payload.dry_run,
+        user_id=user_id,
         spreadsheet_id=payload.spreadsheet_id,
         worksheet_name=worksheet_name,
         budget=_build_cycle_budget(payload),
@@ -367,18 +386,28 @@ def _build_worker_config(payload: WorkflowControlPayload) -> WorkerConfig:
 
 @router.get("/workflow/status")
 def get_workflow_status(
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
 ) -> dict[str, Any]:
-    return {"data": _build_workflow_status(connection, runtime_config)}
+    return {
+        "data": _build_workflow_status(
+            connection,
+            runtime_config,
+            user_id=current_user.id,
+        )
+    }
 
 
 @router.post("/workflow/start", response_model=None)
 def start_workflow(
     payload: WorkflowControlPayload,
+    current_user: AuthUser = Depends(get_current_user),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
-    result = workflow_controller.start(_build_worker_config(payload))
+    result = workflow_controller.start(
+        _build_worker_config(payload, user_id=current_user.id)
+    )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
     return {"data": result}
@@ -407,9 +436,12 @@ def pause_workflow(
 @router.post("/workflow/resume", response_model=None)
 def resume_workflow(
     payload: WorkflowControlPayload,
+    current_user: AuthUser = Depends(get_current_user),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
-    result = workflow_controller.resume(_build_worker_config(payload))
+    result = workflow_controller.resume(
+        _build_worker_config(payload, user_id=current_user.id)
+    )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
     return {"data": result}
@@ -418,13 +450,14 @@ def resume_workflow(
 @router.post("/workflow/step", response_model=None)
 def run_workflow_step(
     payload: WorkflowStepPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
     result = workflow_controller.run_step(
         connection,
         step_name=payload.step_name,
-        config=_build_worker_config(payload),
+        config=_build_worker_config(payload, user_id=current_user.id),
     )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
@@ -441,10 +474,12 @@ def list_workflow_runs_route(
     status: str | None = Query(default=None),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any]:
     data, total = _list_workflow_runs(
         connection,
+        user_id=current_user.id,
         workflow_name=workflow_name,
         status=status,
         limit=limit,
@@ -456,9 +491,11 @@ def list_workflow_runs_route(
 @router.get("/workflow/runs/latest")
 def get_latest_workflow_run(
     workflow_name: str | None = Query(default=None),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any]:
     filters, params = _build_workflow_filters(
+        user_id=current_user.id,
         workflow_name=workflow_name,
         status=None,
     )
@@ -467,6 +504,7 @@ def get_latest_workflow_run(
         f"""
         SELECT
             id,
+            user_id,
             workflow_name,
             status,
             started_at,
@@ -491,18 +529,27 @@ def get_latest_workflow_run(
         )
 
     run = WorkflowRunRecord.from_row(row)
-    steps = list_workflow_run_steps(connection, run.id)
+    steps = list_workflow_run_steps(connection, run.id, user_id=current_user.id)
     return {"data": _serialize_run_detail(run, steps)}
 
 
 @router.get("/workflow/runs/{workflow_run_id}")
 def get_workflow_run(
     workflow_run_id: int,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any]:
-    run = get_workflow_run_by_id(connection, workflow_run_id)
+    run = get_workflow_run_by_id(
+        connection,
+        workflow_run_id,
+        user_id=current_user.id,
+    )
     if run is None:
         return _workflow_run_not_found(workflow_run_id)
 
-    steps = list_workflow_run_steps(connection, workflow_run_id)
+    steps = list_workflow_run_steps(
+        connection,
+        workflow_run_id,
+        user_id=current_user.id,
+    )
     return {"data": _serialize_run_detail(run, steps)}

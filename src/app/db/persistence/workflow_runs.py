@@ -9,6 +9,7 @@ from ._common import fetch_optional_single
 
 WORKFLOW_RUN_COLUMNS = (
     "id",
+    "user_id",
     "workflow_name",
     "status",
     "started_at",
@@ -40,6 +41,7 @@ WORKFLOW_RUN_STEP_SELECT = ", ".join(WORKFLOW_RUN_STEP_COLUMNS)
 @dataclass(frozen=True, slots=True)
 class WorkflowRunRecord:
     id: int
+    user_id: int
     workflow_name: str
     status: str
     started_at: str
@@ -54,15 +56,16 @@ class WorkflowRunRecord:
     def from_row(cls, row: tuple[object, ...]) -> WorkflowRunRecord:
         return cls(
             id=row[0],
-            workflow_name=row[1],
-            status=row[2],
-            started_at=row[3],
-            finished_at=row[4],
-            duration_seconds=row[5],
-            triggered_by=row[6],
-            dry_run=row[7],
-            summary_json=row[8],
-            error_message=row[9],
+            user_id=int(row[1]) if row[1] is not None else 1,
+            workflow_name=row[2],
+            status=row[3],
+            started_at=row[4],
+            finished_at=row[5],
+            duration_seconds=row[6],
+            triggered_by=row[7],
+            dry_run=row[8],
+            summary_json=row[9],
+            error_message=row[10],
         )
 
 
@@ -96,6 +99,7 @@ class WorkflowRunStepRecord:
 def create_workflow_run(
     connection: sqlite3.Connection,
     *,
+    user_id: int = 1,
     workflow_name: str,
     triggered_by: str = "cli",
     dry_run: bool = False,
@@ -103,17 +107,17 @@ def create_workflow_run(
 ) -> WorkflowRunRecord:
     if started_at is not None:
         cursor = connection.execute(
-            f"INSERT INTO workflow_runs (workflow_name, triggered_by, dry_run, started_at)"
-            f" VALUES (?, ?, ?, ?)"
+            f"INSERT INTO workflow_runs (user_id, workflow_name, triggered_by, dry_run, started_at)"
+            f" VALUES (?, ?, ?, ?, ?)"
             f" RETURNING {WORKFLOW_RUN_SELECT};",
-            (workflow_name, triggered_by, 1 if dry_run else 0, started_at),
+            (user_id, workflow_name, triggered_by, 1 if dry_run else 0, started_at),
         )
     else:
         cursor = connection.execute(
-            f"INSERT INTO workflow_runs (workflow_name, triggered_by, dry_run)"
-            f" VALUES (?, ?, ?)"
+            f"INSERT INTO workflow_runs (user_id, workflow_name, triggered_by, dry_run)"
+            f" VALUES (?, ?, ?, ?)"
             f" RETURNING {WORKFLOW_RUN_SELECT};",
-            (workflow_name, triggered_by, 1 if dry_run else 0),
+            (user_id, workflow_name, triggered_by, 1 if dry_run else 0),
         )
     row = cursor.fetchone()
     return WorkflowRunRecord.from_row(row)
@@ -217,6 +221,7 @@ def list_workflow_runs(
     *,
     workflow_name: str | None = None,
     status: str | None = None,
+    user_id: int | None = None,
     limit: int | None = None,
 ) -> list[WorkflowRunRecord]:
     clauses: list[str] = []
@@ -225,6 +230,9 @@ def list_workflow_runs(
     if workflow_name is not None:
         clauses.append("workflow_name = ?")
         params.append(workflow_name)
+    if user_id is not None:
+        clauses.append("user_id = ?")
+        params.append(user_id)
     if status is not None:
         clauses.append("status = ?")
         params.append(status)
@@ -241,24 +249,40 @@ def list_workflow_runs(
 def get_workflow_run_by_id(
     connection: sqlite3.Connection,
     workflow_run_id: int,
+    *,
+    user_id: int | None = None,
 ) -> WorkflowRunRecord | None:
+    owner_clause = " AND user_id = ?" if user_id is not None else ""
+    params: tuple[object, ...] = (
+        (workflow_run_id, user_id) if user_id is not None else (workflow_run_id,)
+    )
     return fetch_optional_single(
         connection,
-        f"SELECT {WORKFLOW_RUN_SELECT} FROM workflow_runs WHERE id = ?;",
-        (workflow_run_id,),
+        f"SELECT {WORKFLOW_RUN_SELECT} FROM workflow_runs WHERE id = ?{owner_clause};",
+        params,
         WorkflowRunRecord.from_row,
         entity_name="workflow_runs",
-        lookup_description=f"id={workflow_run_id}",
+        lookup_description=(
+            f"id={workflow_run_id}, user_id={user_id}" if user_id is not None else f"id={workflow_run_id}"
+        ),
     )
 
 
 def list_workflow_run_steps(
     connection: sqlite3.Connection,
     workflow_run_id: int,
+    *,
+    user_id: int | None = None,
 ) -> list[WorkflowRunStepRecord]:
+    owner_join = " JOIN workflow_runs wr ON wr.id = s.workflow_run_id" if user_id is not None else ""
+    owner_clause = " AND wr.user_id = ?" if user_id is not None else ""
+    params: tuple[object, ...] = (
+        (workflow_run_id, user_id) if user_id is not None else (workflow_run_id,)
+    )
     rows = connection.execute(
-        f"SELECT {WORKFLOW_RUN_STEP_SELECT} FROM workflow_run_steps"
-        f" WHERE workflow_run_id = ? ORDER BY id ASC;",
-        (workflow_run_id,),
+        f"SELECT {', '.join('s.' + column for column in WORKFLOW_RUN_STEP_COLUMNS)}"
+        f" FROM workflow_run_steps s{owner_join}"
+        f" WHERE s.workflow_run_id = ?{owner_clause} ORDER BY s.id ASC;",
+        params,
     ).fetchall()
     return [WorkflowRunStepRecord.from_row(r) for r in rows]

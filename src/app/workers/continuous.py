@@ -66,6 +66,7 @@ class WorkerConfig:
     sleep_seconds: int = 300
     continue_on_error: bool = False
     dry_run: bool = False
+    user_id: int = 1
     verbose: bool = False
     spreadsheet_id: str | None = None
     worksheet_name: str = "master_tracker"
@@ -795,6 +796,7 @@ def run_single_cycle(
 
     run_record = create_workflow_run(
         connection,
+        user_id=config.user_id,
         workflow_name=_WORKFLOW_NAME,
         triggered_by="continuous-worker",
         dry_run=config.dry_run,
