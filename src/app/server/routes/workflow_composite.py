@@ -155,6 +155,7 @@ class ConvertLettersPdfPayload(BaseModel):
 @router.post("/workflow/composite/company-to-sheet")
 def composite_company_to_sheet(
     payload: CompanyToSheetPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ):
     """Create/update an application from a company then sync to Sheets."""
@@ -171,6 +172,7 @@ def composite_company_to_sheet(
 
     application = create_application(
         connection,
+        user_id=current_user.id,
         company_id=payload.company_id,
         application_type="spontaneous",
         applied_at=payload.application_date,
@@ -181,7 +183,13 @@ def composite_company_to_sheet(
     connection.commit()
 
     from argparse import Namespace
-    apps_args = Namespace(status=None, company_id=payload.company_id, opening_id=None, limit=None)
+    apps_args = Namespace(
+        status=None,
+        company_id=payload.company_id,
+        opening_id=None,
+        user_id=current_user.id,
+        limit=None,
+    )
     app_records = application_rows_to_records(query_applications(connection, apps_args))
 
     try:
@@ -213,6 +221,7 @@ def composite_company_to_sheet(
 @router.post("/workflow/composite/opening-to-sheet")
 def composite_opening_to_sheet(
     payload: OpeningToSheetPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ):
     """Create/update an application from a job opening then sync to Sheets."""
@@ -229,6 +238,7 @@ def composite_opening_to_sheet(
 
     application = create_application(
         connection,
+        user_id=current_user.id,
         company_id=opening.company_id,
         application_type="opening",
         job_opening_id=payload.opening_id,
@@ -240,7 +250,13 @@ def composite_opening_to_sheet(
     connection.commit()
 
     from argparse import Namespace
-    apps_args = Namespace(status=None, company_id=opening.company_id, opening_id=payload.opening_id, limit=None)
+    apps_args = Namespace(
+        status=None,
+        company_id=opening.company_id,
+        opening_id=payload.opening_id,
+        user_id=current_user.id,
+        limit=None,
+    )
     app_records = application_rows_to_records(query_applications(connection, apps_args))
 
     try:
@@ -273,6 +289,7 @@ def composite_opening_to_sheet(
 @router.post("/workflow/composite/refresh-to-sheets")
 def composite_refresh_to_sheets(
     payload: RefreshToSheetsPayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ):
     """Sync openings and applications projections to Google Sheets.
@@ -291,7 +308,7 @@ def composite_refresh_to_sheets(
     openings_args = Namespace(company=None, source_name=None, remote_type=None, min_score=None, limit=None)
     opening_records = opening_rows_to_records(query_openings(connection, openings_args))
 
-    apps_args = Namespace(status=None, company_id=None, opening_id=None, limit=None)
+    apps_args = Namespace(status=None, company_id=None, opening_id=None, user_id=current_user.id, limit=None)
     app_records = application_rows_to_records(query_applications(connection, apps_args))
 
     try:

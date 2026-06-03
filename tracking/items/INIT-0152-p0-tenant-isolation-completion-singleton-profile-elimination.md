@@ -429,11 +429,46 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-P - audit Google Sheets/admin projections for owner leakage`.
   - Rationale: user-facing dashboard/game projections now respect existing owner keys; admin and Google Sheets projections remain the next visible export surfaces that could leak owner-scoped data if they aggregate applications/workflow/feedback globally.
 
+- 2026-06-03 INIT-0152-P implementation:
+  - Audited Google Sheets, export, proof-pack, master-tracker and admin reporting surfaces.
+  - User-facing projection leak found and fixed in authenticated workflow composite Sheets routes:
+    - `POST /api/v1/workflow/composite/company-to-sheet`
+    - `POST /api/v1/workflow/composite/opening-to-sheet`
+    - `POST /api/v1/workflow/composite/refresh-to-sheets`
+  - Owner key used: authenticated `AuthUser.id` / `applications.user_id`.
+  - `company-to-sheet` and `opening-to-sheet` now create application rows for the authenticated owner and sync only that owner's application rows to the Applications worksheet.
+  - `refresh-to-sheets` now keeps the Openings worksheet global/shared while filtering the Applications worksheet to the authenticated owner.
+  - Added optional `user_id` filtering to the shared application export query helper; callers without `user_id` keep legacy/global behavior.
+  - Admin-required global projections intentionally left global because `src/app/server/routes/admin_reporting.py` mounts the whole router with `Depends(require_admin)`:
+    - admin application/opening/company exports
+    - admin master tracker
+    - admin proof pack
+    - admin Sheets sync/init endpoints
+  - Shared/global catalog projections intentionally left global in this slice: companies, openings, sources, candidates, source coverage and catalog health rows.
+  - CLI/local application exports and sync helpers remain legacy/local operational mode unless a caller passes an explicit owner key; default behavior is documented as deferred for future product CLI separation.
+  - Ambiguous/deferred projection cases remain: source discovery ownership, company/opening user-specific overlays, browser proof output directories, admin proof-pack future SaaS tenant semantics, and application evidence files.
+  - Added A/B unittest coverage proving user-facing Sheets application payloads include only the authenticated user's rows while shared opening rows remain global.
+  - Validation evidence:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_composite_api` -> 29 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_admin_reporting` -> 9 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_workflow_composite_api tests.test_server_admin_reporting tests.test_auth_session tests.test_server_auth` -> 75 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*sheet*.py"` -> 158 tests OK, with existing noisy CLI/Google Sheets missing-credentials output.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*report*.py"` -> 11 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*export*.py"` -> 112 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*workflow*.py"` -> 291 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK, with existing noisy JSON/Google Sheets test output.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*admin*.py"` -> 20 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2908 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-Q - audit source discovery ownership and classify shared catalog vs user-triggered discovery data`.
+  - Rationale: projection/export leakage is now bounded for authenticated user-facing Sheets application rows; source discovery remains the next visible surface where shared catalog data and user-triggered discovery state need explicit ownership classification.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-P - audit Google Sheets/admin projections for owner leakage
+ITEM: INIT-0152-Q - audit source discovery ownership and classify shared catalog vs user-triggered discovery data
 BRANCH: dev
-Audit Google Sheets sync/export routes, admin reporting exports, proof-pack projections, and CLI/admin projection helpers for owner leakage now that applications, CV documents, learning feedback, workflow runs, clarification tasks, and REST artifacts have owner boundaries. Do not change shared catalog semantics; scope user-owned export/projection rows where authenticated user context exists, classify admin-global exports explicitly, add focused A/B unittest coverage, and run targeted export/admin/application/workflow/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Audit source discovery, source candidate, crawl-run, source monitoring, parser-readiness, and source coverage persistence/routes to classify shared catalog data versus user-triggered discovery state. Do not owner-scope shared companies/openings/sources/candidates broadly in this slice; identify any user-owned discovery state that can leak across authenticated users, add focused A/B unittest coverage for corrected paths, and run targeted source/discovery/crawl/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

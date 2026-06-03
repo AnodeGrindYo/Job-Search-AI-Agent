@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence.applications import create_application
 from app.db.persistence.users import create_session, create_user
 from app.server.app import create_app
 
@@ -94,6 +95,25 @@ class WorkflowCompositeAPIBase(unittest.TestCase):
             (company_id,),
         ).fetchone()
         return row[0]
+
+    def _seed_application(
+        self,
+        *,
+        user_id: int,
+        company_id: int,
+        opening_id: int | None = None,
+        status: str = "draft",
+    ) -> int:
+        application = create_application(
+            self.connection,
+            user_id=user_id,
+            company_id=company_id,
+            job_opening_id=opening_id,
+            application_type="opening" if opening_id is not None else "spontaneous",
+            status=status,
+        )
+        self.connection.commit()
+        return application.id
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +193,39 @@ class TestCompanyToSheetConsentGates(WorkflowCompositeAPIBase):
         self.assertEqual(data["spreadsheet_id"], "sheet123")
         self.assertTrue(data["sqlite_is_source_of_truth"])
         mock_write_apps.assert_called_once()
+
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    @patch("app.server.routes.workflow_composite.write_applications_sheet")
+    def test_company_to_sheet_syncs_only_authenticated_users_applications(
+        self, mock_write_apps: MagicMock, mock_build_client: MagicMock
+    ) -> None:
+        company_id = self._seed_company()
+        other_application_id = self._seed_application(user_id=1, company_id=company_id)
+        headers, user_id = self._create_auth_headers("sheet-company-b@example.test")
+        mock_build_client.return_value = MagicMock()
+
+        response = self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            headers=headers,
+            json={
+                "company_id": company_id,
+                "spreadsheet_id": "sheet-owner-company",
+                "status": "draft",
+                "confirm_sheets_write": True,
+                "confirm_sqlite_source_of_truth": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        created_application_id = response.json()["data"]["application_id"]
+        row = self.connection.execute(
+            "SELECT user_id FROM applications WHERE id = ?;",
+            (created_application_id,),
+        ).fetchone()
+        self.assertEqual(row[0], user_id)
+        synced_records = mock_write_apps.call_args.args[3]
+        self.assertEqual([record["application_id"] for record in synced_records], [created_application_id])
+        self.assertNotIn(other_application_id, [record["application_id"] for record in synced_records])
 
 
 # ---------------------------------------------------------------------------
@@ -257,6 +310,40 @@ class TestOpeningToSheetConsentGates(WorkflowCompositeAPIBase):
         self.assertTrue(data["sqlite_is_source_of_truth"])
         mock_write_apps.assert_called_once()
 
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    @patch("app.server.routes.workflow_composite.write_applications_sheet")
+    def test_opening_to_sheet_syncs_only_authenticated_users_applications(
+        self, mock_write_apps: MagicMock, mock_build_client: MagicMock
+    ) -> None:
+        company_id = self._seed_company()
+        opening_id = self._seed_opening(company_id)
+        other_application_id = self._seed_application(user_id=1, company_id=company_id, opening_id=opening_id)
+        headers, user_id = self._create_auth_headers("sheet-opening-b@example.test")
+        mock_build_client.return_value = MagicMock()
+
+        response = self.client.post(
+            "/api/v1/workflow/composite/opening-to-sheet",
+            headers=headers,
+            json={
+                "opening_id": opening_id,
+                "spreadsheet_id": "sheet-owner-opening",
+                "status": "draft",
+                "confirm_sheets_write": True,
+                "confirm_sqlite_source_of_truth": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        created_application_id = response.json()["data"]["application_id"]
+        row = self.connection.execute(
+            "SELECT user_id FROM applications WHERE id = ?;",
+            (created_application_id,),
+        ).fetchone()
+        self.assertEqual(row[0], user_id)
+        synced_records = mock_write_apps.call_args.args[3]
+        self.assertEqual([record["application_id"] for record in synced_records], [created_application_id])
+        self.assertNotIn(other_application_id, [record["application_id"] for record in synced_records])
+
 
 # ---------------------------------------------------------------------------
 # POST /workflow/composite/refresh-to-sheets — consent gate
@@ -319,6 +406,43 @@ class TestRefreshToSheetsConsentGates(WorkflowCompositeAPIBase):
         self.assertTrue(data["sqlite_is_source_of_truth"])
         mock_write_openings.assert_called_once()
         mock_write_apps.assert_called_once()
+
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    @patch("app.server.routes.workflow_composite.write_applications_sheet")
+    @patch("app.server.routes.workflow_composite.write_openings_sheet")
+    def test_refresh_to_sheets_keeps_openings_global_but_applications_owner_scoped(
+        self,
+        mock_write_openings: MagicMock,
+        mock_write_apps: MagicMock,
+        mock_build_client: MagicMock,
+    ) -> None:
+        company_id = self._seed_company()
+        opening_id = self._seed_opening(company_id)
+        other_application_id = self._seed_application(user_id=1, company_id=company_id, opening_id=opening_id)
+        headers, user_id = self._create_auth_headers("sheet-refresh-b@example.test")
+        own_application_id = self._seed_application(
+            user_id=user_id,
+            company_id=company_id,
+            opening_id=opening_id,
+        )
+        mock_build_client.return_value = MagicMock()
+
+        response = self.client.post(
+            "/api/v1/workflow/composite/refresh-to-sheets",
+            headers=headers,
+            json={
+                "spreadsheet_id": "sheet-owner-refresh",
+                "confirm_sheets_write": True,
+                "confirm_sqlite_source_of_truth": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        synced_openings = mock_write_openings.call_args.args[3]
+        synced_applications = mock_write_apps.call_args.args[3]
+        self.assertEqual([record["opening_id"] for record in synced_openings], [opening_id])
+        self.assertEqual([record["application_id"] for record in synced_applications], [own_application_id])
+        self.assertNotIn(other_application_id, [record["application_id"] for record in synced_applications])
 
 
 # ---------------------------------------------------------------------------

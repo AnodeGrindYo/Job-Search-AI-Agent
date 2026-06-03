@@ -57,6 +57,11 @@ def query_applications(connection, args):
         filters.append("a.job_opening_id = ?")
         params.append(opening_id)
 
+    user_id = getattr(args, "user_id", None)
+    if user_id is not None:
+        filters.append("a.user_id = ?")
+        params.append(user_id)
+
     if filters:
         query += " WHERE " + " AND ".join(filters)
 
