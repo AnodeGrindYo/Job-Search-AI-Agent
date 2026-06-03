@@ -30,6 +30,7 @@ def _safe_rate(numerator: int, denominator: int) -> float:
 
 def _build_filter_clause(
     *,
+    user_id: int | None,
     application_id: int | None,
     company_id: int | None,
     job_opening_id: int | None,
@@ -44,6 +45,9 @@ def _build_filter_clause(
         filters.append("application_id = ?")
         params.append(application_id)
         applied["application_id"] = application_id
+    if user_id is not None:
+        filters.append("user_id = ?")
+        params.append(user_id)
     if company_id is not None:
         filters.append("company_id = ?")
         params.append(company_id)
@@ -310,6 +314,7 @@ def _build_recommendations(
 def build_learning_feedback_summary(
     connection: sqlite3.Connection,
     *,
+    user_id: int | None = None,
     application_id: int | None = None,
     company_id: int | None = None,
     job_opening_id: int | None = None,
@@ -320,6 +325,7 @@ def build_learning_feedback_summary(
     dimension_limit: int = DEFAULT_DIMENSION_LIMIT,
 ) -> dict[str, Any]:
     where_clause, params, filters_applied = _build_filter_clause(
+        user_id=user_id,
         application_id=application_id,
         company_id=company_id,
         job_opening_id=job_opening_id,

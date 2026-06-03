@@ -300,5 +300,81 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_scopes_legacy_learning_feedback_by_owner(self):
+        sqlite_path = self.root_dir / "legacy_learning_feedback.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            legacy_schema = load_schema_sql().replace(
+                "CREATE TABLE IF NOT EXISTS learning_feedback (\n"
+                "    id INTEGER PRIMARY KEY,\n"
+                "    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,\n",
+                "CREATE TABLE IF NOT EXISTS learning_feedback (\n"
+                "    id INTEGER PRIMARY KEY,\n",
+                1,
+            ).replace(
+                "\nCREATE INDEX IF NOT EXISTS idx_learning_feedback_user_id\n"
+                "ON learning_feedback(user_id);\n",
+                "\n",
+                1,
+            )
+            connection.executescript(legacy_schema)
+            connection.execute(
+                """
+                INSERT INTO companies (
+                    id, name, canonical_name, has_toulouse_presence,
+                    spontaneous_application_possible
+                ) VALUES (1, 'Learning Co', 'learning-co', 0, 0);
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO users (id, email, display_name, status, is_admin)
+                VALUES (1, 'local@dev', 'Local Dev User', 'active', 1);
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO applications (
+                    id, user_id, company_id, application_type, status
+                ) VALUES (1, 1, 1, 'spontaneous_application', 'draft');
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO learning_feedback (
+                    id, application_id, company_id, outcome
+                ) VALUES (1, 1, 1, 'reply');
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(learning_feedback);"
+                ).fetchall()
+            }
+            self.assertIn("user_id", columns)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, application_id, outcome FROM learning_feedback;"
+                ).fetchone(),
+                (1, 1, "reply"),
+            )
+            indexes = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA index_list(learning_feedback);"
+                ).fetchall()
+            }
+            self.assertIn("idx_learning_feedback_user_id", indexes)
+        finally:
+            connection.close()
+
 if __name__ == "__main__":
     unittest.main()

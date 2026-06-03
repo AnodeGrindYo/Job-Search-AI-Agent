@@ -300,11 +300,35 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
   - Next minimal slice decision: `INIT-0152-K - scope learning feedback by authenticated owner`.
   - Rationale: applications now carry the owner key that learning feedback can validate against; feedback ownership can be scoped next without broad workflow/artifact migration.
 
+- 2026-06-03 INIT-0152-K implementation:
+  - Added `user_id` ownership to `learning_feedback` in `schema.sql`, bootstrap validation, and feedback persistence records.
+  - Legacy learning feedback rows are claimed by `user_id=1`; bootstrap creates `idx_learning_feedback_user_id` after additive migration so older tables without the column do not fail while executing `schema.sql`.
+  - Scoped learning feedback create, list, and summary routes by authenticated `AuthUser.id`.
+  - Scoped feedback creation through owner-validated `applications.user_id` and owner-validated `cv_documents.user_id`; cross-user application access returns `APPLICATION_NOT_FOUND` and cross-user CV document attribution returns `CV_DOCUMENT_NOT_FOUND`.
+  - Preserved shared/global catalog behavior for `companies` and `job_openings`; company/opening filters cannot bypass the authenticated feedback owner filter.
+  - Deferred references remain intentionally unscoped in this slice: workflow runs/steps and artifacts, application clarification tasks, dashboard/game counters, Google Sheets/admin projections, company/opening per-user overlays, source discovery ownership, and physical artifact/file layout beyond direct DB metadata.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_learning_owner_scope` -> 4 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_learning` -> 8 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback` -> 8 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_learning_feedback_summary` -> 3 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications_owner_scope tests.test_cv_documents tests.test_auth_session tests.test_server_auth` -> 48 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*learning*.py"` -> 23 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*feedback*.py"` -> 32 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*application*.py"` -> 197 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 7 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+    - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2887 tests OK, 9 skipped, UI build OK, validation smoke check completed.
+  - Next minimal slice decision: `INIT-0152-L - scope workflow runs and workflow steps by authenticated owner`.
+  - Rationale: application and learning-feedback owner boundaries are now present; workflow run history is the next user-triggered operational surface still exposing global run state.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-K - scope learning feedback by authenticated owner
+ITEM: INIT-0152-L - scope workflow runs and workflow steps by authenticated owner
 BRANCH: dev
-Scope `learning_feedback` by authenticated owner using the already owner-scoped `applications.user_id` and `cv_documents.user_id` where applicable. Ensure feedback create/list/read/summary routes and persistence validate the authenticated owner without broad workflow/artifact migration. Preserve shared/global companies and openings as catalog references. Add focused A/B unittest coverage proving user A cannot create, list, read, or summarize user B learning feedback. Run targeted learning/application/CV/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Scope `workflow_runs` and `workflow_run_steps` by authenticated owner without broad workflow-runner redesign. Ensure workflow REST list/detail/status surfaces only expose the authenticated user's runs, preserve admin/global operational handling where explicitly required, keep shared catalog data unchanged, and add focused A/B unittest coverage. Run targeted workflow/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

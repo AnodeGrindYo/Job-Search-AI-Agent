@@ -517,6 +517,7 @@ ON simulation_responses(interview_session_id);
 
 CREATE TABLE IF NOT EXISTS learning_feedback (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
     application_id INTEGER NOT NULL,
     company_id INTEGER NOT NULL,
     job_opening_id INTEGER,

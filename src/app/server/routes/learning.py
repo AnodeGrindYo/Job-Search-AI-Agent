@@ -20,7 +20,7 @@ from app.db.persistence import (
     create_learning_feedback,
     list_learning_feedback,
 )
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.reporting.learning_feedback import build_learning_feedback_summary
 from app.server.dependencies import get_db, get_event_bus
 from app.server.services import EventBus
@@ -71,6 +71,7 @@ def get_learning_feedback_summary(
     min_feedback: int = Query(default=DEFAULT_MIN_FEEDBACK, ge=1, le=1000),
     min_group_size: int = Query(default=DEFAULT_MIN_GROUP_SIZE, ge=1, le=1000),
     dimension_limit: int = Query(default=DEFAULT_DIMENSION_LIMIT, ge=1, le=50),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
@@ -81,6 +82,7 @@ def get_learning_feedback_summary(
             job_opening_id=opening_id,
             cv_document_id=cv_document_id,
             source=source,
+            user_id=current_user.id,
             min_feedback=min_feedback,
             min_group_size=min_group_size,
             dimension_limit=dimension_limit,
@@ -104,11 +106,13 @@ def get_learning_feedback(
     source: str | None = Query(default=None, min_length=1),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
         records, total = list_learning_feedback(
             connection,
+            user_id=current_user.id,
             application_id=application_id,
             company_id=company_id,
             job_opening_id=opening_id,
@@ -135,12 +139,14 @@ def get_learning_feedback(
 @router.post("/learning/feedback", response_model=None)
 def post_learning_feedback(
     payload: LearningFeedbackCreatePayload,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     event_bus: EventBus = Depends(get_event_bus),
 ) -> dict[str, Any] | JSONResponse:
     try:
         feedback = create_learning_feedback(
             connection,
+            user_id=current_user.id,
             application_id=payload.application_id,
             outcome=payload.outcome,
             outcome_at=payload.outcome_at,
