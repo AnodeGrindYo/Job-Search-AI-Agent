@@ -461,6 +461,7 @@ ON cv_documents(template, language);
 
 CREATE TABLE IF NOT EXISTS interview_sessions (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
     application_id INTEGER,
     company_id INTEGER NOT NULL,
     opening_id INTEGER,

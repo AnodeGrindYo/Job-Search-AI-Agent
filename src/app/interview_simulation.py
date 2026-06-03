@@ -75,6 +75,7 @@ class InterviewSimulationCompleted(InterviewSimulationError):
 def schedule_interview_session(
     connection: sqlite3.Connection,
     *,
+    user_id: int = 1,
     application_id: int | None = None,
     opening_id: int | None = None,
     company_id: int | None = None,
@@ -90,6 +91,7 @@ def schedule_interview_session(
     )
     session = create_interview_session(
         connection,
+        user_id=user_id,
         application_id=application_id,
         company_id=resolved_company_id,
         opening_id=resolved_opening_id,
@@ -107,7 +109,7 @@ def start_interview_simulation(
     *,
     user_id: int = 1,
 ) -> InterviewSessionRecord:
-    session = _require_session(connection, interview_session_id)
+    session = _require_session(connection, interview_session_id, user_id=user_id)
     if session.questions:
         return session
     context = _build_context_snapshot(connection, session, user_id=user_id)
@@ -115,6 +117,7 @@ def start_interview_simulation(
     updated = update_interview_session_simulation(
         connection,
         interview_session_id=session.id,
+        user_id=user_id,
         status="in_progress",
         interviewer_persona="Recruiter then technical interviewer",
         context_snapshot=context,
@@ -128,9 +131,10 @@ def submit_simulation_response(
     connection: sqlite3.Connection,
     interview_session_id: int,
     *,
+    user_id: int = 1,
     answer_text: str,
 ) -> tuple[SimulationResponseRecord, InterviewSessionRecord, dict[str, Any]]:
-    session = _require_session(connection, interview_session_id)
+    session = _require_session(connection, interview_session_id, user_id=user_id)
     if not session.questions:
         raise InterviewSimulationNotStarted("interview simulation has not started")
 
@@ -158,7 +162,7 @@ def submit_simulation_response(
         score=score,
     )
 
-    refreshed = get_interview_session_by_id(connection, session.id)
+    refreshed = get_interview_session_by_id(connection, session.id, user_id=user_id)
     if refreshed is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to reload interview session after response")
 
@@ -169,10 +173,11 @@ def submit_simulation_response(
         "total_questions": len(session.questions),
     }
     if question_order + 1 >= len(session.questions):
-        summary = build_simulation_feedback(connection, session.id)
+        summary = build_simulation_feedback(connection, session.id, user_id=user_id)
         refreshed = finish_interview_session(
             connection,
             interview_session_id=session.id,
+            user_id=user_id,
             overall_score=summary["overall_score"],
             summary_feedback=summary,
         )
@@ -187,8 +192,10 @@ def submit_simulation_response(
 def build_simulation_feedback(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int = 1,
 ) -> dict[str, Any]:
-    session = _require_session(connection, interview_session_id)
+    session = _require_session(connection, interview_session_id, user_id=user_id)
     if not session.questions:
         raise InterviewSimulationNotStarted("interview simulation has not started")
     responses = list_simulation_responses(connection, session.id)
@@ -276,8 +283,14 @@ def _resolve_schedule_context(
 def _require_session(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int | None = None,
 ) -> InterviewSessionRecord:
-    session = get_interview_session_by_id(connection, interview_session_id)
+    session = get_interview_session_by_id(
+        connection,
+        interview_session_id,
+        user_id=user_id,
+    )
     if session is None:
         raise InterviewSessionMissing(
             f"interview session not found: {interview_session_id}"

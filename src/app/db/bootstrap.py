@@ -48,6 +48,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "workflow_runs": {"user_id"}, # INIT-0132 ownership column
         "github_skills": {"user_id"}, # INIT-0152 ownership column
         "github_repos": {"user_id"}, # INIT-0152 ownership column
+        "interview_sessions": {"user_id"}, # INIT-0152 ownership column
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -399,6 +400,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "interview_sessions": (
         "id",
+        "user_id",
         "application_id",
         "company_id",
         "opening_id",
@@ -671,6 +673,7 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         "user_profile",
         "cv_profile",
         "cv_documents",
+        "interview_sessions",
         "applications",
         "workflow_runs",
     ]
@@ -691,6 +694,9 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
         )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_cv_documents_user_id ON cv_documents(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_interview_sessions_user_id ON interview_sessions(user_id);"
     )
 
 

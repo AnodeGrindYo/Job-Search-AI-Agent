@@ -46,7 +46,11 @@ def build_company_brief(
 ) -> dict[str, Any]:
     """Build an inspectable company brief without external lookups."""
 
-    session = get_interview_session_by_id(connection, interview_session_id)
+    session = get_interview_session_by_id(
+        connection,
+        interview_session_id,
+        user_id=user_id,
+    )
     if session is None:
         raise InterviewSessionMissing(
             f"interview session not found: {interview_session_id}"

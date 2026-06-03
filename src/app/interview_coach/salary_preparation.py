@@ -27,7 +27,11 @@ def build_salary_preparation(
 ) -> dict[str, Any]:
     """Build salary negotiation preparation without external benchmarks."""
 
-    session = get_interview_session_by_id(connection, interview_session_id)
+    session = get_interview_session_by_id(
+        connection,
+        interview_session_id,
+        user_id=user_id,
+    )
     if session is None:
         raise InterviewSessionMissing(
             f"interview session not found: {interview_session_id}"

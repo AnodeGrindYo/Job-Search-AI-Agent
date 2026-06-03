@@ -12,6 +12,7 @@ from ._common import fetch_optional_single
 
 INTERVIEW_SESSION_COLUMNS = (
     "id",
+    "user_id",
     "application_id",
     "company_id",
     "opening_id",
@@ -75,6 +76,7 @@ def _dumps_json(value: Any) -> str | None:
 @dataclass(frozen=True, slots=True)
 class InterviewSessionRecord:
     id: int
+    user_id: int
     application_id: int | None
     company_id: int
     opening_id: int | None
@@ -96,24 +98,25 @@ class InterviewSessionRecord:
     def from_row(cls, row: tuple[Any, ...]) -> "InterviewSessionRecord":
         return cls(
             id=int(row[0]),
-            application_id=int(row[1]) if row[1] is not None else None,
-            company_id=int(row[2]),
-            opening_id=int(row[3]) if row[3] is not None else None,
-            scheduled_at=row[4],
-            status=str(row[5]),
-            interview_type=str(row[6]),
-            interviewer_persona=row[7],
-            context_snapshot=_loads_json_dict(row[8]),
+            user_id=int(row[1]),
+            application_id=int(row[2]) if row[2] is not None else None,
+            company_id=int(row[3]),
+            opening_id=int(row[4]) if row[4] is not None else None,
+            scheduled_at=row[5],
+            status=str(row[6]),
+            interview_type=str(row[7]),
+            interviewer_persona=row[8],
+            context_snapshot=_loads_json_dict(row[9]),
             questions=[
-                item for item in _loads_json_list(row[9]) if isinstance(item, dict)
+                item for item in _loads_json_list(row[10]) if isinstance(item, dict)
             ],
-            overall_score=float(row[10]) if row[10] is not None else None,
-            summary_feedback=_loads_json_dict(row[11]),
-            notes=row[12],
-            started_at=row[13],
-            completed_at=row[14],
-            created_at=row[15],
-            updated_at=row[16],
+            overall_score=float(row[11]) if row[11] is not None else None,
+            summary_feedback=_loads_json_dict(row[12]),
+            notes=row[13],
+            started_at=row[14],
+            completed_at=row[15],
+            created_at=row[16],
+            updated_at=row[17],
         )
 
 
@@ -145,6 +148,7 @@ class SimulationResponseRecord:
 def create_interview_session(
     connection: sqlite3.Connection,
     *,
+    user_id: int = 1,
     company_id: int,
     application_id: int | None = None,
     opening_id: int | None = None,
@@ -156,6 +160,7 @@ def create_interview_session(
     cursor = connection.execute(
         """
         INSERT INTO interview_sessions (
+            user_id,
             application_id,
             company_id,
             opening_id,
@@ -164,9 +169,10 @@ def create_interview_session(
             interview_type,
             notes,
             updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP);
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP);
         """,
         (
+            user_id,
             application_id,
             company_id,
             opening_id,
@@ -176,7 +182,7 @@ def create_interview_session(
             notes,
         ),
     )
-    session = get_interview_session_by_id(connection, cursor.lastrowid)
+    session = get_interview_session_by_id(connection, cursor.lastrowid, user_id=user_id)
     if session is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load interview session after insert")
     return session
@@ -185,42 +191,60 @@ def create_interview_session(
 def get_interview_session_by_id(
     connection: sqlite3.Connection,
     interview_session_id: int,
+    *,
+    user_id: int | None = None,
 ) -> InterviewSessionRecord | None:
+    filters = ["id = ?"]
+    params: list[object] = [interview_session_id]
+    lookup_description = f"id={interview_session_id}"
+    if user_id is not None:
+        filters.append("user_id = ?")
+        params.append(user_id)
+        lookup_description = f"id={interview_session_id}, user_id={user_id}"
     return fetch_optional_single(
         connection,
-        f"SELECT {INTERVIEW_SESSION_SELECT} FROM interview_sessions WHERE id = ?;",
-        (interview_session_id,),
+        f"SELECT {INTERVIEW_SESSION_SELECT} FROM interview_sessions WHERE {' AND '.join(filters)};",
+        tuple(params),
         InterviewSessionRecord.from_row,
         entity_name="interview session",
-        lookup_description=f"id={interview_session_id}",
+        lookup_description=lookup_description,
     )
 
 
 def list_upcoming_interview_sessions(
     connection: sqlite3.Connection,
     *,
+    user_id: int | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[InterviewSessionRecord], int]:
+    filters = [
+        "status IN ('scheduled', 'in_progress')",
+        "(scheduled_at IS NULL OR scheduled_at >= CURRENT_TIMESTAMP)",
+    ]
+    params: list[object] = []
+    if user_id is not None:
+        filters.append("user_id = ?")
+        params.append(user_id)
+    where_sql = " AND ".join(filters)
     total_row = connection.execute(
-        """
+        f"""
         SELECT COUNT(*)
         FROM interview_sessions
-        WHERE status IN ('scheduled', 'in_progress')
-          AND (scheduled_at IS NULL OR scheduled_at >= CURRENT_TIMESTAMP);
-        """
+        WHERE {where_sql};
+        """,
+        tuple(params),
     ).fetchone()
     total = int(total_row[0]) if total_row is not None else 0
     rows = connection.execute(
         f"""
         SELECT {INTERVIEW_SESSION_SELECT}
         FROM interview_sessions
-        WHERE status IN ('scheduled', 'in_progress')
-          AND (scheduled_at IS NULL OR scheduled_at >= CURRENT_TIMESTAMP)
+        WHERE {where_sql}
         ORDER BY scheduled_at IS NULL ASC, scheduled_at ASC, id ASC
         LIMIT ? OFFSET ?;
         """,
-        (limit, offset),
+        (*params, limit, offset),
     ).fetchall()
     return ([InterviewSessionRecord.from_row(row) for row in rows], total)
 
@@ -229,6 +253,7 @@ def update_interview_session_simulation(
     connection: sqlite3.Connection,
     *,
     interview_session_id: int,
+    user_id: int | None = None,
     status: str,
     interviewer_persona: str,
     context_snapshot: dict[str, Any],
@@ -244,7 +269,8 @@ def update_interview_session_simulation(
             questions_json = ?,
             started_at = COALESCE(started_at, CURRENT_TIMESTAMP),
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?;
+        WHERE id = ?
+          AND (? IS NULL OR user_id = ?);
         """,
         (
             status,
@@ -252,9 +278,11 @@ def update_interview_session_simulation(
             _dumps_json(context_snapshot),
             _dumps_json(questions) or "[]",
             interview_session_id,
+            user_id,
+            user_id,
         ),
     )
-    session = get_interview_session_by_id(connection, interview_session_id)
+    session = get_interview_session_by_id(connection, interview_session_id, user_id=user_id)
     if session is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load interview session after simulation update")
     return session
@@ -264,6 +292,7 @@ def finish_interview_session(
     connection: sqlite3.Connection,
     *,
     interview_session_id: int,
+    user_id: int | None = None,
     overall_score: float,
     summary_feedback: dict[str, Any],
 ) -> InterviewSessionRecord:
@@ -276,15 +305,18 @@ def finish_interview_session(
             summary_feedback_json = ?,
             completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP),
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?;
+        WHERE id = ?
+          AND (? IS NULL OR user_id = ?);
         """,
         (
             overall_score,
             _dumps_json(summary_feedback),
             interview_session_id,
+            user_id,
+            user_id,
         ),
     )
-    session = get_interview_session_by_id(connection, interview_session_id)
+    session = get_interview_session_by_id(connection, interview_session_id, user_id=user_id)
     if session is None:  # pragma: no cover - defensive guard
         raise RuntimeError("failed to load interview session after completion")
     return session

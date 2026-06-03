@@ -253,11 +253,35 @@ The DB bootstrap layer has started adding `user_id` to several tables, and `src/
     - `.\.venv\Scripts\python.exe -m unittest tests.test_server_auth tests.test_auth_session` -> 37 tests OK.
     - `.\.venv\Scripts\python.exe dev.py validate` -> tracking governance passed, 2872 tests OK, 9 skipped, UI build OK, validation smoke check completed.
 
+- 2026-06-03 INIT-0152-I implementation:
+  - Added `user_id` ownership to `interview_sessions` in `schema.sql`, bootstrap additive migration, and interview persistence records.
+  - Legacy interview sessions are claimed by `user_id=1`; bootstrap creates `idx_interview_sessions_user_id` after additive migration so older tables without the column do not fail while executing `schema.sql`.
+  - Kept `simulation_responses` owned through their parent `interview_session_id` instead of duplicating a second owner key.
+  - Scoped interview session creation, upcoming/list reads, detail reads, simulation start, response submission, and feedback reads by authenticated `AuthUser.id`.
+  - Scoped company brief and salary preparation session lookup by authenticated `AuthUser.id`; profile/CV context scoping from INIT-0152-G remains preserved.
+  - Cross-user session access returns the existing hidden-resource style: HTTP 404 with `INTERVIEW_SESSION_NOT_FOUND`.
+  - Generic interview techniques remain authenticated shared/global reference content and are not owner-scoped.
+  - Deferred references remain intentionally unscoped in this slice: `application_id`, `opening_id`, `company_id`, application ownership, learning feedback ownership, workflow/artifacts, dashboard/game counters, company/opening overlays, source discovery ownership, and live automation safety gates.
+  - Validation evidence recorded so far:
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_interview_session_owner_scope` -> 4 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_interview_owner_scope` -> 2 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_server_interview` -> 13 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_server_auth` -> 37 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*interview*.py"` -> 33 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*simulation*.py"` -> 3 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*profile*.py"` -> 52 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+    - `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 5 tests OK.
+    - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+    - `git diff --check -- src tests docs tracking` -> no whitespace errors; Git reported CRLF normalization warnings only.
+  - Next minimal slice decision: `INIT-0152-J - scope applications and dependent send/follow-up records by owner`.
+  - Rationale: learning feedback cannot be safely scoped first because it is linked to unowned `applications`; application ownership is the next foundational owner key needed before feedback, clarification tasks, workflow artifacts, dashboard/game counters, and exports can inherit a reliable owner.
+
 
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0152-I - scope interview sessions and simulation responses by owner
+ITEM: INIT-0152-J - scope applications and dependent send/follow-up records by owner
 BRANCH: dev
-Scope `interview_sessions` and `simulation_responses` by authenticated owner. Add a safe migration/claim path for legacy local rows, preserve legacy local/service defaults only where needed, and ensure normal interview API routes pass `AuthUser.id` into persistence/service helpers. Protect upcoming/detail/schedule/simulate/respond/feedback so user A cannot read or mutate user B interview sessions or simulation responses. Keep companies, openings and interview techniques shared/global in this slice. Add focused unittest A/B owner-isolation coverage and run targeted interview/auth tests, tracking governance, `git diff --check`, and `python dev.py validate`.
+Scope `applications` by authenticated owner and make dependent send/follow-up records inherit application ownership. Add a safe migration/claim path for legacy application rows to `user_id=1`, preserve legacy local/CLI defaults only where required, and ensure normal application API reads/writes/sends/follow-ups pass `AuthUser.id`. Do not scope companies, openings, learning feedback, workflow runs/artifacts, dashboard/game counters, or source discovery in this slice except where a tiny application ownership check is strictly required. Add focused A/B unittest coverage proving user A cannot list, read, update, send, or follow up user B applications. Run targeted application/followup/auth/bootstrap tests, tracking governance, `git diff --check`, and `python dev.py validate`.
 ```

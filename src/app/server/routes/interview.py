@@ -77,10 +77,12 @@ def _serialize_response(response: SimulationResponseRecord) -> dict[str, Any]:
 def get_upcoming_interviews(
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any]:
     sessions, total = list_upcoming_interview_sessions(
         db,
+        user_id=current_user.id,
         limit=limit,
         offset=offset,
     )
@@ -95,11 +97,13 @@ def get_upcoming_interviews(
 @router.post("/interview/schedule", response_model=None)
 def post_schedule_interview(
     payload: InterviewSchedulePayload,
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
         session = schedule_interview_session(
             db,
+            user_id=current_user.id,
             application_id=payload.application_id,
             opening_id=payload.opening_id,
             company_id=payload.company_id,
@@ -134,11 +138,16 @@ def get_interview_technique(
 @router.get("/interview/{interview_session_id}", response_model=None)
 def get_interview_session(
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     from app.db.persistence import get_interview_session_by_id
 
-    session = get_interview_session_by_id(db, interview_session_id)
+    session = get_interview_session_by_id(
+        db,
+        interview_session_id,
+        user_id=current_user.id,
+    )
     if session is None:
         return _error_response(
             404,
@@ -213,12 +222,14 @@ def post_start_simulation(
 def post_simulation_response(
     payload: SimulationResponsePayload,
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
         response, session, next_state = submit_simulation_response(
             db,
             interview_session_id,
+            user_id=current_user.id,
             answer_text=payload.answer_text,
         )
     except InterviewSessionMissing as exc:
@@ -240,10 +251,15 @@ def post_simulation_response(
 @router.get("/interview/{interview_session_id}/simulate/feedback", response_model=None)
 def get_simulation_feedback(
     interview_session_id: int = Path(..., ge=1),
+    current_user: AuthUser = Depends(get_current_user),
     db=Depends(get_db),
 ) -> dict[str, Any] | JSONResponse:
     try:
-        feedback = build_simulation_feedback(db, interview_session_id)
+        feedback = build_simulation_feedback(
+            db,
+            interview_session_id,
+            user_id=current_user.id,
+        )
     except InterviewSessionMissing as exc:
         return _error_response(404, error=str(exc), code="INTERVIEW_SESSION_NOT_FOUND")
     except InterviewSimulationNotStarted as exc:

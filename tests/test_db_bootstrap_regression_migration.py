@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from app.db import bootstrap_database, connect_database
+from app.db.bootstrap import load_schema_sql
 
 # Simulate an old schema missing the 3 new columns in job_openings
 def create_old_schema(sqlite_path: Path):
@@ -180,6 +181,64 @@ class RegressionMigrationTests(unittest.TestCase):
                 "INSERT INTO github_repos (user_id, repo_name) VALUES (2, 'shared');"
             )
             connection.commit()
+        finally:
+            connection.close()
+
+    def test_bootstrap_scopes_legacy_interview_sessions_by_owner(self):
+        sqlite_path = self.root_dir / "legacy_interview.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            legacy_schema = load_schema_sql().replace(
+                "    user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,\n"
+                "    application_id INTEGER,\n"
+                "    company_id INTEGER NOT NULL,\n",
+                "    application_id INTEGER,\n"
+                "    company_id INTEGER NOT NULL,\n",
+                1,
+            ).replace(
+                "\nCREATE INDEX IF NOT EXISTS idx_interview_sessions_user_id\n"
+                "ON interview_sessions(user_id);\n",
+                "\n",
+            )
+            connection.executescript(legacy_schema)
+            connection.execute(
+                """
+                INSERT INTO companies (
+                    id, name, canonical_name, has_toulouse_presence,
+                    spontaneous_application_possible
+                ) VALUES (1, 'Interview Co', 'interview-co', 0, 0);
+                """
+            )
+            connection.execute(
+                "INSERT INTO interview_sessions (id, company_id) VALUES (1, 1);"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(interview_sessions);"
+                ).fetchall()
+            }
+            self.assertIn("user_id", columns)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT user_id, company_id FROM interview_sessions;"
+                ).fetchone(),
+                (1, 1),
+            )
+            indexes = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA index_list(interview_sessions);"
+                ).fetchall()
+            }
+            self.assertIn("idx_interview_sessions_user_id", indexes)
         finally:
             connection.close()
 
