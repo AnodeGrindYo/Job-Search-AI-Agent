@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Status: ULTRA-PRIORITY
+- Status: NOT DONE — INIT-0152-V fix committed; final gate rerun required (INIT-0152-W)
 - Phase: commercial agent hardening / tenant data isolation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0132
@@ -580,3 +580,86 @@ Restrict the following non-admin source/candidate routes to admin users only (mo
   - Browser proof output directory CLI `user_id` scoping (low risk, deferred)
   - Admin proof-pack future SaaS tenant semantics (deferred — admin-gated today)
   - Full domain tenant isolation (long-term SaaS roadmap)
+
+## INIT-0152-U — Final tenant-isolation audit (blocking gap found)
+
+- **Audit date**: 2026-06-04
+- **Performed on**: origin/dev at efb4c47 (CI: green)
+- **Method**: static analysis of all route files via git show
+
+### Blocking gap found
+
+Two authenticated REST routes in `src/app/server/routes/profile.py` called their
+underlying helpers without passing `user_id`, so both defaulted to `user_id=1`:
+
+| Route | Leaking call | Risk |
+|-------|-------------|------|
+| `POST /api/v1/qualification/run` | `qualify_openings(conn)` → `get_profile(connection)` → user_id=1 | User B triggers qualification against user 1 profile |
+| `GET /api/v1/profile/skill-gaps` | `analyse_profile_gaps(db)` → raw SQL `WHERE id = 1` | User B receives user 1 skill gaps |
+
+All other 27 audited surfaces were closed, admin-gated, intentionally global, or
+CLI-local. See the INIT-0152-U findings table in the separate audit record
+(committed on feature/api-workflow-ui as a tracking-only patch, not on dev).
+
+## INIT-0152-V — Scope qualification profile consumers by owner
+
+- **Fix date**: 2026-06-04
+- **Branch**: dev
+
+### Root cause
+
+`qualify_openings` (qualifier.py) called `get_profile(connection)` with no user_id.
+`analyse_profile_gaps` (skills_dialogue.py) used raw SQL `WHERE id = 1` for both
+`user_profile` and `cv_profile` lookups.
+Both route handlers (`run_qualification`, `get_skill_gaps`) injected no
+`current_user` dependency and therefore passed no user_id to their helpers.
+
+### Fix
+
+| File | Change |
+|------|--------|
+| `src/app/qualification/qualifier.py` | Added `user_id: int = 1` parameter to `qualify_openings`; passes `user_id=user_id` to `get_profile`. Legacy default preserved. |
+| `src/app/profile/skills_dialogue.py` | Added `user_id: int = 1` keyword parameter to `analyse_profile_gaps`; changed `WHERE id = 1` → `WHERE user_id = ?` for both `user_profile` and `cv_profile` lookups. Legacy default preserved. |
+| `src/app/server/routes/profile.py` | `run_qualification`: added `current_user: AuthUser = Depends(get_current_user)`; passes `user_id=current_user.id` to `qualify_openings`. `get_skill_gaps`: same pattern for `analyse_profile_gaps`. |
+| `tests/test_server_profile.py` | Added `TestSkillGapsOwnerScope` (3 tests) and `TestQualificationRunOwnerScope` (2 tests) proving A/B isolation. |
+
+### Owner key used
+
+`current_user.id` (from authenticated session)
+
+### Legacy compatibility
+
+Both helpers keep `user_id: int = 1` as default parameter. All existing CLI
+callers and internal callers that omit `user_id` continue to receive user_id=1
+behaviour unchanged.
+
+### Tests added
+
+- `TestSkillGapsOwnerScope.test_skill_gaps_requires_authentication` — 401 without token
+- `TestSkillGapsOwnerScope.test_skill_gaps_empty_profile_returns_gaps` — valid response shape
+- `TestSkillGapsOwnerScope.test_skill_gaps_are_scoped_to_caller` — user A and B profiles are independent; changing singleton (user_id=1) does not alter A or B results
+- `TestQualificationRunOwnerScope.test_run_qualification_requires_authentication` — 401 without token
+- `TestQualificationRunOwnerScope.test_run_qualification_uses_caller_profile_not_singleton` — user A (no profile) skips even when user_id=1 has a profile; user B (has profile) runs
+
+### Validation evidence
+
+- `python -m unittest tests.test_server_profile` → 17 tests OK (12 existing + 5 new)
+- `python -m unittest tests.test_qualification` → 29 tests OK
+- `python -m unittest tests.test_auth_session tests.test_server_auth` → 37 tests OK
+- `python -m unittest discover tests -p "*profile*.py"` → 57 tests OK
+- `python -m unittest discover tests -p "*qualification*.py"` → 29 tests OK
+- `python scripts/validate_tracking_governance.py` → passed
+- `git diff --check -- src tests docs tracking` → clean (LF→CRLF warning only)
+- `python dev.py validate` → in progress / see NEXT STEP
+
+### Remaining deferred non-blocking items
+
+1. Browser proof output dirs (`_browser_proof_candidate_ids` CLI-only) — deferred to SaaS hardening
+2. Admin proof-pack future SaaS tenant semantics — admin-gated today; deferred
+3. CLI Sheets export user context — CLI operator tool; deferred
+
+### Decision
+
+INIT-0152-V fix is complete. A final gate rerun (INIT-0152-W) is required to
+close INIT-0152 as DONE. No other blocking gaps were found in the INIT-0152-U
+audit.

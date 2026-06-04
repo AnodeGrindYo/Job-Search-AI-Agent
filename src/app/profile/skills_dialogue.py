@@ -89,17 +89,21 @@ class SessionResult:
 # ---------------------------------------------------------------------------
 
 
-def analyse_profile_gaps(connection: sqlite3.Connection) -> list[str]:
+def analyse_profile_gaps(connection: sqlite3.Connection, *, user_id: int = 1) -> list[str]:
     """Return a list of domain keys where the local profile is sparse.
 
     The order of the returned list reflects recommended question priority.
+
+    ``user_id`` selects whose profile and CV are inspected.  Defaults to 1 to
+    preserve existing CLI / internal caller behaviour.
     """
     existing_skills: set[str] = set()
     for row in connection.execute("SELECT skill FROM user_skills;").fetchall():
         existing_skills.add(row[0].lower())
 
     profile = connection.execute(
-        "SELECT skills_required, skills_nice_to_have FROM user_profile WHERE id = 1;"
+        "SELECT skills_required, skills_nice_to_have FROM user_profile WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     if profile:
         for blob in profile:
@@ -110,7 +114,8 @@ def analyse_profile_gaps(connection: sqlite3.Connection) -> list[str]:
                         existing_skills.add(s.lower())
 
     cv = connection.execute(
-        "SELECT core_skills, education_entries, languages FROM cv_profile WHERE id = 1;"
+        "SELECT core_skills, education_entries, languages FROM cv_profile WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     cv_skills: set[str] = set()
     cv_education: list[str] = []

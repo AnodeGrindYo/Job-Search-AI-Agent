@@ -280,9 +280,13 @@ class QualificationRunPayload(BaseModel):
 
 
 @router.post("/qualification/run")
-def run_qualification(payload: QualificationRunPayload, db=Depends(get_db)):
+def run_qualification(
+    payload: QualificationRunPayload,
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     conn = db
-    result = qualify_openings(conn, dry_run=payload.dry_run)
+    result = qualify_openings(conn, dry_run=payload.dry_run, user_id=current_user.id)
     return JSONResponse(content=result, status_code=200)
 
 
@@ -292,13 +296,16 @@ def run_qualification(payload: QualificationRunPayload, db=Depends(get_db)):
 
 
 @router.get("/profile/skill-gaps")
-def get_skill_gaps(db=Depends(get_db)):
+def get_skill_gaps(
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+):
     """Return the list of skill-gap domain keys from the local profile.
 
     Non-interactive — analyses the existing profile data without LLM calls
     or external network access.
     """
-    gaps = analyse_profile_gaps(db)
+    gaps = analyse_profile_gaps(db, user_id=current_user.id)
     return JSONResponse(
         content={"skill_gaps": gaps, "count": len(gaps)},
         status_code=200,

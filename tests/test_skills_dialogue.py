@@ -31,14 +31,16 @@ def _make_db() -> sqlite3.Connection:
             skills_required TEXT,
             skills_nice_to_have TEXT,
             onsite_zones TEXT,
-            remote_level TEXT
+            remote_level TEXT,
+            user_id INTEGER
         );
         CREATE TABLE IF NOT EXISTS cv_profile (
             id INTEGER PRIMARY KEY,
             core_skills TEXT,
             education_entries TEXT,
             languages TEXT,
-            target_roles TEXT
+            target_roles TEXT,
+            user_id INTEGER
         );
         CREATE TABLE IF NOT EXISTS user_skills (
             id INTEGER PRIMARY KEY,
@@ -75,7 +77,7 @@ class TestAnalyseProfileGaps(unittest.TestCase):
     def test_rich_skills_skips_technical_gap(self):
         conn = _make_db()
         conn.execute(
-            "INSERT INTO user_profile (id, skills_required) VALUES (1, ?)",
+            "INSERT INTO user_profile (id, user_id, skills_required) VALUES (1, 1, ?)",
             ("Python,JavaScript,SQL,Docker,Kubernetes,React,FastAPI,Postgres,Linux,Bash",),
         )
         conn.commit()
@@ -85,7 +87,7 @@ class TestAnalyseProfileGaps(unittest.TestCase):
     def test_cv_with_languages_skips_languages_gap(self):
         conn = _make_db()
         conn.execute(
-            "INSERT INTO cv_profile (id, languages) VALUES (1, ?)",
+            "INSERT INTO cv_profile (id, user_id, languages) VALUES (1, 1, ?)",
             (json.dumps(["French", "English"]),),
         )
         conn.commit()
@@ -95,7 +97,7 @@ class TestAnalyseProfileGaps(unittest.TestCase):
     def test_cv_with_education_skips_education_gap(self):
         conn = _make_db()
         conn.execute(
-            "INSERT INTO cv_profile (id, education_entries) VALUES (1, ?)",
+            "INSERT INTO cv_profile (id, user_id, education_entries) VALUES (1, 1, ?)",
             (json.dumps([{"degree": "MSc Computer Science"}]),),
         )
         conn.commit()

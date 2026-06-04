@@ -147,6 +147,7 @@ def qualify_openings(
     *,
     dry_run: bool = False,
     status_filter: str = "discovered",
+    user_id: int = 1,
 ) -> dict:
     """Qualify all openings with the given status against the stored profile.
 
@@ -154,9 +155,12 @@ def qualify_openings(
     Qualified openings get status='qualified'; rejected ones get status='rejected'.
     Already-processed openings are not re-evaluated.
 
+    ``user_id`` selects whose profile drives qualification.  Defaults to 1 to
+    preserve existing CLI / internal caller behaviour.
+
     Returns a summary dict.
     """
-    profile = get_profile(connection)
+    profile = get_profile(connection, user_id=user_id)
     if profile is None:
         return {"status": "skipped", "reason": "no_profile", "qualified": 0, "rejected": 0}
 
