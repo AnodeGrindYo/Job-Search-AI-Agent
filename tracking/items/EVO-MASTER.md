@@ -1,11 +1,11 @@
 ﻿# EVO - Master Tracker
 
 ## Etat courant
-- Items totaux : 100 EVO items + INIT support items through INIT-0144 [INIT-0113 a INIT-0124 couvrent le backlog demo.html/API parity; INIT-0125 a INIT-0143 ajoutent la bascule commerciale beta: genericisation produit, comptes utilisateurs, isolation, observabilite, telemetry, bug reports, cloud/business model; INIT-0144 upgrade simulation entretien vers LLM local (Ollama) avec coaching contextualise]
-- Phase active : ULTRA-PRIORITE / commercial beta readiness: genericisation produit, comptes utilisateurs, isolation, observabilite et demo beta honnete
-- Dernier item complete : INIT-0143 DONE 2026-05-31 — INIT-0140 doc cloud archi; INIT-0141 doc business model; INIT-0142 gdpr.py export/delete + data inventory; INIT-0143 launch_gates.py 14 gates go/no-go; 24 tests OK — topology.py: probe Ollama/GPU honnete, ServerTopology, ExecutionBoundary; /infra/topology admin + /infra/topology/brief workflow; 19 tests (probe mocks, degraded, no fake metrics) — admin_console.py: health/users/bug-reports/diagnostics/funnel/export-diagnostics; disable/enable/revoke-sessions; audit de chaque action; 21 tests OK (autorisation, audit, controles utilisateur) — bug_report.py: BugReport, create/get/list, codex handoff redacte (visible_error + description); log_snapshot depuis diagnostics; 27 tests OK — telemetry.py consent-gated, PII-free, profile segment anonymise, FunnelMetrics, list_event_counts; 23 tests OK — observability package: correlation.py (ContextVar), redaction.py (email/phone/token/cv PII), diagnostics.py (diagnostics_log table, log_event, list_recent_events); 41 tests OK — route /auth/me /auth/onboarding /auth/sessions /auth/users; demo.html couche auth Bearer token, barre beta, modal login, apiGet/apiPost avec Authorization header — user_onboarding table (schema v30); wizard.py 3 etapes (identity/profile/consent) + ConsentFlags + OnboardingGate; gate automation bloque sans profil+consentement; 37 tests OK — user_id additive sur 5 tables (user_profile, cv_profile, cv_documents, applications, workflow_runs); ownership.py avec assert_owner/list_owned/get_owned/count_owned/migrate_singleton; 23 tests isolation OK — users + user_sessions tables (schema v29); persistence CRUD; auth module LOCAL_DEV_MODE / Bearer token; 32 tests OK (tokens, CRUD, dev mode, securite) — colonnes generiques role/location_relevance dans reporting; ReportMetadata + build_report_metadata() pour exports reproductibles; 78 tests OK (56 compat + 22 profile-driven) — source_packs.py: 6 packs definis (fr_general, fr_tech, toulouse_local legacy, ai_data_global, remote_global, global_ats); select_packs_for_profile() + build_queries_from_target_profile(); 26 tests OK — compute_role_relevance() + compute_location_relevance() generiques; infer_targeting_bucket() et build_inclusion_reason() profile-driven; 122 tests OK (100 compat + 22 profile-driven) — score_job_opening() profile-driven; _TOULOUSE_AREA_PATTERN isole dans chemin compat; 42 tests OK (26 compat + 16 profile-driven) — TargetProfile domain cree (src/app/profile/target_profile.py); COMPATIBILITY_DEFAULT shim explicite; 33 tests OK; 5 profils de reference valides (Toulouse AI, Lille comptable, Berlin onsite, global remote, Paris PM) — audit dette hardcodee complete; 5 familles identifiees (scoring geo Toulouse, titres AI/Data, intelligence entreprise, seeds sources, profil singleton); inventaire dans docs/evolution/26_hardcoded_personalization_debt_inventory.md
-- Item en cours (autorité d'exécution) : INIT-0144 - LLM-powered interview simulation and coaching
-- Prochain prompt executable (PRIORITE) : INIT-0144-A - creer src/app/llm/interview_coach.py avec prompts LLM pour questions/feedback/bilan
+- Items totaux : 100 EVO items + INIT support items through INIT-0160 [INIT-0145 a INIT-0149 conservent les items preexistants candidature/demo; INIT-0150 a INIT-0160 ajoutent la couche corrective issue de l'audit CLI/API commercialisable: auth montee/protegee, isolation tenant, dry-run/consent/audit, genericite stricte, CLI produit, contrat API, runner persistant, hygiene secrets, matrice regression, readiness gate]
+- Phase active : ULTRA-PRIORITE / commercial AI agent CLI/API hardening: securite API, isolation multi-user, dry-run/consent, genericite stricte et contrat produit
+- Dernier item complete : INIT-0152-U DONE (audit only) — final tenant-isolation gate audit completed 2026-06-04; 29 surfaces classified; 26 closed/admin-gated/intentionally-global/CLI-local; blocking gap found: run_qualification and get_skill_gaps in profile.py call qualify_openings(conn) and analyse_profile_gaps(db) without user_id, defaulting to singleton user_id=1; authenticated user B receives user 1's skill gaps and triggers qualification against user 1's profile. INIT-0152 NOT DONE — next narrow fix slice required. Etat precedent: INIT-0152-T DONE — audit application evidence file ownership; no code changes needed.
+- Item en cours (autorité d'exécution) : INIT-0152 - P0 tenant isolation completion and singleton profile elimination
+- Prochain prompt executable (PRIORITE) : INIT-0152-V - scope qualify_openings and analyse_profile_gaps to current user_id; update run_qualification and get_skill_gaps route handlers to pass current_user.id; add unittest proving user A cannot see user B's skill gaps or trigger qualification with user B's profile
 - Branche autorisée pour l'item en cours : dev
 - Branche historique à ne plus réutiliser : feature/init-0042-universal-onboarding (toutes les anciennes branches feature/* fix/* ont été supprimées — modèle two-branch main+dev depuis 2025-07)
 - Moteur autonome : EVO-0025, EVO-0026, EVO-0027 et INIT-0099 sont implémentés ; le seul gate restant pour dégel phase 10 est au moins un envoi réel tracé en DB locale.
@@ -30,6 +30,7 @@
 - Les seuls champs qui autorisent le prochain travail sont les trois lignes d'autorité d'exécution en tête de ce fichier.
 - PIVOT 2026-05-29 : la personnalisation codee en dur autour d'un seul profil utilisateur est un bloqueur commercial prioritaire. INIT-0112 reste important mais passe derriere INIT-0125 a INIT-0133 tant que le produit n'est pas profil-driven et beta-user-safe.
 - INIT-0125 a INIT-0143 forment la chaine de readiness commerciale beta : genericisation, comptes, isolation, onboarding, observabilite, telemetry, bug reports, operations serveur, cloud/business model, securite/privacy, beta gates.
+- PIVOT CORRECTIF 2026-06-01 : INIT-0150 a INIT-0160 forment la chaine corrective issue de l'audit CLI/API commercial agent. La premiere implementation autorisee est uniquement INIT-0151-A; ne pas lancer le durcissement commercial large, la CLI produit, le scoring, la source discovery, la generation CV, ou l'automatisation live avant autorisation explicite ici.
 - INIT-0113 a INIT-0124 forment un backlog planifie de parite `demo/index.html` versus API, repris en backlog UI/UX operationnel; ils ne changent pas l item en cours, le prochain prompt prioritaire, ni la branche autorisee.
 - Ne jamais déduire le prochain item du plus grand numéro de phase, d'un prompt riche du catalogue, ou d'un doc phase 10 récemment modifié.
 - La chaîne `EVO-0050` à `EVO-0065` reste gelée pour l'implémentation. Les docs phase 10 sont du contexte de design uniquement tant que le présent fichier ne lève pas explicitement le gel.
@@ -47,7 +48,7 @@
 ## Note commercial beta / genericisation
 - 2026-05-29 commercial beta pivot: le produit ne doit plus supposer qu'un utilisateur cherche un poste IA/Data/Software/DevOps a Toulouse/France. Toute logique de scoring, enrichissement, source discovery, reporting, demo UX ou automatisation doit derivere du `TargetProfile` actif, d'un source pack explicite, ou d'un profil de compatibilite/demo nomme.
 - Les zips de tracker places a la racine doivent etre integres sans implementer de code produit dans la meme passe. Apres integration tracker, lancer `python scripts/validate_tracking_governance.py` si disponible et `git diff --check -- tracking docs`.
-- Ordre prioritaire apres ce patch : INIT-0125 -> INIT-0126 -> INIT-0127 -> INIT-0128 -> INIT-0129 -> INIT-0130 -> INIT-0131 -> INIT-0132 -> INIT-0133. Les items demo.html/API parity INIT-0113 a INIT-0124 restent valides, mais leur implementation beta doit tenir compte de l'authentification, des workspaces, de la telemetry et des bug reports.
+- Ordre prioritaire apres le patch correctif 2026-06-01 : INIT-0151 micro-slices -> INIT-0152 -> INIT-0153 -> INIT-0154 -> INIT-0155 -> INIT-0156 -> INIT-0157 -> INIT-0158 -> INIT-0159 -> INIT-0160. Les items demo.html/API parity INIT-0113 a INIT-0124 restent valides, mais leur implementation beta doit tenir compte de l'authentification, des workspaces, de la telemetry et des bug reports.
 
 ## Anomalies historiques à corriger sans dériver le produit
 - doublons de trackers supprimés : `EVO-0006`, `EVO-0007`, `EVO-0028`
@@ -62,6 +63,8 @@
 - [23 Target profile and multi-user contract](../../../docs/evolution/23_target_profile_multi_user_contract.md)
 - [24 Observability, bug and telemetry contract](../../../docs/evolution/24_observability_bug_telemetry_contract.md)
 - [25 Commercialization, cloud and business model](../../../docs/evolution/25_commercialization_cloud_business_model.md)
+- [27 CLI/API commercial agent corrective audit](../../../docs/evolution/27_cli_api_commercial_agent_corrective_audit.md)
+- [28 Codex commercial hardening prompt packs](../../../docs/evolution/28_codex_commercial_hardening_prompt_packs.md)
 - [02 Architecture cible](../../../docs/evolution/02_target_architecture.md)
 - [03 Specification UI](../../../docs/evolution/03_ui_specification.md)
 - [04 Couche API](../../../docs/evolution/04_api_layer.md)
@@ -506,8 +509,24 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0137 | Codex-ready bug reporting, diagnostics and replay bundles | observability / beta diagnostics | DONE | dev | 2026-05-31 |
 | INIT-0138 | Operator/admin console for the alpha-beta server machine | observability / beta operations | DONE | dev | 2026-05-31 |
 | INIT-0139 | Dedicated inference/server topology with neural accelerator awareness | deployment topology / beta operations | DONE | dev | 2026-05-31 |
-DONE
-DONE
-DONE
-DONE
+| INIT-0140 | Cloud commercialization architecture and deployment plan | commercialization / industrialization | DONE | dev | 2026-05-31 |
+| INIT-0141 | Business model, pricing, unit economics and profitability gates | commercialization / industrialization | DONE | dev | 2026-05-31 |
+| INIT-0142 | Security, privacy, GDPR and abuse-readiness baseline | commercialization / safety and compliance baseline | DONE | dev | 2026-05-31 |
+| INIT-0143 | Beta launch readiness, feedback loop and quality gates | beta launch / quality gates | DONE | dev | 2026-05-31 |
 | INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | DONE | dev | 2026-05-31 |
+| INIT-0145 | Elite cover letter and CV prompt rewrite | commercial quality / candidature excellence | DONE | dev | pending |
+| INIT-0146 | CV generation LLM-driven per opening | commercial quality / candidature excellence | PLANNED | dev | pending |
+| INIT-0147 | Mass application pipeline — 100+ candidatures en une session | commercial quality / mass automation | PLANNED | dev | pending |
+| INIT-0148 | Demo.html API mapping complet + fix crawl asynchrone | demo UX / intégration API | DONE | dev | pending |
+| INIT-0149 | demo.html : mapping complet de l'API | commercial readiness / interface utilisable | IN PROGRESS | dev | pending |
+| INIT-0150 | CLI/API commercial agent corrective audit and execution pivot | commercial agent corrective hardening / execution authority | DONE BY TRACKING PATCH | dev | pending |
+| INIT-0151 | P0 API auth registration, current-user dependency and route protection | commercial agent hardening / API security foundation | DONE | dev | pending |
+| INIT-0152 | P0 tenant isolation completion and singleton profile elimination | commercial agent hardening / tenant data isolation | ULTRA-PRIORITY | dev | pending |
+| INIT-0153 | P0 live automation safety gates, consent, quotas and audit logs | commercial agent hardening / safe automation | ULTRA-PRIORITY | dev | pending |
+| INIT-0154 | Profile-required generic behavior with no hidden Toulouse/AI/Data fallback | commercial agent hardening / generic job-search behavior | HIGH-PRIORITY | dev | pending |
+| INIT-0155 | Product CLI separation for user, admin and dev/operator commands | commercial agent hardening / CLI productization | HIGH-PRIORITY | dev | pending |
+| INIT-0156 | API product contract, jobs, pagination, errors and idempotency | commercial agent hardening / API contract | HIGH-PRIORITY | dev | pending |
+| INIT-0157 | Multi-user persistent workflow runner and queue semantics | commercial agent hardening / runtime reliability | HIGH-PRIORITY | dev | pending |
+| INIT-0158 | Secrets, token storage, packaging hygiene and artifact redaction | commercial agent hardening / secrets and distribution hygiene | HIGH-PRIORITY | dev | pending |
+| INIT-0159 | Commercial regression matrix for arbitrary job seekers and abuse boundaries | commercial agent hardening / regression quality gate | HIGH-PRIORITY | dev | pending |
+| INIT-0160 | Commercial readiness gate for CLI/API AI job-search agent | commercial agent hardening / release gate | PLANNED | dev | pending |
