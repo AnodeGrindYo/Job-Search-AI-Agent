@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-B DONE — automation consent gate enforced)
+- Status: IN PROGRESS (INIT-0153-C DONE — send_permission consent gate enforced on application email send)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate)
+- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -269,12 +269,80 @@ The game consent system already stores `automation_permission` per user in game_
 
 ---
 
-## INIT-0153-C — Candidate next slice
+## INIT-0153-C — send_permission consent gate on application email send (DONE)
+
+### Implementation date: 2026-06-04
+
+### What was built
+
+**Module extended**: `src/app/server/services/live_action_safety.py`
+- Refactored `_read_automation_permission` into a generic `_read_consent_flag(runtime_config, *, user_id, key)` helper
+- `require_automation_consent` now delegates to `_read_consent_flag` (no behavior change)
+- New `require_send_consent(runtime_config, *, user_id, dry_run)` — raises `HTTPException(403, "SEND_CONSENT_REQUIRED")` when `dry_run=False` and `send_permission` is not granted
+
+**Route updated**: `POST /applications/{application_id}/send` in `src/app/server/routes/applications.py`
+- Added `runtime_config: Any = Depends(get_runtime_config)` parameter
+- Added imports: `from typing import Any`, `get_runtime_config`, `require_send_consent`
+- For live send path (`dry_run=False`):
+  1. Explicit ownership check (`get_application_by_id` scoped by `user_id`) → 404 if not found
+  2. Consent gate (`require_send_consent`) → 403 if `send_permission` not granted
+  3. Existing SMTP transport + send logic unchanged
+- For `dry_run=True`: no consent check (unchanged behavior)
+
+**Consent key used**: `send_permission` (from `game_preferences/user_{user_id}.json` → `.consent.send_permission`)
+
+**Dry-run behavior**: `dry_run=True` bypasses consent gate — safe preview path unchanged
+
+**Live send behavior**: blocked with 403 `SEND_CONSENT_REQUIRED` if `send_permission` is False or absent
+
+**Cross-user behavior**: explicit ownership check returns 404 before consent check — other users' applications never leak existence via 403
+
+**Error behavior**: HTTP 403 with `{"detail": "SEND_CONSENT_REQUIRED"}`
+
+**Send attempt logging**: unchanged — `application_send_attempts` records are only written when send proceeds past consent gate
+
+**Existing test class** `ApplicationSendAPITests` (`tests/test_server_applications_send.py`):
+- `self.config` now saved in `setUp`
+- New `_set_send_permission(value, user_id)` helper writes preferences JSON directly
+- `setUp` calls `_set_send_permission(True)` — grants consent by default so all existing tests remain green
+
+**New test class** `ApplicationSendConsentTests` (`tests/test_server_applications_send.py`):
+- `test_live_send_without_consent_returns_403`: 403 SEND_CONSENT_REQUIRED, no transport calls
+- `test_no_preferences_file_blocks_live_send`: missing prefs → defaults to blocked → 403
+- `test_live_send_with_consent_reaches_send_path`: 200, status=sent, 1 transport call
+- `test_dry_run_allowed_without_consent`: dry_run=True with no consent → 200 dry_run_ready
+- `test_cross_user_application_returns_404_not_403`: user_b's app → 404 before consent gate
+
+**Validation**:
+- `python -m unittest tests.test_server_applications_send`: 16 tests OK (11 existing + 5 new)
+- `python -m unittest tests.test_server_applications tests.test_server_applications_owner_scope tests.test_applier_email_preflight tests.test_server_game_session`: 43 tests OK
+- `python -m unittest discover tests -p "*email*.py"`: 36 tests OK
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check`: PASSED (no whitespace errors)
+- `dev.py validate`: in progress
+
+**Compatibility**: No breaking changes. Callers that already had `send_permission=True` via the game consent API are unaffected. Dry-run paths are fully unaffected.
+
+### Remaining live automation risks after INIT-0153-C
+
+| Surface | Gap |
+|---|---|
+| `POST /workflow/step` | No consent gate |
+| `POST /workflow/resume` | No consent gate |
+| Continuous worker auto-apply | No consent check at process level |
+| Central live action audit log | No `live_action_audit_log` table yet |
+| Per-user daily email quota | Not implemented |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+
+---
+
+## INIT-0153-D — Candidate next slice
 
 **Options (choose one):**
 
-1. **Enforce `send_permission` consent on `POST /applications/{id}/send`** (highest-risk gap: direct email to real recipient)
-2. **Create central `live_action_audit_log` table** for who/what/when/consent_snapshot/result on irreversible actions
-3. **Enforce `automation_permission` on `POST /workflow/step` and `POST /workflow/resume`**
+1. **Create central `live_action_audit_log` table** — append-only log for who/what/when/consent_snapshot/result on all irreversible live actions; highest audit value
+2. **Enforce per-user daily email send quota** — prevent runaway automation; builds on existing `application_send_attempts` log
+3. **Enforce consent gate on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent gaps
 
-Recommended: option 1 (`send_permission` on application send) — email send is the irreversible action with largest blast radius, and `send_permission` already exists in game consent as the designated gate for this.
+Recommended: option 1 (central audit log) — enables traceability and abuse forensics across all live action types; quota enforcement (option 2) can reuse the audit log foundation.

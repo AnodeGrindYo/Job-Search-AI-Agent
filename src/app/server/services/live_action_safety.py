@@ -1,7 +1,7 @@
 """Live automation consent gate.
 
 Raises HTTP 403 when a live (dry_run=False) action is attempted without
-automation_permission consent. Dry-run actions are always allowed.
+the required consent flag. Dry-run actions are always allowed.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ _GAME_PREFERENCES_DIRNAME = "game_preferences"
 _GAME_PREFERENCES_LEGACY_FILENAME = "game_preferences.json"
 
 
-def _read_automation_permission(runtime_config: Any, *, user_id: int) -> bool:
+def _read_consent_flag(runtime_config: Any, *, user_id: int, key: str) -> bool:
     pref_path = (
         Path(runtime_config.paths.data_dir)
         / _GAME_PREFERENCES_DIRNAME
@@ -27,7 +27,7 @@ def _read_automation_permission(runtime_config: Any, *, user_id: int) -> bool:
         if isinstance(raw, dict):
             consent = raw.get("consent")
             if isinstance(consent, dict):
-                return bool(consent.get("automation_permission", False))
+                return bool(consent.get(key, False))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         pass
 
@@ -40,11 +40,15 @@ def _read_automation_permission(runtime_config: Any, *, user_id: int) -> bool:
             if isinstance(raw, dict):
                 consent = raw.get("consent")
                 if isinstance(consent, dict):
-                    return bool(consent.get("automation_permission", False))
+                    return bool(consent.get(key, False))
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             pass
 
     return False
+
+
+def _read_automation_permission(runtime_config: Any, *, user_id: int) -> bool:
+    return _read_consent_flag(runtime_config, user_id=user_id, key="automation_permission")
 
 
 def require_automation_consent(
@@ -56,6 +60,20 @@ def require_automation_consent(
     """Raise HTTP 403 if live automation is requested without user consent."""
     if dry_run:
         return
-    if _read_automation_permission(runtime_config, user_id=user_id):
+    if _read_consent_flag(runtime_config, user_id=user_id, key="automation_permission"):
         return
     raise HTTPException(status_code=403, detail="AUTOMATION_CONSENT_REQUIRED")
+
+
+def require_send_consent(
+    runtime_config: Any,
+    *,
+    user_id: int,
+    dry_run: bool,
+) -> None:
+    """Raise HTTP 403 if live email send is requested without send_permission consent."""
+    if dry_run:
+        return
+    if _read_consent_flag(runtime_config, user_id=user_id, key="send_permission"):
+        return
+    raise HTTPException(status_code=403, detail="SEND_CONSENT_REQUIRED")

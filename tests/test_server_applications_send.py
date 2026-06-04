@@ -8,10 +8,12 @@ Covers:
 - Preflight blocked (no letter) → 422
 - Successful send → 200
 - Transport failure → 502
+- send_permission consent gate (INIT-0153-C)
 """
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -24,7 +26,7 @@ from app.applier.adapters.email import EmailTransportResult
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.db.persistence.applications import create_application
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
 from app.qualification.profile import upsert_profile
 from app.server.app import create_app
 
@@ -46,9 +48,9 @@ class FakeTransport:
 class ApplicationSendAPITests(unittest.TestCase):
     def setUp(self) -> None:
         self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_app_send_")).resolve()
-        config = load_config(self.root_dir)
-        bootstrap_from_config(config)
-        self.connection = connect_database(config.database.sqlite_path)
+        self.config = load_config(self.root_dir)
+        bootstrap_from_config(self.config)
+        self.connection = connect_database(self.config.database.sqlite_path)
         app = create_app(root_dir=self.root_dir)
         self.client = TestClient(app, raise_server_exceptions=True)
         token, _session = create_session(
@@ -58,6 +60,7 @@ class ApplicationSendAPITests(unittest.TestCase):
         )
         self.connection.commit()
         self.client.headers.update({"Authorization": f"Bearer {token}"})
+        self._set_send_permission(True)
 
     def tearDown(self) -> None:
         self.client.close()
@@ -107,6 +110,15 @@ class ApplicationSendAPITests(unittest.TestCase):
         )
         self.connection.commit()
         return app.id
+
+    def _set_send_permission(self, value: bool, user_id: int = 1) -> None:
+        prefs_dir = self.config.paths.data_dir / "game_preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        prefs_path = prefs_dir / f"user_{user_id}.json"
+        prefs_path.write_text(
+            json.dumps({"consent": {"automation_permission": True, "send_permission": value}}),
+            encoding="utf-8",
+        )
 
     # ------------------------------------------------------------------
     # dry_run tests
@@ -285,3 +297,158 @@ class ApplicationSendAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         data = response.json()
         self.assertEqual(data["code"], "APPLICATION_NOT_FOUND")
+
+
+class ApplicationSendConsentTests(unittest.TestCase):
+    """INIT-0153-C: send_permission consent gate on POST /applications/:id/send."""
+
+    def setUp(self) -> None:
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_send_consent_")).resolve()
+        self.config = load_config(self.root_dir)
+        bootstrap_from_config(self.config)
+        self.connection = connect_database(self.config.database.sqlite_path)
+        app = create_app(root_dir=self.root_dir)
+        self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="send-consent-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _seed_company(self, company_id: int = 1) -> None:
+        self.connection.execute(
+            "INSERT INTO companies (id, name, canonical_name, spontaneous_application_email)"
+            " VALUES (?, ?, ?, ?);",
+            (company_id, f"Company {company_id}", f"company-{company_id}", "jobs@example.com"),
+        )
+        self.connection.commit()
+
+    def _seed_profile(self, user_id: int = 1, email: str = "sender@example.com") -> None:
+        upsert_profile(
+            self.connection,
+            user_id=user_id,
+            first_name="Alice",
+            last_name="Martin",
+            email=email,
+        )
+        self.connection.commit()
+
+    def _seed_draft(self, company_id: int = 1, user_id: int = 1) -> int:
+        app = create_application(
+            self.connection,
+            user_id=user_id,
+            company_id=company_id,
+            application_type="spontaneous",
+            status="draft",
+            cover_letter_body="Dear Hiring Manager, ...",
+        )
+        self.connection.commit()
+        return app.id
+
+    def _set_send_permission(self, value: bool, user_id: int = 1) -> None:
+        prefs_dir = self.config.paths.data_dir / "game_preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        prefs_path = prefs_dir / f"user_{user_id}.json"
+        prefs_path.write_text(
+            json.dumps({"consent": {"automation_permission": True, "send_permission": value}}),
+            encoding="utf-8",
+        )
+
+    def _post_live_send(self, app_id: int, transport: FakeTransport):
+        with patch(
+            "app.server.routes.applications._build_smtp_transport_from_environment",
+            return_value=transport,
+        ):
+            return self.client.post(f"/api/v1/applications/{app_id}/send")
+
+    # ------------------------------------------------------------------
+    # Consent gate — blocked
+    # ------------------------------------------------------------------
+
+    def test_live_send_without_consent_returns_403(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(False)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "SEND_CONSENT_REQUIRED")
+        self.assertEqual(len(transport.calls), 0)
+
+    def test_no_preferences_file_blocks_live_send(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "SEND_CONSENT_REQUIRED")
+        self.assertEqual(len(transport.calls), 0)
+
+    # ------------------------------------------------------------------
+    # Consent gate — allowed
+    # ------------------------------------------------------------------
+
+    def test_live_send_with_consent_reaches_send_path(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(True)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["status"], "sent")
+        self.assertEqual(len(transport.calls), 1)
+
+    # ------------------------------------------------------------------
+    # Dry-run bypass
+    # ------------------------------------------------------------------
+
+    def test_dry_run_allowed_without_consent(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(False)
+
+        response = self.client.post(
+            f"/api/v1/applications/{app_id}/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "dry_run_ready")
+        self.assertTrue(data["dry_run"])
+
+    # ------------------------------------------------------------------
+    # Cross-user isolation
+    # ------------------------------------------------------------------
+
+    def test_cross_user_application_returns_404_not_403(self) -> None:
+        user_b = create_user(self.connection, "other@example.test", "Other User")
+        self.connection.commit()
+        self._seed_company()
+        self._seed_profile(user_id=user_b.id, email="bob@example.test")
+        app_id = self._seed_draft(user_id=user_b.id)
+        self._set_send_permission(False)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(len(transport.calls), 0)

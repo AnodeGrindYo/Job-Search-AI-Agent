@@ -4,6 +4,7 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from dataclasses import asdict
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
@@ -20,7 +21,8 @@ from app.db.persistence import (
     update_application,
 )
 from app.db.persistence.applications import APPLICATION_COLUMNS
-from app.server.dependencies import get_db
+from app.server.dependencies import get_db, get_runtime_config
+from app.server.services.live_action_safety import require_send_consent
 
 
 router = APIRouter(tags=["applications"], dependencies=[Depends(get_current_user)])
@@ -692,6 +694,7 @@ def send_application_email(
     dry_run: bool = Query(default=False),
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
+    runtime_config: Any = Depends(get_runtime_config),
 ) -> dict[str, object]:
     """Manually trigger an email send for a single draft application.
 
@@ -725,6 +728,12 @@ def send_application_email(
                 ],
             }
         }
+
+    owned = get_application_by_id(connection, application_id, user_id=current_user.id)
+    if owned is None:
+        return _application_not_found(application_id)
+
+    require_send_consent(runtime_config, user_id=current_user.id, dry_run=False)
 
     transport = _build_smtp_transport_from_environment()
     if transport is None:
