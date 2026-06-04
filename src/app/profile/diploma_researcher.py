@@ -228,6 +228,7 @@ def research_all_diplomas(
     connection: sqlite3.Connection,
     llm_fn: Callable[[str], str],
     *,
+    user_id: int = 1,
     search_fn: Callable[[str], list] | None = None,
     crawl_fn: Callable[[str], str | None] | None = None,
 ) -> ResearchReport:
@@ -241,6 +242,7 @@ def research_all_diplomas(
     Args:
         connection: SQLite connection to the project database.
         llm_fn: callable(prompt: str) -> str
+        user_id: owner whose cv_profile is read. Defaults to 1 for legacy callers.
         search_fn: injectable search callable (for tests).
         crawl_fn: injectable crawl callable (for tests).
 
@@ -251,7 +253,8 @@ def research_all_diplomas(
 
     # Load education entries from cv_profile
     row = connection.execute(
-        "SELECT education_entries FROM cv_profile WHERE id = 1;"
+        "SELECT education_entries FROM cv_profile WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     if row is None or not row[0]:
         report.warnings.append("cv_profile is empty — no diplomas to research")

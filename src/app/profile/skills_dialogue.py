@@ -147,9 +147,6 @@ def analyse_profile_gaps(connection: sqlite3.Connection, *, user_id: int = 1) ->
     if not any(kw in s for s in all_skills for kw in ("soft", "communic", "leadership", "team")):
         gaps.append("soft_skills")
 
-    sector_row = connection.execute(
-        "SELECT onsite_zones, remote_level FROM user_profile WHERE id = 1;"
-    ).fetchone()
     gaps.append("sectors")
 
     if not cv_education:

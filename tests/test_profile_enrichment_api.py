@@ -249,6 +249,10 @@ class TestProfileResearchDiplomas(ProfileEnrichmentAPIBase):
         self.assertEqual(data["diplomas_processed"], 1)
         self.assertEqual(data["skills_added"], 3)
         mock_research.assert_called_once()
+        # Owner key must be passed — user_id must be present in kwargs
+        _call_kwargs = mock_research.call_args.kwargs
+        self.assertIn("user_id", _call_kwargs, "Route must pass user_id= to research_all_diplomas")
+        self.assertEqual(_call_kwargs["user_id"], 1)
 
     def test_default_is_dry_run(self) -> None:
         response = self.client.post(

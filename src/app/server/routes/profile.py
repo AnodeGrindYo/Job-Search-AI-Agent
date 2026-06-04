@@ -500,6 +500,7 @@ def research_diplomas(
     payload: DiplomaResearchPayload,
     db=Depends(get_db),
     config=Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ):
     """Research declared diplomas via web search and LLM skill extraction.
 
@@ -538,7 +539,7 @@ def research_diplomas(
         from app.llm.ollama_client import generate
         return generate(prompt, model=model_name, temperature=0.3)
 
-    report = research_all_diplomas(db, llm_fn)
+    report = research_all_diplomas(db, llm_fn, user_id=current_user.id)
     return JSONResponse(
         content={
             "diplomas_processed": report.diplomas_processed,

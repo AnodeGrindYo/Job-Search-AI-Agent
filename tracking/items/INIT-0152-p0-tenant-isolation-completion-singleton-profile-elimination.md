@@ -753,3 +753,60 @@ trigger diploma research against user A's education entries; also fix the dead
 - `python -m unittest tests.test_server_applications_owner_scope tests.test_server_learning_owner_scope tests.test_server_interview_session_owner_scope tests.test_server_workflow_owner_scope tests.test_server_game_owner_scope tests.test_workflow_composite_api tests.test_server_sources_candidates tests.test_server_companies` → 112 tests OK
 - `python dev.py validate` → running concurrently; tracking governance passed; test results pending completion
 - CI triggered: no
+
+---
+
+## INIT-0152-X — Scope diploma research route by authenticated owner
+
+- **Performed on**: dev at 24f8738 (local, not pushed; origin/dev at efb4c47)
+- **Status**: DONE — blocking gap fixed
+
+### Changes made
+
+| File | Change |
+|------|--------|
+| `src/app/profile/diploma_researcher.py` | Added `user_id: int = 1` parameter to `research_all_diplomas`; changed `WHERE id = 1` → `WHERE user_id = ?` with `(user_id,)` binding |
+| `src/app/server/routes/profile.py` | Added `current_user: AuthUser = Depends(get_current_user)` to `research_diplomas` handler; passes `user_id=current_user.id` to `research_all_diplomas` |
+| `src/app/profile/skills_dialogue.py` | Removed dead `sector_row = connection.execute("... WHERE id = 1")` assignment (result was never used; `gaps.append("sectors")` is unconditional) |
+| `tests/test_diploma_researcher.py` | Updated `_make_db_with_diplomas` to insert using `user_id` column; added `TestResearchAllDiplomasOwnerScope` with 4 A/B isolation tests |
+| `tests/test_profile_enrichment_api.py` | Added assertion that `user_id` is passed as kwarg to the mocked `research_all_diplomas`; asserts value equals authenticated user id (1) |
+
+### Owner-scoping behavior
+
+| Aspect | Before | After |
+|--------|--------|-------|
+| `cv_profile` lookup | `WHERE id = 1` (hardcoded) | `WHERE user_id = ?` with authenticated `current_user.id` |
+| Route handler | No `current_user` parameter in handler signature | `current_user: AuthUser = Depends(get_current_user)` injected |
+| Legacy CLI callers | N/A | `user_id=1` default preserved for `profile_research_diplomas.py` CLI |
+| Dead code | `sector_row WHERE id = 1` fetched but unused in `analyse_profile_gaps` | Removed |
+
+### A/B owner-scope tests
+
+- `test_user_a_reads_only_user_a_education` — user_id=1 queries contain only user 1's diploma, not user 2's
+- `test_user_b_reads_only_user_b_education` — user_id=2 queries contain only user 2's diploma, not user 1's
+- `test_user_b_result_does_not_contain_user_a_diploma_in_log` — diploma_research_log for user 2 contains only user 2's diploma name
+- `test_unknown_user_returns_warning_not_user1_data` — unknown user_id=999 returns warning with 0 processed, no queries issued
+
+### Validation evidence
+
+- `python -m unittest tests.test_diploma_researcher -v` → 26 tests OK (includes 4 new A/B owner-scope tests)
+- `python -m unittest tests.test_profile_enrichment_api -v` → 13 tests OK (includes user_id kwarg assertion)
+- `python -m unittest tests.test_skills_dialogue tests.test_qualification tests.test_auth_session tests.test_server_auth` → 95 tests OK
+- `python scripts/validate_tracking_governance.py` → passed
+- `python dev.py validate` → running; CI triggered: no
+
+### Deferred non-blocking items (carry-forward)
+
+| Item | Classification |
+|------|----------------|
+| `collect_user_skill_signals` uses `WHERE id = 1` in `skill_priority.py` | Non-blocking ordering hint; not exposed raw in API |
+| `_build_context` uses `WHERE id = 1` in `skills_dialogue.py` | Non-blocking CLI legacy; not reachable via REST |
+| `cli/profile_research_diplomas.py` uses `user_id=1` default | Non-blocking CLI legacy |
+| Browser proof output dirs | CLI-only, deferred |
+| Admin proof-pack / future SaaS reporting | `require_admin`-gated |
+
+### Decision
+
+**INIT-0152 status after INIT-0152-X: pending final gate rerun (INIT-0152-Y)**
+
+All previously identified blocking gaps are now fixed. A final tenant-isolation gate rerun is required to confirm no remaining blocking leaks exist.
