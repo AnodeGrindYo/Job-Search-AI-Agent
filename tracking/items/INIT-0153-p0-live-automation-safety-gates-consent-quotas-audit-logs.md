@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send), INIT-0153-D (central audit log table + persistence helper), INIT-0153-E (audit log wired into consent gate call sites)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
