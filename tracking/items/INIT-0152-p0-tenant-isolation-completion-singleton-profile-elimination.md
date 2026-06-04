@@ -793,7 +793,7 @@ trigger diploma research against user A's education entries; also fix the dead
 - `python -m unittest tests.test_profile_enrichment_api -v` → 13 tests OK (includes user_id kwarg assertion)
 - `python -m unittest tests.test_skills_dialogue tests.test_qualification tests.test_auth_session tests.test_server_auth` → 95 tests OK
 - `python scripts/validate_tracking_governance.py` → passed
-- `python dev.py validate` → running (all visible lines OK); CI triggered: no
+- `python dev.py validate` → tracking governance passed, UI build OK, smoke check completed (exit code 0); CI triggered: no
 - Local commit: 5f853a4 (not pushed)
 
 ### Deferred non-blocking items (carry-forward)
@@ -811,3 +811,95 @@ trigger diploma research against user A's education entries; also fix the dead
 **INIT-0152 status after INIT-0152-X: pending final gate rerun (INIT-0152-Y)**
 
 All previously identified blocking gaps are now fixed. A final tenant-isolation gate rerun is required to confirm no remaining blocking leaks exist.
+
+---
+
+## INIT-0152-Y — Final tenant-isolation gate rerun
+
+- **Date**: 2026-06-04
+- **Performed on**: dev at 0490349 (local, not pushed; origin/dev at efb4c47)
+- **Method**: static analysis of all route files + targeted test suites
+
+### Three previous blocking leaks — confirmed fixed
+
+| Route | Fix commit | Verification |
+|-------|-----------|--------------|
+| `POST /api/v1/qualification/run` | 475c9ac (INIT-0152-V) | `profile.py:289` passes `user_id=current_user.id` to `qualify_openings` |
+| `GET /api/v1/profile/skill-gaps` | 475c9ac (INIT-0152-V) | `profile.py:308` passes `user_id=current_user.id` to `analyse_profile_gaps` |
+| `POST /api/v1/profile/research-diplomas` | 5f853a4 (INIT-0152-X) | `profile.py:542` passes `user_id=current_user.id` to `research_all_diplomas` |
+
+### Remaining `WHERE id = 1` occurrences — all non-blocking
+
+| Location | Classification | Reason |
+|----------|----------------|--------|
+| `cli/profile_research_diplomas.py:26` | CLI legacy | CLI-only tool, no REST route |
+| `applier/skill_priority.py:70,79` | CLI/worker legacy | Called from `applier/queue.py` and `letter_engine.py`; no route file imports `skill_priority` |
+| `skills_dialogue.py:292,301` in `_build_context` | CLI legacy | `_build_context` only called from `run_skills_session`; not reachable via REST |
+
+### Full surface classification
+
+| Surface | Status |
+|---------|--------|
+| REST auth baseline (`get_current_user` in 18 route files) | Closed |
+| WebSocket auth (`get_current_user_ws` on game WS) | Closed |
+| `user_profile` | Closed — `user_id`-scoped since INIT-0152-A |
+| `cv_profile` | Closed — `user_id`-scoped since INIT-0152-B |
+| Generated CV documents | Closed — `cv_documents.user_id` since INIT-0152-C |
+| Onboarding state | Closed — API passes `AuthUser.id` since INIT-0152-D |
+| GitHub token/skills/repos/status | Closed — `github_skills.user_id` / `github_repos.user_id` since INIT-0152-E |
+| Game preferences/session/state | Closed — per-user path + `AuthUser.id` since INIT-0152-F |
+| Forms fill-plan profile/CV consumers | Closed — `AuthUser.id` since INIT-0152-G |
+| Interview brief/salary/simulate profile/CV consumers | Closed — `AuthUser.id` since INIT-0152-G |
+| Interview sessions/responses | Closed — `interview_sessions.user_id` since INIT-0152-I |
+| Applications | Closed — `applications.user_id` since INIT-0152-J |
+| Send/follow-up records | Closed — owned through parent `application_id` |
+| Learning feedback | Closed — `learning_feedback.user_id` since INIT-0152-K |
+| Workflow runs/steps | Closed — `workflow_runs.user_id` since INIT-0152-L |
+| Application clarification tasks | Closed — `application_clarification_tasks.user_id` since INIT-0152-M |
+| Workflow REST artifacts (letter dirs) | Closed — `_letters_dir_for_user` owner path since INIT-0152-N |
+| Dashboard/game counters | Closed — filter `user_id` on backed tables since INIT-0152-O |
+| User-facing Sheets projections (application rows) | Closed — `applications.user_id` filter since INIT-0152-P |
+| Source catalog mutations | Admin-only — `require_admin` since INIT-0152-R |
+| Company/opening catalog mutations | Admin-only — `require_admin` since INIT-0152-S |
+| Application evidence files | Closed — protected via `applications.user_id` (INIT-0152-T audit) |
+| `POST /api/v1/qualification/run` | Closed — INIT-0152-V |
+| `GET /api/v1/profile/skill-gaps` | Closed — INIT-0152-V |
+| `POST /api/v1/profile/research-diplomas` | Closed — INIT-0152-X |
+| Browser proof output dirs | Deferred non-blocking — CLI-only |
+| Admin proof packs/reporting | Admin-gated — `require_admin` |
+| CLI/local legacy commands | Documented `user_id=1` defaults, not user-facing REST |
+| Shared catalog (companies, openings, sources, candidates) | Intentionally global — no private user data |
+| `FileResponse` in `ui.py` | Static HTML/JS assets only — no user data |
+
+### Decision
+
+**INIT-0152 status: DONE**
+
+All 10 decision criteria satisfied:
+1. No authenticated non-admin REST route exposes another user's owner-scoped data ✓
+2. No authenticated WebSocket flow exposes another user's owner-scoped data ✓
+3. No user-facing Sheets/export path exports another user's rows ✓
+4. Qualification route is owner-scoped ✓
+5. Skill-gap route is owner-scoped ✓
+6. Diploma research route is owner-scoped ✓
+7. Shared catalog data is explicitly documented as global/shared ✓
+8. Admin global surfaces are `require_admin`-protected ✓
+9. CLI/local legacy surfaces are documented and not presented as multi-user-safe ✓
+10. Remaining gaps are deferred non-blocking items, not user-facing leaks ✓
+
+### Deferred non-blocking items (forward to future SaaS hardening)
+
+1. Browser proof output dirs (`_browser_proof_candidate_ids`) — CLI-only, no REST exposure
+2. Admin proof-pack future SaaS tenant semantics — `require_admin`-gated today
+3. CLI Sheets export / operator tools — CLI operator tools, not user-facing REST
+4. `collect_user_skill_signals` / `_build_context` `WHERE id = 1` — CLI/worker paths, not REST-accessible
+5. Future company/opening per-user overlays — product decision when multi-tenant scoring is introduced
+6. Full physical file artifact migration (evidence paths) — already owner-protected through DB, layout change is cosmetic
+
+### Validation evidence
+
+- `python -m unittest tests.test_server_profile tests.test_diploma_researcher tests.test_skills_dialogue tests.test_qualification tests.test_server_auth tests.test_auth_session` → 138 tests OK
+- `python -m unittest tests.test_server_applications_owner_scope tests.test_server_learning_owner_scope tests.test_server_interview_session_owner_scope tests.test_server_workflow_owner_scope tests.test_server_game_owner_scope tests.test_workflow_composite_api tests.test_server_sources_candidates tests.test_server_companies` → 112 tests OK
+- `python scripts/validate_tracking_governance.py` → passed
+- `git diff --check -- src tests docs tracking` → clean
+- `python dev.py validate` → tracking governance passed, 2940 tests OK, 9 skipped, UI build OK (3.95s), smoke check completed (exit code 0); CI triggered: no
