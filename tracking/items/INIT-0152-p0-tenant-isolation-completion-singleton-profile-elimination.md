@@ -544,3 +544,39 @@ Restrict the following non-admin source/candidate routes to admin users only (mo
 - **Bootstrap user**: `_seed_local_dev_user` seeds user id=1 with `is_admin=1`; all existing mutation tests use user 1 and continue passing without modification.
 - **Test count**: 25 tests total in `test_server_companies.py` (was 15). All pass.
 - **Validation**: `python -m unittest tests.test_server_companies -v` → 25/25 OK. Full suite pending.
+
+## INIT-0152-T — Audit application evidence file ownership
+
+- **Scope**: Audit all application-linked evidence files, paths, and artifacts to determine whether any require additional owner-scoping.
+- **Audit findings**:
+
+| Surface | Tables/files | Route/API surface | Owner key | Access pattern | Classification | Reason | Migration risk | Action |
+|---------|-------------|-------------------|-----------|---------------|----------------|--------|----------------|--------|
+| `applications.evidence_path` | `applications` | `GET/PATCH /applications/*` | `applications.user_id` | REST filtered by `user_id = current_user.id` | **Already owner-scoped** | Column lives on `applications` which has `user_id`; persistence layer enforces `user_id` filter in all queries | None | No change |
+| `applications.cover_letter_body` | `applications` | `GET/PATCH /applications/*`, `PUT /applications/{id}/letter` | `applications.user_id` | REST filtered by `user_id = current_user.id` | **Already owner-scoped** | Same table ownership | None | No change |
+| Workflow letter files | `var/letters/user_{id}/` | `POST /workflow/artifacts/generate-letters`, `POST /workflow/artifacts/convert-letters-pdf` | `current_user.id` in directory name | Output dir is `data_dir/letters/user_{user_id}` | **Already owner-scoped** | `_letters_dir_for_user()` enforces owner path (INIT-0152-N) | None | No change |
+| `application_send_attempts` | `application_send_attempts` (FK → `applications`) | `POST /applications/{id}/send` | Via `applications.user_id` | `get_application_by_id(..., user_id=current_user.id)` before insert | **Already owner-scoped** | Parent application ownership enforced before any send operation | None | No change |
+| Follow-up attempts | `application_followups` (FK → `applications`) | `POST /applications/{id}/followup` | Via `applications.user_id` | `get_application_by_id(..., user_id=current_user.id)` before insert | **Already owner-scoped** | Inherited from application ownership (INIT-0152-J) | None | No change |
+| Admin proof-pack | `reporting/proof_pack.py`, `admin_reporting.py` | `POST /admin/reporting/proof-pack` | None (global) | `require_admin` gate; accesses all applications across users | **Admin/global proof/report** | Proof-pack is an admin tool; queries `master_tracker_projection` globally; no user context needed | None | No change; acceptable for current single-user+admin design |
+| CLI proof-pack export | `cli/proof_pack_export.py` | CLI only, no REST route | None | CLI invoked by operator | **Admin/global proof/report** / CLI legacy | Local admin/operator tool, not user-facing | None | No change |
+| Browser proof output dirs | `applier/browser_agent.py` | CLI only, no REST route | None (`output_dir/application_id/`) | CLI batch; no REST exposure | **CLI/local legacy** | Not exposed via REST; pure filesystem; `_browser_proof_candidate_ids` queries all draft applications (no `user_id` filter) but CLI is admin-operated | Low (CLI-only) | Deferred — safe for current single-admin-user CLI |
+| Email screenshot generation | `reporting/email_screenshot.py` | CLI only, no REST route | None | CLI invoked by operator | **CLI/local legacy** | Not REST-accessible; output is to configurable `output_dir` | None | No change |
+| Proof `evidence_url` fields | `application_targets`, `sources` | None (internal) | None | Internal sendability logic, not REST-exposed directly | **CLI/local legacy / admin operational** | URLs are public recruiter URLs, not user secrets | None | No change |
+| Admin master tracker export | `reporting/master_tracker.py`, `admin_reporting.py` | `/admin/reporting/*` | None (global) | `require_admin` gate | **Admin/global operational** | All admin-gated reporting routes are globally scoped by design | None | No change |
+
+- **Explicit audit answers**:
+  1. **Already owner-scoped through `applications.user_id`**: `evidence_path`, `cover_letter_body`, send attempts (via parent FK), follow-ups (via parent FK), workflow letter files (via `user_{id}` path).
+  2. **Remaining global paths**: Browser proof output dirs (CLI-only, not REST-exposed). Admin proof-pack output dir (admin-only route).
+  3. **Evidence paths exposed via authenticated non-admin REST**: `evidence_path` field is returned in application JSON responses, but only after `user_id = current_user.id` filtering — so user A cannot receive user B's path.
+  4. **Download/read routes without owner check**: None found. No `FileResponse` for application data files.
+  5. **Admin-only global surfaces**: Proof-pack REST route (`POST /admin/reporting/proof-pack`) is `require_admin`-gated.
+  6. **Smallest safe next slice**: Browser proof output directory `user_id` scoping — `_browser_proof_candidate_ids` could accept a `user_id` parameter; CLI could default to `user_id=1`. Low risk, bounded change.
+  7. **Safe to implement in this slice**: No — all user-facing evidence surfaces are already owner-scoped. Implementation of browser proof dir scoping is a CLI-only concern and deferred.
+
+- **Conclusion**: This is an **audit-only** slice. No schema or code changes are required.
+- **Files changed**: `tracking/items/INIT-0152-p0-tenant-isolation-completion-singleton-profile-elimination.md`, `tracking/items/EVO-MASTER.md` only.
+- **Tests run**: `validate_tracking_governance.py` → passed; application test discovery pending (background).
+- **Remaining gaps**:
+  - Browser proof output directory CLI `user_id` scoping (low risk, deferred)
+  - Admin proof-pack future SaaS tenant semantics (deferred — admin-gated today)
+  - Full domain tenant isolation (long-term SaaS roadmap)
