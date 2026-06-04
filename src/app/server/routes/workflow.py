@@ -33,7 +33,7 @@ class WorkflowControlPayload(BaseModel):
     max_cycles: int | None = Field(default=None, ge=1)
     sleep_seconds: int = Field(default=300, ge=0)
     continue_on_error: bool = False
-    dry_run: bool = False
+    dry_run: bool = True
     spreadsheet_id: str | None = None
     worksheet_name: str | None = None
     max_sources_expand: int | None = Field(default=None, ge=1)

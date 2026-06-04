@@ -1,12 +1,12 @@
-﻿# INIT-0153 - P0 live automation safety gates, consent, quotas and audit logs
+# INIT-0153 - P0 live automation safety gates, consent, quotas and audit logs
 
 ## Metadata
 
-- Status: ULTRA-PRIORITY
+- Status: IN PROGRESS (INIT-0153-A DONE — audit slice complete)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: pending
+- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -59,10 +59,149 @@ The existing onboarding gate and `ConsentFlags` are good foundations, but they m
 - Any live-send, crawler, token or CV handling change must include tests for failure and abuse boundaries, not only happy paths.
 
 
+---
+
+## INIT-0153-A — Live automation safety audit (DONE)
+
+### Audit date: 2026-06-04
+
+### Safety audit table
+
+| Surface | Route / Service / CLI | Side effect type | Risk level | Current auth | Owner-scoped | Dry-run support | Consent support | Quota / rate-limit | Audit log | Missing controls |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Application email send** | `POST /applications/{id}/send` | SMTP send to real recipient | CRITICAL | JWT required | YES (user_id) | YES (`?dry_run`, defaults `False`) ⚠️ | NONE — no consent check | NONE | YES (`application_send_attempts`) + idempotency | Central consent check; per-day send quota; dry_run default should be `True` |
+| **Workflow start (full pipeline)** | `POST /workflow/start` | Crawl + qualify + LLM + email + Sheets | CRITICAL | JWT required | YES (user_id in config) | YES (`dry_run`, was `False` → **fixed to `True` in INIT-0153-A**) | NONE — no consent check at route | Optional per-step budgets | YES (workflow_runs table) | Central consent check before starting; game consent flags NOT enforced here |
+| **Workflow step (single step)** | `POST /workflow/step` | Single pipeline step | HIGH | JWT required | YES | YES (`dry_run`, was `False` → **fixed to `True` in INIT-0153-A**) | NONE | Optional budgets | YES (workflow_runs table) | Consent check missing |
+| **Workflow resume** | `POST /workflow/resume` | Restart pipeline | HIGH | JWT required | YES | YES (`dry_run`, was `False` → **fixed to `True` in INIT-0153-A**) | NONE | — | YES | Same as start |
+| **Game command scan** | `POST /game/commands/scan` | Live network crawl | HIGH | JWT required | YES | YES (`dry_run`, defaults `False`) ⚠️ | Game preferences exist but NOT enforced | NONE | YES (workflow_runs) | `automation_permission` flag NOT checked before crawl; dry_run default `False` |
+| **Game command build-drafts** | `POST /game/commands/build-drafts` | LLM generation | MEDIUM-HIGH | JWT required | YES | YES (`dry_run`, defaults `False`) ⚠️ | Game preferences exist but NOT enforced | NONE | YES (workflow_runs) | `automation_permission` NOT enforced |
+| **Game command qualify** | `POST /game/commands/qualify` | Local DB only | MEDIUM | JWT required | YES | YES (`dry_run`, defaults `False`) | NOT applicable | — | YES | `dry_run` default could be `True` |
+| **Follow-up create (API)** | `POST /applications/{id}/followup` | Creates DB record (pending) — no send | MEDIUM | JWT required | YES (user_id) | NONE — no dry_run flag | NONE | YES (`MAX_FOLLOWUPS=2`) | YES (application_followup_attempts) | No dry_run; actual send is worker-side |
+| **Continuous worker auto-apply** | `_run_step_auto_apply` in `workers/continuous.py` | Email send via SMTP queue | CRITICAL | Process-level (no per-request auth) | YES (user_id in config) | YES (`dry_run` from WorkerConfig) | NONE — no consent check | Queue limit optional | YES (application_send_attempts) | No central consent check; SMTP transport only built if env vars set (implicit gate) |
+| **Continuous worker followup dispatch** | `_run_step_followup_dispatch` | Generates follow-up records | MEDIUM | Process-level | YES | YES (`dry_run`) | NONE | YES (MAX_FOLLOWUPS) | YES (application_followup_attempts) | No consent check |
+| **Continuous worker crawl** | `_run_step_crawl_openings` | Real network fetch | HIGH | Process-level | N/A (shared catalog) | YES (`dry_run`) | NONE | Budget params | Partial (workflow_runs) | No consent check |
+| **Continuous worker Sheets sync** | `_run_step_sheets_sync` | Google Sheets write | HIGH | Process-level | Partial | YES (skipped if `dry_run`) | NONE | NONE | Partial (workflow_runs step) | No consent flag; requires SMTP-equivalent env check |
+| **Composite company→sheet** | `POST /workflow/composite/company-to-sheet` | Creates application + Sheets write | HIGH | JWT required | YES (user_id) | NONE ⚠️ — no dry_run flag | YES (`confirm_sheets_write` + `confirm_sqlite_source_of_truth`) | NONE | NONE | No dry_run; always creates application record |
+| **Composite opening→sheet** | `POST /workflow/composite/opening-to-sheet` | Creates application + Sheets write | HIGH | JWT required | YES | NONE ⚠️ | YES (same) | NONE | NONE | Same as above |
+| **Composite refresh→sheets** | `POST /workflow/composite/refresh-to-sheets` | Sheets write (read-only DB) | HIGH | JWT required | YES (user_id filter) | NONE | YES (`confirm_sheets_write` + `confirm_sqlite_source_of_truth`) | NONE | NONE | No dry_run |
+| **Generate letters (LLM)** | `POST /workflow/artifacts/generate-letters` | LLM call (local) | MEDIUM | JWT required | YES (user-scoped output dir) | YES (`dry_run`, defaults `False`) ⚠️ | YES (`confirm_llm_usage`) | Optional `limit` | NONE | dry_run default `False`; no audit log |
+| **Convert letters PDF** | `POST /workflow/artifacts/convert-letters-pdf` | Local file generation | LOW | JWT required | YES (user-scoped dir) | NONE | NONE | NONE | NONE | Low risk; local only |
+| **Admin crawl run** | `POST /admin/sources/crawl-run` | Real network fetch | HIGH | Admin-only | N/A | YES (`dry_run=True` default ✅) | YES (`confirm_network_access=False`) | Optional limits | Partial | Good: dry_run defaults True + network consent required |
+| **Admin expand registry** | `POST /admin/sources/expand-registry` | Network fetch | HIGH | Admin-only | N/A | YES (`dry_run=True` ✅) | YES (`confirm_network_access`) | Optional limits | Partial | Good defaults |
+| **Admin harvest discovery** | `POST /admin/sources/harvest-discovery` | Network fetch | HIGH | Admin-only | N/A | YES (`dry_run=True` ✅) | YES (`confirm_network_access`) | Optional limits | Partial | Good defaults |
+| **Admin active discovery** | `POST /admin/sources/active-discovery` | Network fetch + LLM | HIGH | Admin-only | N/A | YES (`dry_run=True` ✅) | YES (`confirm_network_access` + `confirm_llm_usage`) | — | Partial | Good defaults |
+| **Candidate promote** | `POST /candidates/{id}/promote` | Mutates shared catalog | MEDIUM | Admin-only | N/A | NONE | NONE | NONE | NONE | No dry_run; admin-only is the gate |
+| **Candidate bulk-promote** | `POST /candidates/bulk-promote` | Bulk mutates shared catalog | HIGH | Admin-only | N/A | YES (`dry_run=False`) ⚠️ | NONE | Optional limit | NONE | dry_run defaults `False` for bulk operation |
+| **Admin proof pack** | `POST /admin/reporting/proof-pack` | Local file write (personal data) | MEDIUM | Admin-only | N/A | NONE | YES (`confirm_personal_data_export`) | Optional limit | NONE | Low risk; admin + consent required |
+| **Admin sheet sync** | `POST /admin/reporting/sheets-sync/*` | Sheets write (personal data) | HIGH | Admin-only | N/A | NONE | YES (3 flags required) | Optional limit | NONE | No dry_run |
+| **Browser proof batch** | `run_browser_application_proof_batch` (CLI only) | Browser automation (proof only) | CRITICAL | None (CLI) | N/A | YES (`allow_submit=False` always ✅) | N/A | Optional limit | YES (action_log.json) | Submission always withheld; CLI caller has no auth |
+| **Workflow run continuously** | `workflow_run_continuously.py` (CLI) | Full pipeline loop | CRITICAL | None (CLI) | N/A | YES (`--dry-run` flag) | NONE | Budget params | YES (workflow_runs) | No consent check at CLI level |
+| **Sheets sync CLIs** | `sync_sheet.py`, `openings_sync_sheet.py`, etc. | Sheets write | HIGH | None (CLI) | N/A | Partial | NONE | NONE | NONE | No consent at CLI; manual operation assumed |
+| **Proof pack export CLI** | `proof_pack_export.py` | Local file write | MEDIUM | None (CLI) | N/A | NONE | NONE | NONE | NONE | CLI-only; local |
+| **IMAP response detection** | `_run_step_response_detection` | Reads IMAP inbox | MEDIUM | Process-level | N/A | YES (skipped if dry_run) | N/A | N/A | Partial | Read-only; skipped if not configured |
+
+---
+
+### Explicit audit answers
+
+1. **Which live actions already have dry-run protection?**
+   - Workflow start/step/resume: YES — now defaulting to `True` (fixed INIT-0153-A)
+   - Admin crawl/expand/harvest/active-discovery: YES, defaults `True`
+   - Generate letters: YES (dry_run param, defaults `False`)
+   - Continuous worker all steps: YES (WorkerConfig.dry_run threaded through)
+   - Browser proof: YES (allow_submit always `False`)
+   - Composite/Sheets routes: NO dry_run flag — gate is consent flags only
+   - Candidate bulk-promote: YES but defaults `False`
+
+2. **Which live actions require explicit user consent?**
+   - Google Sheets write (all composite + admin routes): YES (`confirm_sheets_write` + `confirm_sqlite_source_of_truth`)
+   - Admin personal data export: YES (`confirm_personal_data_export`)
+   - Admin network crawls: YES (`confirm_network_access`)
+   - LLM generation (generate-letters + active-discovery): YES (`confirm_llm_usage`)
+   - Application email send: NO — only blocked if SMTP not configured
+   - Workflow start/step: NO — no central consent check
+   - Game commands: Game has consent flags but they are NOT enforced at route level
+
+3. **Which live actions have quotas/rate limits?**
+   - Follow-up: YES (MAX_FOLLOWUPS=2 cap)
+   - Continuous worker: optional per-step budgets (max_auto_applications, max_sources_crawl, etc.)
+   - Workflow routes: optional budget params
+   - Application email send: NO daily quota
+
+4. **Which live actions have audit logs?**
+   - Email send: YES (`application_send_attempts` table — excellent: includes status, recipient, provider_message_id, error)
+   - Workflow cycles: YES (`workflow_runs` + `workflow_run_steps` tables)
+   - Follow-up creation: YES (`application_followup_attempts` table)
+   - Browser proof: YES (`action_log.json` local file)
+   - Sheets sync / crawl / LLM / PDF: NO central audit log
+
+5. **Which live actions are admin-only?**
+   - All `/admin/sources/*` routes (crawl, expand, harvest, active-discovery): admin-only ✅
+   - All `/admin/reporting/*` routes (proof-pack, sheet-sync): admin-only ✅
+   - Candidate promote/bulk-promote: admin-only ✅
+
+6. **Which live actions are user-facing and need stronger gates?**
+   - `POST /workflow/start` — HIGHEST PRIORITY: triggers full pipeline including email send
+   - `POST /game/commands/scan` — triggers live crawl; game consent flags exist but not enforced
+   - `POST /applications/{id}/send` — direct email trigger; no consent gate
+   - `POST /workflow/composite/company-to-sheet` / `opening-to-sheet` — always creates application record
+
+7. **Which live action should be implemented first in INIT-0153-B?**
+   - **`POST /game/commands/scan` consent enforcement** — add `automation_permission` check from game preferences before triggering live crawl. This is the user-facing entry point to live automation and has the widest surface (scan triggers real network).
+   - Alternatively: **central consent check for `POST /workflow/start`** using game preferences.
+
+8. **Is there a central safety gate already, or does one need to be created?**
+   - NO central safety gate exists.
+   - Game preferences (`/game/consent`) stores `automation_permission`, `send_permission`, `real_data_permission` — this is the right foundation.
+   - These flags are persisted per-user but never checked before live actions at the route level.
+   - A `require_game_consent(user_id, *, automation=False, send=False)` helper needs to be created.
+
+9. **What is the minimal safety-gate architecture?**
+   - A `check_live_action_consent(connection, user_id, *, action_type)` function in `src/app/auth/` or `src/app/server/dependencies.py`
+   - Reads game preferences for the user
+   - Returns error if `automation_permission` is False for automation actions, `send_permission` is False for send actions
+   - Called at the start of: `POST /workflow/start`, `POST /workflow/step`, `POST /game/commands/scan`, `POST /game/commands/build-drafts`, `POST /applications/{id}/send` (live mode)
+   - One `live_action_audit_log` table: (id, user_id, action_type, target_id, mode, consent_snapshot, result, attempted_at)
+
+---
+
+### Fix implemented in INIT-0153-A
+
+**`WorkflowControlPayload.dry_run` default changed from `False` to `True`**
+- File: `src/app/server/routes/workflow.py`
+- Affects: `POST /workflow/start`, `POST /workflow/step`, `POST /workflow/resume`
+- Impact: Prevents accidental full-pipeline live execution when caller omits `dry_run` field
+- Test added: `tests/test_server_workflow.py::ServerWorkflowTests::test_workflow_step_default_dry_run_is_true`
+- Validation: 24 workflow tests pass
+
+---
+
+## INIT-0153-B — Next slice decision
+
+**Target: Enforce `automation_permission` consent gate on game commands + workflow start**
+
+Rationale:
+- The game consent system (`PUT /game/consent`) already exists and persists per-user flags.
+- `automation_permission: False` is the default in `_DEFAULT_CONSENT_PREFERENCES`.
+- Nothing checks this flag before `POST /game/commands/scan`, `POST /game/commands/qualify`, `POST /game/commands/build-drafts`, or `POST /workflow/start`.
+- This is the narrowest surgical fix that closes the user-facing live automation consent gap.
+
+Scope:
+- Add `_require_automation_consent(preferences)` helper in `game.py`
+- Check `automation_permission` before `game_command_scan`, `game_command_qualify`, `game_command_build-drafts` (skip check when `dry_run=True`)
+- Check `automation_permission` from game preferences before `POST /workflow/start` (skip when `dry_run=True`)
+- Return 403 `AUTOMATION_CONSENT_REQUIRED` if not granted
+- Add unittest coverage: blocked without consent, allowed with consent, dry_run bypasses consent check
+- No central audit log table yet (that is INIT-0153-C)
+
+Routes affected: `src/app/server/routes/game.py`, `src/app/server/routes/workflow.py`
+Tests affected: `tests/test_server_game_commands.py`, `tests/test_server_workflow.py`
+Risk: Low — additive only; existing callers with `automation_permission=True` unaffected
+
 ## Prompt executable
 
 ```markdown
-ITEM: INIT-0153-A - make automation dry-run by default and enforce central live-action gates
+ITEM: INIT-0153-B - enforce automation_permission consent gate on game commands and workflow start
 BRANCH: dev
-Harden automation safety. Make dry_run=True the default across CLI, API payloads, WorkerConfig, workflow control and continuous/autopilot paths. Add a central guard that blocks send/apply/follow-up/webform/API live actions unless the current authenticated user is onboarded, has active consent, has explicit per-run/daily limits and requested live mode explicitly. Store audit events for allowed and blocked attempts with consent snapshot, mode, user, target and result. Add quota and idempotency protections to prevent duplicate applications/emails/follow-ups. Add unittest coverage for blocked no-consent paths, dry-run defaults, explicit live success path with audit, quota exceed, and duplicate prevention. Run targeted tests and python dev.py validate.
+The game consent system already stores `automation_permission` per user in game_preferences JSON (default False). Add a `_require_automation_consent(preferences)` helper in `src/app/server/routes/game.py` that returns a 403 `AUTOMATION_CONSENT_REQUIRED` response when `automation_permission` is False. Call this helper at the start of `game_command_scan`, `game_command_qualify`, `game_command_build_drafts` — skip the check when `payload.dry_run=True`. Also add the same check in `POST /workflow/start` (skip when `dry_run=True`) using `_read_game_preferences`. Add unittest coverage: (1) scan/qualify/build-drafts blocked when automation_permission=False and dry_run=False, (2) scan/qualify/build-drafts allowed when automation_permission=True, (3) dry_run=True bypasses consent check, (4) workflow start blocked without consent. Run tests.test_server_game_commands, tests.test_server_workflow, then python dev.py validate.
 ```

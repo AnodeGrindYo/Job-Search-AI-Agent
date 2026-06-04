@@ -374,6 +374,26 @@ class ServerWorkflowTests(unittest.TestCase):
             },
         )
 
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_workflow_step_default_dry_run_is_true(self, mock_get_step_fn) -> None:
+        """WorkflowControlPayload must default dry_run=True (INIT-0153-A safety gate)."""
+        captured: list[bool] = []
+
+        def fake_step(connection, budget, dry_run):
+            captured.append(dry_run)
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        response = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(captured), 1)
+        self.assertTrue(captured[0], "dry_run must default to True; live pipeline must be opt-in")
+
     def test_list_workflow_runs_returns_paginated_filtered_runs(self) -> None:
         run_a = create_workflow_run(
             self.connection,
