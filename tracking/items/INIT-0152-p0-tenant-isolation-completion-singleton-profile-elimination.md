@@ -663,3 +663,93 @@ behaviour unchanged.
 INIT-0152-V fix is complete. A final gate rerun (INIT-0152-W) is required to
 close INIT-0152 as DONE. No other blocking gaps were found in the INIT-0152-U
 audit.
+
+## INIT-0152-W — Final tenant-isolation gate rerun (new blocking gap found)
+
+- **Audit date**: 2026-06-04
+- **Performed on**: dev at 475c9ac (local, not pushed; origin/dev at efb4c47)
+- **Method**: static analysis + targeted test run; `dev.py validate` running concurrently
+
+### INIT-0152-U blockers — confirmed fixed
+
+| Route | Status |
+|-------|--------|
+| `POST /api/v1/qualification/run` | Fixed by INIT-0152-V: `qualify_openings` now receives `current_user.id` |
+| `GET /api/v1/profile/skill-gaps` | Fixed by INIT-0152-V: `analyse_profile_gaps` now receives `current_user.id` |
+
+### New blocking gap found
+
+`POST /api/v1/profile/research-diplomas` in `src/app/server/routes/profile.py:498` calls
+`research_all_diplomas(db, llm_fn)` without a `user_id` parameter.
+`research_all_diplomas` at `src/app/profile/diploma_researcher.py:227` executes
+`"SELECT education_entries FROM cv_profile WHERE id = 1;"` unconditionally.
+
+The route handler does **not** inject `current_user` as a parameter (it relies only on the
+router-level `Depends(get_current_user)` for authentication, which enforces a valid token
+but does not forward the user's id to the helper). Any authenticated user calling this route
+with `dry_run=false, confirm=true` would process user_id=1's education entries and write
+extracted skills to the shared `user_skills` table based on another user's CV profile.
+
+| Route | Leaking call | Risk |
+|-------|-------------|------|
+| `POST /api/v1/profile/research-diplomas` | `research_all_diplomas(db, llm_fn)` → `WHERE id = 1` on `cv_profile` | User B triggers diploma research against user 1's education data |
+
+### Non-blocking items found (documented, not blocking)
+
+| Item | Location | Classification | Reason |
+|------|----------|----------------|--------|
+| Dead `sector_row` query `WHERE id = 1` | `skills_dialogue.py:150` in `analyse_profile_gaps` | Non-blocking dead code | `sector_row` is fetched but never used; `gaps.append("sectors")` is unconditional regardless; no tenant isolation impact on function output |
+| `collect_user_skill_signals` uses `WHERE id = 1` | `skill_priority.py:70,79` | Non-blocking ordering hint | Used for skill ordering in letter generation pipeline only; `user_skills` table is global (no `user_id` column); result is never exposed raw in API responses; used as ordering key only |
+| `_build_context` uses `WHERE id = 1` | `skills_dialogue.py:295,304` | Non-blocking CLI legacy | Private helper for `run_skills_session`; not reachable via API routes |
+| `cli/profile_research_diplomas.py` uses `WHERE id = 1` | `profile_research_diplomas.py:26` | Non-blocking CLI legacy | CLI-only tool, not exposed via REST |
+
+### All other surfaces — confirmed closed (carry-forward from INIT-0152-A through INIT-0152-V)
+
+REST authentication baseline: router-level `get_current_user` on all profile/cv/onboarding/github/game/interview/application routes — confirmed.
+WebSocket authentication: `get_current_user_ws` on game WebSocket — confirmed.
+user_profile, cv_profile: owner-scoped via `user_id` since INIT-0152-A/B — confirmed.
+Generated CV documents: owner-scoped via `cv_documents.user_id` — confirmed.
+Onboarding state: `user_onboarding.user_id` + API passes `AuthUser.id` — confirmed.
+GitHub token/skills/repos/status: `github_skills.user_id`, `github_repos.user_id` — confirmed.
+Forms fill-plan, interview brief/salary/simulate: pass `current_user.id` — confirmed.
+Interview sessions/responses: `interview_sessions.user_id` — confirmed.
+Applications: `applications.user_id` — confirmed.
+Send/follow-up records: owned through parent `application_id` — confirmed.
+Learning feedback: `learning_feedback.user_id` — confirmed.
+Workflow runs/steps: `workflow_runs.user_id` — confirmed.
+Application clarification tasks: `application_clarification_tasks.user_id` — confirmed.
+Workflow REST artifacts (letter dirs): `_letters_dir_for_user` owner path — confirmed.
+Dashboard/game counters: filter `user_id` on backed tables — confirmed.
+User-facing Sheets projections (application rows): `applications.user_id` filter — confirmed.
+Source catalog reads/mutations: global catalog; mutations restricted to `require_admin` — confirmed.
+Company/opening catalog reads/mutations: global catalog; mutations restricted to `require_admin` — confirmed.
+Application evidence files: `evidence_path` field protected via `applications.user_id` — confirmed.
+`POST /api/v1/qualification/run`: owner-scoped after INIT-0152-V — confirmed.
+`GET /api/v1/profile/skill-gaps`: owner-scoped after INIT-0152-V — confirmed.
+Browser proof output dirs: CLI-only, deferred — explicitly documented non-blocking.
+Admin proof packs/reporting exports: `require_admin`-gated — confirmed.
+CLI/local legacy commands: `user_id=1` default preserved, documented — confirmed.
+Shared/global catalog (companies, openings, sources, candidates): intentionally global — confirmed.
+
+### Decision
+
+**INIT-0152 status: NOT DONE**
+
+A new blocking gap was found in `POST /api/v1/profile/research-diplomas`. The previous
+INIT-0152-U blockers were correctly fixed by INIT-0152-V.
+
+Next slice: **INIT-0152-X** — scope diploma research route by authenticated owner.
+
+Scope: add `user_id: int = 1` parameter to `research_all_diplomas`; update
+`"WHERE id = 1"` → `"WHERE user_id = ?"` in the cv_profile lookup; inject
+`current_user: AuthUser = Depends(get_current_user)` into the route handler and
+pass `user_id=current_user.id`; add A/B isolation test proving user B cannot
+trigger diploma research against user A's education entries; also fix the dead
+`sector_row` `WHERE id = 1` query in `analyse_profile_gaps` (clean-up, not blocking).
+
+### Validation evidence
+
+- `python -m unittest tests.test_server_profile tests.test_skills_dialogue tests.test_qualification tests.test_server_auth tests.test_auth_session` → 112 tests OK
+- `python -m unittest tests.test_server_applications_owner_scope tests.test_server_learning_owner_scope tests.test_server_interview_session_owner_scope tests.test_server_workflow_owner_scope tests.test_server_game_owner_scope tests.test_workflow_composite_api tests.test_server_sources_candidates tests.test_server_companies` → 112 tests OK
+- `python dev.py validate` → running concurrently; tracking governance passed; test results pending completion
+- CI triggered: no
