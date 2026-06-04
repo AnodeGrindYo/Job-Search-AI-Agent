@@ -334,7 +334,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/scan", json={})
+            self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
 
             # Expect GAME_SCAN_STARTED first
             event = ws.receive_json()
@@ -345,7 +345,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/scan", json={})
+            self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
 
             # Consume GAME_SCAN_STARTED
             ws.receive_json()
@@ -358,7 +358,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/scan", json={})
+            self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
 
             # Consume started + completed
             ws.receive_json()
@@ -373,7 +373,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/qualify", json={})
+            self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
 
             event = ws.receive_json()
             self.assertEqual(event["type"], "game.opportunity.found")
@@ -383,7 +383,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/qualify", json={})
+            self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
 
             ws.receive_json()  # opportunity.found
             event = ws.receive_json()
@@ -395,7 +395,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/build-drafts", json={})
+            self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
 
             event = ws.receive_json()
             self.assertEqual(event["type"], "game.draft.created")
@@ -405,7 +405,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/build-drafts", json={})
+            self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
 
             ws.receive_json()  # draft.created
             event = ws.receive_json()
@@ -453,7 +453,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            resp = self.client.post("/api/v1/game/commands/scan", json={})
+            resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
             self.assertEqual(resp.status_code, 409)
 
         # No events received — test exits cleanly without blocking.
