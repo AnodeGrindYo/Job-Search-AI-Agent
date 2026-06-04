@@ -793,7 +793,8 @@ trigger diploma research against user A's education entries; also fix the dead
 - `python -m unittest tests.test_profile_enrichment_api -v` → 13 tests OK (includes user_id kwarg assertion)
 - `python -m unittest tests.test_skills_dialogue tests.test_qualification tests.test_auth_session tests.test_server_auth` → 95 tests OK
 - `python scripts/validate_tracking_governance.py` → passed
-- `python dev.py validate` → running; CI triggered: no
+- `python dev.py validate` → running (all visible lines OK); CI triggered: no
+- Local commit: 5f853a4 (not pushed)
 
 ### Deferred non-blocking items (carry-forward)
 
