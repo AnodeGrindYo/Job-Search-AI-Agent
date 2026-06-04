@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-D DONE — live_action_audit_log table + persistence helper)
+- Status: IN PROGRESS (INIT-0153-E DONE — audit log wired into consent gate call sites)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send), INIT-0153-D (central audit log table + persistence helper)
+- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send), INIT-0153-D (central audit log table + persistence helper), INIT-0153-E (audit log wired into consent gate call sites)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -392,12 +392,98 @@ The game consent system already stores `automation_permission` per user in game_
 
 ---
 
-## INIT-0153-E — Candidate next slice
+## INIT-0153-E — Wire live_action_audit_log into consent gate call sites (DONE)
+
+### Implementation date: 2026-06-04
+
+### What was built
+
+**Safety helper extended**: `src/app/server/services/live_action_safety.py`
+- Added import: `from app.db.persistence.live_action_audit import record_live_action_attempt`
+- Added `_write_consent_audit(connection, *, user_id, action_type, dry_run, allowed, status, consent_key, consent_value, ...)` — inserts one audit row and commits immediately
+- `require_automation_consent` extended with optional keyword-only params: `connection`, `action_type`, `target_type`, `target_id`, `metadata`
+  - When connection + action_type provided: writes audit row before raising or returning
+  - Backward-compatible: existing callers without connection args produce no audit rows
+- `require_send_consent` extended identically
+
+**Routes updated** to pass audit params to consent helpers:
+
+| Route | action_type | consent_key | target_type | target_id |
+|---|---|---|---|---|
+| `POST /applications/{id}/send` | `application_email_send` | `send_permission` | `application` | `str(application_id)` |
+| `POST /game/commands/scan` | `game_command_scan` | `automation_permission` | `game_command` | `"scan"` |
+| `POST /game/commands/qualify` | `game_command_qualify` | `automation_permission` | `game_command` | `"qualify"` |
+| `POST /game/commands/build-drafts` | `game_command_build_drafts` | `automation_permission` | `game_command` | `"build-drafts"` |
+| `POST /workflow/start` | `workflow_start` | `automation_permission` | `workflow` | `"start"` |
+
+`POST /workflow/start` also received `connection: sqlite3.Connection = Depends(get_db)` — previously had no DB dependency.
+
+**Audit row semantics**:
+- Blocked live: `allowed=False`, `status="blocked"`, `dry_run=False`, `consent_value=False`, `error_code=<code>`, `error_detail=<code>`
+- Allowed live: `allowed=True`, `status="allowed"`, `dry_run=False`, `consent_value=True`
+- Allowed dry-run: `allowed=True`, `status="allowed"`, `dry_run=True`, `consent_value=<observed value at request time>`
+- Dry-run send (`send_application_email`): no audit row — dry-run path returns before `require_send_consent` is called; documented in test
+- Metadata: `{"route": "<route.name>"}` — no tokens, secrets, SMTP config, email bodies, CV text, or personal data
+
+**Commit semantics**: `_write_consent_audit` calls `connection.commit()` immediately after INSERT. Audit row is durable regardless of downstream route success or failure. Does not interfere with subsequent route transactions.
+
+**Existing behavior**: fully preserved — all 36 game command tests, 32 workflow tests, and 19 send tests pass unchanged.
+
+**New test class** `LiveActionSafetyAuditIntegrationTests` (`tests/test_live_action_audit.py`):
+- `test_automation_blocked_writes_audit_row`: consent gate raises 403 and writes blocked row
+- `test_automation_allowed_writes_audit_row`: consent granted → allowed row written
+- `test_automation_dry_run_writes_audit_row_with_observed_consent`: dry_run=True → audit row with observed consent_value=False
+- `test_automation_no_connection_no_audit`: no connection arg → no audit row (backward compat)
+- `test_send_blocked_writes_audit_row`: blocked send row with error_code=SEND_CONSENT_REQUIRED
+- `test_send_allowed_writes_audit_row`: allowed send row with consent_value=True
+- `test_send_no_connection_no_audit`: backward compat
+
+**New test class** `ApplicationSendAuditTests` (`tests/test_server_applications_send.py`):
+- `test_blocked_send_writes_audit_row`: 403 → 1 audit row, action_type/target_type/target_id/error_code verified
+- `test_allowed_send_writes_audit_row`: 200 → 1 audit row, allowed=True verified
+- `test_dry_run_send_writes_no_audit_row`: dry_run path bypasses require_send_consent → 0 audit rows
+
+**New test class** `GameCommandAuditTests` (`tests/test_server_game_commands.py`):
+- `test_scan_blocked_without_consent_writes_audit_row`: 403 → audit row with game_command/scan/blocked
+- `test_scan_allowed_with_consent_writes_audit_row`: 200 → allowed audit row
+- `test_scan_dry_run_writes_audit_row`: dry_run → audit row with dry_run=True, consent_value=False
+- `test_qualify_blocked_without_consent_writes_audit_row`: qualify audit row verified
+- `test_build_drafts_blocked_without_consent_writes_audit_row`: build-drafts audit row verified
+
+**New test class** `WorkflowStartAuditTests` (`tests/test_server_workflow.py`):
+- `test_start_live_blocked_writes_audit_row`: 403 → audit row with workflow/start/blocked
+- `test_start_live_allowed_writes_audit_row`: 200 → allowed audit row
+- `test_start_default_dry_run_writes_audit_row`: default payload → dry_run=True audit row
+
+**Validation**:
+- `python -m unittest tests.test_live_action_audit`: 21 tests OK (14 existing + 7 new)
+- `python -m unittest tests.test_server_applications_send`: 19 tests OK (16 existing + 3 new)
+- `python -m unittest tests.test_server_game_commands`: 36 tests OK (31 existing + 5 new)
+- `python -m unittest tests.test_server_workflow`: 32 tests OK (29 existing + 3 new)
+- `python -m unittest tests.test_auth_session tests.test_server_auth`: 37 tests OK
+- Tracking governance: PASSED
+- `git diff --check`: PASSED (CRLF warnings only, no errors)
+- `dev.py validate`: in progress
+
+### Remaining live automation risks after INIT-0153-E
+
+| Surface | Gap |
+|---|---|
+| `POST /workflow/step` | No consent gate and no audit |
+| `POST /workflow/resume` | No consent gate and no audit |
+| Continuous worker auto-apply | No consent check at process level |
+| Per-user daily email send quota | Not implemented |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+
+---
+
+## INIT-0153-F — Candidate next slice
 
 **Options (choose one):**
 
-1. **Wire `record_live_action_attempt` into send/workflow/game routes** — populates the audit log for both blocked and allowed live actions; makes INIT-0153-D operational
-2. **Enforce consent gate on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent gaps before audit
-3. **Enforce per-user daily email send quota** — uses `application_send_attempts` count; builds on audit log for future
+1. **Enforce per-user daily email send quota using `live_action_audit_log`** — count today's `application_email_send` allowed rows per user; block if over limit; add quota config
+2. **Enforce consent gates on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent + audit gaps; mirrors the `start_workflow` pattern exactly
+3. **Enforce consent and audit on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`
 
-Recommended: option 1 (wire audit log into routes) — the table exists, the helper is tested, and connecting it to the existing consent gates in game.py, workflow.py, and applications.py is the smallest next slice that makes INIT-0153-D operational.
+Recommended: option 2 (workflow/step and workflow/resume consent gates) — mirrors the already-wired `start_workflow` pattern, very low risk, closes a visible gap where step/resume bypass the gate that start enforces.

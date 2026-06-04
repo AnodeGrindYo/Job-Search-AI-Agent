@@ -593,7 +593,16 @@ def game_command_scan(
     current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a job-board scan (crawl_openings step)."""
-    require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run)
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="game_command_scan",
+        target_type="game_command",
+        target_id="scan",
+        metadata={"route": "game.commands.scan"},
+    )
     result = _run_step_command("scan", "crawl_openings", payload, connection, workflow_controller)
     if isinstance(result, dict):
         _emit_sync(event_bus, EventType.GAME_SCAN_STARTED, {"dry_run": payload.dry_run, "user_id": current_user.id})
@@ -612,7 +621,16 @@ def game_command_qualify(
     current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger a qualification pass (qualification step)."""
-    require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run)
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="game_command_qualify",
+        target_type="game_command",
+        target_id="qualify",
+        metadata={"route": "game.commands.qualify"},
+    )
     result = _run_step_command("qualify", "qualification", payload, connection, workflow_controller)
     if isinstance(result, dict):
         _emit_sync(event_bus, EventType.GAME_OPPORTUNITY_FOUND, {"dry_run": payload.dry_run, "result": result.get("result"), "user_id": current_user.id})
@@ -630,7 +648,16 @@ def game_command_build_drafts(
     current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Trigger draft generation (candidate_generation step)."""
-    require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run)
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="game_command_build_drafts",
+        target_type="game_command",
+        target_id="build-drafts",
+        metadata={"route": "game.commands.build_drafts"},
+    )
     result = _run_step_command("build-drafts", "candidate_generation", payload, connection, workflow_controller)
     if isinstance(result, dict):
         _emit_sync(event_bus, EventType.GAME_DRAFT_CREATED, {"dry_run": payload.dry_run, "result": result.get("result"), "user_id": current_user.id})

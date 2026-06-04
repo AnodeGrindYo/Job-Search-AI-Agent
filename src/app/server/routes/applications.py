@@ -733,7 +733,16 @@ def send_application_email(
     if owned is None:
         return _application_not_found(application_id)
 
-    require_send_consent(runtime_config, user_id=current_user.id, dry_run=False)
+    require_send_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=False,
+        connection=connection,
+        action_type="application_email_send",
+        target_type="application",
+        target_id=str(application_id),
+        metadata={"route": "applications.send"},
+    )
 
     transport = _build_smtp_transport_from_environment()
     if transport is None:

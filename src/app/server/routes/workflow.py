@@ -404,10 +404,20 @@ def get_workflow_status(
 def start_workflow(
     payload: WorkflowControlPayload,
     current_user: AuthUser = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
-    require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run)
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="workflow_start",
+        target_type="workflow",
+        target_id="start",
+        metadata={"route": "workflow.start"},
+    )
     result = workflow_controller.start(
         _build_worker_config(payload, user_id=current_user.id)
     )

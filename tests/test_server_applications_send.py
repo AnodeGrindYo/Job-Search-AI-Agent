@@ -452,3 +452,134 @@ class ApplicationSendConsentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["code"], "APPLICATION_NOT_FOUND")
         self.assertEqual(len(transport.calls), 0)
+
+
+class ApplicationSendAuditTests(unittest.TestCase):
+    """INIT-0153-E: live_action_audit_log rows are written at send consent-gate boundary."""
+
+    def setUp(self) -> None:
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_send_audit_")).resolve()
+        self.config = load_config(self.root_dir)
+        bootstrap_from_config(self.config)
+        self.connection = connect_database(self.config.database.sqlite_path)
+        app = create_app(root_dir=self.root_dir)
+        self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="send-audit-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _seed_company(self, company_id: int = 1) -> None:
+        self.connection.execute(
+            "INSERT INTO companies (id, name, canonical_name, spontaneous_application_email)"
+            " VALUES (?, ?, ?, ?);",
+            (company_id, f"Company {company_id}", f"company-{company_id}", "jobs@example.com"),
+        )
+        self.connection.commit()
+
+    def _seed_profile(self, user_id: int = 1, email: str = "sender@example.com") -> None:
+        upsert_profile(
+            self.connection,
+            user_id=user_id,
+            first_name="Alice",
+            last_name="Martin",
+            email=email,
+        )
+        self.connection.commit()
+
+    def _seed_draft(self, company_id: int = 1, user_id: int = 1) -> int:
+        app = create_application(
+            self.connection,
+            user_id=user_id,
+            company_id=company_id,
+            application_type="spontaneous",
+            status="draft",
+            cover_letter_body="Dear Hiring Manager, ...",
+        )
+        self.connection.commit()
+        return app.id
+
+    def _set_send_permission(self, value: bool, user_id: int = 1) -> None:
+        prefs_dir = self.config.paths.data_dir / "game_preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        prefs_path = prefs_dir / f"user_{user_id}.json"
+        prefs_path.write_text(
+            json.dumps({"consent": {"automation_permission": True, "send_permission": value}}),
+            encoding="utf-8",
+        )
+
+    def _post_live_send(self, app_id: int) -> object:
+        transport = FakeTransport()
+        with patch(
+            "app.server.routes.applications._build_smtp_transport_from_environment",
+            return_value=transport,
+        ):
+            return self.client.post(f"/api/v1/applications/{app_id}/send")
+
+    def _audit_rows(self) -> list:
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        return list_live_action_audit_entries(self.connection)
+
+    def test_blocked_send_writes_audit_row(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(False)
+
+        resp = self._post_live_send(app_id)
+
+        self.assertEqual(resp.status_code, 403)
+        rows = self._audit_rows()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["action_type"], "application_email_send")
+        self.assertFalse(row["allowed"])
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["consent_key"], "send_permission")
+        self.assertEqual(row["error_code"], "SEND_CONSENT_REQUIRED")
+        self.assertFalse(row["dry_run"])
+        self.assertEqual(row["target_type"], "application")
+        self.assertEqual(row["target_id"], str(app_id))
+
+    def test_allowed_send_writes_audit_row(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(True)
+
+        resp = self._post_live_send(app_id)
+
+        self.assertEqual(resp.status_code, 200)
+        rows = self._audit_rows()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["action_type"], "application_email_send")
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "send_permission")
+        self.assertFalse(row["dry_run"])
+        self.assertEqual(row["target_type"], "application")
+        self.assertEqual(row["target_id"], str(app_id))
+
+    def test_dry_run_send_writes_no_audit_row(self) -> None:
+        """Dry-run send returns early before require_send_consent; no audit row expected."""
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_send_permission(False)
+
+        resp = self.client.post(
+            f"/api/v1/applications/{app_id}/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self._audit_rows(), [])

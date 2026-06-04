@@ -408,5 +408,97 @@ class GameCommandConsentGateTests(unittest.TestCase):
         self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
 
 
+# ---------------------------------------------------------------------------
+# Audit: INIT-0153-E
+# ---------------------------------------------------------------------------
+
+
+class GameCommandAuditTests(unittest.TestCase):
+    """live_action_audit_log rows are written at game command consent-gate boundary."""
+
+    def setUp(self) -> None:
+        self.root_dir, self.config, self.client, self.mock = _make_env()
+        self.audit_conn = connect_database(self.client.app.state.sqlite_path)
+
+    def tearDown(self) -> None:
+        self.audit_conn.close()
+        self.client.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def _audit_rows(self) -> list:
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        return list_live_action_audit_entries(self.audit_conn)
+
+    def test_scan_blocked_without_consent_writes_audit_row(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
+
+        self.assertEqual(resp.status_code, 403)
+        rows = self._audit_rows()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["action_type"], "game_command_scan")
+        self.assertFalse(row["allowed"])
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertEqual(row["error_code"], "AUTOMATION_CONSENT_REQUIRED")
+        self.assertFalse(row["dry_run"])
+        self.assertEqual(row["target_type"], "game_command")
+        self.assertEqual(row["target_id"], "scan")
+
+    def test_scan_allowed_with_consent_writes_audit_row(self) -> None:
+        self._grant_automation_consent()
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
+
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "game_command_scan" and not r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertTrue(row["consent_value"])
+
+    def test_scan_dry_run_writes_audit_row(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
+
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "game_command_scan" and r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["dry_run"])
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        # consent_value reflects observed value (False when no consent file exists)
+        self.assertFalse(row["consent_value"])
+
+    def test_qualify_blocked_without_consent_writes_audit_row(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": False})
+
+        self.assertEqual(resp.status_code, 403)
+        rows = self._audit_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["action_type"], "game_command_qualify")
+        self.assertFalse(rows[0]["allowed"])
+        self.assertEqual(rows[0]["target_id"], "qualify")
+
+    def test_build_drafts_blocked_without_consent_writes_audit_row(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": False})
+
+        self.assertEqual(resp.status_code, 403)
+        rows = self._audit_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["action_type"], "game_command_build_drafts")
+        self.assertFalse(rows[0]["allowed"])
+        self.assertEqual(rows[0]["target_id"], "build-drafts")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -244,3 +244,201 @@ class LiveActionAuditFilterTests(unittest.TestCase):
     def test_limit_caps_results(self) -> None:
         entries = self.list_entries(self.conn, limit=1)
         self.assertEqual(len(entries), 1)
+
+
+class LiveActionSafetyAuditIntegrationTests(unittest.TestCase):
+    """require_automation_consent and require_send_consent write audit rows when given connection."""
+
+    def setUp(self) -> None:
+        self._db_path, self.conn = _make_db()
+        import tempfile as _tmp
+        self._prefs_root = Path(_tmp.mkdtemp(prefix="fjc_safety_prefs_"))
+        self._prefs_dir = self._prefs_root / "game_preferences"
+        self._prefs_dir.mkdir(parents=True, exist_ok=True)
+
+        class _FakePaths:
+            def __init__(self, data_dir: Path) -> None:
+                self.data_dir = data_dir
+
+        class _FakeConfig:
+            def __init__(self, data_dir: Path) -> None:
+                self.paths = _FakePaths(data_dir)
+
+        self.runtime_config = _FakeConfig(self._prefs_root)
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        self.list_entries = list_live_action_audit_entries
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        import shutil
+        shutil.rmtree(self._db_path.parent, ignore_errors=True)
+        shutil.rmtree(self._prefs_root, ignore_errors=True)
+
+    def _set_automation_permission(self, value: bool, user_id: int = 1) -> None:
+        pref_file = self._prefs_dir / f"user_{user_id}.json"
+        pref_file.write_text(
+            json.dumps({"consent": {"automation_permission": value, "send_permission": False}}),
+            encoding="utf-8",
+        )
+
+    def _set_send_permission(self, value: bool, user_id: int = 1) -> None:
+        pref_file = self._prefs_dir / f"user_{user_id}.json"
+        pref_file.write_text(
+            json.dumps({"consent": {"automation_permission": True, "send_permission": value}}),
+            encoding="utf-8",
+        )
+
+    # ------------------------------------------------------------------
+    # require_automation_consent
+    # ------------------------------------------------------------------
+
+    def test_automation_blocked_writes_audit_row(self) -> None:
+        from app.server.services.live_action_safety import require_automation_consent
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException) as ctx:
+            require_automation_consent(
+                self.runtime_config,
+                user_id=1,
+                dry_run=False,
+                connection=self.conn,
+                action_type="game_command_scan",
+                target_type="game_command",
+                target_id="scan",
+                metadata={"route": "game.commands.scan"},
+            )
+
+        self.assertEqual(ctx.exception.status_code, 403)
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual(e["action_type"], "game_command_scan")
+        self.assertFalse(e["allowed"])
+        self.assertEqual(e["status"], "blocked")
+        self.assertEqual(e["consent_key"], "automation_permission")
+        self.assertFalse(e["consent_value"])
+        self.assertEqual(e["error_code"], "AUTOMATION_CONSENT_REQUIRED")
+        self.assertFalse(e["dry_run"])
+
+    def test_automation_allowed_writes_audit_row(self) -> None:
+        from app.server.services.live_action_safety import require_automation_consent
+
+        self._set_automation_permission(True)
+        require_automation_consent(
+            self.runtime_config,
+            user_id=1,
+            dry_run=False,
+            connection=self.conn,
+            action_type="game_command_qualify",
+            target_type="game_command",
+            target_id="qualify",
+        )
+
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual(e["action_type"], "game_command_qualify")
+        self.assertTrue(e["allowed"])
+        self.assertEqual(e["status"], "allowed")
+        self.assertTrue(e["consent_value"])
+        self.assertFalse(e["dry_run"])
+
+    def test_automation_dry_run_writes_audit_row_with_observed_consent(self) -> None:
+        from app.server.services.live_action_safety import require_automation_consent
+
+        # no consent file → consent_value should be False, but allowed=True (dry-run)
+        require_automation_consent(
+            self.runtime_config,
+            user_id=1,
+            dry_run=True,
+            connection=self.conn,
+            action_type="game_command_scan",
+            target_type="game_command",
+            target_id="scan",
+        )
+
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertTrue(e["dry_run"])
+        self.assertTrue(e["allowed"])
+        self.assertEqual(e["status"], "allowed")
+        self.assertFalse(e["consent_value"])  # observed consent was False
+
+    def test_automation_no_connection_no_audit(self) -> None:
+        from app.server.services.live_action_safety import require_automation_consent
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException):
+            require_automation_consent(
+                self.runtime_config,
+                user_id=1,
+                dry_run=False,
+            )
+
+        # No connection passed → no audit row written
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 0)
+
+    # ------------------------------------------------------------------
+    # require_send_consent
+    # ------------------------------------------------------------------
+
+    def test_send_blocked_writes_audit_row(self) -> None:
+        from app.server.services.live_action_safety import require_send_consent
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException) as ctx:
+            require_send_consent(
+                self.runtime_config,
+                user_id=1,
+                dry_run=False,
+                connection=self.conn,
+                action_type="application_email_send",
+                target_type="application",
+                target_id="99",
+            )
+
+        self.assertEqual(ctx.exception.status_code, 403)
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual(e["action_type"], "application_email_send")
+        self.assertFalse(e["allowed"])
+        self.assertEqual(e["error_code"], "SEND_CONSENT_REQUIRED")
+        self.assertFalse(e["consent_value"])
+
+    def test_send_allowed_writes_audit_row(self) -> None:
+        from app.server.services.live_action_safety import require_send_consent
+
+        self._set_send_permission(True)
+        require_send_consent(
+            self.runtime_config,
+            user_id=1,
+            dry_run=False,
+            connection=self.conn,
+            action_type="application_email_send",
+            target_type="application",
+            target_id="42",
+        )
+
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertTrue(e["allowed"])
+        self.assertEqual(e["status"], "allowed")
+        self.assertTrue(e["consent_value"])
+
+    def test_send_no_connection_no_audit(self) -> None:
+        from app.server.services.live_action_safety import require_send_consent
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException):
+            require_send_consent(
+                self.runtime_config,
+                user_id=1,
+                dry_run=False,
+            )
+
+        entries = self.list_entries(self.conn, user_id=1)
+        self.assertEqual(len(entries), 0)
