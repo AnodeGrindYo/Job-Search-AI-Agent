@@ -217,7 +217,7 @@ class GameOwnerScopeTests(unittest.TestCase):
 
         response = self.client.post(
             "/api/v1/game/commands/scan",
-            json={},
+            json={"dry_run": True},
             headers=self.headers_a,
         )
 
@@ -237,7 +237,7 @@ class GameOwnerScopeTests(unittest.TestCase):
 
             response = self.client.post(
                 "/api/v1/game/commands/scan",
-                json={},
+                json={"dry_run": True},
                 headers=self.headers_b,
             )
             self.assertEqual(response.status_code, 200)

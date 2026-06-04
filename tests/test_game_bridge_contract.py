@@ -287,7 +287,7 @@ class GameBridgeContractDegradedTests(unittest.TestCase):
             "lock_info": {"pid": 9999},
         }
 
-        response = self.client.post("/api/v1/game/commands/scan", json={})
+        response = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(response.status_code, 409)
         data = response.json()
         self.assertEqual(set(data.keys()), BUSY_ERROR_KEYS)
@@ -302,7 +302,7 @@ class GameBridgeContractDegradedTests(unittest.TestCase):
             "error": "Model not available",
         }
 
-        response = self.client.post("/api/v1/game/commands/scan", json={})
+        response = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(response.status_code, 500)
         data = response.json()
         self.assertEqual(set(data.keys()), STEP_ERROR_KEYS)

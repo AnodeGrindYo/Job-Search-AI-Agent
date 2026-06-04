@@ -109,14 +109,14 @@ class GameCommandStepAcceptedTests(unittest.TestCase):
         shutil.rmtree(self.root_dir, ignore_errors=True)
 
     def test_scan_accepted(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/scan", json={})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["status"], "accepted")
         self.assertEqual(data["command"], "scan")
 
     def test_scan_calls_crawl_openings_step(self) -> None:
-        self.client.post("/api/v1/game/commands/scan", json={})
+        self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(self.mock.last_step_name, "crawl_openings")
 
     def test_scan_dry_run_propagated(self) -> None:
@@ -124,30 +124,30 @@ class GameCommandStepAcceptedTests(unittest.TestCase):
         self.assertTrue(self.mock.last_step_dry_run)
 
     def test_scan_result_present(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/scan", json={})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         data = resp.json()
         self.assertIn("result", data)
 
     def test_qualify_accepted(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/qualify", json={})
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["status"], "accepted")
         self.assertEqual(data["command"], "qualify")
 
     def test_qualify_calls_qualification_step(self) -> None:
-        self.client.post("/api/v1/game/commands/qualify", json={})
+        self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
         self.assertEqual(self.mock.last_step_name, "qualification")
 
     def test_build_drafts_accepted(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/build-drafts", json={})
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["status"], "accepted")
         self.assertEqual(data["command"], "build-drafts")
 
     def test_build_drafts_calls_candidate_generation_step(self) -> None:
-        self.client.post("/api/v1/game/commands/build-drafts", json={})
+        self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
         self.assertEqual(self.mock.last_step_name, "candidate_generation")
 
     def test_game_command_requires_authentication(self) -> None:
@@ -181,20 +181,20 @@ class GameCommandStepBusyTests(unittest.TestCase):
         shutil.rmtree(self.root_dir, ignore_errors=True)
 
     def test_scan_busy(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/scan", json={})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(resp.status_code, 409)
         data = resp.json()
         self.assertEqual(data["status"], "busy")
         self.assertEqual(data["code"], "GAME_WORKER_BUSY")
 
     def test_qualify_busy(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/qualify", json={})
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
         self.assertEqual(resp.status_code, 409)
         data = resp.json()
         self.assertEqual(data["code"], "GAME_WORKER_BUSY")
 
     def test_build_drafts_busy(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/build-drafts", json={})
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
         self.assertEqual(resp.status_code, 409)
         data = resp.json()
         self.assertEqual(data["code"], "GAME_WORKER_BUSY")
@@ -222,7 +222,7 @@ class GameCommandStepDegradedTests(unittest.TestCase):
         shutil.rmtree(self.root_dir, ignore_errors=True)
 
     def test_scan_step_failed(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/scan", json={})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(resp.status_code, 500)
         data = resp.json()
         self.assertEqual(data["status"], "error")
@@ -230,7 +230,7 @@ class GameCommandStepDegradedTests(unittest.TestCase):
         self.assertEqual(data["command"], "scan")
 
     def test_scan_step_failed_message(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/scan", json={})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         data = resp.json()
         self.assertIn("Model not available", data["message"])
 
@@ -321,6 +321,91 @@ class GameCommandResumeTests(unittest.TestCase):
         self.client.post("/api/v1/game/commands/resume", json={})
         self.assertIsNotNone(self.mock.last_start_config)
         self.assertEqual(self.mock.last_start_config.mode, "once")
+
+
+# ---------------------------------------------------------------------------
+# Consent gate: INIT-0153-B
+# ---------------------------------------------------------------------------
+
+
+class GameCommandConsentGateTests(unittest.TestCase):
+    """Live game commands require automation_permission=True (INIT-0153-B)."""
+
+    def setUp(self) -> None:
+        self.root_dir, self.config, self.client, self.mock = _make_env()
+
+    def tearDown(self) -> None:
+        self.client.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    # --- blocked: live action without consent ---
+
+    def test_scan_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    def test_qualify_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    def test_build_drafts_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    # --- allowed: dry-run without consent ---
+
+    def test_scan_dry_run_allowed_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    def test_qualify_dry_run_allowed_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    def test_build_drafts_dry_run_allowed_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    # --- allowed: live action with consent ---
+
+    def test_scan_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+        self.assertFalse(resp.json()["dry_run"])
+
+    def test_qualify_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        resp = self.client.post("/api/v1/game/commands/qualify", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    def test_build_drafts_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        resp = self.client.post("/api/v1/game/commands/build-drafts", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    def test_revoked_consent_blocks_live_again(self) -> None:
+        self._grant_automation_consent()
+        self.client.put("/api/v1/game/consent", json={"automation_permission": False})
+        resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
 
 
 if __name__ == "__main__":

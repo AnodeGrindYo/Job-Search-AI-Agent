@@ -610,5 +610,83 @@ class ServerWorkflowTests(unittest.TestCase):
         )
 
 
+class WorkflowStartConsentGateTests(unittest.TestCase):
+    """workflow/start requires automation_permission when dry_run=False (INIT-0153-B)."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="workflow-consent-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_start_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/workflow/start", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    def test_start_default_dry_run_allowed_without_consent(self) -> None:
+        """Default payload (dry_run=True) must not be blocked by consent gate."""
+        controller = self.app.state.workflow_controller
+        started = []
+
+        def fake_runner(data_dir, sqlite_path, config):
+            started.append(config.dry_run)
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/start", json={})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"]["status"], "starting")
+
+    def test_start_explicit_dry_run_true_allowed_without_consent(self) -> None:
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/start", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_start_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/start", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"]["status"], "starting")
+        self.assertFalse(resp.json()["data"]["dry_run"])
+
+    def test_start_live_blocked_after_consent_revoked(self) -> None:
+        self._grant_automation_consent()
+        self.client.put("/api/v1/game/consent", json={"automation_permission": False})
+        resp = self.client.post("/api/v1/workflow/start", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+
 if __name__ == "__main__":
     unittest.main()

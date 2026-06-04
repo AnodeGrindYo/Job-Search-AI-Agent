@@ -19,6 +19,7 @@ from app.db.persistence import (
 )
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
+from app.server.services.live_action_safety import require_automation_consent
 from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
@@ -403,8 +404,10 @@ def get_workflow_status(
 def start_workflow(
     payload: WorkflowControlPayload,
     current_user: AuthUser = Depends(get_current_user),
+    runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run)
     result = workflow_controller.start(
         _build_worker_config(payload, user_id=current_user.id)
     )

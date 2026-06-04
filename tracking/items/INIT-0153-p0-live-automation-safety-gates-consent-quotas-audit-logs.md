@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-A DONE — audit slice complete)
+- Status: IN PROGRESS (INIT-0153-B DONE — automation consent gate enforced)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default)
+- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -205,3 +205,76 @@ ITEM: INIT-0153-B - enforce automation_permission consent gate on game commands 
 BRANCH: dev
 The game consent system already stores `automation_permission` per user in game_preferences JSON (default False). Add a `_require_automation_consent(preferences)` helper in `src/app/server/routes/game.py` that returns a 403 `AUTOMATION_CONSENT_REQUIRED` response when `automation_permission` is False. Call this helper at the start of `game_command_scan`, `game_command_qualify`, `game_command_build_drafts` — skip the check when `payload.dry_run=True`. Also add the same check in `POST /workflow/start` (skip when `dry_run=True`) using `_read_game_preferences`. Add unittest coverage: (1) scan/qualify/build-drafts blocked when automation_permission=False and dry_run=False, (2) scan/qualify/build-drafts allowed when automation_permission=True, (3) dry_run=True bypasses consent check, (4) workflow start blocked without consent. Run tests.test_server_game_commands, tests.test_server_workflow, then python dev.py validate.
 ```
+
+---
+
+## INIT-0153-B — Automation consent gate (DONE)
+
+### Implementation date: 2026-06-04
+
+### What was built
+
+**New module**: `src/app/server/services/live_action_safety.py`
+- `_read_automation_permission(runtime_config, *, user_id)` — reads `automation_permission` from per-user game preferences JSON with legacy fallback
+- `require_automation_consent(runtime_config, *, user_id, dry_run)` — raises `HTTPException(403, "AUTOMATION_CONSENT_REQUIRED")` when `dry_run=False` and `automation_permission` is not granted
+
+**Routes updated**:
+- `POST /game/commands/scan` (`game_command_scan`): adds `runtime_config` dependency, calls `require_automation_consent` before `_run_step_command`
+- `POST /game/commands/qualify` (`game_command_qualify`): same
+- `POST /game/commands/build-drafts` (`game_command_build_drafts`): same
+- `POST /workflow/start` (`start_workflow`): adds `runtime_config` dependency, calls `require_automation_consent` before `workflow_controller.start`
+
+**Consent key used**: `automation_permission` (from `game_preferences/user_{user_id}.json` → `.consent.automation_permission`)
+
+**Dry-run behavior**: `dry_run=True` bypasses the consent gate entirely — safe preview path
+
+**Error behavior**: HTTP 403 with `{"detail": "AUTOMATION_CONSENT_REQUIRED"}`
+
+**Existing tests updated** (`tests/test_server_game_commands.py`):
+- All calls using `json={}` (implicit `dry_run=False`) in `GameCommandStepAcceptedTests`, `GameCommandStepBusyTests`, `GameCommandStepDegradedTests` updated to `json={"dry_run": True}` to avoid hitting consent gate
+
+**New test class added** (`tests/test_server_game_commands.py` — `GameCommandConsentGateTests`):
+- Blocked: `scan/qualify/build-drafts` with `dry_run=False` and no consent → 403
+- Allowed: `scan/qualify/build-drafts` with `dry_run=True` and no consent → 200
+- Allowed: `scan/qualify/build-drafts` with `dry_run=False` and `automation_permission=True` → 200
+- Revoked consent re-blocks live commands
+
+**New test class added** (`tests/test_server_workflow.py` — `WorkflowStartConsentGateTests`):
+- Blocked: `workflow/start` with `dry_run=False` and no consent → 403
+- Allowed: `workflow/start` with `dry_run=True` (default) and no consent → 200
+- Allowed: `workflow/start` with `dry_run=False` and `automation_permission=True` → 200
+- Revoked consent re-blocks live start
+
+**Validation**:
+- `python -m unittest tests.test_server_game_commands`: 31 tests OK
+- `python -m unittest tests.test_server_workflow`: 29 tests OK
+- `python -m unittest discover tests -p "*auth*.py"`: 40 tests OK
+- Tracking governance: PASSED
+- `dev.py validate`: pending full run
+
+**Compatibility**: No breaking changes. Routes with `dry_run=True` (the new default after INIT-0153-A) pass transparently. Game routes with `dry_run=False` are now blocked unless consent granted. Pause/resume not gated (control operations per scope).
+
+### Remaining live automation risks (not in this slice)
+
+| Surface | Gap |
+|---|---|
+| `POST /applications/{id}/send` | No `send_permission` consent check at route level |
+| `POST /workflow/step` | No consent gate (single step — lower priority than full start) |
+| `POST /workflow/resume` | No consent gate |
+| Continuous worker auto-apply | No consent check at process level |
+| Central live action audit log | No `live_action_audit_log` table yet |
+| Per-user daily email quota | Not implemented |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+
+---
+
+## INIT-0153-C — Candidate next slice
+
+**Options (choose one):**
+
+1. **Enforce `send_permission` consent on `POST /applications/{id}/send`** (highest-risk gap: direct email to real recipient)
+2. **Create central `live_action_audit_log` table** for who/what/when/consent_snapshot/result on irreversible actions
+3. **Enforce `automation_permission` on `POST /workflow/step` and `POST /workflow/resume`**
+
+Recommended: option 1 (`send_permission` on application send) — email send is the irreversible action with largest blast radius, and `send_permission` already exists in game consent as the designated gate for this.

@@ -244,7 +244,7 @@ class GameCommandConsentIsolationTests(unittest.TestCase):
         before = self.client.get("/api/v1/game/consent").json()
         self.assertFalse(before["send_permission"])
 
-        response = self.client.post("/api/v1/game/commands/scan", json={})
+        response = self.client.post("/api/v1/game/commands/scan", json={"dry_run": True})
         self.assertEqual(response.status_code, 200)
 
         after = self.client.get("/api/v1/game/consent").json()
