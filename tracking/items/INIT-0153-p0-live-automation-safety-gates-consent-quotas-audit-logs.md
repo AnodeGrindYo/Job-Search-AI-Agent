@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-C DONE — send_permission consent gate enforced on application email send)
+- Status: IN PROGRESS (INIT-0153-D DONE — live_action_audit_log table + persistence helper)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send)
+- Commits: INIT-0153-A (audit + WorkflowControlPayload dry_run=True default), INIT-0153-B (automation_permission consent gate), INIT-0153-C (send_permission consent gate on application send), INIT-0153-D (central audit log table + persistence helper)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -337,12 +337,67 @@ The game consent system already stores `automation_permission` per user in game_
 
 ---
 
-## INIT-0153-D — Candidate next slice
+## INIT-0153-D — Central live action audit log foundation (DONE)
+
+### Implementation date: 2026-06-04
+
+### What was built
+
+**Schema**: `src/app/db/schema.sql`
+- Added `live_action_audit_log` table with `CREATE TABLE IF NOT EXISTS`
+- Fields: `id`, `user_id`, `action_type`, `target_type`, `target_id`, `dry_run`, `allowed`, `consent_key`, `consent_value`, `status`, `error_code`, `error_detail`, `metadata_json`, `created_at`
+- 4 indexes: by `user_id`, by `action_type`, by `created_at`, composite `(user_id, action_type, created_at)`
+
+**Bootstrap**: `src/app/db/bootstrap.py`
+- `SCHEMA_VERSION` bumped from 31 → 32
+- `live_action_audit_log` added to `REQUIRED_TABLE_COLUMNS`
+- New table uses `CREATE TABLE IF NOT EXISTS` — idempotent on existing and fresh DBs; no `ALTER TABLE` migration needed
+
+**Persistence module**: `src/app/db/persistence/live_action_audit.py`
+- `LiveActionAuditRecord` dataclass (frozen, slots)
+- `record_live_action_attempt(conn, *, user_id, action_type, dry_run, allowed, status, ...)` → inserts one row, returns id; caller must commit
+- `list_live_action_audit_entries(conn, *, user_id=None, action_type=None, limit=100)` → returns list of dicts, newest first
+
+**Owner key**: `user_id` (NOT NULL on every row)
+
+**Status values documented**: `allowed`, `blocked`, `failed`, `completed` (enforced by caller convention, not DB constraint)
+
+**Metadata behavior**: `metadata` dict → `json.dumps(sort_keys=True)`; non-serializable input raises `TypeError` immediately; default is `{}`
+
+**Test file**: `tests/test_live_action_audit.py` — 14 tests across 3 classes:
+- `LiveActionAuditSchemaTests`: table exists, indexes exist, migration recreates dropped table
+- `LiveActionAuditInsertTests`: allowed/blocked/dry-run inserts, metadata roundtrip, default metadata
+- `LiveActionAuditFilterTests`: filter by user_id, user isolation, filter by action_type, combined filter, unfiltered all rows, limit
+
+**Route integration**: deferred to INIT-0153-E — routes untouched in this slice
+
+**Validation**:
+- `python -m unittest tests.test_live_action_audit`: 14 tests OK
+- `python -m unittest tests.test_db_bootstrap_regression_migration tests.test_db_bootstrap tests.test_server_applications_send tests.test_server_game_commands tests.test_server_workflow tests.test_auth_session`: 118 tests OK
+- Governance: PASSED
+- `git diff --check`: PASSED
+- `dev.py validate`: in progress
+
+### Remaining live automation risks after INIT-0153-D
+
+| Surface | Gap |
+|---|---|
+| `POST /applications/{id}/send` | Audit log not yet wired to route |
+| `POST /workflow/start` | Audit log not yet wired; no consent on step/resume |
+| Game commands | Audit log not yet wired |
+| Continuous worker auto-apply | No consent check at process level |
+| Per-user daily email send quota | Not implemented |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+
+---
+
+## INIT-0153-E — Candidate next slice
 
 **Options (choose one):**
 
-1. **Create central `live_action_audit_log` table** — append-only log for who/what/when/consent_snapshot/result on all irreversible live actions; highest audit value
-2. **Enforce per-user daily email send quota** — prevent runaway automation; builds on existing `application_send_attempts` log
-3. **Enforce consent gate on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent gaps
+1. **Wire `record_live_action_attempt` into send/workflow/game routes** — populates the audit log for both blocked and allowed live actions; makes INIT-0153-D operational
+2. **Enforce consent gate on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent gaps before audit
+3. **Enforce per-user daily email send quota** — uses `application_send_attempts` count; builds on audit log for future
 
-Recommended: option 1 (central audit log) — enables traceability and abuse forensics across all live action types; quota enforcement (option 2) can reuse the audit log foundation.
+Recommended: option 1 (wire audit log into routes) — the table exists, the helper is tested, and connecting it to the existing consent gates in game.py, workflow.py, and applications.py is the smallest next slice that makes INIT-0153-D operational.

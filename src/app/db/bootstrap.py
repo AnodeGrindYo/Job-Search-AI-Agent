@@ -93,7 +93,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 31
+SCHEMA_VERSION = 32
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -549,6 +549,23 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "label",
         "expires_at",
         "revoked",
+        "created_at",
+    ),
+    # INIT-0153-D — central live action audit log
+    "live_action_audit_log": (
+        "id",
+        "user_id",
+        "action_type",
+        "target_type",
+        "target_id",
+        "dry_run",
+        "allowed",
+        "consent_key",
+        "consent_value",
+        "status",
+        "error_code",
+        "error_detail",
+        "metadata_json",
         "created_at",
     ),
 }

@@ -729,3 +729,35 @@ CREATE TABLE IF NOT EXISTS user_onboarding (
 --   consent_automation_send BOOL  agree to automated application sending
 --   consent_telemetry       BOOL  agree to anonymous usage telemetry
 --   consented_at            TEXT  ISO timestamp
+
+-- Central live action audit log (INIT-0153-D).
+-- Append-only record of every live action attempt, allowed or blocked.
+-- One row per attempt; never updated after insert.
+CREATE TABLE IF NOT EXISTS live_action_audit_log (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL,
+    action_type   TEXT NOT NULL,
+    target_type   TEXT,
+    target_id     TEXT,
+    dry_run       INTEGER NOT NULL DEFAULT 0 CHECK(dry_run IN (0, 1)),
+    allowed       INTEGER NOT NULL CHECK(allowed IN (0, 1)),
+    consent_key   TEXT,
+    consent_value INTEGER CHECK(consent_value IS NULL OR consent_value IN (0, 1)),
+    status        TEXT NOT NULL,
+    error_code    TEXT,
+    error_detail  TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_live_action_audit_log_user_id
+ON live_action_audit_log(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_live_action_audit_log_action_type
+ON live_action_audit_log(action_type);
+
+CREATE INDEX IF NOT EXISTS idx_live_action_audit_log_created_at
+ON live_action_audit_log(created_at);
+
+CREATE INDEX IF NOT EXISTS idx_live_action_audit_log_user_action_created
+ON live_action_audit_log(user_id, action_type, created_at);
