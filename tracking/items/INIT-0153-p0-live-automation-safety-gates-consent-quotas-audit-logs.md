@@ -759,7 +759,7 @@ self.env["APPDATA"] = str(self.root_dir)
 - `python -m unittest tests.test_server_workflow tests.test_auth_session`: 80 tests OK
 - `python scripts/validate_tracking_governance.py`: PASSED
 - `git diff --check -- src tests docs tracking`: PASSED (no whitespace errors)
-- `python dev.py validate`: in progress
+- `python dev.py validate`: exit 0 (3023+ tests OK, UI build OK, smoke OK)
 
 ### Remaining live automation risks after INIT-0153-H
 
