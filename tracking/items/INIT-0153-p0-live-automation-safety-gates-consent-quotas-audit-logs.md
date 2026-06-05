@@ -774,11 +774,87 @@ self.env["APPDATA"] = str(self.root_dir)
 
 ---
 
-## INIT-0153-I — Candidate next slice
+## INIT-0153-I — Final live automation safety gate audit + game_command_resume consent fix (DONE)
 
-**Options (choose one):**
+### Implementation date: 2026-06-05
 
-1. **Add dry-run semantics to composite Sheets routes** — `POST /workflow/composite/company-to-sheet` and `opening-to-sheet` currently have no dry_run flag and always create application records
-2. **Audit CLI workflow runner live-action consent** — `workflow_run_continuously.py` has no consent check at CLI level; a CLI caller with `--dry-run=False` can trigger live pipeline without consent
+### What was built
 
-Recommended: option 1 (composite Sheets dry-run semantics) — these routes currently always persist application records regardless of intent, and they write to Sheets without dry_run protection.
+**Final gate audit**: Audited all 28 live-action surfaces per the decision rules. Found one blocking gap: `game_command_resume` at `POST /game/commands/resume` had no `require_automation_consent` call and `_GameCommandPayload.dry_run` defaults to `False`, allowing the full live worker cycle (including real network crawl) to start without any route-level consent check. All other surfaces were either closed or classified as deferred.
+
+**`src/app/server/routes/game.py`**
+- Added `connection: sqlite3.Connection = Depends(get_db)` and `runtime_config: Any = Depends(get_runtime_config)` to `game_command_resume` signature.
+- Added `require_automation_consent(runtime_config, user_id=current_user.id, dry_run=payload.dry_run, connection=connection, action_type="game_command_resume", target_type="game_command", target_id="resume", metadata={"route": "game.commands.resume"})` before `workflow_controller.start(config)`.
+- Pattern is identical to `game_command_scan`, `game_command_qualify`, `game_command_build_drafts`.
+- All required imports (`get_db`, `get_runtime_config`, `require_automation_consent`) were already present.
+
+**`tests/test_server_game_commands.py`**
+- Updated `GameCommandResumeTests` (4 tests): existing tests used `json={}` (default `dry_run=False`) which would now require consent. Changed to `json={"dry_run": True}` to test resume mechanics without needing consent.
+- Added 3 new consent gate tests to `GameCommandConsentGateTests`:
+  - `test_resume_live_blocked_without_consent`: `dry_run=False` → 403 `AUTOMATION_CONSENT_REQUIRED`
+  - `test_resume_dry_run_allowed_without_consent`: `dry_run=True` → 200 accepted
+  - `test_resume_live_allowed_with_consent`: consent granted → `dry_run=False` → 200 accepted, `dry_run=False` in response
+
+### Final gate classification table
+
+| Surface | Status | Gate(s) | Notes |
+|---|---|---|---|
+| `POST /applications/{id}/send` | CLOSED | owner check + require_send_consent + require_email_send_quota + audit | INIT-0153-C/G |
+| `POST /followup/...` | SAFE | JWT auth + owner check | Creates DB record only (pending); no email sent |
+| `POST /game/commands/scan` | CLOSED | require_automation_consent + audit + dry_run | INIT-0153-B |
+| `POST /game/commands/qualify` | CLOSED | require_automation_consent + audit + dry_run | INIT-0153-B |
+| `POST /game/commands/build-drafts` | CLOSED | require_automation_consent + audit + dry_run | INIT-0153-B |
+| `POST /game/commands/pause` | SAFE | No live action (signals worker to pause) | — |
+| `POST /game/commands/resume` | CLOSED | require_automation_consent + audit + dry_run | INIT-0153-I (this slice) |
+| `POST /workflow/start` | CLOSED | require_automation_consent + audit + dry_run=True default | INIT-0153-B/E |
+| `POST /workflow/step` | CLOSED | require_automation_consent + audit + dry_run=True default | INIT-0153-F |
+| `POST /workflow/resume` | CLOSED | require_automation_consent + audit + dry_run=True default | INIT-0153-F |
+| Continuous worker auto-apply | CLOSED | check_automation_consent_flag + check_send_consent_flag + audit | INIT-0153-H |
+| Worker followup dispatch | DEFERRED | dry_run gated; only creates pending DB records; no live email | Non-blocking |
+| Worker crawl | DEFERRED | dry_run gated; read-only from public sources; not email/write | Non-blocking; operator-configured |
+| Worker Sheets sync | DEFERRED | dry_run skips; operator-configured env | Non-blocking |
+| Composite Sheets routes | DEFERRED | double consent gate (confirm_sheets_write + confirm_sqlite_source_of_truth) | Non-blocking for MVP |
+| Generate letters | DEFERRED | confirm_llm_usage gate; local LLM only; no external write | Non-blocking |
+| Convert letters PDF | SAFE | Local file only; no external side effect | — |
+| Admin sources (crawl/expand/harvest) | ADMIN-ONLY | require_admin + dry_run=True default + confirm_network_access | — |
+| Admin reporting | ADMIN-ONLY | require_admin + explicit consent flags | — |
+| Company mutations | ADMIN-ONLY | require_admin | — |
+| Source mutations | ADMIN-ONLY | require_admin | — |
+| CLI workflow runner | OPERATOR-LOCAL | Not commercial user-facing; dry_run flag exists | Deferred hardening |
+| CLI Sheets export | OPERATOR-LOCAL | Not commercial user-facing | Deferred hardening |
+| Worker email quota | DEFERRED | Worker auto-apply email blocked by send_permission; quota only at API level | Non-blocking |
+
+### Decision: INIT-0153 DONE
+
+All critical user-facing live side-effect paths are now gated:
+1. Live application email sends require: owner check + send_permission + quota + audit row ✓
+2. Live workflow user-facing controls require: automation_permission + audit row + dry_run allowed ✓
+3. Live game commands (scan/qualify/build-drafts/resume) require: automation_permission + audit row + dry_run allowed ✓
+4. Continuous worker auto-apply cannot send live emails without: automation_permission + send_permission + audit row ✓
+5. Admin/global actions are admin-only with explicit confirmations ✓
+6. Remaining CLI paths are operator-local, not commercial user-facing ✓
+7. Composite Sheets routes require double explicit confirmation (non-blocking for MVP) ✓
+8. Worker crawl/followup paths do not trigger email or external writes (read/pending-only) ✓
+
+### Validation
+
+- `python -m unittest tests.test_server_game_commands`: 39 tests OK (includes 3 new resume consent gate tests)
+- `python -m unittest tests.test_server_applications_send tests.test_server_game_commands tests.test_server_game_websocket tests.test_server_workflow tests.test_continuous_worker_safety tests.test_live_action_audit`: 171 tests OK
+- `python -m unittest tests.test_workflow_composite_api tests.test_followup_api tests.test_server_admin_sources tests.test_server_admin_reporting`: 58 tests OK
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check -- src tests docs tracking`: PASSED (no whitespace errors)
+- `python dev.py validate`: pending
+
+### Commits
+
+- INIT-0153-I: game_command_resume consent gate + final gate audit + tracking DONE (local, not pushed)
+
+### Remaining deferred hardening (non-blocking)
+
+| Item | Risk | Recommended track |
+|---|---|---|
+| Worker email quota integration | LOW | INIT-0158 or standalone |
+| Composite Sheets dry_run flag | LOW | Future hardening slice |
+| CLI workflow runner consent check | LOW | CLI/operator hardening |
+| Broader quotas (game/workflow) | LOW | SaaS hardening phase |
+| Worker followup dispatch consent | LOW | Future SaaS hardening |

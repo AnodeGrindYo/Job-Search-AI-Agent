@@ -682,11 +682,23 @@ def game_command_pause(
 @router.post("/game/commands/resume", response_model=None)
 def game_command_resume(
     payload: _GameCommandPayload,
+    connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: Any = Depends(get_workflow_controller),
     event_bus: EventBus = Depends(get_event_bus),
+    runtime_config: Any = Depends(get_runtime_config),
     current_user: AuthUser = Depends(get_current_user),
 ) -> "dict[str, Any] | JSONResponse":
     """Resume (re-start) the worker in once mode."""
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="game_command_resume",
+        target_type="game_command",
+        target_id="resume",
+        metadata={"route": "game.commands.resume"},
+    )
     config = WorkerConfig(mode="once", dry_run=payload.dry_run)
     result = workflow_controller.start(config)
     if result["status"] == "rejected":

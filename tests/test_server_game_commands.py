@@ -294,7 +294,7 @@ class GameCommandResumeTests(unittest.TestCase):
         shutil.rmtree(self.root_dir, ignore_errors=True)
 
     def test_resume_accepted(self) -> None:
-        resp = self.client.post("/api/v1/game/commands/resume", json={})
+        resp = self.client.post("/api/v1/game/commands/resume", json={"dry_run": True})
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["status"], "accepted")
@@ -306,7 +306,7 @@ class GameCommandResumeTests(unittest.TestCase):
             "reason": "worker_already_running",
             "lock_info": {"pid": 9999},
         }
-        resp = self.client.post("/api/v1/game/commands/resume", json={})
+        resp = self.client.post("/api/v1/game/commands/resume", json={"dry_run": True})
         self.assertEqual(resp.status_code, 409)
         data = resp.json()
         self.assertEqual(data["code"], "GAME_WORKER_BUSY")
@@ -318,7 +318,7 @@ class GameCommandResumeTests(unittest.TestCase):
         self.assertTrue(data["dry_run"])
 
     def test_resume_uses_once_mode(self) -> None:
-        self.client.post("/api/v1/game/commands/resume", json={})
+        self.client.post("/api/v1/game/commands/resume", json={"dry_run": True})
         self.assertIsNotNone(self.mock.last_start_config)
         self.assertEqual(self.mock.last_start_config.mode, "once")
 
@@ -406,6 +406,25 @@ class GameCommandConsentGateTests(unittest.TestCase):
         resp = self.client.post("/api/v1/game/commands/scan", json={"dry_run": False})
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    # --- resume: consent gate (INIT-0153-I) ---
+
+    def test_resume_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    def test_resume_dry_run_allowed_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/game/commands/resume", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+
+    def test_resume_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        resp = self.client.post("/api/v1/game/commands/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["status"], "accepted")
+        self.assertFalse(resp.json()["dry_run"])
 
 
 # ---------------------------------------------------------------------------
