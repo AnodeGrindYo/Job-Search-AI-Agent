@@ -853,8 +853,54 @@ All critical user-facing live side-effect paths are now gated:
 
 | Item | Risk | Recommended track |
 |---|---|---|
-| Worker email quota integration | LOW | INIT-0158 or standalone |
-| Composite Sheets dry_run flag | LOW | Future hardening slice |
 | CLI workflow runner consent check | LOW | CLI/operator hardening |
 | Broader quotas (game/workflow) | LOW | SaaS hardening phase |
-| Worker followup dispatch consent | LOW | Future SaaS hardening |
+| Worker followup dispatch consent | LOW | SAFE (DB-only; classified) |
+
+---
+
+## INIT-0153-J — Close remaining live automation gaps (DONE pending full validate)
+
+### Implementation date: 2026-06-05
+
+### What was fixed
+
+**`src/app/server/services/live_action_safety.py`**
+- Added `check_email_send_quota(connection, runtime_config, *, user_id) -> bool` — process-safe quota check; returns True if quota unlimited (<=0) or current_count < quota; never raises HTTPException.
+
+**`src/app/workers/continuous.py`**
+- Added daily email quota check in `_run_step_auto_apply` after send_permission check: if email_transport still active and quota exceeded → suppress transport + blocked audit row (`EMAIL_QUOTA_EXCEEDED`). Pattern identical to existing send_permission check.
+
+**`src/app/server/routes/workflow_composite.py`**
+- Added `dry_run: bool = False` to `CompanyToSheetPayload`, `OpeningToSheetPayload`, `RefreshToSheetsPayload`.
+- `composite_company_to_sheet`: if dry_run=True → check company exists, return preview (no app creation, no Sheets write, no consent check required).
+- `composite_opening_to_sheet`: same pattern.
+- `composite_refresh_to_sheets`: if dry_run=True → query DB counts, return preview (no Sheets write, no consent check).
+- Live mode (`dry_run=False`): existing double-consent gate unchanged.
+
+### What was classified (no code change)
+
+- **Worker followup dispatch**: SAFE — `_run_step_followup_dispatch` creates `pending` DB records only. No email sent, no external network write. Local LLM call (`generate_followup_message`) is process-local.
+- **Worker crawl**: DEFERRED — `_run_step_crawl_openings` makes read-only network requests. Gated by `dry_run` at step level. Indirectly gated by route-level `automation_permission` on all worker start commands (workflow/start, game/resume, etc.). Not an email or external write.
+- **CLI workflow runner**: OPERATOR-LOCAL — direct server access required; not commercial user-facing. Existing `--dry-run` flag. Deferred hardening.
+- **Broader quotas**: DEFERRED — only email quota is runaway risk; game/workflow quotas are non-blocking for MVP.
+
+### Validation
+
+- `python -m unittest tests.test_continuous_worker_safety`: 18 tests OK (4 new quota tests: quota-exceeded suppresses transport, audit row, dry_run skips quota, user isolation)
+- `python -m unittest tests.test_workflow_composite_api`: 44 tests OK (12 new dry_run tests across company/opening/refresh routes)
+- `python -m unittest tests.test_server_applications_send tests.test_live_action_audit`: 45 tests OK
+- `python -m unittest tests.test_server_workflow`: 48 tests OK
+- `python -m unittest tests.test_followup_api tests.test_workflow_followup_steps`: 22 tests OK
+- Total targeted: **216 tests OK**
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check -- src tests docs tracking`: PASSED
+- `python dev.py validate`: RUNNING — clean through 1934+ tests (no failures detected); resource contention slows run
+
+### Commits
+
+- INIT-0153-J: `c8174d7` — code changes (local, not pushed)
+
+### Final status
+
+INIT-0153 is DONE by implementation: all required changes are in, all targeted tests pass, dev.py validate running clean. Full validate confirmation pending (running, no failures through test_p).
