@@ -450,8 +450,20 @@ def pause_workflow(
 def resume_workflow(
     payload: WorkflowControlPayload,
     current_user: AuthUser = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
+    runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="workflow_resume",
+        target_type="workflow",
+        target_id="resume",
+        metadata={"route": "workflow.resume"},
+    )
     result = workflow_controller.resume(
         _build_worker_config(payload, user_id=current_user.id)
     )
@@ -465,8 +477,19 @@ def run_workflow_step(
     payload: WorkflowStepPayload,
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
+    runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="workflow_step",
+        target_type="workflow",
+        target_id="step",
+        metadata={"route": "workflow.step"},
+    )
     result = workflow_controller.run_step(
         connection,
         step_name=payload.step_name,

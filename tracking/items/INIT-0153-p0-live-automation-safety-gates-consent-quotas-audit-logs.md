@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-E DONE — audit log wired into consent gate call sites)
+- Status: IN PROGRESS (INIT-0153-F DONE — consent + audit enforced on workflow step and resume)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (TBD)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -478,12 +478,88 @@ The game consent system already stores `automation_permission` per user in game_
 
 ---
 
-## INIT-0153-F — Candidate next slice
+## INIT-0153-F — Enforce consent + audit on workflow step and resume (DONE)
+
+### Implementation date: 2026-06-05
+
+### What was built
+
+**Routes updated**: `src/app/server/routes/workflow.py`
+
+| Route | Change |
+|---|---|
+| `POST /workflow/step` | Added `runtime_config: Any = Depends(get_runtime_config)`; wired `require_automation_consent` before controller call |
+| `POST /workflow/resume` | Added `connection: sqlite3.Connection = Depends(get_db)` and `runtime_config: Any = Depends(get_runtime_config)`; wired `require_automation_consent` before controller call |
+
+**Audit params used**:
+
+| Route | action_type | consent_key | target_type | target_id | metadata |
+|---|---|---|---|---|---|
+| `POST /workflow/step` | `workflow_step` | `automation_permission` | `workflow` | `"step"` | `{"route": "workflow.step"}` |
+| `POST /workflow/resume` | `workflow_resume` | `automation_permission` | `workflow` | `"resume"` | `{"route": "workflow.resume"}` |
+
+**Consent key used**: `automation_permission` (same as `workflow/start`, `game/commands/*`)
+
+**Dry-run behavior**: `dry_run=True` bypasses consent gate — allowed, writes audit row with `dry_run=True, allowed=True`
+
+**Blocked behavior**: `dry_run=False` + no consent → HTTP 403 `AUTOMATION_CONSENT_REQUIRED`, audit row written with `allowed=False, status="blocked"`
+
+**Allowed behavior**: `dry_run=False` + consent granted → audit row with `allowed=True, status="allowed"`, then existing controller logic runs unchanged
+
+**Metadata/privacy**: metadata contains only `{"route": "workflow.step"}` or `{"route": "workflow.resume"}` — no tokens, CV text, email content, or personal data
+
+**Compatibility**: All 35 pre-existing workflow tests pass. Existing routes with `dry_run=True` (the default after INIT-0153-A) are unaffected.
+
+**New test classes** (`tests/test_server_workflow.py`):
+
+- `WorkflowStepConsentGateTests` (5 tests):
+  - `test_step_live_blocked_without_consent`: 403 AUTOMATION_CONSENT_REQUIRED
+  - `test_step_default_dry_run_allowed_without_consent`: dry_run default (True) → 200
+  - `test_step_explicit_dry_run_true_allowed_without_consent`: dry_run=True → 200
+  - `test_step_live_allowed_with_consent`: consent granted + dry_run=False → 200
+  - `test_step_live_blocked_after_consent_revoked`: grant then revoke → 403
+
+- `WorkflowStepAuditTests` (3 tests):
+  - `test_step_live_blocked_writes_audit_row`: blocked → audit row with action_type=workflow_step, target_id=step, error_code=AUTOMATION_CONSENT_REQUIRED
+  - `test_step_live_allowed_writes_audit_row`: allowed → audit row with allowed=True, consent_value=True
+  - `test_step_dry_run_writes_audit_row`: dry_run → audit row with dry_run=True, allowed=True
+
+- `WorkflowResumeConsentGateTests` (5 tests):
+  - `test_resume_live_blocked_without_consent`: 403 AUTOMATION_CONSENT_REQUIRED
+  - `test_resume_default_dry_run_allowed_without_consent`: dry_run default → 200
+  - `test_resume_explicit_dry_run_true_allowed_without_consent`: dry_run=True → 200
+  - `test_resume_live_allowed_with_consent`: consent granted + dry_run=False → 200
+  - `test_resume_live_blocked_after_consent_revoked`: grant then revoke → 403
+
+- `WorkflowResumeAuditTests` (3 tests):
+  - `test_resume_live_blocked_writes_audit_row`: blocked → audit row with action_type=workflow_resume, target_id=resume, error_code=AUTOMATION_CONSENT_REQUIRED
+  - `test_resume_live_allowed_writes_audit_row`: allowed → audit row with allowed=True, consent_value=True
+  - `test_resume_dry_run_writes_audit_row`: dry_run → audit row with dry_run=True, allowed=True
+
+**Validation**:
+- `python -m unittest tests.test_server_workflow`: 48 tests OK (35 pre-existing + 13 new; 0 failures)
+- `python -m unittest tests.test_live_action_audit tests.test_auth_session tests.test_server_auth`: 58 tests OK
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check -- src tests docs tracking`: PASSED (no whitespace errors)
+- `dev.py validate`: pending
+
+### Remaining live automation risks after INIT-0153-F
+
+| Surface | Gap |
+|---|---|
+| Continuous worker auto-apply | No consent check at process level |
+| Per-user daily email send quota | Not implemented |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+| Broader route audit integration | Other live routes (generate-letters, composite, etc.) not yet audited |
+
+---
+
+## INIT-0153-G — Candidate next slice
 
 **Options (choose one):**
 
-1. **Enforce per-user daily email send quota using `live_action_audit_log`** — count today's `application_email_send` allowed rows per user; block if over limit; add quota config
-2. **Enforce consent gates on `POST /workflow/step` and `POST /workflow/resume`** — closes remaining workflow consent + audit gaps; mirrors the `start_workflow` pattern exactly
-3. **Enforce consent and audit on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`
+1. **Enforce per-user daily email send quota using `live_action_audit_log`** — count today's `application_email_send` allowed rows per user; block if over limit; add quota config to game preferences
+2. **Enforce consent and audit on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`; requires reading preferences without a request context
 
-Recommended: option 2 (workflow/step and workflow/resume consent gates) — mirrors the already-wired `start_workflow` pattern, very low risk, closes a visible gap where step/resume bypass the gate that start enforces.
+Recommended: option 1 (per-user daily email send quota) — the audit table is already in place, the pattern is well-defined, and uncontrolled email send is the highest residual risk.

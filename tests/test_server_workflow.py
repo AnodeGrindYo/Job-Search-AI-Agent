@@ -771,5 +771,338 @@ class WorkflowStartAuditTests(unittest.TestCase):
         self.assertEqual(row["consent_key"], "automation_permission")
 
 
+class WorkflowStepConsentGateTests(unittest.TestCase):
+    """workflow/step requires automation_permission when dry_run=False (INIT-0153-F)."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="step-consent-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_step_live_blocked_without_consent(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_step_default_dry_run_allowed_without_consent(self, mock_get_step_fn) -> None:
+        """Default payload (dry_run=True) must not be blocked by consent gate."""
+        def fake_step(connection, budget, dry_run):
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion"},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_step_explicit_dry_run_true_allowed_without_consent(self, mock_get_step_fn) -> None:
+        def fake_step(connection, budget, dry_run):
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_step_live_allowed_with_consent(self, mock_get_step_fn) -> None:
+        self._grant_automation_consent()
+
+        def fake_step(connection, budget, dry_run):
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"]["status"], "ok")
+        self.assertFalse(resp.json()["data"]["dry_run"])
+
+    def test_step_live_blocked_after_consent_revoked(self) -> None:
+        self._grant_automation_consent()
+        self.client.put("/api/v1/game/consent", json={"automation_permission": False})
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+
+class WorkflowStepAuditTests(unittest.TestCase):
+    """INIT-0153-F: live_action_audit_log rows written at workflow/step consent-gate boundary."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="step-audit-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def _audit_rows(self) -> list:
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        return list_live_action_audit_entries(self.connection)
+
+    def test_step_live_blocked_writes_audit_row(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_step"]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertFalse(row["allowed"])
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertEqual(row["error_code"], "AUTOMATION_CONSENT_REQUIRED")
+        self.assertFalse(row["dry_run"])
+        self.assertEqual(row["target_type"], "workflow")
+        self.assertEqual(row["target_id"], "step")
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_step_live_allowed_writes_audit_row(self, mock_get_step_fn) -> None:
+        self._grant_automation_consent()
+
+        def fake_step(connection, budget, dry_run):
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_step" and not r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertTrue(row["consent_value"])
+
+    @patch("app.server.services.workflow_control._get_step_fn")
+    def test_step_dry_run_writes_audit_row(self, mock_get_step_fn) -> None:
+        """Default payload (dry_run=True) writes an audit row with dry_run=True, allowed=True."""
+        def fake_step(connection, budget, dry_run):
+            return {"status": "ok"}
+
+        mock_get_step_fn.return_value = fake_step
+
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_step" and r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["dry_run"])
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+
+
+class WorkflowResumeConsentGateTests(unittest.TestCase):
+    """workflow/resume requires automation_permission when dry_run=False (INIT-0153-F)."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="resume-consent-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_resume_live_blocked_without_consent(self) -> None:
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+    def test_resume_default_dry_run_allowed_without_consent(self) -> None:
+        """Default payload (dry_run=True) must not be blocked by consent gate."""
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/resume", json={})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"]["status"], "starting")
+
+    def test_resume_explicit_dry_run_true_allowed_without_consent(self) -> None:
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": True})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_resume_live_allowed_with_consent(self) -> None:
+        self._grant_automation_consent()
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"]["status"], "starting")
+        self.assertFalse(resp.json()["data"]["dry_run"])
+
+    def test_resume_live_blocked_after_consent_revoked(self) -> None:
+        self._grant_automation_consent()
+        self.client.put("/api/v1/game/consent", json={"automation_permission": False})
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["detail"], "AUTOMATION_CONSENT_REQUIRED")
+
+
+class WorkflowResumeAuditTests(unittest.TestCase):
+    """INIT-0153-F: live_action_audit_log rows written at workflow/resume consent-gate boundary."""
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="resume-audit-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _grant_automation_consent(self) -> None:
+        resp = self.client.put(
+            "/api/v1/game/consent",
+            json={"automation_permission": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def _audit_rows(self) -> list:
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        return list_live_action_audit_entries(self.connection)
+
+    def test_resume_live_blocked_writes_audit_row(self) -> None:
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 403)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_resume"]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertFalse(row["allowed"])
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertEqual(row["error_code"], "AUTOMATION_CONSENT_REQUIRED")
+        self.assertFalse(row["dry_run"])
+        self.assertEqual(row["target_type"], "workflow")
+        self.assertEqual(row["target_id"], "resume")
+
+    def test_resume_live_allowed_writes_audit_row(self) -> None:
+        self._grant_automation_consent()
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        self.app.state.workflow_controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/resume", json={"dry_run": False})
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_resume" and not r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+        self.assertTrue(row["consent_value"])
+
+    def test_resume_dry_run_writes_audit_row(self) -> None:
+        """Default payload (dry_run=True) writes an audit row with dry_run=True, allowed=True."""
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        self.app.state.workflow_controller._worker_runner = fake_runner
+
+        resp = self.client.post("/api/v1/workflow/resume", json={})
+        self.assertEqual(resp.status_code, 200)
+        rows = [r for r in self._audit_rows() if r["action_type"] == "workflow_resume" and r["dry_run"]]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertTrue(row["dry_run"])
+        self.assertTrue(row["allowed"])
+        self.assertEqual(row["status"], "allowed")
+        self.assertEqual(row["consent_key"], "automation_permission")
+
+
 if __name__ == "__main__":
     unittest.main()
