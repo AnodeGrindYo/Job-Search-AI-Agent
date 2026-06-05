@@ -698,11 +698,87 @@ self.env["APPDATA"] = str(self.root_dir)
 
 ---
 
-## INIT-0153-H — Candidate next slice
+## INIT-0153-H — Continuous worker auto-apply consent gate (DONE)
+
+### Implementation date: 2026-06-05
+
+### What was built
+
+**`src/app/server/services/live_action_safety.py`**
+- Added `check_automation_consent_flag(runtime_config, *, user_id) -> bool` — process-safe helper that returns a bool without raising `HTTPException`; suitable for worker code outside the HTTP request cycle.
+- Added `check_send_consent_flag(runtime_config, *, user_id) -> bool` — same, for `send_permission`.
+- Both delegates to `_read_consent_flag`; route behavior (`require_automation_consent`, `require_send_consent`) is unchanged.
+
+**`src/app/workers/continuous.py`**
+- Added module-level variable `_current_worker_config: WorkerConfig | None = None` (same pattern as `_current_reporter`).
+- `run_single_cycle` now sets `_self_mod._current_worker_config = config` alongside `_current_reporter` so step functions can access `user_id` without signature changes.
+- `_run_step_auto_apply` rewritten with the consent gate:
+  - Reads `_current_worker_config` to get `user_id` (defaults to 1 if unset).
+  - `dry_run=True`: no consent checks, email_transport=None, queue called as before. No audit rows.
+  - `dry_run=False` with `runtime_config` available:
+    1. Calls `check_automation_consent_flag`. If False: records blocked audit row (`continuous_worker_auto_apply`, `AUTOMATION_CONSENT_REQUIRED`) and returns `{"status": "blocked", ...}` without calling queue.
+    2. Builds SMTP transport from environment.
+    3. If SMTP transport is not None: calls `check_send_consent_flag`. If False: records blocked audit row (`continuous_worker_email_send`, `SEND_CONSENT_REQUIRED`) and sets `email_transport = None` (suppresses email sends without blocking non-email channels).
+    4. Records allowed audit row (`continuous_worker_auto_apply`, `allowed=True`).
+    5. Calls `run_auto_apply_queue` with resolved `email_transport`.
+  - `dry_run=False` with `runtime_config` unavailable (load_config raised): consent gates skipped, queue called with raw SMTP transport.
+  - Function signature unchanged: `(connection, budget, dry_run)` — no existing callers or mocks broken.
+
+**Audit action types used**:
+- `continuous_worker_auto_apply` — automation consent gate (blocked or allowed)
+- `continuous_worker_email_send` — send consent gate (blocked only; suppressed transport is not a send)
+
+**Audit target**:
+- `target_type="worker"`, `target_id="auto_apply"`
+- `metadata={"worker_step": "auto_apply"}` — safe fields only
+
+**Audit rows**: committed immediately after insert; exceptions in audit path are swallowed so process does not crash.
+
+**send_permission vs email items**: if SMTP is not configured (no env vars), send_permission is irrelevant and is not checked. This is correct: if no transport, no email sends are possible.
+
+**Quota behavior**: worker path does not enforce `require_email_send_quota`. The API route already enforces quota via `count_email_sends_for_quota` + `require_email_send_quota`. Worker-side quota integration is deferred (see open issues below).
+
+**New test file**: `tests/test_continuous_worker_safety.py` — 14 tests:
+- `TestDryRunAllowedWithoutConsent` (2): dry_run=True → no consent check, no audit rows, queue called with dry_run=True and email_transport=None
+- `TestLiveBlockedByAutomationConsent` (4): live without automation_permission → blocked result, queue not called, blocked audit row, user_id owner-scoped
+- `TestLiveSendConsentMissing` (3): automation OK + send missing + SMTP configured → email_transport=None in queue call; blocked send audit row; no send consent check when SMTP not configured
+- `TestLiveBothConsentsGranted` (3): both consents → queue called with SMTP transport, allowed audit row, user_id owner-scoped
+- `TestLiveNoRuntimeConfig` (1): load_config raises → queue still called (graceful degradation), no blocked result
+- `TestNoCurrentWorkerConfig` (1): `_current_worker_config=None` → defaults user_id=1, blocked row scoped to user_id=1
+
+**Existing tests unaffected**:
+- `tests.test_workflow_run_continuously`: 74 tests OK (no signature change, existing mocks work)
+- `tests.test_workflow_autopilot`: all tests OK
+- `tests.test_live_action_audit`, `tests.test_server_applications_send`, `tests.test_applier_auto_apply_queue`: 60 tests OK
+- `tests.test_server_workflow`, `tests.test_auth_session`: 80 tests OK
+
+**Validation**:
+- `python -m unittest tests.test_continuous_worker_safety`: 14 tests OK
+- `python -m unittest tests.test_workflow_run_continuously tests.test_workflow_autopilot`: 74 tests OK
+- `python -m unittest tests.test_live_action_audit tests.test_server_applications_send tests.test_applier_auto_apply_queue`: 60 tests OK
+- `python -m unittest tests.test_server_workflow tests.test_auth_session`: 80 tests OK
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check -- src tests docs tracking`: PASSED (no whitespace errors)
+- `python dev.py validate`: in progress
+
+### Remaining live automation risks after INIT-0153-H
+
+| Surface | Gap |
+|---|---|
+| Composite Sheets routes | No dry_run flag — always creates application record |
+| CLI workflow runner | No consent check at CLI level |
+| Broader quotas (game commands, workflow) | Only email send quota enforced; worker path has no quota |
+| Worker email quota | `require_email_send_quota` only on API route; worker bypasses it |
+| Worker followup dispatch | `_run_step_followup_dispatch` has no consent check |
+| Worker crawl | `_run_step_crawl_openings` has no consent check |
+
+---
+
+## INIT-0153-I — Candidate next slice
 
 **Options (choose one):**
 
-1. **Enforce automation consent on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`; requires reading preferences without a request context; closest risk to uncontrolled live sends
-2. **Add dry-run semantics to composite Sheets routes** — `POST /workflow/composite/company-to-sheet` and `opening-to-sheet` currently have no dry_run flag and always create application records
+1. **Add dry-run semantics to composite Sheets routes** — `POST /workflow/composite/company-to-sheet` and `opening-to-sheet` currently have no dry_run flag and always create application records
+2. **Audit CLI workflow runner live-action consent** — `workflow_run_continuously.py` has no consent check at CLI level; a CLI caller with `--dry-run=False` can trigger live pipeline without consent
 
-Recommended: option 1 (continuous worker automation consent) — the worker can send emails without user consent if `dry_run=False` is set at the WorkerConfig level; this is the highest remaining unguarded live automation path.
+Recommended: option 1 (composite Sheets dry-run semantics) — these routes currently always persist application records regardless of intent, and they write to Sheets without dry_run protection.

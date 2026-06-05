@@ -453,10 +453,108 @@ def _build_smtp_transport_from_environment():
 
 
 def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
-    """Step 9: process the bounded auto-apply queue."""
+    """Step 9: process the bounded auto-apply queue.
+
+    Live (dry_run=False) requires automation_permission before any send.
+    Email sends are additionally gated by send_permission — if missing,
+    the SMTP transport is suppressed so email items are skipped without
+    blocking non-email channels. Blocked attempts are recorded in
+    live_action_audit_log. Dry-run is always allowed without consent.
+    """
+    import app.workers.continuous as _mod
     from app.applier.queue import run_auto_apply_queue
 
-    email_transport = None if dry_run else _build_smtp_transport_from_environment()
+    worker_config = _mod._current_worker_config
+    user_id = worker_config.user_id if worker_config is not None else 1
+
+    if not dry_run:
+        runtime_config = None
+        try:
+            from app.config.settings import load_config
+            runtime_config = load_config()
+        except Exception:  # noqa: BLE001
+            pass
+
+        email_transport = _build_smtp_transport_from_environment()
+
+        if runtime_config is not None:
+            from app.server.services.live_action_safety import (
+                check_automation_consent_flag,
+                check_send_consent_flag,
+            )
+            from app.db.persistence.live_action_audit import record_live_action_attempt
+
+            if not check_automation_consent_flag(runtime_config, user_id=user_id):
+                try:
+                    record_live_action_attempt(
+                        connection,
+                        user_id=user_id,
+                        action_type="continuous_worker_auto_apply",
+                        dry_run=False,
+                        allowed=False,
+                        status="blocked",
+                        target_type="worker",
+                        target_id="auto_apply",
+                        consent_key="automation_permission",
+                        consent_value=False,
+                        error_code="AUTOMATION_CONSENT_REQUIRED",
+                        error_detail="AUTOMATION_CONSENT_REQUIRED",
+                        metadata={"worker_step": "auto_apply"},
+                    )
+                    connection.commit()
+                except Exception:  # noqa: BLE001
+                    pass
+                return {
+                    "status": "blocked",
+                    "reason": "AUTOMATION_CONSENT_REQUIRED",
+                    "selected": 0,
+                    "sent": 0,
+                    "failed": 0,
+                    "blocked": 1,
+                }
+
+            if email_transport is not None and not check_send_consent_flag(runtime_config, user_id=user_id):
+                try:
+                    record_live_action_attempt(
+                        connection,
+                        user_id=user_id,
+                        action_type="continuous_worker_email_send",
+                        dry_run=False,
+                        allowed=False,
+                        status="blocked",
+                        target_type="worker",
+                        target_id="auto_apply",
+                        consent_key="send_permission",
+                        consent_value=False,
+                        error_code="SEND_CONSENT_REQUIRED",
+                        error_detail="SEND_CONSENT_REQUIRED",
+                        metadata={"worker_step": "auto_apply"},
+                    )
+                    connection.commit()
+                except Exception:  # noqa: BLE001
+                    pass
+                email_transport = None
+
+            try:
+                record_live_action_attempt(
+                    connection,
+                    user_id=user_id,
+                    action_type="continuous_worker_auto_apply",
+                    dry_run=False,
+                    allowed=True,
+                    status="allowed",
+                    target_type="worker",
+                    target_id="auto_apply",
+                    consent_key="automation_permission",
+                    consent_value=True,
+                    metadata={"worker_step": "auto_apply"},
+                )
+                connection.commit()
+            except Exception:  # noqa: BLE001
+                pass
+    else:
+        email_transport = None
+
     return run_auto_apply_queue(
         connection,
         limit=budget.max_auto_applications,
@@ -755,6 +853,10 @@ def _get_step_fn(step_name: str):
 # (e.g. motivation_letters) can emit per-item progress.
 _current_reporter = None
 
+# Module-level WorkerConfig set during cycle execution so _run_step_auto_apply
+# can read user_id for consent checks without changing the step function signature.
+_current_worker_config: WorkerConfig | None = None
+
 
 def _verbose_log(config: WorkerConfig, msg: str) -> None:
     """Print a timestamped progress line to stderr when verbose is enabled."""
@@ -790,6 +892,7 @@ def run_single_cycle(
 
     import app.workers.continuous as _self_mod
     _self_mod._current_reporter = reporter
+    _self_mod._current_worker_config = config
 
     t_start = time.monotonic()
     started_at = _now_iso()

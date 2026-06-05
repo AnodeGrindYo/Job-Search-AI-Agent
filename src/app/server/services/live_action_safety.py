@@ -59,6 +59,24 @@ def _read_automation_permission(runtime_config: Any, *, user_id: int) -> bool:
     return _read_consent_flag(runtime_config, user_id=user_id, key="automation_permission")
 
 
+def check_automation_consent_flag(runtime_config: Any, *, user_id: int) -> bool:
+    """Return True if the user has granted automation_permission.
+
+    Process-safe: returns a bool, never raises HTTPException.
+    Use this in worker code outside the request/response cycle.
+    """
+    return _read_consent_flag(runtime_config, user_id=user_id, key="automation_permission")
+
+
+def check_send_consent_flag(runtime_config: Any, *, user_id: int) -> bool:
+    """Return True if the user has granted send_permission.
+
+    Process-safe: returns a bool, never raises HTTPException.
+    Use this in worker code outside the request/response cycle.
+    """
+    return _read_consent_flag(runtime_config, user_id=user_id, key="send_permission")
+
+
 def _write_consent_audit(
     connection: sqlite3.Connection,
     *,
