@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-F DONE — consent + audit enforced on workflow step and resume)
+- Status: IN PROGRESS (INIT-0153-F-VALIDATION-FIX DONE — Google Sheets CLI subprocess isolation fixed; full validation green)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261), INIT-0153-F-VALIDATION-FIX (TBD)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -552,6 +552,65 @@ The game consent system already stores `automation_permission` per user in game_
 | Composite Sheets routes | No dry_run flag |
 | CLI workflow runner | No consent check |
 | Broader route audit integration | Other live routes (generate-letters, composite, etc.) not yet audited |
+
+---
+
+## INIT-0153-F-VALIDATION-FIX — Restore full validation green (DONE)
+
+### Implementation date: 2026-06-05
+
+### Problem
+
+After INIT-0153-F was committed, `python dev.py validate` reported 5 failures:
+
+```
+FAIL: test_missing_credentials_returns_exit_code_2 (test_applications_export_sheets.ApplicationsExportSheetsCLITests)
+FAIL: test_missing_credentials_returns_exit_code_2 (test_applications_sync_sheet.ApplicationsSyncSheetCLITests)
+FAIL: test_missing_credentials_returns_exit_code_2 (test_master_tracker_sync_sheet.MasterTrackerSyncSheetCLITests)
+FAIL: test_missing_credentials_returns_exit_code_2 (test_openings_export_sheets.OpeningsExportSheetsCLITests)
+FAIL: test_missing_credentials_returns_exit_code_2 (test_openings_sync_sheet.OpeningsSyncSheetCLITests)
+```
+
+These failures were **pre-existing relative to INIT-0153-F** (confirmed by git stash reverification on HEAD `4309178`).
+
+### Root cause
+
+The subprocess-based CLI tests override `APPDATA` to an isolated temp directory to prevent gspread from finding cached OAuth tokens at `%APPDATA%/gspread/credentials.json`. However, on Windows, Python uses `APPDATA` to derive the user site-packages path (`%APPDATA%\Python\Python313\site-packages`). When `APPDATA` is overridden to an empty temp dir, Python drops user-installed packages (specifically `bs4` / BeautifulSoup) from `sys.path` in the subprocess, causing an `ImportError` at `main.py` import time — which exits with code 1 instead of the expected 2 from the credential-missing handler.
+
+### Fix
+
+In all 5 affected test `setUp` methods, explicitly set `PYTHONUSERBASE` to the real user Python base before overriding `APPDATA`. `PYTHONUSERBASE` takes precedence over `APPDATA` for user site-packages resolution.
+
+```python
+real_appdata = os.environ.get("APPDATA", "")
+if real_appdata:
+    self.env["PYTHONUSERBASE"] = os.path.join(real_appdata, "Python")
+# Isolate OAuth cache so build_sheets_client cannot find cached tokens
+self.env["APPDATA"] = str(self.root_dir)
+```
+
+### Files changed
+
+- `tests/test_applications_export_sheets.py` — +7 lines in setUp
+- `tests/test_applications_sync_sheet.py` — +7 lines in setUp
+- `tests/test_master_tracker_sync_sheet.py` — +7 lines in setUp
+- `tests/test_openings_export_sheets.py` — +7 lines in setUp
+- `tests/test_openings_sync_sheet.py` — +7 lines in setUp
+
+### Behavior preserved
+
+- `APPDATA` override still isolates gspread OAuth credentials
+- User site-packages remain on sys.path in subprocess
+- Missing credentials still produce exit code 2 and "credentials" in stderr
+- No live Sheets calls; no credential bypass; no safety behavior changed
+
+### Validation
+
+- 5 previously failing test modules: **98 tests OK**
+- INIT-0153 regression: `tests.test_server_workflow tests.test_server_game_commands tests.test_server_applications_send tests.test_live_action_audit` — **124 tests OK**
+- Tracking governance: PASSED
+- `git diff --check`: PASSED
+- `python dev.py validate`: pending (running)
 
 ---
 

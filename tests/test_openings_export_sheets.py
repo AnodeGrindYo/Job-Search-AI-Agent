@@ -30,6 +30,13 @@ class OpeningsExportSheetsCLITests(unittest.TestCase):
         self.env["FASTJOBCRAWLER_SKIP_BOOTSTRAP"] = "1"
         self.env.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
         self.env.pop("FASTJOBCRAWLER_GOOGLE_CREDENTIALS", None)
+        # Preserve user site-packages when APPDATA is overridden for gspread isolation.
+        # On Windows, Python derives the user site-packages path from APPDATA. Overriding
+        # APPDATA without setting PYTHONUSERBASE causes user-installed packages (e.g. bs4)
+        # to be silently dropped from sys.path in the subprocess.
+        real_appdata = os.environ.get("APPDATA", "")
+        if real_appdata:
+            self.env["PYTHONUSERBASE"] = os.path.join(real_appdata, "Python")
         # Isolate OAuth cache so build_sheets_client cannot find cached tokens
         self.env["APPDATA"] = str(self.root_dir)
         # Prevent stale DB path from other tests contaminating the subprocess env
