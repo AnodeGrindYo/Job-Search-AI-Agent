@@ -847,7 +847,7 @@ All critical user-facing live side-effect paths are now gated:
 
 ### Commits
 
-- INIT-0153-I: game_command_resume consent gate + final gate audit + tracking DONE (local, not pushed)
+- INIT-0153-I: `163cf85` — game_command_resume consent gate + final gate audit + tracking DONE (local, not pushed)
 
 ### Remaining deferred hardening (non-blocking)
 
