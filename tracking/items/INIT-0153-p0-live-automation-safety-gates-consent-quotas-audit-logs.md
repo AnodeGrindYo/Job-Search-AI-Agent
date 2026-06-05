@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (TBD)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
