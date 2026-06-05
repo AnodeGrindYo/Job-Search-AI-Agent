@@ -22,7 +22,11 @@ from app.db.persistence import (
 )
 from app.db.persistence.applications import APPLICATION_COLUMNS
 from app.server.dependencies import get_db, get_runtime_config
-from app.server.services.live_action_safety import require_send_consent
+from app.server.services.live_action_safety import (
+    count_email_sends_for_quota,
+    require_email_send_quota,
+    require_send_consent,
+)
 
 
 router = APIRouter(tags=["applications"], dependencies=[Depends(get_current_user)])
@@ -733,6 +737,10 @@ def send_application_email(
     if owned is None:
         return _application_not_found(application_id)
 
+    # Snapshot before the consent-gate row is written so its own "allowed" row
+    # is not counted toward this request's quota.
+    _prior_send_count = count_email_sends_for_quota(connection, user_id=current_user.id)
+
     require_send_consent(
         runtime_config,
         user_id=current_user.id,
@@ -740,6 +748,16 @@ def send_application_email(
         connection=connection,
         action_type="application_email_send",
         target_type="application",
+        target_id=str(application_id),
+        metadata={"route": "applications.send"},
+    )
+
+    require_email_send_quota(
+        connection,
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=False,
+        prior_send_count=_prior_send_count,
         target_id=str(application_id),
         metadata={"route": "applications.send"},
     )

@@ -108,6 +108,32 @@ def record_live_action_attempt(
     return int(cursor.lastrowid)
 
 
+def count_allowed_email_sends_since(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    since_utc: str,
+) -> int:
+    """Count live allowed application_email_send rows for user_id since the given UTC timestamp.
+
+    Only counts rows where dry_run=0 and allowed=1 (successful live sends).
+    Used to enforce per-user daily quota without counting blocked or dry-run attempts.
+    """
+    row = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM live_action_audit_log
+        WHERE user_id = ?
+          AND action_type = 'application_email_send'
+          AND dry_run = 0
+          AND allowed = 1
+          AND created_at >= ?;
+        """,
+        (user_id, since_utc),
+    ).fetchone()
+    return int(row[0]) if row is not None else 0
+
+
 def list_live_action_audit_entries(
     connection: sqlite3.Connection,
     *,

@@ -583,3 +583,219 @@ class ApplicationSendAuditTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self._audit_rows(), [])
+
+
+class ApplicationSendQuotaTests(unittest.TestCase):
+    """INIT-0153-G: per-user daily email send quota on POST /applications/:id/send."""
+
+    def setUp(self) -> None:
+        self.root_dir = Path(tempfile.mkdtemp(prefix="fjc_test_send_quota_")).resolve()
+        self.config = load_config(self.root_dir)
+        bootstrap_from_config(self.config)
+        self.connection = connect_database(self.config.database.sqlite_path)
+        app = create_app(root_dir=self.root_dir)
+        self.client = TestClient(app, raise_server_exceptions=True)
+        token, _session = create_session(
+            self.connection,
+            1,
+            label="quota-test",
+        )
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+        self._set_user_prefs(send_permission=True, quota=5)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        shutil.rmtree(self.root_dir, ignore_errors=True)
+
+    # ------------------------------------------------------------------
+    # helpers
+    # ------------------------------------------------------------------
+
+    def _seed_company(self, company_id: int = 1) -> None:
+        self.connection.execute(
+            "INSERT INTO companies (id, name, canonical_name, spontaneous_application_email)"
+            " VALUES (?, ?, ?, ?);",
+            (company_id, f"Company {company_id}", f"co-{company_id}", "jobs@example.com"),
+        )
+        self.connection.commit()
+
+    def _seed_profile(self, user_id: int = 1) -> None:
+        upsert_profile(
+            self.connection,
+            user_id=user_id,
+            first_name="Alice",
+            last_name="M",
+            email=f"user{user_id}@example.com",
+        )
+        self.connection.commit()
+
+    def _seed_draft(self, user_id: int = 1, company_id: int = 1) -> int:
+        app = create_application(
+            self.connection,
+            user_id=user_id,
+            company_id=company_id,
+            application_type="spontaneous",
+            status="draft",
+            cover_letter_body="Dear Hiring Manager, ...",
+        )
+        self.connection.commit()
+        return app.id
+
+    def _set_user_prefs(
+        self,
+        *,
+        send_permission: bool = True,
+        quota: int = 10,
+        user_id: int = 1,
+    ) -> None:
+        prefs_dir = self.config.paths.data_dir / "game_preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        prefs_path = prefs_dir / f"user_{user_id}.json"
+        prefs_path.write_text(
+            json.dumps({
+                "consent": {"automation_permission": True, "send_permission": send_permission},
+                "quotas": {"daily_email_send_quota": quota},
+            }),
+            encoding="utf-8",
+        )
+
+    def _seed_quota_audit_rows(self, count: int, user_id: int = 1) -> None:
+        from app.db.persistence.live_action_audit import record_live_action_attempt
+        for _ in range(count):
+            record_live_action_attempt(
+                self.connection,
+                user_id=user_id,
+                action_type="application_email_send",
+                dry_run=False,
+                allowed=True,
+                status="allowed",
+                target_type="application",
+                consent_key="send_permission",
+                consent_value=True,
+            )
+        self.connection.commit()
+
+    def _post_live_send(self, app_id: int, transport: FakeTransport) -> object:
+        with patch(
+            "app.server.routes.applications._build_smtp_transport_from_environment",
+            return_value=transport,
+        ):
+            return self.client.post(f"/api/v1/applications/{app_id}/send")
+
+    def _quota_blocked_rows(self) -> list:
+        from app.db.persistence.live_action_audit import list_live_action_audit_entries
+        rows = list_live_action_audit_entries(self.connection)
+        return [r for r in rows if r.get("error_code") == "EMAIL_QUOTA_EXCEEDED"]
+
+    # ------------------------------------------------------------------
+    # quota enforcement tests
+    # ------------------------------------------------------------------
+
+    def test_under_quota_live_send_allowed(self) -> None:
+        """4 prior sends with quota=5: send proceeds normally."""
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._seed_quota_audit_rows(4)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["status"], "sent")
+        self.assertEqual(len(transport.calls), 1)
+        self.assertEqual(self._quota_blocked_rows(), [])
+
+    def test_at_quota_live_send_blocked(self) -> None:
+        """5 prior sends with quota=5: live send is blocked with 403 EMAIL_QUOTA_EXCEEDED."""
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._seed_quota_audit_rows(5)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "EMAIL_QUOTA_EXCEEDED")
+        self.assertEqual(len(transport.calls), 0)
+        blocked = self._quota_blocked_rows()
+        self.assertEqual(len(blocked), 1)
+        self.assertEqual(blocked[0]["action_type"], "application_email_send")
+        self.assertFalse(blocked[0]["allowed"])
+        self.assertEqual(blocked[0]["status"], "blocked")
+        self.assertEqual(blocked[0]["error_code"], "EMAIL_QUOTA_EXCEEDED")
+        self.assertFalse(blocked[0]["dry_run"])
+
+    def test_dry_run_not_blocked_at_quota(self) -> None:
+        """Dry-run bypasses quota check even when the user is at their limit."""
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._seed_quota_audit_rows(5)
+
+        response = self.client.post(
+            f"/api/v1/applications/{app_id}/send",
+            params={"dry_run": "true"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            response.json()["data"]["status"],
+            ("dry_run_ready", "dry_run_blocked"),
+        )
+        self.assertTrue(response.json()["data"]["dry_run"])
+
+    def test_consent_blocked_before_quota(self) -> None:
+        """No send_permission raises SEND_CONSENT_REQUIRED, not EMAIL_QUOTA_EXCEEDED."""
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        self._set_user_prefs(send_permission=False, quota=5)
+        self._seed_quota_audit_rows(5)
+        transport = FakeTransport()
+
+        response = self._post_live_send(app_id, transport)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "SEND_CONSENT_REQUIRED")
+        self.assertEqual(len(transport.calls), 0)
+        self.assertEqual(self._quota_blocked_rows(), [])
+
+    def test_user_a_quota_does_not_block_user_b(self) -> None:
+        """User A at quota does not affect User B's sends."""
+        from app.db.persistence.users import create_user
+
+        user_b = create_user(self.connection, "b@example.test", "User B")
+        self.connection.commit()
+        token_b, _s = create_session(self.connection, user_b.id, label="quota-b")
+        self.connection.commit()
+        self._set_user_prefs(send_permission=True, quota=5, user_id=user_b.id)
+
+        self._seed_company()
+        self._seed_profile(user_id=1)
+        self._seed_profile(user_id=user_b.id)
+
+        # User A is at quota
+        self._seed_quota_audit_rows(5, user_id=1)
+
+        # User B's application
+        app_id_b = self._seed_draft(user_id=user_b.id)
+        transport = FakeTransport()
+
+        client_b = TestClient(create_app(root_dir=self.root_dir), raise_server_exceptions=True)
+        client_b.headers.update({"Authorization": f"Bearer {token_b}"})
+        try:
+            with patch(
+                "app.server.routes.applications._build_smtp_transport_from_environment",
+                return_value=transport,
+            ):
+                response = client_b.post(f"/api/v1/applications/{app_id_b}/send")
+        finally:
+            client_b.close()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["status"], "sent")
+        self.assertEqual(len(transport.calls), 1)

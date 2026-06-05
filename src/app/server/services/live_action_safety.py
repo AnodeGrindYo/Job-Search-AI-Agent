@@ -8,15 +8,20 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
 
-from app.db.persistence.live_action_audit import record_live_action_attempt
+from app.db.persistence.live_action_audit import (
+    count_allowed_email_sends_since,
+    record_live_action_attempt,
+)
 
 _GAME_PREFERENCES_DIRNAME = "game_preferences"
 _GAME_PREFERENCES_LEGACY_FILENAME = "game_preferences.json"
+_DAILY_EMAIL_SEND_QUOTA_DEFAULT = 10
 
 
 def _read_consent_flag(runtime_config: Any, *, user_id: int, key: str) -> bool:
@@ -236,3 +241,100 @@ def require_send_consent(
         )
 
     raise HTTPException(status_code=403, detail="SEND_CONSENT_REQUIRED")
+
+
+def _read_email_send_quota(runtime_config: Any, *, user_id: int) -> int:
+    """Return the configured daily email send quota for the user.
+
+    Reads quotas.daily_email_send_quota from the per-user game preferences file.
+    Falls back to _DAILY_EMAIL_SEND_QUOTA_DEFAULT when the field is absent or unreadable.
+    """
+    pref_path = (
+        Path(runtime_config.paths.data_dir)
+        / _GAME_PREFERENCES_DIRNAME
+        / f"user_{user_id}.json"
+    )
+    try:
+        raw = json.loads(pref_path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            quotas = raw.get("quotas")
+            if isinstance(quotas, dict):
+                val = quotas.get("daily_email_send_quota")
+                if isinstance(val, int):
+                    return val
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        pass
+    return _DAILY_EMAIL_SEND_QUOTA_DEFAULT
+
+
+def count_email_sends_for_quota(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+) -> int:
+    """Count allowed live email sends in the last 24 h for quota enforcement.
+
+    Must be called BEFORE require_send_consent so the current request's
+    consent-gate row is not included in the count.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    return count_allowed_email_sends_since(connection, user_id=user_id, since_utc=cutoff)
+
+
+def require_email_send_quota(
+    connection: sqlite3.Connection,
+    runtime_config: Any,
+    *,
+    user_id: int,
+    dry_run: bool,
+    prior_send_count: int | None = None,
+    target_id: str | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Raise HTTP 403 if the user has reached their daily email send quota.
+
+    Only enforced for live (dry_run=False) sends. quota <= 0 means unlimited.
+    Records a blocked audit row when quota is exceeded, then raises HTTPException.
+    Consent gate must be enforced before this function is called.
+
+    prior_send_count: pre-computed count from count_email_sends_for_quota().
+    Pass this value when the count was snapshotted before the consent-gate row
+    was written, so the current request's consent row is not counted twice.
+    If None, the count is recomputed from the database (includes consent-gate row).
+    """
+    if dry_run:
+        return
+
+    quota = _read_email_send_quota(runtime_config, user_id=user_id)
+    if quota <= 0:
+        return
+
+    if prior_send_count is None:
+        current_count = count_email_sends_for_quota(connection, user_id=user_id)
+    else:
+        current_count = prior_send_count
+
+    if current_count < quota:
+        return
+
+    record_live_action_attempt(
+        connection,
+        user_id=user_id,
+        action_type="application_email_send",
+        dry_run=False,
+        allowed=False,
+        status="blocked",
+        target_type="application",
+        target_id=target_id,
+        consent_key="daily_email_send_quota",
+        consent_value=None,
+        error_code="EMAIL_QUOTA_EXCEEDED",
+        error_detail="EMAIL_QUOTA_EXCEEDED",
+        metadata={
+            **(metadata or {}),
+            "quota": quota,
+            "current_count": current_count,
+        },
+    )
+    connection.commit()
+    raise HTTPException(status_code=403, detail="EMAIL_QUOTA_EXCEEDED")

@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-F-VALIDATION-FIX DONE — Google Sheets CLI subprocess isolation fixed; full validation green)
+- Status: IN PROGRESS (INIT-0153-G DONE — per-user daily email send quota enforced; full validation pending commit)
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261), INIT-0153-F-VALIDATION-FIX (f8d22f4)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261), INIT-0153-F-VALIDATION-FIX (f8d22f4), INIT-0153-G (pending)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -614,11 +614,95 @@ self.env["APPDATA"] = str(self.root_dir)
 
 ---
 
-## INIT-0153-G — Candidate next slice
+## INIT-0153-G — Per-user daily email send quota (DONE)
+
+### Implementation date: 2026-06-05
+
+### What was built
+
+**`src/app/db/persistence/live_action_audit.py`**
+- New `count_allowed_email_sends_since(connection, *, user_id, since_utc)` — counts `allowed=1, dry_run=0, action_type='application_email_send'` rows for a user since a given UTC timestamp string; used as the quota counting primitive.
+
+**`src/app/server/services/live_action_safety.py`**
+- Constant `_DAILY_EMAIL_SEND_QUOTA_DEFAULT = 10`
+- `_read_email_send_quota(runtime_config, *, user_id)` — reads `quotas.daily_email_send_quota` from per-user game preferences JSON; falls back to 10 if absent or unreadable.
+- `count_email_sends_for_quota(connection, *, user_id)` — computes a 24 h cutoff and delegates to `count_allowed_email_sends_since`. Must be called BEFORE `require_send_consent` so the current request's consent row is not included in the count.
+- `require_email_send_quota(connection, runtime_config, *, user_id, dry_run, prior_send_count=None, target_id=None, metadata=None)` — enforces quota. Skips dry-run. Quota <= 0 means unlimited. Accepts `prior_send_count` (pre-consent-gate snapshot) so the consent row is not double-counted. On quota exceeded: records a blocked audit row (`action_type=application_email_send, allowed=False, status=blocked, error_code=EMAIL_QUOTA_EXCEEDED, consent_key=daily_email_send_quota`), commits, raises `HTTPException(403, "EMAIL_QUOTA_EXCEEDED")`.
+
+**`src/app/server/routes/applications.py`**
+- Imports: `count_email_sends_for_quota`, `require_email_send_quota` from `live_action_safety`
+- In `POST /applications/{application_id}/send`, live path only:
+  1. Ownership check (unchanged)
+  2. **New**: `_prior_send_count = count_email_sends_for_quota(connection, user_id=current_user.id)` — snapshot before consent row is written
+  3. `require_send_consent(...)` — consent gate (unchanged, writes allowed/blocked row)
+  4. **New**: `require_email_send_quota(..., prior_send_count=_prior_send_count)` — quota gate
+  5. SMTP transport check + send (unchanged)
+
+**`tests/test_server_applications_send.py`** — new `ApplicationSendQuotaTests` class:
+- `test_under_quota_live_send_allowed`: 4 prior sends, quota=5 → 200 sent, no blocked row
+- `test_at_quota_live_send_blocked`: 5 prior sends, quota=5 → 403 EMAIL_QUOTA_EXCEEDED, no transport call, 1 blocked audit row
+- `test_dry_run_not_blocked_at_quota`: quota reached, dry_run=True → not blocked
+- `test_consent_blocked_before_quota`: send_permission=False, quota reached → 403 SEND_CONSENT_REQUIRED (not EMAIL_QUOTA_EXCEEDED), no quota blocked row
+- `test_user_a_quota_does_not_block_user_b`: user A at quota, user B sends → 200 for user B
+
+### Quota configuration
+
+- **Field**: `quotas.daily_email_send_quota` in per-user game preferences JSON (`game_preferences/user_{N}.json`)
+- **Default**: 10 per 24 h (if field is absent or unreadable)
+- **Unlimited**: set to 0 or any value <= 0
+- **Counting window**: last 24 h (UTC, using `CURRENT_TIMESTAMP` format)
+
+### Safety behaviour
+
+| Scenario | Before G | After G |
+|---|---|---|
+| User with send_permission, under quota | Allowed | Allowed |
+| User with send_permission, at quota (>= daily limit) | Allowed (no quota) | 403 EMAIL_QUOTA_EXCEEDED |
+| User with send_permission, dry_run=True, at quota | Not applicable | Not blocked (quota skipped for dry-run) |
+| User without send_permission, at quota | 403 SEND_CONSENT_REQUIRED | 403 SEND_CONSENT_REQUIRED (consent checked first) |
+| User A at quota, User B sends | Not applicable | User B unaffected |
+
+### Design decision: count before consent gate
+
+`require_send_consent` writes an "allowed" audit row with `action_type=application_email_send`, `allowed=1`, `dry_run=0`. If we count AFTER the consent gate, the current request's consent row increments the count, causing the effective quota to be one less than configured. Fix: snapshot the count BEFORE `require_send_consent`, pass as `prior_send_count` to `require_email_send_quota`.
+
+### Audit behaviour
+
+- Quota-blocked sends: audit row with `allowed=False`, `status=blocked`, `error_code=EMAIL_QUOTA_EXCEEDED`, `consent_key=daily_email_send_quota`
+- Blocked consent sends (no send_permission): audit row with `error_code=SEND_CONSENT_REQUIRED` (unchanged from INIT-0153-E)
+- No duplicate allowed rows; quota-blocked rows do not consume quota count
+
+### Compatibility
+
+- Existing tests: all 24 `test_server_applications_send.py` tests pass (including prior consent and audit tests)
+- Quota default of 10 is safe for tests (no prior sends → 0 < 10 → not blocked)
+- No changes to `application_send_attempts` table or idempotency logic
+
+### Validation
+
+- `python -m unittest tests.test_server_applications_send`: 24 tests OK
+- `python -m unittest tests.test_live_action_audit tests.test_auth_session tests.test_server_auth`: 58 tests OK
+- `python -m unittest discover tests -p "*audit*.py"`: 23 tests OK
+- `python scripts/validate_tracking_governance.py`: PASSED
+- `git diff --check -- src tests docs tracking`: PASSED (no whitespace errors)
+- `python dev.py validate`: pending
+
+### Remaining live automation risks after INIT-0153-G
+
+| Surface | Gap |
+|---|---|
+| Continuous worker auto-apply | No consent check at process level |
+| Composite Sheets routes | No dry_run flag |
+| CLI workflow runner | No consent check |
+| Broader quotas (workflow, game commands) | Only email send quota implemented |
+
+---
+
+## INIT-0153-H — Candidate next slice
 
 **Options (choose one):**
 
-1. **Enforce per-user daily email send quota using `live_action_audit_log`** — count today's `application_email_send` allowed rows per user; block if over limit; add quota config to game preferences
-2. **Enforce consent and audit on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`; requires reading preferences without a request context
+1. **Enforce automation consent on continuous worker auto-apply** — process-level consent check before `send_email_application` in `_run_step_auto_apply`; requires reading preferences without a request context; closest risk to uncontrolled live sends
+2. **Add dry-run semantics to composite Sheets routes** — `POST /workflow/composite/company-to-sheet` and `opening-to-sheet` currently have no dry_run flag and always create application records
 
-Recommended: option 1 (per-user daily email send quota) — the audit table is already in place, the pattern is well-defined, and uncontrolled email send is the highest residual risk.
+Recommended: option 1 (continuous worker automation consent) — the worker can send emails without user consent if `dry_run=False` is set at the WorkerConfig level; this is the highest remaining unguarded live automation path.
