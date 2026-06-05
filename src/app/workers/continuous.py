@@ -535,6 +535,30 @@ def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
                     pass
                 email_transport = None
 
+            if email_transport is not None:
+                from app.server.services.live_action_safety import check_email_send_quota
+                if not check_email_send_quota(connection, runtime_config, user_id=user_id):
+                    try:
+                        record_live_action_attempt(
+                            connection,
+                            user_id=user_id,
+                            action_type="continuous_worker_email_send",
+                            dry_run=False,
+                            allowed=False,
+                            status="blocked",
+                            target_type="worker",
+                            target_id="auto_apply",
+                            consent_key="daily_email_send_quota",
+                            consent_value=None,
+                            error_code="EMAIL_QUOTA_EXCEEDED",
+                            error_detail="EMAIL_QUOTA_EXCEEDED",
+                            metadata={"worker_step": "auto_apply"},
+                        )
+                        connection.commit()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    email_transport = None
+
             try:
                 record_live_action_attempt(
                     connection,

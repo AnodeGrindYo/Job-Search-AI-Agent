@@ -77,6 +77,25 @@ def check_send_consent_flag(runtime_config: Any, *, user_id: int) -> bool:
     return _read_consent_flag(runtime_config, user_id=user_id, key="send_permission")
 
 
+def check_email_send_quota(
+    connection: sqlite3.Connection,
+    runtime_config: Any,
+    *,
+    user_id: int,
+) -> bool:
+    """Return True if the user has remaining daily email send quota.
+
+    Process-safe: returns a bool, never raises HTTPException.
+    quota <= 0 means unlimited (returns True).
+    Use this in worker code outside the request/response cycle.
+    """
+    quota = _read_email_send_quota(runtime_config, user_id=user_id)
+    if quota <= 0:
+        return True
+    current_count = count_email_sends_for_quota(connection, user_id=user_id)
+    return current_count < quota
+
+
 def _write_consent_audit(
     connection: sqlite3.Connection,
     *,

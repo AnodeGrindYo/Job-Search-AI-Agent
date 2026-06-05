@@ -563,5 +563,139 @@ class TestConvertLettersPdf(WorkflowCompositeAPIBase):
         mock_convert.assert_not_called()
 
 
+# ---------------------------------------------------------------------------
+# dry_run semantics for composite Sheets routes (INIT-0153-J)
+# ---------------------------------------------------------------------------
+
+
+class TestCompanyToSheetDryRun(WorkflowCompositeAPIBase):
+    """dry_run=True returns preview without creating application or writing Sheets."""
+
+    def test_dry_run_returns_dry_run_status(self) -> None:
+        company_id = self._seed_company("DryRunCo")
+        resp = self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            json={"company_id": company_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()["data"]
+        self.assertEqual(data["status"], "dry_run")
+        self.assertTrue(data["dry_run"])
+
+    def test_dry_run_does_not_create_application(self) -> None:
+        company_id = self._seed_company("DryRunCo2")
+        before = self.connection.execute("SELECT COUNT(*) FROM applications;").fetchone()[0]
+        self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            json={"company_id": company_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        after = self.connection.execute("SELECT COUNT(*) FROM applications;").fetchone()[0]
+        self.assertEqual(before, after)
+
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    def test_dry_run_does_not_call_sheets(self, mock_sheets: MagicMock) -> None:
+        company_id = self._seed_company("DryRunCo3")
+        self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            json={"company_id": company_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        mock_sheets.assert_not_called()
+
+    def test_dry_run_company_not_found_still_returns_404(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            json={"company_id": 99999, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 404)
+
+    def test_live_mode_still_requires_consent(self) -> None:
+        company_id = self._seed_company("LiveCo")
+        resp = self.client.post(
+            "/api/v1/workflow/composite/company-to-sheet",
+            json={"company_id": company_id, "spreadsheet_id": "s1", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["code"], "SHEETS_WRITE_CONSENT_REQUIRED")
+
+
+class TestOpeningToSheetDryRun(WorkflowCompositeAPIBase):
+    """dry_run=True returns preview without creating application or writing Sheets."""
+
+    def test_dry_run_returns_dry_run_status(self) -> None:
+        company_id = self._seed_company("DryRunOpeningCo")
+        opening_id = self._seed_opening(company_id)
+        resp = self.client.post(
+            "/api/v1/workflow/composite/opening-to-sheet",
+            json={"opening_id": opening_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()["data"]
+        self.assertEqual(data["status"], "dry_run")
+        self.assertTrue(data["dry_run"])
+
+    def test_dry_run_does_not_create_application(self) -> None:
+        company_id = self._seed_company("DryRunOpeningCo2")
+        opening_id = self._seed_opening(company_id)
+        before = self.connection.execute("SELECT COUNT(*) FROM applications;").fetchone()[0]
+        self.client.post(
+            "/api/v1/workflow/composite/opening-to-sheet",
+            json={"opening_id": opening_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        after = self.connection.execute("SELECT COUNT(*) FROM applications;").fetchone()[0]
+        self.assertEqual(before, after)
+
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    def test_dry_run_does_not_call_sheets(self, mock_sheets: MagicMock) -> None:
+        company_id = self._seed_company("DryRunOpeningCo3")
+        opening_id = self._seed_opening(company_id)
+        self.client.post(
+            "/api/v1/workflow/composite/opening-to-sheet",
+            json={"opening_id": opening_id, "spreadsheet_id": "s1", "dry_run": True},
+        )
+        mock_sheets.assert_not_called()
+
+    def test_live_mode_still_requires_consent(self) -> None:
+        company_id = self._seed_company("LiveOpeningCo")
+        opening_id = self._seed_opening(company_id)
+        resp = self.client.post(
+            "/api/v1/workflow/composite/opening-to-sheet",
+            json={"opening_id": opening_id, "spreadsheet_id": "s1", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["code"], "SHEETS_WRITE_CONSENT_REQUIRED")
+
+
+class TestRefreshToSheetsDryRun(WorkflowCompositeAPIBase):
+    """dry_run=True returns row counts without writing to Sheets."""
+
+    def test_dry_run_returns_dry_run_status(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/composite/refresh-to-sheets",
+            json={"spreadsheet_id": "s1", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()["data"]
+        self.assertEqual(data["status"], "dry_run")
+        self.assertTrue(data["dry_run"])
+        self.assertIn("would_sync_openings", data)
+        self.assertIn("would_sync_applications", data)
+
+    @patch("app.server.routes.workflow_composite.build_sheets_client")
+    def test_dry_run_does_not_call_sheets(self, mock_sheets: MagicMock) -> None:
+        self.client.post(
+            "/api/v1/workflow/composite/refresh-to-sheets",
+            json={"spreadsheet_id": "s1", "dry_run": True},
+        )
+        mock_sheets.assert_not_called()
+
+    def test_live_mode_still_requires_consent(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/composite/refresh-to-sheets",
+            json={"spreadsheet_id": "s1", "dry_run": False},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["code"], "SHEETS_WRITE_CONSENT_REQUIRED")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -104,6 +104,7 @@ class CompanyToSheetPayload(BaseModel):
     applications_worksheet: str = "Applications"
     sync_openings: bool = False
     openings_worksheet: str = "Openings"
+    dry_run: bool = False
     confirm_sheets_write: bool = False
     confirm_sqlite_source_of_truth: bool = False
 
@@ -120,6 +121,7 @@ class OpeningToSheetPayload(BaseModel):
     applications_worksheet: str = "Applications"
     sync_openings: bool = False
     openings_worksheet: str = "Openings"
+    dry_run: bool = False
     confirm_sheets_write: bool = False
     confirm_sqlite_source_of_truth: bool = False
 
@@ -130,6 +132,7 @@ class RefreshToSheetsPayload(BaseModel):
     spreadsheet_id: str
     openings_worksheet: str = "Openings"
     applications_worksheet: str = "Applications"
+    dry_run: bool = False
     confirm_sheets_write: bool = False
     confirm_sqlite_source_of_truth: bool = False
 
@@ -158,17 +161,34 @@ def composite_company_to_sheet(
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ):
-    """Create/update an application from a company then sync to Sheets."""
+    """Create/update an application from a company then sync to Sheets.
+
+    dry_run=True: validate inputs and preview without creating records or writing Sheets.
+    dry_run=False (default): requires confirm_sheets_write + confirm_sqlite_source_of_truth.
+    """
+    company = get_company_by_id(connection, payload.company_id)
+    if company is None:
+        return _error_response(404, error=f"Company {payload.company_id} not found.", code="COMPANY_NOT_FOUND")
+
+    if payload.dry_run:
+        return {
+            "data": {
+                "status": "dry_run",
+                "dry_run": True,
+                "company_id": payload.company_id,
+                "company_name": company.name,
+                "would_create_application": True,
+                "would_sync_sheets": True,
+                "spreadsheet_id": payload.spreadsheet_id,
+            }
+        }
+
     error = _require_sheet_write_consent(
         payload.confirm_sheets_write,
         payload.confirm_sqlite_source_of_truth,
     )
     if error is not None:
         return error
-
-    company = get_company_by_id(connection, payload.company_id)
-    if company is None:
-        return _error_response(404, error=f"Company {payload.company_id} not found.", code="COMPANY_NOT_FOUND")
 
     application = create_application(
         connection,
@@ -224,17 +244,34 @@ def composite_opening_to_sheet(
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ):
-    """Create/update an application from a job opening then sync to Sheets."""
+    """Create/update an application from a job opening then sync to Sheets.
+
+    dry_run=True: validate inputs and preview without creating records or writing Sheets.
+    dry_run=False (default): requires confirm_sheets_write + confirm_sqlite_source_of_truth.
+    """
+    opening = get_job_opening_by_id(connection, payload.opening_id)
+    if opening is None:
+        return _error_response(404, error=f"Opening {payload.opening_id} not found.", code="OPENING_NOT_FOUND")
+
+    if payload.dry_run:
+        return {
+            "data": {
+                "status": "dry_run",
+                "dry_run": True,
+                "opening_id": payload.opening_id,
+                "company_id": opening.company_id,
+                "would_create_application": True,
+                "would_sync_sheets": True,
+                "spreadsheet_id": payload.spreadsheet_id,
+            }
+        }
+
     error = _require_sheet_write_consent(
         payload.confirm_sheets_write,
         payload.confirm_sqlite_source_of_truth,
     )
     if error is not None:
         return error
-
-    opening = get_job_opening_by_id(connection, payload.opening_id)
-    if opening is None:
-        return _error_response(404, error=f"Opening {payload.opening_id} not found.", code="OPENING_NOT_FOUND")
 
     application = create_application(
         connection,
@@ -294,15 +331,10 @@ def composite_refresh_to_sheets(
 ):
     """Sync openings and applications projections to Google Sheets.
 
+    dry_run=True: count what would be synced without writing to Sheets.
+    dry_run=False (default): requires confirm_sheets_write + confirm_sqlite_source_of_truth.
     Note: crawl is triggered separately via POST /admin/sources/crawl-run.
     """
-    error = _require_sheet_write_consent(
-        payload.confirm_sheets_write,
-        payload.confirm_sqlite_source_of_truth,
-    )
-    if error is not None:
-        return error
-
     from argparse import Namespace
 
     openings_args = Namespace(company=None, source_name=None, remote_type=None, min_score=None, limit=None)
@@ -310,6 +342,24 @@ def composite_refresh_to_sheets(
 
     apps_args = Namespace(status=None, company_id=None, opening_id=None, user_id=current_user.id, limit=None)
     app_records = application_rows_to_records(query_applications(connection, apps_args))
+
+    if payload.dry_run:
+        return {
+            "data": {
+                "status": "dry_run",
+                "dry_run": True,
+                "spreadsheet_id": payload.spreadsheet_id,
+                "would_sync_openings": len(opening_records),
+                "would_sync_applications": len(app_records),
+            }
+        }
+
+    error = _require_sheet_write_consent(
+        payload.confirm_sheets_write,
+        payload.confirm_sqlite_source_of_truth,
+    )
+    if error is not None:
+        return error
 
     try:
         client = build_sheets_client()

@@ -343,5 +343,103 @@ class TestNoCurrentWorkerConfig(_BaseAutoApplySafetyTest):
         self.assertEqual(rows[0]["user_id"], 1)
 
 
+# ---------------------------------------------------------------------------
+# 7. Email quota gate (INIT-0153-J)
+# ---------------------------------------------------------------------------
+
+class TestWorkerEmailQuota(_BaseAutoApplySafetyTest):
+    """Worker email path is suppressed when daily email send quota is exceeded."""
+
+    def test_quota_exceeded_suppresses_email_transport(self):
+        """Quota exceeded → email_transport passed as None to queue."""
+        budget = CycleBudget()
+        self._set_current_worker(user_id=9)
+
+        fake_smtp = MagicMock(name="smtp_transport")
+        captured = {}
+
+        def _fake_queue(connection, *, limit, dry_run, email_transport, **kw):
+            captured["email_transport"] = email_transport
+            return {"status": "ok", "selected": 0, "sent": 0, "failed": 0, "blocked": 0, "skipped": 0}
+
+        with patch("app.config.settings.load_config", return_value=self.config), \
+             patch("app.server.services.live_action_safety.check_automation_consent_flag", return_value=True), \
+             patch("app.server.services.live_action_safety.check_send_consent_flag", return_value=True), \
+             patch("app.server.services.live_action_safety.check_email_send_quota", return_value=False), \
+             patch("app.workers.continuous._build_smtp_transport_from_environment", return_value=fake_smtp), \
+             patch("app.applier.queue.run_auto_apply_queue", side_effect=_fake_queue):
+            _run_step_auto_apply(self.connection, budget, dry_run=False)
+
+        self.assertIsNone(captured.get("email_transport"))
+
+    def test_quota_exceeded_writes_blocked_audit_row(self):
+        """Quota exceeded → blocked audit row with EMAIL_QUOTA_EXCEEDED."""
+        budget = CycleBudget()
+        self._set_current_worker(user_id=9)
+
+        fake_smtp = MagicMock(name="smtp_transport")
+
+        with patch("app.config.settings.load_config", return_value=self.config), \
+             patch("app.server.services.live_action_safety.check_automation_consent_flag", return_value=True), \
+             patch("app.server.services.live_action_safety.check_send_consent_flag", return_value=True), \
+             patch("app.server.services.live_action_safety.check_email_send_quota", return_value=False), \
+             patch("app.workers.continuous._build_smtp_transport_from_environment", return_value=fake_smtp), \
+             patch("app.applier.queue.run_auto_apply_queue", return_value={"status": "ok", "selected": 0, "sent": 0, "failed": 0, "blocked": 0, "skipped": 0}):
+            _run_step_auto_apply(self.connection, budget, dry_run=False)
+
+        rows = self._audit_rows(user_id=9)
+        quota_rows = [r for r in rows if r.get("error_code") == "EMAIL_QUOTA_EXCEEDED"]
+        self.assertEqual(len(quota_rows), 1)
+        self.assertFalse(quota_rows[0]["allowed"])
+        self.assertEqual(quota_rows[0]["consent_key"], "daily_email_send_quota")
+
+    def test_dry_run_skips_quota_check(self):
+        """dry_run=True must not invoke the quota check."""
+        budget = CycleBudget()
+        self._set_current_worker(user_id=9)
+
+        with patch("app.server.services.live_action_safety.check_email_send_quota") as mock_quota, \
+             patch("app.workers.continuous._build_smtp_transport_from_environment", return_value=None), \
+             patch("app.applier.queue.run_auto_apply_queue", return_value={"status": "ok", "selected": 0, "sent": 0, "failed": 0, "blocked": 0, "skipped": 0}):
+            _run_step_auto_apply(self.connection, budget, dry_run=True)
+
+        mock_quota.assert_not_called()
+
+    def test_user_a_quota_does_not_block_user_b(self):
+        """Quota state for user A must not affect user B's email transport."""
+        budget = CycleBudget()
+
+        fake_smtp = MagicMock(name="smtp_transport")
+        captured_by_user: dict[int, object] = {}
+
+        def _fake_queue(connection, *, limit, dry_run, email_transport, **kw):
+            return {"status": "ok", "selected": 0, "sent": 0, "failed": 0, "blocked": 0, "skipped": 0}
+
+        def _quota_for_user(connection, runtime_config, *, user_id):
+            return user_id != 9  # user 9 quota exceeded, user 10 ok
+
+        import app.workers.continuous as _mod
+
+        for uid in (9, 10):
+            captured = {}
+
+            def _fake_queue_cap(connection, *, limit, dry_run, email_transport, **kw):
+                captured["email_transport"] = email_transport
+                return {"status": "ok", "selected": 0, "sent": 0, "failed": 0, "blocked": 0, "skipped": 0}
+
+            _mod._current_worker_config = WorkerConfig(user_id=uid, dry_run=False)
+            with patch("app.config.settings.load_config", return_value=self.config), \
+                 patch("app.server.services.live_action_safety.check_automation_consent_flag", return_value=True), \
+                 patch("app.server.services.live_action_safety.check_send_consent_flag", return_value=True), \
+                 patch("app.server.services.live_action_safety.check_email_send_quota", side_effect=_quota_for_user), \
+                 patch("app.workers.continuous._build_smtp_transport_from_environment", return_value=fake_smtp), \
+                 patch("app.applier.queue.run_auto_apply_queue", side_effect=_fake_queue_cap):
+                _run_step_auto_apply(self.connection, budget, dry_run=False)
+            captured_by_user[uid] = captured.get("email_transport")
+
+        self.assertIsNone(captured_by_user[9])   # quota exceeded → suppressed
+        self.assertIsNotNone(captured_by_user[10])  # ok → transport passed through
+
+
 if __name__ == "__main__":
     unittest.main()
