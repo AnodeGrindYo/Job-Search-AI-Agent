@@ -94,19 +94,18 @@ Generate exactly 10 search queries to find NEW job boards, career sites,
 or company hiring pages that we don't already know about.
 
 Focus on:
-- Developer, AI/ML, and tech positions
-- Toulouse and Occitanie region in France
-- French job market (emploi, recrutement)
-- Remote-first companies hiring developers
-- ESN (consulting companies) in France
-- Startup ecosystems and tech hubs
-- Niche tech job boards not yet known
+- Any professional role category (tech, data, business, creative, etc.)
+- Any geography or remote-first companies
+- Generalist and specialist job boards not yet known
+- ESN and consulting companies
+- Startup ecosystems and company career pages
+- French and international job markets (emploi, recrutement)
 
 Each query should be specific enough to find actual job-listing sites,
 not generic informational pages.
 
 Return a JSON array of exactly 10 query strings. Example format:
-["toulouse emploi développeur", "site recrutement IA France", ...]
+["job board emploi France", "remote jobs board developer", ...]
 
 Return ONLY the JSON array, no other text."""
 

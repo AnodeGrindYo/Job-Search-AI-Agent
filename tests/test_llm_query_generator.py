@@ -125,9 +125,11 @@ class TestBuildPrompt(unittest.TestCase):
             total_sources=0,
         )
         prompt = _build_query_generation_prompt(ctx)
-        self.assertIn("Toulouse", prompt)
+        # Prompt must be generic — no hardcoded Toulouse or tech-only bias.
+        self.assertNotIn("Toulouse", prompt)
         self.assertIn("ESN", prompt)
         self.assertIn("JSON array", prompt)
+        self.assertIn("job boards", prompt)
 
 
 # ---------------------------------------------------------------------------

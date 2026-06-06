@@ -17,10 +17,11 @@ class TestScorerStaticMode(unittest.TestCase):
         self.assertIn("Python developer", reasons)
         self.assertFalse(rejections)
 
-    def test_negative_sales(self):
+    def test_sales_not_rejected_in_generic_mode(self):
+        """In generic mode (no profile) Sales must NOT be rejected by default."""
         score, reasons, rejections = score_job_opening("Sales Manager", "Paris")
-        self.assertLess(score, 0.5)
-        self.assertIn("Sales role", rejections)
+        self.assertNotIn("Sales role", rejections)
+        self.assertFalse(rejections)
 
     def test_mixed_signals(self):
         score, reasons, rejections = score_job_opening("Backend Developer", "No remote")

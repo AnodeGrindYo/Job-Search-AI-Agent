@@ -106,8 +106,9 @@ Current implementation direction:
 
 * broad inclusion before filtering
 * all ESN-like companies included by default
-* all companies employing or hiring developers included by default
-* Toulouse and technical periphery are primary geography
+* all companies employing or hiring professionals included by default
+* geography is profile-driven; any user-configured location is supported
+* Toulouse is the original author's demo geography — it is NOT a hardcoded product default
 * full-remote remains in scope everywhere
 * Crawl4AI is the primary crawler direction
 * Crawlee is a possible future complement
@@ -116,6 +117,11 @@ Current implementation direction:
 
 Do not silently drift away from these assumptions.
 If a change conflicts with them, surface it explicitly.
+
+Note: scoring, source discovery, query generation, and all product flows must
+remain neutral toward role categories (Sales, HR, Marketing, tech, etc.) unless
+the active TargetProfile explicitly configures a preference.  No flow may use
+Toulouse, AI, Data, or developer-specific assumptions as implicit defaults.
 
 ---
 

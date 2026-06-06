@@ -169,16 +169,17 @@ def detect_language(
 # ---------------------------------------------------------------------------
 
 _SYSTEM_FR = (
-    "Tu es un expert en rédaction de lettres de motivation pour le secteur tech "
-    "et IA en France. Tu rédiges des lettres percutantes, personnalisées et "
-    "authentiques qui font la différence. Tu ne mets jamais de date dans les "
-    "lettres. Tu écris toujours en français."
+    "Tu es un expert en rédaction de lettres de motivation professionnelles. "
+    "Tu rédiges des lettres percutantes, personnalisées et authentiques qui font "
+    "la différence, quel que soit le secteur ou le poste visé. Tu ne mets jamais "
+    "de date dans les lettres. Tu écris toujours en français."
 )
 
 _SYSTEM_EN = (
-    "You are an expert cover-letter writer for the tech and AI sector. "
+    "You are an expert cover-letter writer for professional job applications. "
     "You write compelling, personalized and authentic letters that make a "
-    "difference. You never include dates in letters. You always write in English."
+    "difference, regardless of sector or role. You never include dates in letters. "
+    "You always write in English."
 )
 
 _LETTER_PROMPT_FR = """\

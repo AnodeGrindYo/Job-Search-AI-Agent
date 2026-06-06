@@ -8,9 +8,9 @@ Returns a (score, reasons, rejections) triple where:
 Profile-driven mode
 -------------------
 Pass ``target_locations`` and/or ``target_roles`` to enable profile-driven
-scoring.  Without these parameters the scorer falls back to the generic
-defaults (no location assumption, static tech-role patterns) for backward
-compatibility with legacy callers.
+scoring.  Without these parameters the scorer operates in generic mode:
+positive signals may fire for any role that matches well-known categories,
+but no role category is rejected by default.
 
 Commercial callers should always pass the active TargetProfile fields so that
 scoring reflects the user's actual search preferences.
@@ -24,9 +24,12 @@ from app.scoring.normalizer import infer_remote_type
 
 
 # ---------------------------------------------------------------------------
-# Static keyword patterns — tech defaults kept for backward compatibility
+# Static keyword patterns — broad generic signals, no role-type rejections
 # ---------------------------------------------------------------------------
 
+# Positive signals for well-known role categories.  These add score in generic
+# mode (no target_roles); they do NOT reject any role category by default.
+# Profile-driven callers use _build_role_patterns(target_roles) instead.
 _POSITIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(python)\b", re.IGNORECASE), "Python developer"),
     (re.compile(r"\b(data\s+engineer|data engineer)\b", re.IGNORECASE), "Data Engineer"),
@@ -39,17 +42,10 @@ _POSITIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(architect[e]?)\b", re.IGNORECASE), "Architect"),
 ]
 
-# These patterns apply only when no target_roles are provided (static mode).
-_NEGATIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\b(commercial|sales|account\s+manager)\b", re.IGNORECASE), "Sales role"),
-    (re.compile(r"\b(comptable|finance|comptabilité|accounting)\b", re.IGNORECASE), "Finance role"),
-    (re.compile(r"\b(RH|ressources\s+humaines|HR\b|recruteur)\b", re.IGNORECASE), "HR role"),
-    (re.compile(r"\b(marketing|SEO|SEA|growth)\b", re.IGNORECASE), "Marketing role"),
-    (re.compile(r"\b(designer|UX|UI\b|graphiste)\b", re.IGNORECASE), "Design role (non-dev)"),
-    (re.compile(r"\b(chef\s+de\s+projet|project\s+manager|PO\b|product\s+owner)\b", re.IGNORECASE), "PM/PO role"),
-    (re.compile(r"\b(support|helpdesk|technicien|hotline)\b", re.IGNORECASE), "Support/Helpdesk role"),
-    (re.compile(r"\b(stagiaire|stage\b|alternant|alternance|apprenti)\b", re.IGNORECASE), "Internship/Apprenticeship"),
-]
+# No static negative patterns: when no TargetProfile is provided the scorer
+# must not reject any role category (Sales, HR, Marketing, etc.) by default.
+# Rejection only happens when target_roles is provided and a profile-level
+# exclusion list is configured by the caller.
 
 # Positive location patterns — no hardcoded city; only transport/remote signals.
 _POSITIVE_LOCATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -173,9 +169,9 @@ def score_job_opening(
         When None: no location-based positive or rejection (generic mode).
     target_roles:
         Target role strings from the active TargetProfile.
-        When provided: only these roles produce positive title signals; the
-        static tech-role patterns AND tech-negative patterns are skipped.
-        When None: static tech patterns are used (backward-compatible default).
+        When provided: only these roles produce positive title signals.
+        When None: broad static patterns fire as positive signals; no role
+        category is rejected (generic mode, no profile assumptions).
     """
     reasons: list[str] = []
     rejections: list[str] = []
@@ -187,16 +183,12 @@ def score_job_opening(
     title_hits: list[str] = []
 
     if target_roles is not None:
-        # Profile-driven: match only the user's target roles; skip static patterns.
+        # Profile-driven: match only the user's target roles.
         for pat, label in _build_role_patterns(target_roles):
             if pat.search(raw_title):
                 title_hits.append(label)
     else:
-        # Static mode (backward compat): apply tech-specific patterns.
-        for pattern, label in _NEGATIVE_TITLE_PATTERNS:
-            if pattern.search(raw_title):
-                rejections.append(label)
-
+        # Generic mode: apply broad positive patterns; no role-category rejections.
         for pattern, label in _POSITIVE_TITLE_PATTERNS:
             if pattern.search(raw_title):
                 title_hits.append(label)

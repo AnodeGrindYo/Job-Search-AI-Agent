@@ -8,7 +8,7 @@ Architecture notes
 ------------------
 * Stateless — takes application context as plain arguments.
 * Returns a ``FollowupMessage`` dataclass; persistence is left to the caller.
-* Prompt is in French (primary language for Toulouse job market).
+* Prompt is in French by default; language should come from the active profile or company context.
 * LLM calls are delegated to :func:`app.llm.ollama_client.generate` by default.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ _MAX_PROMPT_CHARS = 4000
 _SYSTEM_PROMPT = (
     "Tu es un assistant expert en prospection d'emploi. "
     "Tu rédigés des messages de relance professionnels, concis et chaleureux, "
-    "en français, dans un style adapté au marché de l'emploi tech en France."
+    "en français, dans un style adapté au marché de l'emploi."
 )
 
 
