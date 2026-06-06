@@ -428,7 +428,7 @@ class GameCommandEmissionTests(unittest.TestCase):
             _consume_ready(ws)
             _subscribe(ws, ["game"])
 
-            self.client.post("/api/v1/game/commands/resume", json={})
+            self.client.post("/api/v1/game/commands/resume", json={"dry_run": True})
 
             event = ws.receive_json()
             self.assertEqual(event["type"], "game.state.changed")
