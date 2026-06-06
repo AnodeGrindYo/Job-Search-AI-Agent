@@ -147,10 +147,33 @@ class TestBuildCompanyContext(unittest.TestCase):
 
 class TestBuildAnalysisPrompt(unittest.TestCase):
 
-    def test_contains_user_profile(self):
+    def test_generic_prompt_no_hardcoded_persona(self):
+        """Without a profile the prompt must not mention Toulouse or AI/ML."""
         prompt = _build_analysis_prompt("Some company context")
-        self.assertIn("Toulouse", prompt)
-        self.assertIn("AI/ML", prompt)
+        self.assertNotIn("Toulouse", prompt)
+        self.assertNotIn("AI/ML", prompt)
+        self.assertIn("job seeker", prompt)
+
+    def test_profile_driven_prompt_uses_roles_and_location(self):
+        """With a real TargetProfile the prompt includes that profile's data."""
+        from app.profile.target_profile import TargetProfile
+        profile = TargetProfile(
+            display_name="Demo",
+            target_roles=("python developer",),
+            target_locations=("toulouse",),
+            remote_policy="remote_ok",
+            is_compat_default=False,
+        )
+        prompt = _build_analysis_prompt("Some context", target_profile=profile)
+        self.assertIn("python developer", prompt)
+        self.assertIn("toulouse", prompt)
+
+    def test_compat_default_profile_uses_generic_text(self):
+        """COMPATIBILITY_DEFAULT must fall back to generic neutral description."""
+        from app.profile.target_profile import COMPATIBILITY_DEFAULT
+        prompt = _build_analysis_prompt("Some context", target_profile=COMPATIBILITY_DEFAULT)
+        self.assertIn("job seeker", prompt)
+        self.assertNotIn("Toulouse", prompt)
 
     def test_contains_company_context(self):
         prompt = _build_analysis_prompt("Custom context here")

@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: HIGH-PRIORITY
+- Status: IN-PROGRESS (INIT-0154-A committed)
 - Phase: commercial agent hardening / generic job-search behavior
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
-- Commits: pending
+- Commits: INIT-0154-A (pending local commit)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -44,6 +44,39 @@ Compatibility shims are acceptable only for explicit local demo/dev modes. In be
 - [ ] Tests cover at least six non-tech/non-Toulouse profiles.
 - [ ] Reports/exports include enough metadata to show which profile drove the result.
 
+
+## INIT-0154-A: Completed
+
+### Slice: enforce profile-required generic job-search behavior
+
+**Date:** 2026-06-06
+
+**PRODUCT BUGS fixed:**
+
+1. `src/app/scoring/scorer.py` — Removed hardcoded Toulouse as positive location signal. Removed unconditional rejection of onsite/hybrid jobs outside Toulouse for ALL users. Added `target_locations` and `target_roles` parameters for profile-driven scoring. Scorer is now generic: no location rejection without profile, dynamic location/role matching when profile is provided.
+
+2. `src/app/llm/company_analyst.py` — Replaced hardcoded `_USER_PROFILE` ("senior full-stack developer with AI/ML specialization, based in Toulouse, France") with `_build_user_profile_text(profile)` that generates a neutral description from the active TargetProfile. Added `target_profile` parameter to `analyze_company()`.
+
+3. `src/app/followup/generator.py` — Removed hardcoded "Je suis développeur et je cherche un emploi dans la région de Toulouse (ou remote)". Added `sender_role` and `sender_location` parameters. Prompt is now profile-driven or generic when no profile available.
+
+4. `src/app/cli/companies/import_csv.py` — Changed `default_city="Toulouse"` to `default_city=None`. Changed `has_toulouse_presence=True` to `has_toulouse_presence=False` for CSV-imported companies.
+
+5. `src/app/config/settings.py` — `DEFAULT_PRIMARY_GEOGRAPHIES` is now empty tuple. Toulouse suburbs moved to `DEMO_TOULOUSE_GEOGRAPHIES` (clearly named as demo reference, not product default).
+
+6. `src/app/cli/main.py` — `--default-city` default changed from "Toulouse" to None.
+
+**Profile-required gate added:**
+
+- `src/app/profile/target_profile.py` — Added `ProfileRequiredError` exception (error_code=TARGET_PROFILE_REQUIRED). Added `require_complete_profile(profile)` gate that raises if `is_compat_default`. `COMPATIBILITY_DEFAULT` documented as dev/demo placeholder only.
+
+**Tests added/updated:**
+
+- `tests/test_profile_required.py` — 20 tests: gate, diverse profiles (restaurant/admin/healthcare/construction/teaching/student/career-change/international/legacy-toulouse), no-Toulouse-default assertions.
+- `tests/test_scorer.py` — Rewritten: static mode tests (no Toulouse assumption), Toulouse profile tests (explicit `target_locations`), profile-driven role tests, multi-profile regression matrix (9 non-tech/non-Toulouse profiles).
+- `tests/test_config.py` — Updated: `primary_geographies` now asserted empty.
+- `tests/test_company_analyst.py` — Updated: generic prompt asserts no Toulouse/AI/ML; added profile-driven prompt tests.
+
+**Validation:** 77 targeted tests + 139 broader tests — all green.
 
 ## Verification notes
 

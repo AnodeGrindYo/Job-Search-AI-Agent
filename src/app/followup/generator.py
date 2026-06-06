@@ -42,14 +42,20 @@ def _build_followup_prompt(
     applied_at: str | None = None,
     followup_count: int = 0,
     original_message_snippet: str | None = None,
+    sender_role: str | None = None,
+    sender_location: str | None = None,
 ) -> str:
     """Build the LLM prompt for a follow-up relance message.
 
     ``followup_count`` is the number of follow-ups *already sent* (0 for the
     first one, 1 for the second).
+
+    ``sender_role`` and ``sender_location`` should come from the active
+    TargetProfile.  When absent the prompt omits role/location assumptions so
+    it does not silently encode Toulouse or a tech profession.
     """
     ordinal = "première" if followup_count == 0 else "deuxième"
-    job_line = f"pour le poste : {job_title}" if job_title else "pour une opportunité dans leur équipe technique"
+    job_line = f"pour le poste : {job_title}" if job_title else "pour une opportunité dans leur équipe"
     applied_line = f"envoyée le {applied_at}" if applied_at else "envoyée récemment"
     snippet_line = (
         f"\nExtrait de ma candidature originale :\n{original_message_snippet[:500]}"
@@ -57,8 +63,17 @@ def _build_followup_prompt(
         else ""
     )
 
+    if sender_role and sender_location:
+        context_line = f"Je suis {sender_role} et je cherche un emploi ({sender_location})."
+    elif sender_role:
+        context_line = f"Je suis {sender_role} et je cherche un emploi."
+    elif sender_location:
+        context_line = f"Je cherche un emploi ({sender_location})."
+    else:
+        context_line = "Je cherche un emploi."
+
     return f"""Contexte :
-Je suis développeur et je cherche un emploi dans la région de Toulouse (ou remote).
+{context_line}
 J'ai envoyé une candidature spontanée à l'entreprise "{company_name}" {job_line}, {applied_line}.
 Je n'ai pas encore reçu de réponse.
 Je dois rédiger ma {ordinal} relance.{snippet_line}

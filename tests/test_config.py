@@ -35,7 +35,9 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.llm.primary_model, "qwen3.5")
             self.assertEqual(config.llm.secondary_model, "nemotron-cascade-2-30b-a3b")
             self.assertTrue(config.scope.include_full_remote)
-            self.assertIn("Toulouse", config.scope.primary_geographies)
+            # primary_geographies defaults to empty — geographies come from the
+            # active TargetProfile, not a hardcoded product default.
+            self.assertEqual(config.scope.primary_geographies, ())
         finally:
             shutil.rmtree(root_dir, ignore_errors=True)
 

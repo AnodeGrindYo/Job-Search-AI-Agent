@@ -40,12 +40,41 @@ _MAX_CONTEXT_CHARS = 8_000
 # Prompt building
 # ------------------------------------------------------------------
 
-_USER_PROFILE = (
-    "The user is a senior full-stack developer with AI/ML specialization, "
-    "based in Toulouse, France. They target remote-friendly companies, "
-    "ESN (consulting) companies, or companies with Toulouse presence. "
-    "They prefer Python, TypeScript, React, and AI/ML stack."
+_GENERIC_USER_PROFILE = (
+    "The user is a job seeker. Their profile and preferences are defined "
+    "in the active TargetProfile. Evaluate company fit based on the "
+    "company data provided, without assuming any specific profession, "
+    "location, or technology stack."
 )
+
+
+def _build_user_profile_text(target_profile: object | None = None) -> str:
+    """Build a user-profile sentence for the LLM prompt from the active TargetProfile.
+
+    Falls back to a generic neutral sentence when no profile is available.
+    """
+    if target_profile is None:
+        return _GENERIC_USER_PROFILE
+
+    roles = getattr(target_profile, "target_roles", ())
+    locations = getattr(target_profile, "target_locations", ())
+    remote_policy = getattr(target_profile, "remote_policy", "any")
+    is_compat = getattr(target_profile, "is_compat_default", True)
+
+    if is_compat or not (roles or locations):
+        return _GENERIC_USER_PROFILE
+
+    parts: list[str] = []
+    if roles:
+        roles_str = ", ".join(str(r) for r in roles[:3])
+        parts.append(f"The user is looking for: {roles_str}.")
+    if locations:
+        locs_str = ", ".join(str(l) for l in locations[:3])
+        parts.append(f"Target location(s): {locs_str}.")
+    if remote_policy and remote_policy != "any":
+        parts.append(f"Remote policy: {remote_policy}.")
+
+    return " ".join(parts) if parts else _GENERIC_USER_PROFILE
 
 
 def _build_company_context(
@@ -111,9 +140,11 @@ def _build_company_context(
 
 def _build_analysis_prompt(
     company_context: str,
+    target_profile: object | None = None,
 ) -> str:
     """Build the LLM prompt for company analysis."""
-    return f"""{_USER_PROFILE}
+    user_profile_text = _build_user_profile_text(target_profile)
+    return f"""{user_profile_text}
 
 Analyze the following company and produce a structured assessment:
 
@@ -211,6 +242,7 @@ def analyze_company(
     evidence: dict | None = None,
     generate_fn=None,
     model: str = "qwen3:8b",
+    target_profile: object | None = None,
 ) -> CompanyAnalysis:
     """Run LLM analysis on a company.
 
@@ -221,6 +253,10 @@ def analyze_company(
         generate_fn: Callable(prompt, model=...) -> str.
             Defaults to ``ollama_client.generate``.
         model: Ollama model name.
+        target_profile: Active TargetProfile for the user.  When provided the
+            LLM prompt includes the user's actual roles/locations instead of a
+            hardcoded persona.  Pass the TargetProfile instance from the active
+            session; None falls back to a generic neutral description.
 
     Returns:
         CompanyAnalysis with structured LLM assessment.
@@ -230,6 +266,6 @@ def analyze_company(
         generate_fn = generate
 
     context = _build_company_context(company, openings, evidence)
-    prompt = _build_analysis_prompt(context)
+    prompt = _build_analysis_prompt(context, target_profile=target_profile)
     response = generate_fn(prompt, model=model)
     return _parse_analysis_response(response)

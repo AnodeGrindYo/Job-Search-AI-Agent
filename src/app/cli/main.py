@@ -965,7 +965,7 @@ def build_parser() -> argparse.ArgumentParser:
     companies_import_csv.add_argument("--city-column", default="Commune (à préciser)", help="CSV column for city.")
     companies_import_csv.add_argument("--type-column", default="Type", help="CSV column for company type.")
     companies_import_csv.add_argument("--url-column", default="Lien candidature / carrière", help="CSV column for careers URL.")
-    companies_import_csv.add_argument("--default-city", default="Toulouse", help="Default city when CSV column is empty.")
+    companies_import_csv.add_argument("--default-city", default=None, help="Default city when CSV column is empty (leave blank to import with no assumed city).")
     companies_import_csv.add_argument("--default-type", default="ESN", help="Default company type.")
     companies_import_csv.add_argument("--skip-sources", action="store_true", default=False, help="Skip creating source_registry entries.")
     from app.cli.companies.import_csv import handle_companies_import_csv

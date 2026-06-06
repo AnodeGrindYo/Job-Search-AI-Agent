@@ -4,6 +4,16 @@ Returns a (score, reasons, rejections) triple where:
   score      -- float in [0.0, 1.0]
   reasons    -- list of human-readable strings explaining positive signals
   rejections -- list of human-readable strings explaining negative signals
+
+Profile-driven mode
+-------------------
+Pass ``target_locations`` and/or ``target_roles`` to enable profile-driven
+scoring.  Without these parameters the scorer falls back to the generic
+defaults (no location assumption, static tech-role patterns) for backward
+compatibility with legacy callers.
+
+Commercial callers should always pass the active TargetProfile fields so that
+scoring reflects the user's actual search preferences.
 """
 
 from __future__ import annotations
@@ -14,7 +24,7 @@ from app.scoring.normalizer import infer_remote_type
 
 
 # ---------------------------------------------------------------------------
-# Keyword lists – deterministic, editable in one place
+# Static keyword patterns — tech defaults kept for backward compatibility
 # ---------------------------------------------------------------------------
 
 _POSITIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -29,6 +39,7 @@ _POSITIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(architect[e]?)\b", re.IGNORECASE), "Architect"),
 ]
 
+# These patterns apply only when no target_roles are provided (static mode).
 _NEGATIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(commercial|sales|account\s+manager)\b", re.IGNORECASE), "Sales role"),
     (re.compile(r"\b(comptable|finance|comptabilité|accounting)\b", re.IGNORECASE), "Finance role"),
@@ -40,8 +51,8 @@ _NEGATIVE_TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(stagiaire|stage\b|alternant|alternance|apprenti)\b", re.IGNORECASE), "Internship/Apprenticeship"),
 ]
 
+# Positive location patterns — no hardcoded city; only transport/remote signals.
 _POSITIVE_LOCATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\btoulouse\b", re.IGNORECASE), "Toulouse location"),
     (re.compile(r"\b(full[- ]?remote|remote\s+ok|100\s*%\s*remote|télétravail\s+complet)\b", re.IGNORECASE), "Full remote"),
 ]
 
@@ -49,14 +60,13 @@ _NEGATIVE_LOCATION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(non[- ]?remote|présentiel\s+obligatoire|no\s+remote)\b", re.IGNORECASE), "No remote"),
 ]
 
-# Toulouse metropolitan area – used to reject onsite jobs outside this zone
-_TOULOUSE_AREA_PATTERN = re.compile(
-    r"\b(toulouse|labège|labege|balma|blagnac|colomiers|ramonville"
-    r"|tournefeuille|cugnaux|basso\s*cambo|castanet|saint[- ]orens"
-    r"|aucamville|fenouillet|l['\u2019]union|launaguet|muret|portet"
-    r"|haute[- ]garonne|occitanie|31\d{3})\b",
-    re.IGNORECASE,
-)
+# Toulouse metropolitan area — used when "toulouse" appears in target_locations.
+_TOULOUSE_AREA_ALIASES: frozenset[str] = frozenset({
+    "toulouse", "labège", "labege", "balma", "blagnac", "colomiers",
+    "ramonville", "tournefeuille", "cugnaux", "basso cambo", "castanet",
+    "saint-orens", "aucamville", "fenouillet", "l'union", "launaguet",
+    "muret", "portet", "haute-garonne", "occitanie",
+})
 
 # Score weights
 _WEIGHT_POSITIVE_TITLE = 0.35
@@ -65,6 +75,44 @@ _WEIGHT_NO_REJECTION = 0.45  # awarded when no rejection signal fires
 
 # Maximum additive bonus from GitHub skill overlap
 _MAX_SKILL_OVERLAP_BONUS = 0.15
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _build_target_area_pattern(target_locations: tuple[str, ...]) -> re.Pattern[str] | None:
+    """Build a location-match pattern from the user's target locations.
+
+    When "toulouse" is in target_locations the pattern is automatically
+    expanded to cover the full Toulouse metropolitan area.
+    """
+    if not target_locations:
+        return None
+    expanded: set[str] = set()
+    for loc in target_locations:
+        lower = loc.strip().lower()
+        expanded.add(lower)
+        if lower in ("toulouse", "haute-garonne", "occitanie"):
+            expanded.update(_TOULOUSE_AREA_ALIASES)
+    if not expanded:
+        return None
+    parts = sorted(expanded, key=len, reverse=True)
+    escaped = [re.escape(p) for p in parts]
+    return re.compile(r"\b(" + "|".join(escaped) + r")\b", re.IGNORECASE)
+
+
+def _build_role_patterns(target_roles: tuple[str, ...]) -> list[tuple[re.Pattern[str], str]]:
+    """Build word-boundary title patterns from target_roles strings."""
+    patterns = []
+    for role in target_roles:
+        role_stripped = role.strip()
+        if not role_stripped:
+            continue
+        escaped = re.escape(role_stripped)
+        pat = re.compile(r"\b" + escaped + r"\b", re.IGNORECASE)
+        patterns.append((pat, role_stripped))
+    return patterns
 
 
 def _skill_overlap_score(combined_text: str, user_skills: list[dict]) -> float:
@@ -93,21 +141,41 @@ def _skill_overlap_score(combined_text: str, user_skills: list[dict]) -> float:
     return min(matched_score / total_score * _MAX_SKILL_OVERLAP_BONUS, _MAX_SKILL_OVERLAP_BONUS)
 
 
+# ---------------------------------------------------------------------------
+# Main scoring function
+# ---------------------------------------------------------------------------
+
 def score_job_opening(
     raw_title: str,
     raw_location: str | None,
     user_skills: list[dict] | None = None,
+    target_locations: tuple[str, ...] | None = None,
+    target_roles: tuple[str, ...] | None = None,
 ) -> tuple[float, list[str], list[str]]:
     """Return (relevance_score, reasons, rejections) for a job opening.
 
     All inputs are treated as read-only text; no DB access.
 
-    *user_skills* is an optional list of dicts with at least ``skill`` (str)
-    and ``score`` (float) keys, as returned by
-    ``app.github_skills.persistence.get_github_skills()``.  When provided, a
-    skill-overlap bonus of up to +0.15 is added to non-rejected openings.
-    Passing ``None`` or ``[]`` leaves the score unchanged (graceful
-    degradation — fully backward-compatible).
+    Parameters
+    ----------
+    raw_title, raw_location:
+        Raw text from the crawled job listing.
+    user_skills:
+        Optional list of dicts with at least ``skill`` (str) and ``score``
+        (float) keys from ``app.github_skills.persistence.get_github_skills()``.
+        Adds a skill-overlap bonus of up to +0.15.  Passing ``None`` or ``[]``
+        is a no-op (graceful degradation).
+    target_locations:
+        Locations from the active TargetProfile (e.g. ``("toulouse",)``).
+        When provided:
+          - adds a positive signal when the job location matches.
+          - rejects onsite/hybrid jobs outside the target area.
+        When None: no location-based positive or rejection (generic mode).
+    target_roles:
+        Target role strings from the active TargetProfile.
+        When provided: only these roles produce positive title signals; the
+        static tech-role patterns AND tech-negative patterns are skipped.
+        When None: static tech patterns are used (backward-compatible default).
     """
     reasons: list[str] = []
     rejections: list[str] = []
@@ -115,35 +183,52 @@ def score_job_opening(
     location_text = raw_location or ""
     combined = f"{raw_title} {location_text}"
 
-    # --- negative title signals -------------------------------------------
-    for pattern, label in _NEGATIVE_TITLE_PATTERNS:
-        if pattern.search(raw_title):
-            rejections.append(label)
-
-    # --- positive title signals -------------------------------------------
+    # --- title signals --------------------------------------------------------
     title_hits: list[str] = []
-    for pattern, label in _POSITIVE_TITLE_PATTERNS:
-        if pattern.search(raw_title):
-            title_hits.append(label)
+
+    if target_roles is not None:
+        # Profile-driven: match only the user's target roles; skip static patterns.
+        for pat, label in _build_role_patterns(target_roles):
+            if pat.search(raw_title):
+                title_hits.append(label)
+    else:
+        # Static mode (backward compat): apply tech-specific patterns.
+        for pattern, label in _NEGATIVE_TITLE_PATTERNS:
+            if pattern.search(raw_title):
+                rejections.append(label)
+
+        for pattern, label in _POSITIVE_TITLE_PATTERNS:
+            if pattern.search(raw_title):
+                title_hits.append(label)
+
     reasons.extend(title_hits)
 
-    # --- positive location signals ----------------------------------------
+    # --- positive location signals --------------------------------------------
     location_hits: list[str] = []
     for pattern, label in _POSITIVE_LOCATION_PATTERNS:
         if pattern.search(combined):
             location_hits.append(label)
+
+    if target_locations:
+        target_area_pattern = _build_target_area_pattern(target_locations)
+        if target_area_pattern and target_area_pattern.search(combined):
+            location_hits.append("Target location match")
+
     reasons.extend(location_hits)
 
-    # --- negative location signals ----------------------------------------
+    # --- negative location signals --------------------------------------------
     for pattern, label in _NEGATIVE_LOCATION_PATTERNS:
         if pattern.search(combined):
             rejections.append(label)
 
-    # --- location relevance: onsite/hybrid must be Toulouse area ----------
+    # --- location relevance: onsite/hybrid must match target area ------------
     remote_type = infer_remote_type(raw_title, location_text)
     if remote_type != "full" and location_text:
-        if not _TOULOUSE_AREA_PATTERN.search(location_text):
-            rejections.append("Onsite/hybrid outside Toulouse area")
+        if target_locations:
+            target_area_pattern = _build_target_area_pattern(target_locations)
+            if target_area_pattern and not target_area_pattern.search(location_text):
+                rejections.append("Onsite/hybrid outside target area")
+        # When target_locations is None: no location rejection (generic behavior).
 
     # --- score calculation -----------------------------------------------
     if rejections:

@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-DEFAULT_PRIMARY_GEOGRAPHIES = (
+# Demo-only reference: Toulouse metropolitan area localities.
+# Not a product default — the active TargetProfile drives location scope.
+DEMO_TOULOUSE_GEOGRAPHIES = (
     "Toulouse",
     "Labège",
     "Balma",
@@ -16,6 +18,9 @@ DEFAULT_PRIMARY_GEOGRAPHIES = (
     "Cugnaux",
     "Basso Cambo",
 )
+
+# Default is empty — product behavior must derive geographies from the profile.
+DEFAULT_PRIMARY_GEOGRAPHIES: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

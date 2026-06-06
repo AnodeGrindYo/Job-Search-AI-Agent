@@ -71,7 +71,7 @@ def import_companies_from_rows(
     city_col: str | None = "Commune (à préciser)",
     type_col: str | None = "Type",
     url_col: str | None = "Lien candidature / carrière",
-    default_city: str = "Toulouse",
+    default_city: str | None = None,
     default_type: str = "ESN",
     register_sources: bool = True,
 ) -> dict:
@@ -99,7 +99,7 @@ def import_companies_from_rows(
         type_raw = (row.get(type_col) or "").strip() if type_col else ""
         url_raw = (row.get(url_col) or "").strip() if url_col else ""
 
-        hq_city = default_city
+        hq_city = default_city or ""
         if city_raw:
             first_city = city_raw.split("/")[0].strip()
             if first_city:
@@ -125,8 +125,8 @@ def import_companies_from_rows(
                 name=raw_name,
                 canonical_name=canonical,
                 domain=domain,
-                headquarters_city=hq_city,
-                has_toulouse_presence=True,
+                headquarters_city=hq_city or None,
+                has_toulouse_presence=False,
                 company_type=company_type,
                 sector="IT",
                 careers_url=careers_url,

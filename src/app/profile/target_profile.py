@@ -3,6 +3,11 @@
 A TargetProfile describes the job-search preferences supplied by a user during
 onboarding. The compatibility default is explicit so callers can distinguish a
 legacy fallback from a real configured profile.
+
+Commercial/beta mode: callers must call ``require_complete_profile`` before
+executing any search, scoring, or workflow step.  Flows that receive a
+COMPATIBILITY_DEFAULT profile must raise ``ProfileRequiredError`` rather than
+silently using Toulouse/AI/Data assumptions.
 """
 
 from __future__ import annotations
@@ -10,6 +15,17 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from typing import Any
+
+
+class ProfileRequiredError(ValueError):
+    """Raised when a complete TargetProfile is required but not available.
+
+    Returned as HTTP 422 with error_code=TARGET_PROFILE_REQUIRED on API routes.
+    Workflow/internal callers should return a skipped result with
+    reason="target_profile_required".
+    """
+
+    error_code: str = "TARGET_PROFILE_REQUIRED"
 
 
 REMOTE_POLICIES = frozenset(
@@ -36,6 +52,10 @@ class TargetProfile:
     is_compat_default: bool = False
 
 
+# COMPATIBILITY_DEFAULT is a named placeholder for legacy code paths that do not
+# yet receive a real TargetProfile.  It must NOT be used as a product default.
+# Product flows must call require_complete_profile() before any search/scoring.
+# Demo/dev/test code may use it explicitly by name.
 COMPATIBILITY_DEFAULT = TargetProfile(
     display_name="[compat-default]",
     target_roles=(
@@ -93,7 +113,12 @@ def _coerce_remote_policy(value: Any) -> str:
 
 
 def normalize_profile(raw: dict[str, Any] | None) -> TargetProfile:
-    """Build a TargetProfile from raw onboarding data."""
+    """Build a TargetProfile from raw onboarding data.
+
+    Returns COMPATIBILITY_DEFAULT when data is absent or incomplete.
+    Callers in product/beta mode must call require_complete_profile() on the
+    result before executing any search, scoring, or workflow step.
+    """
     if not raw:
         return COMPATIBILITY_DEFAULT
 
@@ -112,3 +137,17 @@ def normalize_profile(raw: dict[str, Any] | None) -> TargetProfile:
         remote_policy=_coerce_remote_policy(raw.get("remote_policy")),
         is_compat_default=False,
     )
+
+
+def require_complete_profile(profile: TargetProfile) -> None:
+    """Raise ProfileRequiredError if profile is a compat-default placeholder.
+
+    Call this at the entry point of any product flow (search, scoring, source
+    discovery, workflow) before using the profile to drive behavior.  This
+    prevents silent fallback to Toulouse/AI/Data defaults in beta/commercial mode.
+    """
+    if profile.is_compat_default:
+        raise ProfileRequiredError(
+            "A complete target profile is required for this operation. "
+            "Complete the onboarding wizard to set your job-search preferences."
+        )
