@@ -179,18 +179,18 @@ class TestAdminUserManagement(unittest.TestCase):
 
     def test_list_users_returns_all(self):
         req = _make_request(self.conn)
-        result = admin_list_users(req, admin=self.admin)
+        result = admin_list_users(req, connection=self.conn, admin=self.admin)
         self.assertEqual(len(result), 2)
 
     def test_list_users_no_email_exposed(self):
         req = _make_request(self.conn)
-        result = admin_list_users(req, admin=self.admin)
+        result = admin_list_users(req, connection=self.conn, admin=self.admin)
         for user in result:
             self.assertNotIn("email", user)
 
     def test_list_users_has_required_fields(self):
         req = _make_request(self.conn)
-        result = admin_list_users(req, admin=self.admin)
+        result = admin_list_users(req, connection=self.conn, admin=self.admin)
         for user in result:
             self.assertIn("user_id", user)
             self.assertIn("display_name", user)
@@ -198,13 +198,13 @@ class TestAdminUserManagement(unittest.TestCase):
 
     def test_disable_user_suspends_account(self):
         req = _make_request(self.conn)
-        admin_disable_user(2, req, admin=self.admin)
+        admin_disable_user(2, req, connection=self.conn, admin=self.admin)
         row = self.conn.execute("SELECT status FROM users WHERE id=2").fetchone()
         self.assertEqual(row[0], "suspended")
 
     def test_disable_user_returns_correct_status(self):
         req = _make_request(self.conn)
-        result = admin_disable_user(2, req, admin=self.admin)
+        result = admin_disable_user(2, req, connection=self.conn, admin=self.admin)
         self.assertEqual(result["status"], "suspended")
         self.assertTrue(result["sessions_revoked"])
 
@@ -212,26 +212,26 @@ class TestAdminUserManagement(unittest.TestCase):
         from fastapi import HTTPException
         req = _make_request(self.conn)
         with self.assertRaises(HTTPException) as ctx:
-            admin_disable_user(1, req, admin=self.admin)  # admin.id == 1
+            admin_disable_user(1, req, connection=self.conn, admin=self.admin)  # admin.id == 1
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_disable_nonexistent_user_raises_404(self):
         from fastapi import HTTPException
         req = _make_request(self.conn)
         with self.assertRaises(HTTPException) as ctx:
-            admin_disable_user(999, req, admin=self.admin)
+            admin_disable_user(999, req, connection=self.conn, admin=self.admin)
         self.assertEqual(ctx.exception.status_code, 404)
 
     def test_enable_user_restores_active(self):
         self.conn.execute("UPDATE users SET status='suspended' WHERE id=2")
         req = _make_request(self.conn)
-        admin_enable_user(2, req, admin=self.admin)
+        admin_enable_user(2, req, connection=self.conn, admin=self.admin)
         row = self.conn.execute("SELECT status FROM users WHERE id=2").fetchone()
         self.assertEqual(row[0], "active")
 
     def test_revoke_sessions_audited(self):
         req = _make_request(self.conn)
-        admin_revoke_user_sessions(2, req, admin=self.admin)
+        admin_revoke_user_sessions(2, req, connection=self.conn, admin=self.admin)
         events = list_recent_events(self.conn, event_type="auth_event")
         actions = [e["detail"].get("admin_action") for e in events]
         self.assertIn("revoke_sessions", actions)
@@ -257,12 +257,12 @@ class TestAdminBugReports(unittest.TestCase):
 
     def test_list_bug_reports_returns_all(self):
         req = _make_request(self.conn)
-        result = admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        result = admin_list_bug_reports(req, connection=self.conn, admin=self.admin, status_filter=None, limit=50)
         self.assertEqual(len(result), 2)
 
     def test_list_bug_reports_fields(self):
         req = _make_request(self.conn)
-        result = admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        result = admin_list_bug_reports(req, connection=self.conn, admin=self.admin, status_filter=None, limit=50)
         for r in result:
             self.assertIn("id", r)
             self.assertIn("title", r)
@@ -271,7 +271,7 @@ class TestAdminBugReports(unittest.TestCase):
 
     def test_list_bug_reports_audited(self):
         req = _make_request(self.conn)
-        admin_list_bug_reports(req, admin=self.admin, status_filter=None, limit=50)
+        admin_list_bug_reports(req, connection=self.conn, admin=self.admin, status_filter=None, limit=50)
         events = list_recent_events(self.conn, event_type="auth_event")
         actions = [e["detail"].get("admin_action") for e in events]
         self.assertIn("list_bug_reports", actions)
@@ -298,14 +298,14 @@ class TestAdminFunnel(unittest.TestCase):
 
     def test_funnel_returns_counts(self):
         req = _make_request(self.conn)
-        result = admin_funnel_metrics(req, admin=self.admin, since=None)
+        result = admin_funnel_metrics(req, connection=self.conn, admin=self.admin, since=None)
         self.assertEqual(result["workflows_started"], 1)
         self.assertEqual(result["workflows_completed"], 1)
         self.assertEqual(result["sends_attempted"], 1)
 
     def test_funnel_audited(self):
         req = _make_request(self.conn)
-        admin_funnel_metrics(req, admin=self.admin, since=None)
+        admin_funnel_metrics(req, connection=self.conn, admin=self.admin, since=None)
         events = list_recent_events(self.conn, event_type="auth_event")
         actions = [e["detail"].get("admin_action") for e in events]
         self.assertIn("view_funnel", actions)
