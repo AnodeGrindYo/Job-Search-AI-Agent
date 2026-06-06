@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN PROGRESS (INIT-0153-G DONE — per-user daily email send quota enforced; dev.py validate exit 0; local commit 592c92f)
+- Status: DONE (2026-06-06) — 3050 tests OK (skipped=9), UI build OK (850 modules), smoke OK, exit 0; all live-action gaps fixed or classified
 - Phase: commercial agent hardening / safe automation
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0133
-- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261), INIT-0153-F-VALIDATION-FIX (f8d22f4), INIT-0153-G (592c92f)
+- Commits: INIT-0153-A (06000cc), INIT-0153-B (3e593f7), INIT-0153-B-FIX (84cfa52), INIT-0153-C (c007f81), INIT-0153-D (06ad49d), INIT-0153-E (a72e6ac), INIT-0153-F (533b261), INIT-0153-F-VALIDATION-FIX (f8d22f4), INIT-0153-G (592c92f), INIT-0153-H (3054f60), INIT-0153-I (163cf85), INIT-0153-J (c8174d7), INIT-0153-J-VALIDATION-FIX (ab6ef58)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
