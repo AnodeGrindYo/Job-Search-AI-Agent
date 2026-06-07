@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: IN-PROGRESS (INIT-0154-A committed)
+- Status: IN-PROGRESS (INIT-0154-A, INIT-0154-B committed)
 - Phase: commercial agent hardening / generic job-search behavior
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
-- Commits: INIT-0154-A (pending local commit)
+- Commits: INIT-0154-A (5245380), INIT-0154-B (pending local commit)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -38,11 +38,11 @@ Compatibility shims are acceptable only for explicit local demo/dev modes. In be
 
 ## Acceptance criteria
 
-- [ ] In product/beta mode, missing or incomplete profile returns a clear `PROFILE_REQUIRED` style error.
-- [ ] No production path silently uses Toulouse/AI/Data/DevOps defaults.
-- [ ] Scoring and source discovery differ materially according to the active target profile.
-- [ ] Tests cover at least six non-tech/non-Toulouse profiles.
-- [ ] Reports/exports include enough metadata to show which profile drove the result.
+- [x] In product/beta mode, missing or incomplete profile returns a clear `PROFILE_REQUIRED` style error. (INIT-0154-B: 422 `TARGET_PROFILE_REQUIRED` on `/workflow/start`, `/workflow/step`, `/workflow/resume`)
+- [ ] No production path silently uses Toulouse/AI/Data/DevOps defaults. (scorer/company_analyst/followup done in INIT-0154-A; source discovery and report/export metadata still open — see OPEN ISSUES / INIT-0154-C)
+- [ ] Scoring and source discovery differ materially according to the active target profile. (scorer accepts `target_locations`/`target_roles` since INIT-0154-A; not yet wired through from the active TargetProfile at the workflow-step call sites — INIT-0154-C)
+- [x] Tests cover at least six non-tech/non-Toulouse profiles. (restaurant, administrative assistant, construction, healthcare, teaching, student/career-change, international — `test_profile_required.py` + `test_scorer.py` matrices, plus INIT-0154-B `WorkflowTargetProfileGateTests`)
+- [ ] Reports/exports include enough metadata to show which profile drove the result. (open — INIT-0154-C)
 
 
 ## INIT-0154-A: Completed
@@ -78,6 +78,72 @@ Compatibility shims are acceptable only for explicit local demo/dev modes. In be
 
 **Validation:** 77 targeted tests + 139 broader tests — all green.
 
+## INIT-0154-B: Completed
+
+### Slice: wire TARGET_PROFILE_REQUIRED gate into product API flows
+
+**Date:** 2026-06-07
+
+INIT-0154-A built the gate primitives (`ProfileRequiredError`, `require_complete_profile`,
+`COMPATIBILITY_DEFAULT`) but did not call them from any route. This slice wires the gate
+into the personalized workflow-execution surface so that a user with no completed
+TargetProfile cannot launch a personalized run.
+
+**Gate wired into:**
+
+- `src/app/server/services/target_profile_guard.py` (new) — route-facing helper
+  `require_active_target_profile_for_user(connection, user_id=...)` loads the user's
+  active TargetProfile via `get_onboarding_state` and raises
+  `HTTPException(status_code=422, detail="TARGET_PROFILE_REQUIRED")` when it is the
+  COMPATIBILITY_DEFAULT placeholder. `load_active_target_profile_for_user` exposes the
+  read-only lookup for callers that need the profile but must not gate.
+- `src/app/server/routes/workflow.py` — `require_active_target_profile_for_user` called
+  as the first statement of `start_workflow` (`POST /api/v1/workflow/start`),
+  `run_workflow_step` (`POST /api/v1/workflow/step`), and `resume_workflow`
+  (`POST /api/v1/workflow/resume`). These are the three routes that launch or advance a
+  personalized automation run (search, scoring, source discovery, application generation
+  all execute downstream of these entry points via the continuous-worker step functions).
+
+**Deliberately NOT gated (with rationale):**
+
+- Onboarding routes (`GET /api/v1/onboarding/progress`, `POST /api/v1/onboarding/step/{n}`)
+  — a user without a profile must be able to reach the wizard that creates one.
+- Profile CRUD (`GET`/`PUT /api/v1/profile`) — same reason; gating these would create a
+  deadlock (can't complete the profile because the profile isn't complete).
+- Catalog browsing (`GET /api/v1/companies`, `GET /api/v1/workflow/runs`,
+  `GET /api/v1/workflow/status`) — read-only listing/status views do not score or
+  recommend against the user's profile; they only report on existing/global state.
+- Admin/global catalog maintenance routes — out of scope per task constraints; confirmed
+  unaffected (no edits to admin routes, owner-scope and admin tests stay green).
+
+**Multi-profile coverage (regression matrix, no hidden defaults):**
+
+`WorkflowTargetProfileGateTests` in `tests/test_server_workflow.py` proves the gate is
+profile-content-agnostic — it allows *any* completed profile through, including the
+legacy Toulouse/tech one (proving the gate checks completeness, not content):
+restaurant, administrative assistant, construction, healthcare, and an explicit
+legacy-Toulouse-tech profile all pass `start`/`step`; missing-profile cases on
+`start`/`step`/`resume` return 422 `TARGET_PROFILE_REQUIRED`.
+
+**Tests added:**
+
+- `tests/test_server_workflow.py::TargetProfileGateScopeTests` (7 new tests) — proves the
+  gate stays scoped: onboarding progress/step, profile read/update, companies catalog
+  browsing, workflow runs listing, and workflow status all remain reachable for a user
+  with no completed TargetProfile (COMPATIBILITY_DEFAULT).
+- `tests/test_server_workflow_owner_scope.py` — `_seed_target_profile` helper added to
+  `setUp` so the existing owner-scope/cross-user tests keep exercising `start`/`step`/
+  `resume` now that those routes require a complete profile (each scoped owner gets one).
+- Fixed 4 pre-existing `WorkflowTargetProfileGateTests` "is_allowed" tests that triggered
+  Windows `PermissionError`/`OSError` on teardown (real worker thread outliving the test
+  and locking the SQLite file) by adding `_use_fake_worker_runner()` — same
+  `controller._worker_runner` patch pattern already used by
+  `WorkflowStartConsentGateTests`.
+
+**Validation:** 68 targeted tests (`test_server_workflow` + `test_server_workflow_owner_scope`)
+OK in 51.5s; full `python dev.py validate` green: 3104 tests OK (skipped=9) in 1884.6s,
+UI bundle build OK (850 modules, `vite build` succeeded), smoke check OK, exit 0.
+
 ## Verification notes
 
 - Use `unittest`, not pytest.
@@ -95,3 +161,21 @@ ITEM: INIT-0154-A - enforce profile-required generic job-search behavior
 BRANCH: dev
 Make the product behavior truly profile-driven. In beta/commercial mode, block search/scoring/source discovery/company intelligence/reporting/workflow execution when the active TargetProfile is missing or incomplete. Return a clear PROFILE_REQUIRED style error. Confine COMPATIBILITY_DEFAULT and Toulouse/AI/Data/DevOps assumptions to explicit dev/demo/test fixtures only. Pass the active TargetProfile through scoring, crawlers, source packs, company intelligence, reporting and workflow planning. Add unittest coverage for non-tech and non-Toulouse profiles: restauration, administrative assistant, healthcare, construction/building, teaching, job Ã©tudiant/reconversion, plus international/remote cases. Run targeted tests and python dev.py validate. Do not add fake fallback offers or business data.
 ```
+
+```markdown
+ITEM: INIT-0154-B - wire TARGET_PROFILE_REQUIRED gate into product API flows
+BRANCH: dev
+INIT-0154-A built the gate primitives (ProfileRequiredError, require_complete_profile, COMPATIBILITY_DEFAULT) but did not wire them into any route. Wire require_complete_profile into the personalized-automation entry points: POST /api/v1/workflow/start, POST /api/v1/workflow/step, POST /api/v1/workflow/resume must return 422 TARGET_PROFILE_REQUIRED when the authenticated user's active TargetProfile is the COMPATIBILITY_DEFAULT placeholder. Do NOT gate onboarding (progress/step), profile read/update, or read-only catalog browsing (companies, workflow runs/status) — those routes must stay reachable for a user who has not completed their profile yet, and catalog browsing does not score or recommend. Do not gate admin/global catalog maintenance routes. Add regression tests proving both sides: a multi-profile matrix (restaurant/admin/construction/healthcare/legacy-Toulouse-tech) showing the gate accepts ANY complete profile (content-agnostic, completeness-only check), and a scope suite proving onboarding/profile/catalog stay reachable without a profile. Run targeted tests and python dev.py validate. Do not introduce a generic fake default profile.
+```
+
+## INIT-0154-C (proposed follow-up, not yet started)
+
+The genericity gap noted in the acceptance criteria is broader than the route gate:
+the active TargetProfile is not yet threaded through to the scoring, source-discovery,
+and reporting/export call sites inside the continuous-worker step functions, and
+report/export payloads do not carry profile metadata. `score_job_opening` already
+accepts optional `target_locations`/`target_roles` (INIT-0154-A) and degrades to
+generic mode when they are absent — the remaining work is to load the active
+TargetProfile at each step-function call site and pass its fields through, plus add
+profile metadata to report/export payloads. This is a distinct, independently
+testable slice and should be tracked as INIT-0154-C rather than folded into -B.

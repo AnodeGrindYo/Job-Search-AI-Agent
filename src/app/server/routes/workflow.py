@@ -20,6 +20,7 @@ from app.db.persistence import (
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
 from app.server.services.live_action_safety import require_automation_consent
+from app.server.services.target_profile_guard import require_active_target_profile_for_user
 from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
@@ -408,6 +409,7 @@ def start_workflow(
     runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_active_target_profile_for_user(connection, user_id=current_user.id)
     require_automation_consent(
         runtime_config,
         user_id=current_user.id,
@@ -454,6 +456,7 @@ def resume_workflow(
     runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_active_target_profile_for_user(connection, user_id=current_user.id)
     require_automation_consent(
         runtime_config,
         user_id=current_user.id,
@@ -480,6 +483,7 @@ def run_workflow_step(
     runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    require_active_target_profile_for_user(connection, user_id=current_user.id)
     require_automation_consent(
         runtime_config,
         user_id=current_user.id,

@@ -17,7 +17,29 @@ from app.db.persistence import (
     finish_workflow_run_step,
 )
 from app.db.persistence.users import create_session
+from app.onboarding.wizard import save_profile_step
 from app.server import create_app
+
+
+def _seed_target_profile(connection, user_id: int = 1) -> None:
+    """Seed a complete (non-compat-default) TargetProfile for ``user_id``.
+
+    workflow/start, workflow/step, and workflow/resume require an active
+    target profile (INIT-0154-B); tests that exercise these routes must seed
+    one explicitly rather than relying on the COMPATIBILITY_DEFAULT fallback.
+    """
+    save_profile_step(
+        connection,
+        user_id,
+        {
+            "display_name": "Test User",
+            "target_roles": ["restaurant server"],
+            "target_locations": ["lyon"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        },
+    )
+    connection.commit()
 
 
 class ServerWorkflowTests(unittest.TestCase):
@@ -29,6 +51,7 @@ class ServerWorkflowTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="workflow-api-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -621,6 +644,7 @@ class WorkflowStartConsentGateTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="workflow-consent-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -699,6 +723,7 @@ class WorkflowStartAuditTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="workflow-audit-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -782,6 +807,7 @@ class WorkflowStepConsentGateTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="step-consent-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -870,6 +896,7 @@ class WorkflowStepAuditTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="step-audit-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -960,6 +987,7 @@ class WorkflowResumeConsentGateTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="resume-consent-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -1036,6 +1064,7 @@ class WorkflowResumeAuditTests(unittest.TestCase):
         self.client = TestClient(self.app)
         token, _session = create_session(self.connection, 1, label="resume-audit-test")
         self.connection.commit()
+        _seed_target_profile(self.connection, 1)
         self.client.headers.update({"Authorization": f"Bearer {token}"})
 
     def tearDown(self) -> None:
@@ -1102,6 +1131,193 @@ class WorkflowResumeAuditTests(unittest.TestCase):
         self.assertTrue(row["allowed"])
         self.assertEqual(row["status"], "allowed")
         self.assertEqual(row["consent_key"], "automation_permission")
+
+
+# ---------------------------------------------------------------------------
+# INIT-0154-B: workflow start/step/resume require an active target profile
+# ---------------------------------------------------------------------------
+
+class WorkflowTargetProfileGateTests(unittest.TestCase):
+    """workflow/start, workflow/step, and workflow/resume require an active
+    (non-COMPATIBILITY_DEFAULT) TargetProfile before they will run (INIT-0154-B).
+
+    No onboarding profile_data is seeded in setUp — each test seeds (or
+    deliberately omits) a profile to prove the gate's behavior explicitly.
+    """
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="profile-gate-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def _seed_profile(self, profile_data: dict[str, object]) -> None:
+        save_profile_step(self.connection, 1, profile_data)
+        self.connection.commit()
+
+    def test_start_without_target_profile_returns_422(self) -> None:
+        resp = self.client.post("/api/v1/workflow/start", json={})
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+
+    def test_resume_without_target_profile_returns_422(self) -> None:
+        resp = self.client.post("/api/v1/workflow/resume", json={})
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+
+    def test_step_without_target_profile_returns_422(self) -> None:
+        resp = self.client.post(
+            "/api/v1/workflow/step",
+            json={"step_name": "source_expansion", "dry_run": True},
+        )
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+
+    def _use_fake_worker_runner(self) -> None:
+        """Replace the real worker loop so /start and /resume don't spawn a
+        background thread that outlives the test (and locks the SQLite file
+        on Windows during TemporaryDirectory cleanup)."""
+        controller = self.app.state.workflow_controller
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "cycles_completed": 0}
+
+        controller._worker_runner = fake_runner
+
+    def test_start_with_restaurant_profile_is_allowed(self) -> None:
+        self._use_fake_worker_runner()
+        self._seed_profile({
+            "display_name": "Camille",
+            "target_roles": ["serveur de restaurant", "commis de cuisine"],
+            "target_locations": ["lyon"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        })
+        resp = self.client.post("/api/v1/workflow/start", json={})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_start_with_administrative_assistant_profile_is_allowed(self) -> None:
+        self._use_fake_worker_runner()
+        self._seed_profile({
+            "display_name": "Nadia",
+            "target_roles": ["assistante administrative", "secrétaire"],
+            "target_locations": ["nantes"],
+            "target_countries": ["fr"],
+            "remote_policy": "hybrid",
+        })
+        resp = self.client.post("/api/v1/workflow/resume", json={})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_step_with_healthcare_profile_is_allowed(self) -> None:
+        self._seed_profile({
+            "display_name": "Yasmine",
+            "target_roles": ["infirmière", "aide-soignante"],
+            "target_locations": ["bordeaux"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        })
+        with patch("app.server.services.workflow_control._get_step_fn") as mock_get_step_fn:
+            mock_get_step_fn.return_value = lambda connection, budget, dry_run: {"status": "ok"}
+            resp = self.client.post(
+                "/api/v1/workflow/step",
+                json={"step_name": "source_expansion", "dry_run": True},
+            )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_start_with_construction_profile_is_allowed(self) -> None:
+        self._use_fake_worker_runner()
+        self._seed_profile({
+            "display_name": "Karim",
+            "target_roles": ["maçon", "chef de chantier"],
+            "target_locations": ["marseille"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        })
+        resp = self.client.post("/api/v1/workflow/start", json={})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_start_with_explicit_legacy_toulouse_tech_profile_is_allowed(self) -> None:
+        """An explicitly-set Toulouse/tech profile is a real profile too — it is
+        only the silent COMPATIBILITY_DEFAULT placeholder that must be rejected."""
+        self._use_fake_worker_runner()
+        self._seed_profile({
+            "display_name": "Legacy Demo User",
+            "target_roles": ["python developer", "data engineer"],
+            "target_locations": ["toulouse"],
+            "target_countries": ["fr"],
+            "remote_policy": "remote_ok",
+        })
+        resp = self.client.post("/api/v1/workflow/start", json={})
+        self.assertEqual(resp.status_code, 200)
+
+
+class TargetProfileGateScopeTests(unittest.TestCase):
+    """The INIT-0154-B gate must stay scoped to workflow run/step/resume.
+
+    Onboarding, profile read/update, and catalog browsing must keep working
+    for a user with no completed TargetProfile (COMPATIBILITY_DEFAULT) — those
+    are exactly the routes a new user needs before they *can* complete their
+    profile, and read-only catalog browsing does not score or recommend.
+    """
+
+    def setUp(self) -> None:
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self.root_dir = Path(self._temp_dir.name)
+        self.app = create_app(root_dir=self.root_dir)
+        self.connection = connect_database(self.app.state.sqlite_path)
+        self.client = TestClient(self.app)
+        token, _session = create_session(self.connection, 1, label="profile-gate-scope-test")
+        self.connection.commit()
+        self.client.headers.update({"Authorization": f"Bearer {token}"})
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.connection.close()
+        self._temp_dir.cleanup()
+
+    def test_onboarding_progress_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.get("/api/v1/onboarding/progress")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_onboarding_step_is_not_blocked_without_target_profile(self) -> None:
+        with patch(
+            "app.server.routes.onboarding.reformulate_step",
+            return_value={"remote_level": "full"},
+        ):
+            resp = self.client.post(
+                "/api/v1/onboarding/step/1",
+                json={"language": "fr", "answers": {"background": "Dev"}},
+            )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_profile_read_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.get("/api/v1/profile")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_profile_update_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.put("/api/v1/profile", json={"remote_level": "full"})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_companies_catalog_browsing_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.get("/api/v1/companies")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_workflow_runs_listing_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.get("/api/v1/workflow/runs")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_workflow_status_is_not_blocked_without_target_profile(self) -> None:
+        resp = self.client.get("/api/v1/workflow/status")
+        self.assertEqual(resp.status_code, 200)
 
 
 if __name__ == "__main__":

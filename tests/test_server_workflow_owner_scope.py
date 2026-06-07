@@ -16,7 +16,27 @@ from app.db.persistence import (
     finish_workflow_run,
 )
 from app.db.persistence.users import create_session, create_user
+from app.onboarding.wizard import save_profile_step
 from app.server import create_app
+
+
+def _seed_target_profile(connection, user_id: int) -> None:
+    """Seed a complete (non-compat-default) TargetProfile for ``user_id``.
+
+    workflow/start, workflow/step, and workflow/resume require an active
+    target profile (INIT-0154-B); each scoped owner needs their own.
+    """
+    save_profile_step(
+        connection,
+        user_id,
+        {
+            "display_name": f"Owner {user_id}",
+            "target_roles": ["administrative assistant"],
+            "target_locations": ["lyon"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        },
+    )
 
 
 class ServerWorkflowOwnerScopeTests(unittest.TestCase):
@@ -41,6 +61,8 @@ class ServerWorkflowOwnerScopeTests(unittest.TestCase):
             self.user_b.id,
             label="workflow-owner-b",
         )
+        _seed_target_profile(self.conn, 1)
+        _seed_target_profile(self.conn, self.user_b.id)
         self.headers_a = {"Authorization": f"Bearer {token_a}"}
         self.headers_b = {"Authorization": f"Bearer {token_b}"}
 
