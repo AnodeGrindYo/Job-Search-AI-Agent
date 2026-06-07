@@ -8,7 +8,7 @@
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
 - Commits: INIT-0154-A (5245380), INIT-0154-B (eaa749e), INIT-0154-C (a4fa9bf),
   INIT-0154-D (3435f45), INIT-0154-E (b87098c), INIT-0154-F (366d894, local —
-  not pushed)
+  not pushed), INIT-0154-G (9b55af3, local — not pushed)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -1074,7 +1074,10 @@ No production (`src/app`) code was touched — this was purely a
 
 #### Commit / push status (INIT-0154-G)
 
-INIT-0154-G_COMMIT_PLACEHOLDER
+- Local commit: `9b55af3` — "refactor(INIT-0154-G): physically separate legacy
+  demo profile into its own fixture file", on `dev` — **not pushed**, per the
+  established convention of keeping this work local until the user explicitly
+  asks for a push.
 
 ### INIT-0154 (core + extra slices) final status
 
