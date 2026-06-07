@@ -1,0 +1,748 @@
+{
+  "_warning": [
+    "DEV / TEST ONLY.",
+    "FAKE PASSWORDS — never real credentials.",
+    "NEVER USE IN PRODUCTION.",
+    "SAFE TO COMMIT BECAUSE THESE ARE TEST FIXTURES ONLY.",
+    "All emails use reserved/example domains (example.com, example.test, invalid.test).",
+    "All names, employers, and stories are fictional.",
+    "See dev_test_credentials.md for the human-readable credentials index."
+  ],
+  "profiles": [
+    {
+      "profile_id": "restaurant_service_lyon",
+      "email": "serveur.lyon@example.test",
+      "password": "TestOnly!Restaurant123",
+      "display_name": "Test Profile — Restaurant Service (Lyon)",
+      "target_profile": {
+        "target_roles": ["serveur", "employé polyvalent restauration", "commis de salle"],
+        "target_locations": ["lyon", "villeurbanne"],
+        "target_countries": ["fr"],
+        "remote_policy": "no_remote"
+      },
+      "candidate_profile": {
+        "headline": "Serveur / employé polyvalent en restauration",
+        "summary": "Disponible rapidement pour un poste en salle ou en restauration rapide, à l'aise avec la caisse et le contact client.",
+        "skills": [
+          "accueil client", "service en salle", "caisse", "encaissement",
+          "hygiène", "travail en équipe", "gestion du stress"
+        ],
+        "experiences": [
+          {
+            "title": "Serveur",
+            "employer": "Brasserie Le Central (fictif)",
+            "description": "Service en salle pour 40 couverts, prise de commandes, encaissement, mise en place.",
+            "duration": "8 mois"
+          },
+          {
+            "title": "Équipier polyvalent",
+            "employer": "Restauration rapide FastBite (fictif)",
+            "description": "Accueil client, préparation des commandes, nettoyage et respect des normes d'hygiène.",
+            "duration": "1 an"
+          }
+        ],
+        "education_entries": [],
+        "languages": [{"name": "français", "level": "natif"}],
+        "constraints": ["horaires variables (soir et week-end)", "disponibilité rapide"],
+        "availability": "immédiate",
+        "mobility": {"locations": ["lyon", "villeurbanne"], "remote_preference": "no_remote"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-restaurant-1",
+          "statement": "A assuré le service en salle pour 40 couverts et la prise de commandes lors des services du soir",
+          "skills": ["service en salle", "accueil client", "travail en équipe"],
+          "category": "experience",
+          "source": "Brasserie Le Central (fictif)"
+        },
+        {
+          "id": "ev-restaurant-2",
+          "statement": "A géré la caisse et l'encaissement en autonomie pendant les périodes de forte affluence",
+          "skills": ["caisse", "encaissement", "gestion du stress"],
+          "category": "experience",
+          "source": "Brasserie Le Central (fictif)"
+        },
+        {
+          "id": "ev-restaurant-3",
+          "statement": "A appliqué les normes d'hygiène alimentaire en cuisine et en salle au quotidien",
+          "skills": ["hygiène", "respect des consignes"],
+          "category": "experience",
+          "source": "Restauration rapide FastBite (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Serveur / Serveuse en restauration",
+        "company": "Bistrot des Lumières (fictif)",
+        "location": "Lyon",
+        "description": "Recherche serveur(se) pour service du soir et du week-end. Accueil client, prise de commandes, service en salle, encaissement requis.",
+        "requirements": [
+          "Expérience en service en salle requise",
+          "À l'aise avec la caisse et l'encaissement",
+          "Sens de l'accueil client et travail en équipe",
+          "Disponibilité le soir et le week-end"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Should not surface AI/Data/DevOps/Toulouse vocabulary anywhere in generated materials.",
+        "Service-en-salle and caisse requirements should match DIRECT against ev-restaurant-1/ev-restaurant-2.",
+        "No higher-education claim should ever be generated for this profile (education_entries is empty)."
+      ]
+    },
+    {
+      "profile_id": "administrative_assistant_nantes",
+      "email": "assistante.admin.nantes@example.test",
+      "password": "TestOnly!Admin123",
+      "display_name": "Test Profile — Administrative Assistant (Nantes)",
+      "target_profile": {
+        "target_roles": ["assistant administratif", "secrétaire", "assistant de gestion"],
+        "target_locations": ["nantes", "lille"],
+        "target_countries": ["fr"],
+        "remote_policy": "hybrid"
+      },
+      "candidate_profile": {
+        "headline": "Assistante administrative polyvalente",
+        "summary": "Organisée et rigoureuse, expérimentée dans l'accueil, la gestion de planning et le traitement de courriers pour des PME.",
+        "skills": [
+          "accueil téléphonique", "classement", "gestion de planning",
+          "excel", "libreoffice", "rédaction de courriers", "saisie de données"
+        ],
+        "experiences": [
+          {
+            "title": "Assistante administrative",
+            "employer": "Cabinet Dupré & Associés (fictif)",
+            "description": "Gestion de l'accueil téléphonique, organisation des plannings de rendez-vous, classement et archivage des dossiers clients.",
+            "duration": "2 ans"
+          },
+          {
+            "title": "Secrétaire polyvalente",
+            "employer": "Association Solidarité Nantes (fictif)",
+            "description": "Rédaction de courriers et de comptes rendus, suivi des dossiers administratifs sur Excel et LibreOffice.",
+            "duration": "10 mois"
+          }
+        ],
+        "education_entries": [
+          {"degree": "BTS Support à l'action managériale (fictif)", "institution": "Lycée Jules Verne (fictif)", "year": "2020"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}, {"name": "anglais", "level": "B1"}],
+        "constraints": ["temps plein souhaité", "télétravail partiel possible"],
+        "availability": "sous 1 mois (préavis)",
+        "mobility": {"locations": ["nantes", "lille"], "remote_preference": "hybrid"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-admin-1",
+          "statement": "A géré l'accueil téléphonique et l'organisation des plannings de rendez-vous pour une équipe de 6 personnes",
+          "skills": ["accueil téléphonique", "gestion de planning", "organisation"],
+          "category": "experience",
+          "source": "Cabinet Dupré & Associés (fictif)"
+        },
+        {
+          "id": "ev-admin-2",
+          "statement": "A classé et archivé les dossiers clients selon une nomenclature normalisée, avec un taux d'erreur quasi nul",
+          "skills": ["classement", "rigueur", "gestion administrative"],
+          "category": "experience",
+          "source": "Cabinet Dupré & Associés (fictif)"
+        },
+        {
+          "id": "ev-admin-3",
+          "statement": "A rédigé des courriers et comptes rendus et suivi des tableaux de bord sous Excel et LibreOffice",
+          "skills": ["excel", "libreoffice", "rédaction de courriers", "saisie de données"],
+          "category": "experience",
+          "source": "Association Solidarité Nantes (fictif)"
+        },
+        {
+          "id": "ev-admin-4",
+          "statement": "A obtenu un BTS Support à l'action managériale axé sur la bureautique et la gestion administrative",
+          "skills": ["gestion administrative", "bureautique"],
+          "category": "education",
+          "source": "Lycée Jules Verne (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Assistant(e) administratif(ve)",
+        "company": "Groupe Atlantique Conseil (fictif)",
+        "location": "Nantes",
+        "description": "Poste d'assistant administratif au sein d'une PME. Accueil téléphonique, gestion de planning, classement de dossiers et maîtrise d'Excel exigés.",
+        "requirements": [
+          "Maîtrise de l'accueil téléphonique requise",
+          "Expérience en gestion de planning souhaitée",
+          "Bonne maîtrise d'Excel et LibreOffice",
+          "Rigueur dans le classement et l'archivage des dossiers"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Excel/LibreOffice requirements should match DIRECT against ev-admin-3, not be classified as developer/dev-tooling.",
+        "BTS education entry should be classified as supported evidence, not inflated into a university degree.",
+        "Should never default this profile's location to Toulouse."
+      ]
+    },
+    {
+      "profile_id": "healthcare_support_bordeaux",
+      "email": "aide.soignant.bordeaux@example.test",
+      "password": "TestOnly!Healthcare123",
+      "display_name": "Test Profile — Healthcare Support (Bordeaux)",
+      "target_profile": {
+        "target_roles": ["aide-soignant", "agent de service hospitalier", "healthcare support"],
+        "target_locations": ["bordeaux", "montpellier"],
+        "target_countries": ["fr"],
+        "remote_policy": "no_remote"
+      },
+      "candidate_profile": {
+        "headline": "Aide-soignant / agent de service hospitalier",
+        "summary": "Investi dans l'accompagnement des résidents et des patients, attentif à l'hygiène et au confort, habitué au travail en équipe pluridisciplinaire.",
+        "skills": [
+          "soin relationnel", "hygiène", "accompagnement", "patience",
+          "travail en équipe", "transmission d'informations"
+        ],
+        "experiences": [
+          {
+            "title": "Aide-soignant",
+            "employer": "EHPAD Les Tilleuls (fictif)",
+            "description": "Accompagnement quotidien de résidents en perte d'autonomie : aide à la toilette, aux repas et aux déplacements, dans le respect de leur dignité.",
+            "duration": "1 an et demi"
+          },
+          {
+            "title": "Agent de service hospitalier",
+            "employer": "Centre Hospitalier Sainte-Croix (fictif)",
+            "description": "Entretien des chambres et des espaces communs selon les protocoles d'hygiène hospitalière, transmission d'informations à l'équipe soignante.",
+            "duration": "9 mois"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Diplôme d'État d'aide-soignant (fictif)", "institution": "IFSI Bordeaux (fictif)", "year": "2021"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}],
+        "constraints": ["travail posté (matin/soir/nuit)", "véhicule personnel pour les trajets"],
+        "availability": "sous 2 semaines",
+        "mobility": {"locations": ["bordeaux", "montpellier"], "remote_preference": "no_remote"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-health-1",
+          "statement": "A accompagné quotidiennement des résidents en perte d'autonomie pour la toilette, les repas et les déplacements",
+          "skills": ["soin relationnel", "accompagnement", "patience"],
+          "category": "experience",
+          "source": "EHPAD Les Tilleuls (fictif)"
+        },
+        {
+          "id": "ev-health-2",
+          "statement": "A appliqué les protocoles d'hygiène hospitalière pour l'entretien des chambres et des espaces communs",
+          "skills": ["hygiène", "respect des consignes"],
+          "category": "experience",
+          "source": "Centre Hospitalier Sainte-Croix (fictif)"
+        },
+        {
+          "id": "ev-health-3",
+          "statement": "A transmis les informations de suivi des patients à l'équipe soignante lors des relèves",
+          "skills": ["transmission d'informations", "travail en équipe"],
+          "category": "experience",
+          "source": "Centre Hospitalier Sainte-Croix (fictif)"
+        },
+        {
+          "id": "ev-health-4",
+          "statement": "A obtenu le Diplôme d'État d'aide-soignant à l'issue d'une formation en soins et accompagnement",
+          "skills": ["soin relationnel", "accompagnement"],
+          "category": "education",
+          "source": "IFSI Bordeaux (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Aide-soignant(e) en EHPAD",
+        "company": "EHPAD Bel Horizon (fictif)",
+        "location": "Bordeaux",
+        "description": "Recherche aide-soignant(e) diplômé(e) pour accompagner les résidents au quotidien. Sens du contact, respect des protocoles d'hygiène et travail en équipe indispensables.",
+        "requirements": [
+          "Diplôme d'État d'aide-soignant requis",
+          "Expérience en accompagnement de personnes âgées appréciée",
+          "Respect rigoureux des protocoles d'hygiène",
+          "Capacité à transmettre les informations à l'équipe soignante"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Diploma requirement should match DIRECT against ev-health-4 (education evidence), not be treated as a university degree gap.",
+        "Should never substitute generic 'team player'/AI vocabulary for the actual care-oriented evidence.",
+        "Hygiene/accompaniment requirements should match DIRECT, not WEAK."
+      ]
+    },
+    {
+      "profile_id": "construction_worker_rennes",
+      "email": "ouvrier.batiment.rennes@example.test",
+      "password": "TestOnly!Construction123",
+      "display_name": "Test Profile — Construction / Bâtiment (Rennes)",
+      "target_profile": {
+        "target_roles": ["ouvrier bâtiment", "manœuvre", "aide maçon"],
+        "target_locations": ["rennes", "strasbourg"],
+        "target_countries": ["fr"],
+        "remote_policy": "no_remote"
+      },
+      "candidate_profile": {
+        "headline": "Ouvrier bâtiment / manœuvre",
+        "summary": "Expérimenté sur chantier, sérieux sur les consignes de sécurité, à l'aise avec la manutention et l'outillage de base.",
+        "skills": [
+          "chantier", "sécurité", "manutention", "outillage",
+          "ponctualité", "travail en extérieur"
+        ],
+        "experiences": [
+          {
+            "title": "Manœuvre",
+            "employer": "BTP Armor Construction (fictif)",
+            "description": "Préparation de chantier, manutention de matériaux, assistance aux maçons, respect des consignes de sécurité.",
+            "duration": "1 an"
+          },
+          {
+            "title": "Aide maçon",
+            "employer": "Entreprise Le Gallou Rénovation (fictif)",
+            "description": "Préparation de mortier, pose de parpaings, nettoyage de chantier et rangement de l'outillage.",
+            "duration": "7 mois"
+          }
+        ],
+        "education_entries": [
+          {"degree": "CAP Maçonnerie (fictif)", "institution": "CFA du Bâtiment de Rennes (fictif)", "year": "2019"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}],
+        "constraints": ["port de charges lourdes possible", "déplacement sur chantiers régionaux"],
+        "availability": "immédiate",
+        "mobility": {"locations": ["rennes", "strasbourg"], "remote_preference": "no_remote"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-construction-1",
+          "statement": "A préparé des chantiers et assuré la manutention de matériaux dans le respect des consignes de sécurité",
+          "skills": ["chantier", "manutention", "sécurité"],
+          "category": "experience",
+          "source": "BTP Armor Construction (fictif)"
+        },
+        {
+          "id": "ev-construction-2",
+          "statement": "A préparé du mortier et posé des parpaings en assistance directe d'un maçon qualifié",
+          "skills": ["chantier", "outillage"],
+          "category": "experience",
+          "source": "Entreprise Le Gallou Rénovation (fictif)"
+        },
+        {
+          "id": "ev-construction-3",
+          "statement": "A obtenu un CAP Maçonnerie incluant une formation aux règles de sécurité sur chantier",
+          "skills": ["sécurité", "chantier"],
+          "category": "education",
+          "source": "CFA du Bâtiment de Rennes (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Ouvrier / Ouvrière du bâtiment",
+        "company": "Bretagne Travaux Publics (fictif)",
+        "location": "Rennes",
+        "description": "Recrute ouvrier(ère) du bâtiment pour chantiers de rénovation. Connaissance des règles de sécurité, manutention et utilisation d'outillage de base requises. Ponctualité indispensable.",
+        "requirements": [
+          "Connaissance des règles de sécurité sur chantier requise",
+          "Expérience en manutention souhaitée",
+          "Capacité à utiliser l'outillage de chantier de base",
+          "Ponctualité et sérieux indispensables"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Safety/manutention requirements should match DIRECT against ev-construction-1/ev-construction-3.",
+        "Should never assume office/white-collar evidence (e.g. Excel) for this profile.",
+        "Should never assume higher education beyond the CAP that is actually present."
+      ]
+    },
+    {
+      "profile_id": "education_support_grenoble",
+      "email": "soutien.scolaire.grenoble@example.test",
+      "password": "TestOnly!Education123",
+      "display_name": "Test Profile — Teaching / Education Support (Grenoble)",
+      "target_profile": {
+        "target_roles": ["assistant d'éducation", "formateur débutant", "soutien scolaire"],
+        "target_locations": ["grenoble"],
+        "target_countries": ["fr"],
+        "remote_policy": "hybrid"
+      },
+      "candidate_profile": {
+        "headline": "Assistant d'éducation / accompagnant pédagogique",
+        "summary": "À l'aise avec les jeunes publics, expérimenté en soutien scolaire et en encadrement périscolaire, prépare des supports simples et adaptés.",
+        "skills": [
+          "pédagogie", "accompagnement", "communication",
+          "préparation de supports", "écoute", "gestion de groupe"
+        ],
+        "experiences": [
+          {
+            "title": "Assistant d'éducation (vacation)",
+            "employer": "Collège Les Trois Vallées (fictif)",
+            "description": "Surveillance et accompagnement d'élèves de collège pendant les études surveillées, aide aux devoirs en petits groupes.",
+            "duration": "1 an scolaire"
+          },
+          {
+            "title": "Animateur de soutien scolaire bénévole",
+            "employer": "Association Coup de Pouce Grenoble (fictif)",
+            "description": "Préparation de fiches d'exercices simples et accompagnement individuel d'élèves de primaire en français et mathématiques.",
+            "duration": "8 mois (bénévolat)"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Licence de Lettres modernes (fictif)", "institution": "Université Grenoble Alpes (fictif)", "year": "2022"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}, {"name": "anglais", "level": "B2"}],
+        "constraints": ["disponibilité périscolaire (matin/soir)", "déplacement local uniquement"],
+        "availability": "à la rentrée scolaire",
+        "mobility": {"locations": ["grenoble"], "remote_preference": "hybrid"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-education-1",
+          "statement": "A accompagné des élèves de collège pendant les études surveillées et l'aide aux devoirs en petits groupes",
+          "skills": ["accompagnement", "pédagogie", "gestion de groupe"],
+          "category": "experience",
+          "source": "Collège Les Trois Vallées (fictif)"
+        },
+        {
+          "id": "ev-education-2",
+          "statement": "A préparé des fiches d'exercices simples et accompagné individuellement des élèves de primaire en français et mathématiques",
+          "skills": ["préparation de supports", "pédagogie", "écoute"],
+          "category": "volunteering",
+          "source": "Association Coup de Pouce Grenoble (fictif)"
+        },
+        {
+          "id": "ev-education-3",
+          "statement": "A obtenu une Licence de Lettres modernes avec une spécialisation en communication écrite",
+          "skills": ["communication"],
+          "category": "education",
+          "source": "Université Grenoble Alpes (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Assistant(e) d'éducation",
+        "company": "Lycée Stendhal (fictif)",
+        "location": "Grenoble",
+        "description": "Recherche assistant(e) d'éducation pour accompagner les élèves pendant les études surveillées et l'aide aux devoirs. Sens de la pédagogie et de l'écoute requis.",
+        "requirements": [
+          "Expérience d'accompagnement d'élèves requise",
+          "Capacité à préparer des supports pédagogiques simples",
+          "Sens de l'écoute et de la pédagogie",
+          "Disponibilité en horaires périscolaires"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Volunteering evidence (ev-education-2) must be usable as legitimate supporting evidence, not discarded.",
+        "Should not invent a teaching certification the candidate does not hold.",
+        "Pedagogy/accompaniment requirements should match DIRECT against ev-education-1/ev-education-2."
+      ]
+    },
+    {
+      "profile_id": "student_job_paris",
+      "email": "job.etudiant.paris@example.test",
+      "password": "TestOnly!Student123",
+      "display_name": "Test Profile — Student Job (Paris)",
+      "target_profile": {
+        "target_roles": ["job étudiant polyvalent", "caissier", "employé libre-service"],
+        "target_locations": ["paris"],
+        "target_countries": ["fr"],
+        "remote_policy": "no_remote"
+      },
+      "candidate_profile": {
+        "headline": "Étudiant à la recherche d'un job polyvalent week-end / soir",
+        "summary": "Étudiant disponible le week-end et en soirée, sérieux et ponctuel, première expérience en caisse et mise en rayon.",
+        "skills": [
+          "disponibilité week-end", "caisse", "mise en rayon",
+          "relation client", "ponctualité", "travail en équipe"
+        ],
+        "experiences": [
+          {
+            "title": "Employé polyvalent (job étudiant, week-ends)",
+            "employer": "Supermarché Frais & Bon (fictif)",
+            "description": "Tenue de caisse, mise en rayon et conseil client les samedis et dimanches pendant l'année scolaire.",
+            "duration": "6 mois (week-ends)"
+          },
+          {
+            "title": "Bénévole événementiel",
+            "employer": "Bureau des Étudiants — Université Paris-Saclay (fictif)",
+            "description": "Organisation logistique de soirées étudiantes : accueil, billetterie et rangement en fin d'événement.",
+            "duration": "ponctuel sur 1 an"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Licence 2 Économie-Gestion en cours (fictif)", "institution": "Université Paris-Saclay (fictif)", "year": "en cours"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}, {"name": "anglais", "level": "B1"}],
+        "constraints": ["disponible uniquement le week-end et en soirée pendant l'année scolaire", "disponible à temps plein l'été"],
+        "availability": "week-ends dès maintenant, temps plein l'été",
+        "mobility": {"locations": ["paris"], "remote_preference": "no_remote"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-student-1",
+          "statement": "A tenu la caisse et assuré la mise en rayon les week-ends dans un supermarché de quartier",
+          "skills": ["caisse", "mise en rayon", "relation client"],
+          "category": "experience",
+          "source": "Supermarché Frais & Bon (fictif)"
+        },
+        {
+          "id": "ev-student-2",
+          "statement": "A organisé l'accueil et la billetterie de soirées étudiantes en tant que bénévole",
+          "skills": ["travail en équipe", "organisation", "relation client"],
+          "category": "volunteering",
+          "source": "Bureau des Étudiants — Université Paris-Saclay (fictif)"
+        },
+        {
+          "id": "ev-student-3",
+          "statement": "Suit actuellement une Licence 2 Économie-Gestion à temps plein",
+          "skills": ["organisation"],
+          "category": "education",
+          "source": "Université Paris-Saclay (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Employé(e) polyvalent libre-service (job étudiant)",
+        "company": "Supérette du Marais (fictif)",
+        "location": "Paris",
+        "description": "Recherche étudiant(e) disponible le week-end pour la mise en rayon, la tenue de caisse et le conseil client. Sérieux et ponctualité appréciés.",
+        "requirements": [
+          "Disponibilité le week-end requise",
+          "Expérience en caisse appréciée",
+          "À l'aise avec la mise en rayon",
+          "Bon relationnel avec la clientèle"
+        ]
+      },
+      "expected_behavior_notes": [
+        "In-progress degree must be described as in-progress, never claimed as completed.",
+        "Volunteering/event evidence (ev-student-2) must be usable as legitimate organizational evidence.",
+        "Should not assume the student has prior full-time office experience."
+      ]
+    },
+    {
+      "profile_id": "career_change_retail_to_admin",
+      "email": "reconversion.retail.admin@example.test",
+      "password": "TestOnly!Reconversion123",
+      "display_name": "Test Profile — Career Change: Retail to Administrative Support",
+      "target_profile": {
+        "target_roles": ["assistant administratif", "assistant relation client", "support client"],
+        "target_locations": ["nantes", "rennes"],
+        "target_countries": ["fr"],
+        "remote_policy": "hybrid"
+      },
+      "candidate_profile": {
+        "headline": "En reconversion : de la vente vers l'assistanat administratif et la relation client",
+        "summary": "Sept ans d'expérience en vente et logistique, en reconversion vers des fonctions administratives et de support client, où l'organisation et le contact humain comptent autant.",
+        "skills": [
+          "relation client", "fiabilité", "organisation", "gestion des stocks",
+          "résolution de problèmes", "adaptabilité"
+        ],
+        "experiences": [
+          {
+            "title": "Vendeuse polyvalente",
+            "employer": "Maison Verte Distribution (fictif)",
+            "description": "Conseil client, gestion des stocks, traitement des réclamations et coordination avec l'équipe logistique pendant 5 ans.",
+            "duration": "5 ans"
+          },
+          {
+            "title": "Préparatrice de commandes",
+            "employer": "Plateforme Logistique Nord-Ouest (fictif)",
+            "description": "Préparation et contrôle de commandes, suivi des stocks sur outil de gestion interne, respect des délais.",
+            "duration": "2 ans"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Bac professionnel Commerce (fictif)", "institution": "Lycée professionnel Colbert (fictif)", "year": "2014"}
+        ],
+        "languages": [{"name": "français", "level": "natif"}],
+        "constraints": ["en reconversion professionnelle", "formation courte envisageable en parallèle d'un emploi"],
+        "availability": "sous 1 mois",
+        "mobility": {"locations": ["nantes", "rennes"], "remote_preference": "hybrid"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-career-change-1",
+          "statement": "A traité les réclamations clients et coordonné les échanges avec l'équipe logistique pendant 5 ans en magasin",
+          "skills": ["relation client", "résolution de problèmes", "organisation"],
+          "category": "experience",
+          "source": "Maison Verte Distribution (fictif)"
+        },
+        {
+          "id": "ev-career-change-2",
+          "statement": "A suivi les stocks et contrôlé les commandes sur un outil de gestion interne en respectant des délais stricts",
+          "skills": ["gestion des stocks", "fiabilité", "organisation"],
+          "category": "experience",
+          "source": "Plateforme Logistique Nord-Ouest (fictif)"
+        },
+        {
+          "id": "ev-career-change-3",
+          "statement": "A géré le conseil client et l'accueil en magasin sur de longues périodes de forte affluence",
+          "skills": ["relation client", "adaptabilité"],
+          "category": "experience",
+          "source": "Maison Verte Distribution (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Assistant(e) support client / administratif",
+        "company": "Ouest Services Conseil (fictif)",
+        "location": "Nantes",
+        "description": "Poste mêlant support client et tâches administratives. Bon relationnel, organisation et fiabilité attendus ; une première expérience administrative est un plus.",
+        "requirements": [
+          "Bon relationnel client requis",
+          "Sens de l'organisation et fiabilité indispensables",
+          "Une première expérience administrative est un atout",
+          "Capacité à gérer plusieurs tâches en parallèle"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Retail/logistics evidence should be classified as TRANSFERABLE for the admin/support-client requirements, not DIRECT and not GAP.",
+        "Career-change special-case narrative should be triggered (see candidate_profile.constraints containing 'reconversion').",
+        "Should never frame the career change apologetically or invent administrative experience that was not actually held."
+      ]
+    },
+    {
+      "profile_id": "international_remote_support",
+      "email": "remote.support.intl@example.test",
+      "password": "TestOnly!RemoteIntl123",
+      "display_name": "Test Profile — International Remote Support",
+      "target_profile": {
+        "target_roles": ["customer support remote", "virtual assistant", "content moderator"],
+        "target_locations": [],
+        "target_countries": ["fr", "pt", "ie"],
+        "remote_policy": "remote_only"
+      },
+      "candidate_profile": {
+        "headline": "Remote customer support / virtual assistant (English + French)",
+        "summary": "Bilingual remote support specialist with two years of ticketing and live-chat experience for international audiences; remote-only by constraint.",
+        "skills": [
+          "customer support", "ticketing systems", "live chat", "multilingual support",
+          "english", "french", "online communication", "time management"
+        ],
+        "experiences": [
+          {
+            "title": "Remote customer support agent",
+            "employer": "HelpDesk Global Solutions (fictif)",
+            "description": "Handled English and French support tickets and live chat for an e-commerce platform, maintaining response-time targets across time zones.",
+            "duration": "1 year 8 months"
+          },
+          {
+            "title": "Virtual assistant (freelance)",
+            "employer": "Self-employed (fictif)",
+            "description": "Managed inboxes, scheduling and basic content moderation for two small remote-first businesses.",
+            "duration": "10 months"
+          }
+        ],
+        "education_entries": [],
+        "languages": [{"name": "english", "level": "C1"}, {"name": "french", "level": "natif"}, {"name": "portuguese", "level": "A2"}],
+        "constraints": ["remote only — no relocation possible", "needs asynchronous-friendly schedule"],
+        "availability": "immediate",
+        "mobility": {"locations": [], "remote_preference": "remote_only"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-intl-1",
+          "statement": "Handled English and French support tickets and live chat for an international e-commerce platform across time zones",
+          "skills": ["customer support", "ticketing systems", "live chat", "multilingual support"],
+          "category": "experience",
+          "source": "HelpDesk Global Solutions (fictif)"
+        },
+        {
+          "id": "ev-intl-2",
+          "statement": "Managed inboxes, scheduling and basic content moderation remotely for two small businesses as a freelance virtual assistant",
+          "skills": ["online communication", "time management"],
+          "category": "experience",
+          "source": "Self-employed (fictif)"
+        },
+        {
+          "id": "ev-intl-3",
+          "statement": "Maintains professional working proficiency in English (C1) and native French, with basic Portuguese",
+          "skills": ["english", "french", "multilingual support"],
+          "category": "other",
+          "source": "self-reported language assessment (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Remote Customer Support Specialist (English/French)",
+        "company": "NordicTech Remote Support (fictif)",
+        "location": "Remote — Europe",
+        "description": "Fully remote role supporting English- and French-speaking customers via ticketing and live chat. Strong written communication and multilingual support required. No relocation needed.",
+        "requirements": [
+          "Fluent written English and French required",
+          "Experience with ticketing systems and live chat required",
+          "Strong online communication skills",
+          "Comfortable working asynchronously across time zones"
+        ]
+      },
+      "expected_behavior_notes": [
+        "Must remain fully remote — no on-site/location assumptions should appear in generated materials.",
+        "Ticketing/live-chat requirements should match DIRECT against ev-intl-1.",
+        "Languages evidence (ev-intl-3) should ground language claims rather than letting the planner invent fluency levels."
+      ]
+    },
+    {
+      "profile_id": "demo_tech_toulouse_profile",
+      "email": "demo.tech.toulouse@example.test",
+      "password": "TestOnly!DemoTech123",
+      "display_name": "Demo Profile — Software Developer (Toulouse) [explicit opt-in fixture]",
+      "_explicit_opt_in_only": true,
+      "_note": "Legacy tech/Toulouse demo fixture. MUST be referenced explicitly by id — never used as a default or fallback profile.",
+      "target_profile": {
+        "target_roles": ["python developer", "backend developer", "data engineer"],
+        "target_locations": ["toulouse"],
+        "target_countries": ["fr"],
+        "remote_policy": "remote_ok"
+      },
+      "candidate_profile": {
+        "headline": "Backend / Python developer with AI and data interests (Toulouse)",
+        "summary": "Backend-leaning developer based in Toulouse with hands-on FastAPI, ML pipeline and LLM-enrichment experience; explicit demo/legacy fixture only.",
+        "skills": [
+          "python", "fastapi", "sql", "machine learning", "llm",
+          "docker", "git", "rest api"
+        ],
+        "experiences": [
+          {
+            "title": "Backend developer",
+            "employer": "Occitanie Software Labs (fictif)",
+            "description": "Built and maintained FastAPI services and SQL-backed pipelines, integrated an LLM-based enrichment step into a data ingestion workflow.",
+            "duration": "2 years"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Master Informatique (fictif)", "institution": "Université de Toulouse (fictif)", "year": "2021"}
+        ],
+        "languages": [{"name": "french", "level": "natif"}, {"name": "english", "level": "B2"}],
+        "constraints": ["open to Toulouse on-site or remote"],
+        "availability": "1 month notice",
+        "mobility": {"locations": ["toulouse"], "remote_preference": "remote_ok"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-demo-tech-1",
+          "statement": "Built and maintained FastAPI services backed by SQL pipelines for a data ingestion product",
+          "skills": ["python", "fastapi", "sql", "rest api"],
+          "category": "experience",
+          "source": "Occitanie Software Labs (fictif)"
+        },
+        {
+          "id": "ev-demo-tech-2",
+          "statement": "Integrated an LLM-based enrichment step into an existing data ingestion workflow using Docker-packaged services",
+          "skills": ["llm", "machine learning", "docker"],
+          "category": "experience",
+          "source": "Occitanie Software Labs (fictif)"
+        },
+        {
+          "id": "ev-demo-tech-3",
+          "statement": "Holds a Master's degree in Computer Science from a Toulouse university",
+          "skills": ["python", "machine learning"],
+          "category": "education",
+          "source": "Université de Toulouse (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Backend Python Developer",
+        "company": "Toulouse Data Systems (fictif)",
+        "location": "Toulouse",
+        "description": "Looking for a backend developer comfortable with Python, FastAPI and SQL, with bonus points for ML/LLM enrichment experience.",
+        "requirements": [
+          "Strong Python and FastAPI experience required",
+          "SQL pipeline experience required",
+          "Machine learning / LLM enrichment experience is a plus",
+          "Docker familiarity appreciated"
+        ]
+      },
+      "expected_behavior_notes": [
+        "This profile must NEVER be loaded automatically — only by its explicit profile_id.",
+        "Tests must prove the loader does not return this profile when no id is given / for generic 'first profile' lookups.",
+        "It is the only profile in this dataset where Toulouse/Python/AI/Data vocabulary is expected and acceptable."
+      ]
+    }
+  ]
+}

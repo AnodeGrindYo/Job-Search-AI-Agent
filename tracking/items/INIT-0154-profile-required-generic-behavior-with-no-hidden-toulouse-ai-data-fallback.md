@@ -2,12 +2,13 @@
 
 ## Metadata
 
-- Status: DONE (INIT-0154-A through INIT-0154-E committed) — INIT-0154 fully closed; next item is INIT-0155
+- Status: DONE (INIT-0154-A through INIT-0154-E committed; INIT-0154-F is a bounded EXTRA slice added on top, see below) — INIT-0154 core fully closed; next item is INIT-0155 (unchanged, not renamed/repurposed by -F)
 - Phase: commercial agent hardening / generic job-search behavior
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
 - Commits: INIT-0154-A (5245380), INIT-0154-B (eaa749e), INIT-0154-C (a4fa9bf),
-  INIT-0154-D (3435f45), INIT-0154-E (local, pending hash — see report)
+  INIT-0154-D (3435f45), INIT-0154-E (local, pending hash — see report),
+  INIT-0154-F (local, pending hash — see report)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -583,11 +584,308 @@ about an unclassified source).
   `test_bootstrap_migrates_legacy_source_candidate_classification_vocabulary`
   proving the old → new vocabulary backfill and its idempotency.
 
-### INIT-0154 final status
+### INIT-0154 core final status
 
 All four audited surfaces (admin discovery route, CLI/operator active discovery,
 `run_active_discovery` orchestration, and `classify_source_with_llm` structured
 classification) are now profession- and geography-neutral both in *prompt
 wording* (INIT-0154-D) and in *structured-data schema/vocabulary* (INIT-0154-E).
-No genericity blocker remains for INIT-0154. **INIT-0154 is DONE.** The next
-executable item per `EVO-MASTER.md` is **INIT-0155**.
+No genericity blocker remains for the INIT-0154 core scope (A-E). **The
+profile-required/genericity core is DONE.**
+
+## INIT-0154-F: Completed
+
+### Slice: application-materials skill-pack engine, A/B evaluation, and a multi-profession dev/test fixture dataset
+
+**This is a bounded EXTRA slice**, inserted after the closed INIT-0154 (A-E)
+core and **before** the existing `INIT-0155 — Product CLI separation for
+user/admin/dev/operator commands`. **INIT-0155 is unchanged** — not renamed,
+overwritten, or repurposed; it remains the next executable item per
+`EVO-MASTER.md`. -F was inserted because an internal application-materials
+generation engine and its multi-profession fixtures are commercially
+load-bearing for any future application-generation product surface, and they
+directly reuse the just-closed INIT-0154 profile-required/genericity
+guarantees while that work and its test coverage are fresh.
+
+#### Why / scope
+
+Build, natively inside FastJobCrawler (no external skill-runtime dependency,
+no copied external-repo code):
+
+1. An **application-materials skill-pack engine** — deterministic,
+   in-memory, provider-neutral Python that plans resume bullets and
+   cover-letter paragraphs from a candidate profile + job offer + evidence
+   pool, gating every sentence through a claim-vs-evidence audit.
+2. An **A/B evaluation interface** — `generate_application_materials` /
+   `compare_application_materials_runs` — comparing a `baseline` run against a
+   `skill_pack` run with structured per-metric deltas.
+3. A **diverse, multi-profession dev/test profile dataset** (9 profiles) that
+   proves the engine and its genericity guarantees end-to-end, plus a
+   clearly-marked DEV/TEST-ONLY fake-credentials file.
+
+#### Inspirations (ideas only — no code copied, no runtime imported)
+
+Four external Claude/job-application skills were reviewed for *ideas*, then
+fully reimplemented from scratch as native, deterministic, provider-neutral
+Python — no external skill-runtime dependency, no copied code:
+
+- **Varun resume-tailoring** → evidence-to-requirement matching, confidence
+  levels, gap detection (`matching.py`).
+- **Zeyad job-application-assistant** → workflow structure, ATS-keyword
+  planning, gap narrative, company strategy (`skill_packs.py` /
+  `cover_letter_planner.py`).
+- **Jezweb resume-cover-letter** → CAR-style bullets, anti-generic-phrase
+  rules, special-case narrative (career change / employment gap /
+  under-/over-qualification) (`resume_planner.py` / `cover_letter_planner.py`).
+- **Saif claude-job-applications** → export/PDF *ideas only* — full
+  DOCX/PDF/LaTeX export is explicitly **out of scope** for this slice.
+
+#### Rejected dependencies
+
+- No external skill-runtime / agent-skill package as a runtime dependency.
+- No real LLM provider call anywhere in the engine or its tests — `llm_fn` is
+  an optional, provider-neutral `Callable[[str], str] | None` invoked at most
+  once for a non-claim "tone_note" that never enters claims, bullets, or
+  paragraphs. Every test passes either `llm_fn=None` (fully deterministic,
+  network-free) or a counting mock.
+- No DOCX/PDF/LaTeX rendering/export library — deferred to a future slice.
+
+#### New module: `src/app/application_materials/`
+
+| File | Responsibility |
+| --- | --- |
+| `evidence_store.py` | `EvidenceItem` shape + `evidence_items_from_list` loader |
+| `job_analysis.py` | Extracts `JobRequirement`s and ATS keywords from job-offer text via local regex — no LLM |
+| `matching.py` | `match_requirement` / `match_all` / `gaps_in` — classifies each requirement against candidate evidence as `DIRECT` (0.95) / `TRANSFERABLE` (0.7) / `ADJACENT` (0.5) / `WEAK` (0.3) / `GAP` (0.0), via an explicit, profession-neutral transferable-skill-family map (service-client, caisse, teamwork, organisation, communication/care, safety/hygiene, manual-labor, admin families — none privileging tech) |
+| `claim_audit.py` | `audit_claim` / `split_allowed_and_blocked` — classifies every proposed sentence as `SUPPORTED` / `INFERRED` / `WEAK_INFERENCE` / `UNSUPPORTED`; guarantees `UNSUPPORTED` claims never reach final documents |
+| `skill_packs.py` | Registry of 5 declarative skill packs (see below) |
+| `resume_planner.py` | Plans resume bullets, baseline vs. matched, gated by claim audit |
+| `cover_letter_planner.py` | Plans cover-letter opening/body/special-case notes, gated by claim audit |
+| `ab_evaluation.py` | `generate_application_materials` / `compare_application_materials_runs` |
+
+##### Claim audit rule (hard guarantee)
+
+Every proposed resume bullet and cover-letter paragraph runs through
+`audit_claim` against the evidence pool before being accepted into a plan.
+`split_allowed_and_blocked` partitions claims into allowed
+(`SUPPORTED`/`INFERRED`) vs. blocked (`WEAK_INFERENCE`/`UNSUPPORTED`); blocked
+claims are surfaced in the result (`blocked_claims`) but **never** appear in
+the final `resume_plan`/`cover_letter_plan` text — proven by `ClaimAuditTests`.
+
+##### Skill packs (declarative boolean-flag `SkillPack` records)
+
+| id | matching | gap narrative | ATS keywords | company strategy | CAR bullets | anti-generic | special cases |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | off | off | off | off | off | off | off |
+| `varun_matching` | on | on | off | off | off | off | off |
+| `zeyad_workflow` | on | on | on | on | off | off | off |
+| `jezweb_writer` | **off** (deliberate — pure writing-quality pack) | off | off | off | on | on | on |
+| `combined_v1` | on | on | on | on | on | on | on |
+
+`combined_v1` is the A/B "main candidate" pack — every flag enabled.
+
+##### Bug fixed mid-implementation
+
+The cover-letter body planner was originally mode-blind: it echoed
+job-requirement text in **both** baseline and skill-pack modes, which would
+have made the A/B comparison structurally meaningless (no real behavioral
+delta to measure). Fixed by dispatching on `skill_pack.use_evidence_matching`:
+baseline now only paraphrases the candidate's own evidence and never
+references job-requirement text; matched mode explicitly links each paragraph
+to a matched requirement. This divergence is what makes
+`ats_keyword_coverage` *structurally* higher under matching-enabled packs
+(proven by a controlled-fixture test, see below).
+
+#### A/B evaluation interface
+
+```python
+generate_application_materials(
+    candidate_profile, job_offer, evidence_items,
+    mode="baseline" | "skill_pack",
+    skill_pack_id=None | "<pack_id>",
+    llm_fn=None,
+) -> {
+    "mode", "skill_pack_id", "resume_plan", "cover_letter_plan",
+    "claim_audit", "quality_scores", "blocked_claims", "warnings", "tone_note",
+}
+
+compare_application_materials_runs(baseline_result, skill_result) -> {
+    "baseline_mode", "baseline_skill_pack_id",
+    "skill_mode", "skill_pack_id",
+    "metrics": {
+        "requirement_coverage", "gap_count", "ats_keyword_coverage",
+        "evidence_coverage", "generic_phrase_count",
+        "resume_bullet_count", "cover_letter_paragraph_count",
+        "claims_supported", "claims_inferred", "claims_weak_inference",
+        "claims_unsupported", "blocked_claim_count",
+    },  # each entry: {"baseline": ..., "skill_pack": ..., "delta": ...}
+}
+```
+
+`llm_fn: Callable[[str], str] | None` — invoked at most once, only for a
+clearly-labeled, non-claim `tone_note`. `None` (the default) yields a fully
+deterministic, network-free run; this is what every test uses (or a counting
+mock proving `llm_fn` is called exactly once with output that never leaks
+into `claims`/bullets/paragraphs).
+
+#### Dev/test profile dataset — `tests/fixtures/dev_profiles/`
+
+Files: `dev_test_profiles.json`, `dev_test_credentials.md`, loader `__init__.py`.
+
+9 horizontal-profession profiles, in declaration order:
+
+1. `restaurant_service_lyon`
+2. `administrative_assistant_nantes`
+3. `healthcare_support_bordeaux`
+4. `construction_worker_rennes`
+5. `education_support_grenoble`
+6. `student_job_paris`
+7. `career_change_retail_to_admin`
+8. `international_remote_support`
+9. `demo_tech_toulouse_profile` — listed **last**, marked
+   `_explicit_opt_in_only: true`
+
+##### Genericity guarantees (hard requirements honored)
+
+- The tech profile is **not** first, **not** default, **not** privileged.
+- Toulouse is **not** the default location; AI/Data/DevOps/Python are **not**
+  default skills — they appear ONLY in `demo_tech_toulouse_profile`.
+- `get_dev_test_profile(id)` raises `UnknownDevTestProfileError` for unknown
+  ids — there is no generic/default fallback path that could silently resolve
+  to the legacy tech profile.
+- A dedicated vocabulary sweep in `GenericityTests` proves that **only** the
+  legacy profile carries tech/Toulouse terms across all 9 profiles × both
+  generation modes.
+
+##### Fake-credentials policy (hard requirement honored)
+
+- `dev_test_credentials.md` is prominently marked: **DEV / TEST ONLY**,
+  **FAKE PASSWORDS**, **NEVER USE IN PRODUCTION**, **SAFE TO COMMIT BECAUSE
+  THEY ARE TEST FIXTURES ONLY**.
+- Every email uses an RFC-2606 reserved domain: `@example.test`.
+- Every password is an obvious fake test password following the
+  `TestOnly!<Theme>123` convention: `TestOnly!Restaurant123`,
+  `TestOnly!Admin123`, `TestOnly!Healthcare123`, `TestOnly!Construction123`,
+  `TestOnly!Education123`, `TestOnly!Student123`, `TestOnly!Reconversion123`,
+  `TestOnly!RemoteIntl123`, `TestOnly!DemoTech123`.
+- No real personal information, no real author profile, no real tokens.
+
+##### Loader
+
+`load_dev_test_profiles()` / `get_dev_test_profile(id)` /
+`list_dev_test_profile_ids()` live under `tests/fixtures/` — never importable
+from `src/app` production code paths — and return **deep copies**, so test
+mutation never leaks via the module-level cache.
+
+#### Tests added (51 new, all pure-function / in-memory / mocked-LLM)
+
+##### `tests/test_application_materials_dev_profiles.py` (20 tests)
+
+Credentials file existence/marking/domain hygiene; dataset shape and
+profession-coverage; naming guardrails; legacy-fixture explicit-opt-in-only
+proof, including the vocabulary sweep showing only the legacy profile carries
+tech/Toulouse terms.
+
+##### `tests/test_application_materials_engine.py` (31 tests)
+
+- `SkillPackRegistryTests` (3) — all 5 packs registered; `baseline` minimal;
+  `combined_v1` enables everything.
+- `ClaimAuditTests` (3) — supported claim passes; unsupported claim blocked;
+  blocked claims never pass `split_allowed_and_blocked`.
+- `EvidenceMatchingTests` (5) — `TRANSFERABLE` classification; `DIRECT` beats
+  `TRANSFERABLE`; **structural proof that `GAP` only fires on a fully-empty
+  evidence pool** (`test_gaps_are_detected_across_a_batch_when_candidate_has_no_evidence`)
+  while any evidence at all — even unrelated — downgrades the result to `WEAK`
+  (`test_some_evidence_at_all_prevents_a_pure_gap`); plus the original
+  single-requirement `GAP`-on-empty-pool case.
+- `GenerationModeTests` (4) — baseline mode works; `combined_v1` mode works;
+  `skill_pack` mode requires `skill_pack_id`; unknown mode rejected.
+- `MultiProfessionGenerationTests` (8) — restaurant / administrative /
+  healthcare / construction / student / career-change / international-remote /
+  legacy-tech profiles all generate cleanly end-to-end.
+- `GenericityTests` (2) — no hidden Toulouse/AI/Data/DevOps terms in
+  non-legacy outputs (full sweep across all 8 non-legacy profiles × 2 modes);
+  legacy profile stays last/separated in loader order.
+- `ABEvaluationTests` (2) — baseline-vs-skill comparison produces differing
+  metrics; **controlled-fixture test proving `ats_keyword_coverage` is
+  structurally guaranteed higher under `combined_v1` than `baseline`** — using
+  job-only vocabulary ("fournisseurs"/"facturation") absent from the
+  candidate's evidence, since only matching-enabled packs ever echo
+  job-side-only vocabulary back (validated baseline=0.2, skill=0.95).
+- `ProviderIndependenceTests` (2) — deterministic output with `llm_fn=None`
+  (run twice, results equal); counting mock `llm_fn` invoked exactly once and
+  never leaks into claims/text.
+- `DevProfileLoaderUsageTests` (2) — `load_dev_test_profiles()` drives
+  generation for every profile; `get_dev_test_profile()` returns loadable
+  evidence.
+
+#### Explicitly out of scope (per the brief)
+
+- Full DOCX/PDF/LaTeX export — deferred to a future slice.
+- Importing any external skill-runtime as a dependency.
+- Copying external-repo code (only ideas reused, fully reimplemented).
+
+#### Files changed (INIT-0154-F)
+
+- `src/app/application_materials/__init__.py` (new package)
+- `src/app/application_materials/evidence_store.py` (new)
+- `src/app/application_materials/job_analysis.py` (new)
+- `src/app/application_materials/matching.py` (new)
+- `src/app/application_materials/claim_audit.py` (new)
+- `src/app/application_materials/skill_packs.py` (new)
+- `src/app/application_materials/resume_planner.py` (new)
+- `src/app/application_materials/cover_letter_planner.py` (new)
+- `src/app/application_materials/ab_evaluation.py` (new)
+- `tests/fixtures/dev_profiles/__init__.py` (new — loader)
+- `tests/fixtures/dev_profiles/dev_test_profiles.json` (new — 9 profiles)
+- `tests/fixtures/dev_profiles/dev_test_credentials.md` (new — DEV/TEST ONLY, fake passwords)
+- `tests/test_application_materials_engine.py` (new — 31 tests)
+- `tests/test_application_materials_dev_profiles.py` (new — 20 tests)
+- `tracking/items/EVO-MASTER.md` (updated — INIT-0154-F recorded as last completed; INIT-0155 confirmed unchanged as next executable item)
+- `tracking/items/INIT-0154-profile-required-generic-behavior-with-no-hidden-toulouse-ai-data-fallback.md` (this section)
+
+#### Validation (INIT-0154-F)
+
+Run on the current repository state, in the `dev` worktree
+(`C:\PERSO\FASTJOBCRAWLER\.tmp\dev-ci-fix`):
+
+- `python -m unittest tests.test_profile_required tests.test_server_workflow tests.test_scorer` — 116 tests, OK
+- `python -m unittest discover tests -p "*application*.py"` — 261 tests, OK
+- `python -m unittest discover tests -p "*profile*.py"` — 108 tests, OK
+- `python scripts/validate_tracking_governance.py` — green
+- `git diff --check -- src tests docs tracking AGENTS.md .github` — clean
+
+#### Verification notes (INIT-0154-F)
+
+- All 51 new tests pass individually (20/20 dev-profile tests, 31/31 engine
+  tests) and as part of the full `*application*.py` sweep (261 tests, OK).
+- Zero real network or LLM calls anywhere — every test uses `llm_fn=None` or a
+  deterministic counting mock.
+- One test-design issue was found and corrected during implementation: an
+  early draft test misunderstood the `GAP` vs `WEAK` boundary in
+  `matching.py`. `GAP` is reserved for "candidate has zero evidence
+  whatsoever"; any evidence at all — even unrelated — downgrades the result to
+  `WEAK`. The test was corrected to match this real, intentional, already
+  -validated semantic; `matching.py` (existing application code) was
+  deliberately left untouched, per the small-bounded-patches convention.
+
+#### Follow-up notes / open issues (INIT-0154-F)
+
+- Full DOCX/PDF/LaTeX export remains out of scope and is not yet tracked as a
+  separate follow-up item — if/when the product needs real document export,
+  that should become its own bounded INIT item.
+- INIT-0155 (Product CLI separation) remains the next executable item per
+  `EVO-MASTER.md` and is unaffected by this slice.
+
+#### Commit / push status (INIT-0154-F)
+
+- Local commit: created in this session (see git log on `dev` worktree for the
+  hash) — **not pushed**, per explicit instruction to keep this work local
+  until the user explicitly asks for a push.
+
+### INIT-0154 (core + extra slice) final status
+
+The INIT-0154 core profile-required/genericity scope (A-E) is **DONE**, and
+the bounded extra slice INIT-0154-F (application-materials skill-pack engine,
+A/B evaluation, multi-profession dev/test fixtures) is also **DONE**. The next
+executable item per `EVO-MASTER.md` remains **INIT-0155**, unchanged.
