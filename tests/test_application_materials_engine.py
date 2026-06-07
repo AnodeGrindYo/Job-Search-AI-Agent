@@ -25,7 +25,12 @@ from app.application_materials.evidence_store import EvidenceItem, evidence_item
 from app.application_materials.job_analysis import JobRequirement, analyze_job_offer
 from app.application_materials.matching import DIRECT, GAP, TRANSFERABLE, gaps_in, match_all, match_requirement
 from app.application_materials.skill_packs import COMBINED_V1, get_skill_pack, list_skill_packs
-from tests.fixtures.dev_profiles import get_dev_test_profile, load_dev_test_profiles
+from tests.fixtures.dev_profiles import (
+    UnknownDevTestProfileError,
+    get_dev_test_profile,
+    get_explicit_legacy_demo_profile,
+    load_dev_test_profiles,
+)
 
 _HIDDEN_DEFAULT_TERMS = (
     "toulouse", "ai/ml", "machine learning", "devops", "python developer",
@@ -320,7 +325,14 @@ class MultiProfessionGenerationTests(unittest.TestCase):
 
     def test_legacy_tech_profile_works_only_as_explicit_fixture(self):
         """Test 19: the Toulouse/tech profile generates fine — but only when named explicitly."""
-        result = _generate_for_profile(_LEGACY_PROFILE_ID, mode="skill_pack", skill_pack_id="combined_v1")
+        profile = get_explicit_legacy_demo_profile(_LEGACY_PROFILE_ID)
+        result = generate_application_materials(
+            profile["candidate_profile"],
+            profile["sample_job_offer"],
+            profile["evidence_items"],
+            mode="skill_pack",
+            skill_pack_id="combined_v1",
+        )
         self.assertEqual(result["mode"], "skill_pack")
         corpus = _all_text(result)
         # This is the *only* profile where tech/Toulouse vocabulary is expected.
@@ -328,9 +340,12 @@ class MultiProfessionGenerationTests(unittest.TestCase):
             any(term in corpus for term in ("python", "fastapi", "toulouse")),
             "legacy tech profile should surface its expected tech/Toulouse evidence",
         )
-        # And it must have been reached only via its explicit id, never a default helper.
-        profile = get_dev_test_profile(_LEGACY_PROFILE_ID)
+        # And it must have been reached only via the explicit legacy/demo loader,
+        # never via the horizontal dataset's default loaders.
         self.assertTrue(profile.get("_explicit_opt_in_only"))
+        self.assertNotIn(_LEGACY_PROFILE_ID, [p["profile_id"] for p in load_dev_test_profiles()])
+        with self.assertRaises(UnknownDevTestProfileError):
+            get_dev_test_profile(_LEGACY_PROFILE_ID)
 
 
 class GenericityTests(unittest.TestCase):
@@ -348,10 +363,17 @@ class GenericityTests(unittest.TestCase):
                         f"{profile_id} ({mode}) unexpectedly surfaced hidden-default vocabulary: {hits}",
                     )
 
-    def test_dataset_loader_keeps_legacy_profile_separated(self):
+    def test_dataset_loader_excludes_legacy_profile_entirely(self):
+        """The legacy fixture lives in its own file — it must never surface via the
+
+        horizontal dataset's loaders, only through the explicit legacy/demo loader.
+        """
         ids = [profile["profile_id"] for profile in load_dev_test_profiles()]
-        self.assertIn(_LEGACY_PROFILE_ID, ids)
-        self.assertEqual(ids[-1], _LEGACY_PROFILE_ID)
+        self.assertNotIn(_LEGACY_PROFILE_ID, ids)
+        with self.assertRaises(UnknownDevTestProfileError):
+            get_dev_test_profile(_LEGACY_PROFILE_ID)
+        legacy = get_explicit_legacy_demo_profile(_LEGACY_PROFILE_ID)
+        self.assertEqual(legacy["profile_id"], _LEGACY_PROFILE_ID)
 
 
 class ABEvaluationTests(unittest.TestCase):

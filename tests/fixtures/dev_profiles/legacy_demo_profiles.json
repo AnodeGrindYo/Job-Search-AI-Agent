@@ -1,0 +1,96 @@
+{
+  "_warning": [
+    "DEV / TEST ONLY.",
+    "FAKE PASSWORDS — never real credentials.",
+    "NEVER USE IN PRODUCTION.",
+    "SAFE TO COMMIT BECAUSE THESE ARE TEST FIXTURES ONLY.",
+    "All emails use reserved/example domains (example.com, example.test, invalid.test).",
+    "All names, employers, and stories are fictional."
+  ],
+  "_note": [
+    "EXPLICIT OPT-IN ONLY — these profiles are NOT part of the horizontal dev/test dataset.",
+    "They are reachable solely through get_explicit_legacy_demo_profile(profile_id).",
+    "They MUST NEVER be returned by load_dev_test_profiles(), get_dev_test_profile(), or list_dev_test_profile_ids().",
+    "Kept as a separate fixture file so the legacy tech/Toulouse vocabulary cannot leak into",
+    "default/profile-iteration paths even by accident."
+  ],
+  "profiles": [
+    {
+      "profile_id": "demo_tech_toulouse_profile",
+      "email": "demo.tech.toulouse@example.test",
+      "password": "TestOnly!DemoTech123",
+      "display_name": "Demo Profile — Software Developer (Toulouse) [explicit opt-in fixture]",
+      "_explicit_opt_in_only": true,
+      "_note": "Legacy tech/Toulouse demo fixture. MUST be referenced explicitly by id — never used as a default or fallback profile.",
+      "target_profile": {
+        "target_roles": ["python developer", "backend developer", "data engineer"],
+        "target_locations": ["toulouse"],
+        "target_countries": ["fr"],
+        "remote_policy": "remote_ok"
+      },
+      "candidate_profile": {
+        "headline": "Backend / Python developer with AI and data interests (Toulouse)",
+        "summary": "Backend-leaning developer based in Toulouse with hands-on FastAPI, ML pipeline and LLM-enrichment experience; explicit demo/legacy fixture only.",
+        "skills": [
+          "python", "fastapi", "sql", "machine learning", "llm",
+          "docker", "git", "rest api"
+        ],
+        "experiences": [
+          {
+            "title": "Backend developer",
+            "employer": "Occitanie Software Labs (fictif)",
+            "description": "Built and maintained FastAPI services and SQL-backed pipelines, integrated an LLM-based enrichment step into a data ingestion workflow.",
+            "duration": "2 years"
+          }
+        ],
+        "education_entries": [
+          {"degree": "Master Informatique (fictif)", "institution": "Université de Toulouse (fictif)", "year": "2021"}
+        ],
+        "languages": [{"name": "french", "level": "natif"}, {"name": "english", "level": "B2"}],
+        "constraints": ["open to Toulouse on-site or remote"],
+        "availability": "1 month notice",
+        "mobility": {"locations": ["toulouse"], "remote_preference": "remote_ok"}
+      },
+      "evidence_items": [
+        {
+          "id": "ev-demo-tech-1",
+          "statement": "Built and maintained FastAPI services backed by SQL pipelines for a data ingestion product",
+          "skills": ["python", "fastapi", "sql", "rest api"],
+          "category": "experience",
+          "source": "Occitanie Software Labs (fictif)"
+        },
+        {
+          "id": "ev-demo-tech-2",
+          "statement": "Integrated an LLM-based enrichment step into an existing data ingestion workflow using Docker-packaged services",
+          "skills": ["llm", "machine learning", "docker"],
+          "category": "experience",
+          "source": "Occitanie Software Labs (fictif)"
+        },
+        {
+          "id": "ev-demo-tech-3",
+          "statement": "Holds a Master's degree in Computer Science from a Toulouse university",
+          "skills": ["python", "machine learning"],
+          "category": "education",
+          "source": "Université de Toulouse (fictif)"
+        }
+      ],
+      "sample_job_offer": {
+        "title": "Backend Python Developer",
+        "company": "Toulouse Data Systems (fictif)",
+        "location": "Toulouse",
+        "description": "Looking for a backend developer comfortable with Python, FastAPI and SQL, with bonus points for ML/LLM enrichment experience.",
+        "requirements": [
+          "Strong Python and FastAPI experience required",
+          "SQL pipeline experience required",
+          "Machine learning / LLM enrichment experience is a plus",
+          "Docker familiarity appreciated"
+        ]
+      },
+      "expected_behavior_notes": [
+        "This profile must NEVER be loaded automatically — only by its explicit profile_id, via get_explicit_legacy_demo_profile().",
+        "Tests must prove load_dev_test_profiles()/get_dev_test_profile()/list_dev_test_profile_ids() never surface it.",
+        "It is the only fixture profile where Toulouse/Python/AI/Data vocabulary is expected and acceptable."
+      ]
+    }
+  ]
+}

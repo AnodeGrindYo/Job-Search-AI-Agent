@@ -948,9 +948,139 @@ smoke check completed, exit code 0.**
 gate that the original implementation report had explicitly flagged as not yet
 run.
 
-### INIT-0154 (core + extra slice) final status
+## INIT-0154-G: Completed
 
-The INIT-0154 core profile-required/genericity scope (A-E) is **DONE**, and
-the bounded extra slice INIT-0154-F (application-materials skill-pack engine,
-A/B evaluation, multi-profession dev/test fixtures) is also **DONE**. The next
-executable item per `EVO-MASTER.md` remains **INIT-0155**, unchanged.
+### Slice: physically separate the legacy tech/Toulouse demo profile into its own fixture file
+
+**This is a small bounded follow-up** to INIT-0154-F's dev/test profile
+dataset, requested explicitly: move `demo_tech_toulouse_profile` out of
+`dev_test_profiles.json` entirely (not merely "marked opt-in last in the same
+file") into its own `tests/fixtures/dev_profiles/legacy_demo_profiles.json`,
+reachable only through a new dedicated loader
+`get_explicit_legacy_demo_profile(profile_id)`. This makes the existing
+"explicit opt-in only" guarantee even stronger: the legacy fixture is now
+*physically absent* from the horizontal dataset, so `load_dev_test_profiles`,
+`get_dev_test_profile`, and `list_dev_test_profile_ids` cannot surface it even
+in principle — there is no shared-list "last element" to accidentally iterate
+into.
+
+#### What changed
+
+- `tests/fixtures/dev_profiles/dev_test_profiles.json`: removed the
+  `demo_tech_toulouse_profile` entry (was the 9th/last of 9). The dataset now
+  contains exactly the 8 horizontal, non-tech profession profiles
+  (restaurant_service_lyon, administrative_assistant_nantes,
+  healthcare_support_bordeaux, construction_worker_rennes,
+  education_support_grenoble, student_job_paris,
+  career_change_retail_to_admin, international_remote_support).
+- `tests/fixtures/dev_profiles/legacy_demo_profiles.json` (new): the moved
+  `demo_tech_toulouse_profile` entry verbatim, in its own
+  `{"_warning": [...], "_note": [...], "profiles": [...]}` shaped file with
+  its own DEV/TEST-ONLY marking and an explicit note that it is reachable only
+  through `get_explicit_legacy_demo_profile`.
+- `tests/fixtures/dev_profiles/__init__.py`: added
+  `get_explicit_legacy_demo_profile(profile_id)` (own `_LEGACY_FIXTURE_PATH` /
+  lazy `_LEGACY_CACHE`, deep-copy return) and
+  `UnknownLegacyDemoProfileError(KeyError)`. `load_dev_test_profiles`,
+  `get_dev_test_profile`, and `list_dev_test_profile_ids` are otherwise
+  untouched — they now simply operate on an 8-profile dataset that physically
+  cannot contain the legacy entry; `get_dev_test_profile("demo_tech_toulouse_profile")`
+  now raises `UnknownDevTestProfileError`, an even stronger guarantee than
+  before.
+- `tests/fixtures/dev_profiles/dev_test_credentials.md`: split the credentials
+  index into the 8-profile horizontal table plus a separate "Legacy /
+  explicit-opt-in fixture (separate file)" section documenting
+  `legacy_demo_profiles.json` and `get_explicit_legacy_demo_profile`, and
+  updated rule 3/4/5 wording accordingly (kept in sync with the data-file
+  split, per the doc-sync convention).
+- `tests/test_application_materials_dev_profiles.py`:
+  - `test_dataset_is_non_empty` now asserts the dataset has exactly
+    `len(_REQUIRED_PROFESSION_PROFILE_IDS)` (8) profiles.
+  - `test_legacy_tech_profile_present` replaced with
+    `test_legacy_tech_profile_is_absent_from_main_dataset` (asserts
+    `assertNotIn` + `UnknownDevTestProfileError`).
+  - `LegacyTechProfileIsExplicitOptInTests` rewritten as
+    `LegacyDemoProfileIsPhysicallySeparatedTests`: proves the legacy profile
+    is reachable only via `get_explicit_legacy_demo_profile` (with its own
+    independent-copy and unknown-id tests using the new
+    `UnknownLegacyDemoProfileError`), is physically absent from
+    `load_dev_test_profiles`/`get_dev_test_profile`/`list_dev_test_profile_ids`,
+    and that the vocabulary sweep over `_HIDDEN_DEFAULT_TERMS` now applies
+    unconditionally to every profile in the horizontal dataset (no
+    special-case branch needed) while the explicitly-loaded legacy profile
+    still carries its expected tech/Toulouse vocabulary on purpose.
+- `tests/test_application_materials_engine.py`:
+  - `test_legacy_tech_profile_works_only_as_explicit_fixture` now loads the
+    legacy profile via `get_explicit_legacy_demo_profile` (not
+    `get_dev_test_profile`) and additionally proves it is absent from
+    `load_dev_test_profiles()` and raises `UnknownDevTestProfileError` via
+    `get_dev_test_profile`.
+  - `test_dataset_loader_keeps_legacy_profile_separated` replaced with
+    `test_dataset_loader_excludes_legacy_profile_entirely`, asserting the
+    *opposite* of the old guarantee: the legacy id is now NOT present in
+    `load_dev_test_profiles()`'s output at all (stronger separation than
+    "marked and listed last"), while `get_explicit_legacy_demo_profile` is
+    proven to be the sole path to it.
+  - `test_load_dev_test_profiles_drives_generation_for_every_profile` needed
+    no change — it now naturally iterates only the 8 horizontal profiles,
+    which is the desired behavior.
+
+#### Files changed (INIT-0154-G)
+
+- `tests/fixtures/dev_profiles/dev_test_profiles.json` (legacy entry removed — now 8 profiles)
+- `tests/fixtures/dev_profiles/legacy_demo_profiles.json` (new — explicit opt-in legacy fixture)
+- `tests/fixtures/dev_profiles/__init__.py` (added `get_explicit_legacy_demo_profile` + `UnknownLegacyDemoProfileError`)
+- `tests/fixtures/dev_profiles/dev_test_credentials.md` (split index + updated rules to match the new file layout)
+- `tests/test_application_materials_dev_profiles.py` (rewrote legacy-profile guarantees as `LegacyDemoProfileIsPhysicallySeparatedTests`)
+- `tests/test_application_materials_engine.py` (legacy-profile generation test + dataset-separation test now use the explicit legacy loader and assert physical absence)
+- `tracking/items/EVO-MASTER.md` (updated — INIT-0154-G recorded; INIT-0155 confirmed unchanged as next executable item)
+- `tracking/items/INIT-0154-profile-required-generic-behavior-with-no-hidden-toulouse-ai-data-fallback.md` (this section)
+
+#### Validation (INIT-0154-G)
+
+Run on the current repository state, in the `dev` worktree
+(`C:\PERSO\FASTJOBCRAWLER\.tmp\dev-ci-fix`):
+
+- `.\.venv\Scripts\python.exe -m unittest tests.test_application_materials_dev_profiles tests.test_application_materials_engine -v` — 53 tests, OK
+- JSON parse check on both `dev_test_profiles.json` and `legacy_demo_profiles.json` — OK
+- `.\.venv\Scripts\python.exe scripts/validate_tracking_governance.py` — green
+- `.\.venv\Scripts\python.exe dev.py validate` — full repo validation (see Result below)
+
+#### Result (INIT-0154-G)
+
+All validation commands were run on the current repository state in the `dev`
+worktree (`C:\PERSO\FASTJOBCRAWLER\.tmp\dev-ci-fix`):
+
+- Targeted: `tests.test_application_materials_dev_profiles` +
+  `tests.test_application_materials_engine` — **53 tests, OK** (verbose run,
+  every test individually green, including the 9 rewritten/new
+  `LegacyDemoProfileIsPhysicallySeparatedTests` and the rewritten
+  `test_dataset_loader_excludes_legacy_profile_entirely` /
+  `test_legacy_tech_profile_works_only_as_explicit_fixture`).
+- JSON parse check on both `dev_test_profiles.json` and
+  `legacy_demo_profiles.json` — **OK** (valid JSON, no structural breakage
+  from the move).
+- `python scripts/validate_tracking_governance.py` — **green**.
+- `git diff --check -- tests tracking` — **clean** (no whitespace issues).
+- Full `.\.venv\Scripts\python.exe dev.py validate` — **3184 tests, OK
+  (skipped=9)** in 1884.0s, UI build succeeded (`✓ built in 3.24s`),
+  validation smoke check completed, **exit code 0**. (3184 vs. the prior
+  3182 reflects the net +2 test methods added by the
+  `LegacyDemoProfileIsPhysicallySeparatedTests` rewrite plus the two new
+  unknown-id/independent-copy tests for the explicit legacy loader.)
+
+No production (`src/app`) code was touched — this was purely a
+`tests/fixtures/` data-and-loader refactor plus matching test rewrites.
+
+#### Commit / push status (INIT-0154-G)
+
+INIT-0154-G_COMMIT_PLACEHOLDER
+
+### INIT-0154 (core + extra slices) final status
+
+The INIT-0154 core profile-required/genericity scope (A-E) is **DONE**, the
+bounded extra slice INIT-0154-F (application-materials skill-pack engine, A/B
+evaluation, multi-profession dev/test fixtures) is **DONE**, and the further
+bounded follow-up INIT-0154-G (physical separation of the legacy tech/Toulouse
+demo profile into its own explicit-opt-in fixture file) is also **DONE**. The
+next executable item per `EVO-MASTER.md` remains **INIT-0155**, unchanged.

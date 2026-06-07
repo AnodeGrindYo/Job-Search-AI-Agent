@@ -10,6 +10,13 @@ imported from production (``src/app``) code paths. It exists so unittest
 suites and manual QA can exercise the application-materials engine — and any
 other product surface — against a horizontal set of professions instead of a
 single hardcoded persona.
+
+The legacy tech/Toulouse demo fixture (``demo_tech_toulouse_profile``) is
+intentionally kept OUT of ``dev_test_profiles.json`` entirely — it lives in
+its own ``legacy_demo_profiles.json`` file and is reachable only through
+:func:`get_explicit_legacy_demo_profile`. It can never be returned by
+:func:`load_dev_test_profiles`, :func:`get_dev_test_profile`, or
+:func:`list_dev_test_profile_ids`.
 """
 
 from __future__ import annotations
@@ -20,14 +27,20 @@ from pathlib import Path
 from typing import Any
 
 _FIXTURE_PATH = Path(__file__).parent / "dev_test_profiles.json"
+_LEGACY_FIXTURE_PATH = Path(__file__).parent / "legacy_demo_profiles.json"
 
-# Populated lazily on first access and cached — the fixture file is small and
-# static, no need to re-read/re-parse it on every call.
+# Populated lazily on first access and cached — the fixture files are small
+# and static, no need to re-read/re-parse them on every call.
 _CACHE: dict[str, Any] | None = None
+_LEGACY_CACHE: dict[str, Any] | None = None
 
 
 class UnknownDevTestProfileError(KeyError):
     """Raised by :func:`get_dev_test_profile` for an unknown ``profile_id``."""
+
+
+class UnknownLegacyDemoProfileError(KeyError):
+    """Raised by :func:`get_explicit_legacy_demo_profile` for an unknown ``profile_id``."""
 
 
 def _load_raw() -> dict[str, Any]:
@@ -38,13 +51,21 @@ def _load_raw() -> dict[str, Any]:
     return _CACHE
 
 
-def load_dev_test_profiles() -> list[dict[str, Any]]:
-    """Return a deep copy of every dev/test profile fixture.
+def _load_legacy_raw() -> dict[str, Any]:
+    global _LEGACY_CACHE
+    if _LEGACY_CACHE is None:
+        with _LEGACY_FIXTURE_PATH.open("r", encoding="utf-8") as handle:
+            _LEGACY_CACHE = json.load(handle)
+    return _LEGACY_CACHE
 
-    Returns the profiles in the order they are declared in the fixture file
-    (a stable, horizontal-by-design ordering — see ``dev_test_credentials.md``
-    rule 4: the legacy tech/Toulouse demo fixture is listed last on purpose,
-    not first).
+
+def load_dev_test_profiles() -> list[dict[str, Any]]:
+    """Return a deep copy of every horizontal, non-tech dev/test profile fixture.
+
+    Returns the profiles in the order they are declared in
+    ``dev_test_profiles.json`` — a horizontal-by-design dataset that
+    intentionally excludes the legacy tech/Toulouse demo fixture (see
+    :func:`get_explicit_legacy_demo_profile`).
 
     Callers get a deep copy so mutating the returned dicts in a test never
     leaks state into other tests via the module-level cache.
@@ -57,9 +78,9 @@ def get_dev_test_profile(profile_id: str) -> dict[str, Any]:
     """Return a deep copy of a single profile fixture by its ``profile_id``.
 
     Raises :class:`UnknownDevTestProfileError` for unknown ids — callers must
-    always reference profiles explicitly by id (this is what keeps
-    ``demo_tech_toulouse_profile`` an opt-in fixture rather than a hidden
-    default: there is no "give me any profile" shortcut here).
+    always reference profiles explicitly by id. This also means the legacy
+    ``demo_tech_toulouse_profile`` is unreachable here: it is not part of this
+    dataset at all (use :func:`get_explicit_legacy_demo_profile` instead).
     """
     for profile in load_dev_test_profiles():
         if profile.get("profile_id") == profile_id:
@@ -70,3 +91,22 @@ def get_dev_test_profile(profile_id: str) -> dict[str, Any]:
 def list_dev_test_profile_ids() -> tuple[str, ...]:
     """Return the ids of every dev/test profile fixture, in declaration order."""
     return tuple(profile.get("profile_id", "") for profile in load_dev_test_profiles())
+
+
+def get_explicit_legacy_demo_profile(profile_id: str) -> dict[str, Any]:
+    """Return a deep copy of a legacy/demo profile fixture by explicit id only.
+
+    Loads from the dedicated ``legacy_demo_profiles.json`` file — entirely
+    separate from ``dev_test_profiles.json`` — so the legacy tech/Toulouse
+    vocabulary can never leak into the horizontal dataset or any default
+    iteration path. There is no "give me any legacy profile" shortcut: callers
+    must always name the ``profile_id`` explicitly (e.g.
+    ``get_explicit_legacy_demo_profile("demo_tech_toulouse_profile")``).
+
+    Raises :class:`UnknownLegacyDemoProfileError` for unknown ids.
+    """
+    raw = _load_legacy_raw()
+    for profile in raw.get("profiles", []):
+        if profile.get("profile_id") == profile_id:
+            return copy.deepcopy(profile)
+    raise UnknownLegacyDemoProfileError(f"unknown legacy/demo profile_id: {profile_id!r}")

@@ -5,7 +5,8 @@ Verifies that:
   2. all fixture credentials use fake/example domains and obvious fake passwords,
   3. all required professions are represented and loadable,
   4. no profile is named ``default_profile`` (or similar generic names),
-  5. the legacy tech/Toulouse fixture is explicit opt-in only — never a default.
+  5. the legacy tech/Toulouse fixture is physically separated into its own file
+     and reachable only through the explicit legacy/demo loader — never a default.
 """
 from __future__ import annotations
 
@@ -15,7 +16,9 @@ from pathlib import Path
 
 from tests.fixtures.dev_profiles import (
     UnknownDevTestProfileError,
+    UnknownLegacyDemoProfileError,
     get_dev_test_profile,
+    get_explicit_legacy_demo_profile,
     list_dev_test_profile_ids,
     load_dev_test_profiles,
 )
@@ -81,14 +84,18 @@ class DevTestProfileDatasetTests(unittest.TestCase):
         self.by_id = {profile["profile_id"]: profile for profile in self.profiles}
 
     def test_dataset_is_non_empty(self):
-        self.assertGreaterEqual(len(self.profiles), 9)
+        self.assertEqual(len(self.profiles), len(_REQUIRED_PROFESSION_PROFILE_IDS))
 
     def test_all_required_profession_profiles_present(self):
         for profile_id in _REQUIRED_PROFESSION_PROFILE_IDS:
             self.assertIn(profile_id, self.by_id, f"missing required profile: {profile_id}")
 
-    def test_legacy_tech_profile_present(self):
-        self.assertIn(_LEGACY_TECH_PROFILE_ID, self.by_id)
+    def test_legacy_tech_profile_is_absent_from_main_dataset(self):
+        """The legacy fixture lives in its own file — it must never surface here."""
+        self.assertNotIn(_LEGACY_TECH_PROFILE_ID, self.by_id)
+        self.assertNotIn(_LEGACY_TECH_PROFILE_ID, list_dev_test_profile_ids())
+        with self.assertRaises(UnknownDevTestProfileError):
+            get_dev_test_profile(_LEGACY_TECH_PROFILE_ID)
 
     def test_no_profile_uses_a_forbidden_generic_name(self):
         for profile in self.profiles:
@@ -156,36 +163,51 @@ class DevTestProfileDatasetTests(unittest.TestCase):
         self.assertEqual(set(list_dev_test_profile_ids()), set(self.by_id))
 
 
-class LegacyTechProfileIsExplicitOptInTests(unittest.TestCase):
-    """Test 5 in depth: the Toulouse/tech fixture must be opt-in, never a default."""
+class LegacyDemoProfileIsPhysicallySeparatedTests(unittest.TestCase):
+    """Test 5 in depth: the Toulouse/tech fixture lives in its own file and is
+
+    reachable *only* through the explicit legacy/demo loader — not merely
+    "marked" opt-in inside the shared dataset, but physically absent from it.
+    """
 
     def setUp(self):
         self.profiles = load_dev_test_profiles()
-        self.legacy = get_dev_test_profile(_LEGACY_TECH_PROFILE_ID)
+        self.legacy = get_explicit_legacy_demo_profile(_LEGACY_TECH_PROFILE_ID)
 
     def test_legacy_profile_is_marked_as_explicit_opt_in(self):
         self.assertTrue(self.legacy.get("_explicit_opt_in_only"))
         self.assertIn("explicit", self.legacy.get("_note", "").lower())
+        self.assertEqual(self.legacy["profile_id"], _LEGACY_TECH_PROFILE_ID)
 
-    def test_legacy_profile_is_not_first_in_the_list(self):
-        self.assertNotEqual(self.profiles[0]["profile_id"], _LEGACY_TECH_PROFILE_ID)
+    def test_legacy_profile_is_absent_from_the_main_dataset(self):
+        ids = [profile["profile_id"] for profile in self.profiles]
+        self.assertNotIn(_LEGACY_TECH_PROFILE_ID, ids)
+        self.assertNotIn(_LEGACY_TECH_PROFILE_ID, list_dev_test_profile_ids())
 
-    def test_legacy_profile_is_last_in_declaration_order(self):
-        self.assertEqual(self.profiles[-1]["profile_id"], _LEGACY_TECH_PROFILE_ID)
+    def test_get_dev_test_profile_does_not_reach_the_legacy_profile(self):
+        with self.assertRaises(UnknownDevTestProfileError):
+            get_dev_test_profile(_LEGACY_TECH_PROFILE_ID)
 
     def test_demo_tech_profile_is_never_returned_as_a_default(self):
         """A 'just give me a profile to test with' lookup must not silently land on it."""
-        non_legacy_ids = [
-            profile["profile_id"] for profile in self.profiles
-            if profile["profile_id"] != _LEGACY_TECH_PROFILE_ID
-        ]
-        self.assertEqual(len(non_legacy_ids), len(_REQUIRED_PROFESSION_PROFILE_IDS))
+        self.assertEqual(len(self.profiles), len(_REQUIRED_PROFESSION_PROFILE_IDS))
         # Simulate the kind of "pick any profile" helper a careless caller might write,
-        # and prove it would have to go out of its way to reach the legacy fixture.
-        first_loaded = load_dev_test_profiles()[0]
-        self.assertNotEqual(first_loaded["profile_id"], _LEGACY_TECH_PROFILE_ID)
+        # and prove it cannot reach the legacy fixture without naming it explicitly.
+        for profile in load_dev_test_profiles():
+            self.assertNotEqual(profile["profile_id"], _LEGACY_TECH_PROFILE_ID)
 
-    def test_only_legacy_profile_carries_hidden_default_vocabulary(self):
+    def test_explicit_legacy_loader_returns_independent_copies(self):
+        first = get_explicit_legacy_demo_profile(_LEGACY_TECH_PROFILE_ID)
+        first["display_name"] = "mutated"
+        second = get_explicit_legacy_demo_profile(_LEGACY_TECH_PROFILE_ID)
+        self.assertNotEqual(second["display_name"], "mutated")
+
+    def test_explicit_legacy_loader_raises_on_unknown_id(self):
+        with self.assertRaises(UnknownLegacyDemoProfileError):
+            get_explicit_legacy_demo_profile("does-not-exist")
+
+    def test_only_explicit_legacy_loader_carries_hidden_default_vocabulary(self):
+        # Every profile in the horizontal dataset must be free of hidden defaults...
         for profile in self.profiles:
             haystack = " ".join(
                 [
@@ -198,13 +220,24 @@ class LegacyTechProfileIsExplicitOptInTests(unittest.TestCase):
                 ]
             ).lower()
             hits = [term for term in _HIDDEN_DEFAULT_TERMS if term in haystack]
-            if profile["profile_id"] == _LEGACY_TECH_PROFILE_ID:
-                self.assertTrue(hits, "legacy tech profile should carry its expected tech/Toulouse vocabulary")
-            else:
-                self.assertEqual(
-                    hits, [],
-                    f"{profile['profile_id']} unexpectedly carries hidden-default vocabulary: {hits}",
-                )
+            self.assertEqual(
+                hits, [],
+                f"{profile['profile_id']} unexpectedly carries hidden-default vocabulary: {hits}",
+            )
+        # ...while the legacy fixture, reached only by explicit id, still does
+        # carry it on purpose (that's the whole point of keeping it around).
+        legacy_haystack = " ".join(
+            [
+                self.legacy["display_name"],
+                self.legacy["candidate_profile"]["headline"],
+                self.legacy["candidate_profile"]["summary"],
+                " ".join(self.legacy["candidate_profile"]["skills"]),
+                " ".join(self.legacy["target_profile"]["target_locations"]),
+                " ".join(self.legacy["target_profile"]["target_roles"]),
+            ]
+        ).lower()
+        legacy_hits = [term for term in _HIDDEN_DEFAULT_TERMS if term in legacy_haystack]
+        self.assertTrue(legacy_hits, "legacy demo profile should carry its expected tech/Toulouse vocabulary")
 
 
 if __name__ == "__main__":
