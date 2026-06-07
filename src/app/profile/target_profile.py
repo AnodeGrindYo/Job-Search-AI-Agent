@@ -151,3 +151,36 @@ def require_complete_profile(profile: TargetProfile) -> None:
             "A complete target profile is required for this operation. "
             "Complete the onboarding wizard to set your job-search preferences."
         )
+
+
+def scoring_args_from_profile(
+    profile: TargetProfile,
+) -> tuple[tuple[str, ...] | None, tuple[str, ...] | None]:
+    """Translate a TargetProfile into ``score_job_opening``'s profile-driven args.
+
+    Returns ``(target_roles, target_locations)``. The COMPATIBILITY_DEFAULT
+    placeholder degrades to ``(None, None)`` — its hardcoded
+    python-developer/data-engineer/Toulouse vocabulary must never reach the
+    scorer as if it were the user's real preference; ``(None, None)`` keeps
+    the scorer in its generic, profile-agnostic mode instead.
+    """
+    if profile.is_compat_default:
+        return None, None
+    return (profile.target_roles or None), (profile.target_locations or None)
+
+
+def summarize_target_profile(profile: TargetProfile) -> dict[str, Any]:
+    """Build safe, non-sensitive metadata describing which profile drove a result.
+
+    Includes only ``target_roles``/``target_locations``/``target_countries``/
+    ``remote_policy`` and the compat-default flag — never CV text, contact
+    details, or any other private profile data. Suitable for embedding in
+    workflow reports and exports to show which profile drove a run.
+    """
+    return {
+        "target_roles": list(profile.target_roles),
+        "target_locations": list(profile.target_locations),
+        "target_countries": list(profile.target_countries),
+        "remote_policy": profile.remote_policy,
+        "is_compat_default": profile.is_compat_default,
+    }

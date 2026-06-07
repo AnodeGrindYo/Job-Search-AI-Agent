@@ -17,10 +17,14 @@ from app.db.persistence import (
     get_workflow_run_by_id,
     list_workflow_run_steps,
 )
+from app.profile.target_profile import summarize_target_profile
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
 from app.server.services.live_action_safety import require_automation_consent
-from app.server.services.target_profile_guard import require_active_target_profile_for_user
+from app.server.services.target_profile_guard import (
+    load_active_target_profile_for_user,
+    require_active_target_profile_for_user,
+)
 from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
@@ -134,11 +138,17 @@ def _serialize_step(step: WorkflowRunStepRecord) -> dict[str, Any]:
 
 
 def _serialize_run_detail(
+    connection: sqlite3.Connection,
     run: WorkflowRunRecord,
     steps: list[WorkflowRunStepRecord],
 ) -> dict[str, Any]:
     record = _serialize_run(run)
     record["steps"] = [_serialize_step(step) for step in steps]
+    # Safe profile metadata showing which active profile drove this run
+    # (INIT-0154-C) — never CV text, contact details, or other private data.
+    record["target_profile_summary"] = summarize_target_profile(
+        load_active_target_profile_for_user(connection, user_id=run.user_id)
+    )
     return record
 
 
@@ -570,7 +580,7 @@ def get_latest_workflow_run(
 
     run = WorkflowRunRecord.from_row(row)
     steps = list_workflow_run_steps(connection, run.id, user_id=current_user.id)
-    return {"data": _serialize_run_detail(run, steps)}
+    return {"data": _serialize_run_detail(connection, run, steps)}
 
 
 @router.get("/workflow/runs/{workflow_run_id}")
@@ -592,4 +602,4 @@ def get_workflow_run(
         workflow_run_id,
         user_id=current_user.id,
     )
-    return {"data": _serialize_run_detail(run, steps)}
+    return {"data": _serialize_run_detail(connection, run, steps)}

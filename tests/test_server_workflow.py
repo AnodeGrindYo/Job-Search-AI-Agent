@@ -565,6 +565,19 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(payload["steps"][1]["step_name"], "crawl_openings")
         self.assertIsNone(payload["steps"][1]["summary"])
         self.assertEqual(payload["steps"][1]["error_message"], "network failure")
+        self.assertEqual(
+            payload["target_profile_summary"],
+            {
+                "target_roles": ["restaurant server"],
+                "target_locations": ["lyon"],
+                "target_countries": ["fr"],
+                "remote_policy": "no_remote",
+                "is_compat_default": False,
+            },
+        )
+        self.assertNotIn("display_name", payload["target_profile_summary"])
+        self.assertNotIn("cv_text", payload["target_profile_summary"])
+        self.assertNotIn("notes", payload["target_profile_summary"])
 
     def test_get_latest_workflow_run_returns_latest_detail(self) -> None:
         older = create_workflow_run(
@@ -610,6 +623,16 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(payload["workflow_name"], "continuous-worker")
         self.assertEqual(len(payload["steps"]), 1)
         self.assertEqual(payload["steps"][0]["step_name"], "master_tracker_refresh")
+        self.assertEqual(
+            payload["target_profile_summary"],
+            {
+                "target_roles": ["restaurant server"],
+                "target_locations": ["lyon"],
+                "target_countries": ["fr"],
+                "remote_policy": "no_remote",
+                "is_compat_default": False,
+            },
+        )
 
     def test_not_found_routes_return_api_error_shape(self) -> None:
         detail_response = self.client.get("/api/v1/workflow/runs/999")

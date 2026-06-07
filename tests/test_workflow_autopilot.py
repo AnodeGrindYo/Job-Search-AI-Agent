@@ -837,7 +837,146 @@ class TestQualificationStep(_BaseAutopilotTest):
                 conn.close()
 
             self.assertEqual(result, mock_result)
-            mock_fn.assert_called_once_with(conn, dry_run=True, status_filter="discovered")
+            mock_fn.assert_called_once_with(
+                conn, user_id=1, dry_run=True, status_filter="discovered"
+            )
+
+
+class TestProfileDrivenWorkerContext(_BaseAutopilotTest):
+    """INIT-0154-C: the active TargetProfile must drive scoring/qualification
+    per authenticated user — not the legacy user_id=1 / COMPATIBILITY_DEFAULT
+    tech-Toulouse vocabulary."""
+
+    def _create_user(self, conn, label):
+        from app.db.persistence.users import create_user
+
+        user = create_user(conn, f"{label}@example.test", label)
+        conn.commit()
+        return user.id
+
+    def _seed_profile(self, conn, user_id, *, target_roles, target_locations,
+                      target_countries, remote_policy="any"):
+        from app.onboarding.wizard import save_profile_step
+
+        save_profile_step(
+            conn,
+            user_id,
+            {
+                "display_name": f"User {user_id}",
+                "target_roles": list(target_roles),
+                "target_locations": list(target_locations),
+                "target_countries": list(target_countries),
+                "remote_policy": remote_policy,
+            },
+        )
+        conn.commit()
+
+    def test_crawl_openings_passes_active_profile_roles_and_locations_to_scoring(self):
+        from app.workers.continuous import _run_step_crawl_openings
+        import app.workers.continuous as continuous_module
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            user_id = self._create_user(conn, "profile-driven-waiter")
+            self._seed_profile(
+                conn, user_id,
+                target_roles=("waiter", "commis de cuisine"),
+                target_locations=("lyon",),
+                target_countries=("fr",),
+                remote_policy="no_remote",
+            )
+            mock_result = {"total_selected": 0, "total_parsed": 0, "total_persisted": 0}
+            with patch("app.crawlers.run_sources.run_crawl_sources", return_value=mock_result) as mock_fn, \
+                    patch.object(continuous_module, "_current_worker_config", WorkerConfig(user_id=user_id)):
+                _run_step_crawl_openings(conn, CycleBudget(), dry_run=True)
+        finally:
+            conn.close()
+
+        call_kwargs = mock_fn.call_args.kwargs
+        self.assertEqual(call_kwargs["target_roles"], ("waiter", "commis de cuisine"))
+        self.assertEqual(call_kwargs["target_locations"], ("lyon",))
+
+    def test_two_complete_profiles_drive_materially_different_scoring_args(self):
+        from app.workers.continuous import _run_step_crawl_openings
+        import app.workers.continuous as continuous_module
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            user_a = self._create_user(conn, "profile-driven-restaurant")
+            user_b = self._create_user(conn, "profile-driven-tech")
+            self._seed_profile(
+                conn, user_a,
+                target_roles=("restaurant cook",),
+                target_locations=("marseille",),
+                target_countries=("fr",),
+            )
+            self._seed_profile(
+                conn, user_b,
+                target_roles=("python developer", "backend engineer"),
+                target_locations=("berlin",),
+                target_countries=("de",),
+            )
+
+            mock_result = {"total_selected": 0, "total_parsed": 0, "total_persisted": 0}
+            captured: list[dict] = []
+
+            def _capture(*args, **kwargs):
+                captured.append(kwargs)
+                return mock_result
+
+            with patch("app.crawlers.run_sources.run_crawl_sources", side_effect=_capture):
+                with patch.object(continuous_module, "_current_worker_config", WorkerConfig(user_id=user_a)):
+                    _run_step_crawl_openings(conn, CycleBudget(), dry_run=True)
+                with patch.object(continuous_module, "_current_worker_config", WorkerConfig(user_id=user_b)):
+                    _run_step_crawl_openings(conn, CycleBudget(), dry_run=True)
+        finally:
+            conn.close()
+
+        self.assertEqual(len(captured), 2)
+        self.assertEqual(captured[0]["target_roles"], ("restaurant cook",))
+        self.assertEqual(captured[0]["target_locations"], ("marseille",))
+        self.assertEqual(captured[1]["target_roles"], ("python developer", "backend engineer"))
+        self.assertEqual(captured[1]["target_locations"], ("berlin",))
+        self.assertNotEqual(captured[0]["target_roles"], captured[1]["target_roles"])
+        self.assertNotEqual(captured[0]["target_locations"], captured[1]["target_locations"])
+
+    def test_missing_profile_degrades_to_generic_scoring_not_hidden_tech_toulouse_defaults(self):
+        from app.workers.continuous import _run_step_crawl_openings
+        import app.workers.continuous as continuous_module
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            user_id = self._create_user(conn, "profile-missing-onboarding")
+            mock_result = {"total_selected": 0, "total_parsed": 0, "total_persisted": 0}
+            with patch("app.crawlers.run_sources.run_crawl_sources", return_value=mock_result) as mock_fn, \
+                    patch.object(continuous_module, "_current_worker_config", WorkerConfig(user_id=user_id)):
+                _run_step_crawl_openings(conn, CycleBudget(), dry_run=True)
+        finally:
+            conn.close()
+
+        call_kwargs = mock_fn.call_args.kwargs
+        # COMPATIBILITY_DEFAULT must never leak its hardcoded
+        # python-developer/data-engineer/Toulouse vocabulary into scoring as if
+        # it were the user's real preference (INIT-0154-A/C) — generic mode
+        # (None, None) is the safe degradation.
+        self.assertIsNone(call_kwargs["target_roles"])
+        self.assertIsNone(call_kwargs["target_locations"])
+
+    def test_qualification_step_uses_authenticated_users_user_id(self):
+        from app.workers.continuous import _run_step_qualification
+        import app.workers.continuous as continuous_module
+
+        conn = connect_database(self.sqlite_path)
+        try:
+            user_id = self._create_user(conn, "qualification-owner")
+            mock_result = {"status": "ok", "qualified": 0, "rejected": 0}
+            with patch("app.qualification.qualifier.qualify_openings", return_value=mock_result) as mock_fn, \
+                    patch.object(continuous_module, "_current_worker_config", WorkerConfig(user_id=user_id)):
+                _run_step_qualification(conn, CycleBudget(), dry_run=True)
+        finally:
+            conn.close()
+
+        mock_fn.assert_called_once_with(conn, user_id=user_id, dry_run=True, status_filter="discovered")
 
 
 class TestCVGenerationStep(_BaseAutopilotTest):

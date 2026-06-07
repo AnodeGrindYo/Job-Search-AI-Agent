@@ -127,6 +127,8 @@ def run_crawl_sources(
     page_limit: int | None = None,
     links_per_page_limit: int | None = None,
     parser_lookup: ParserLookupFn | None = None,
+    target_roles: tuple[str, ...] | None = None,
+    target_locations: tuple[str, ...] | None = None,
 ) -> dict:
     """Crawl registered sources and persist discovered openings.
 
@@ -145,6 +147,12 @@ def run_crawl_sources(
         links_per_page_limit: Maximum parsed listings to keep per fetched page.
         parser_lookup: Optional parser registry override, mainly for tests and
             CLI compatibility seams.
+        target_roles: Optional active-profile role preferences forwarded to
+            ``score_job_opening`` for profile-driven scoring. ``None`` keeps
+            the scorer in its generic, profile-agnostic mode.
+        target_locations: Optional active-profile location preferences
+            forwarded to ``score_job_opening`` for profile-driven scoring.
+            ``None`` keeps the scorer in its generic, profile-agnostic mode.
 
     Returns:
         Summary dict with total_selected, total_crawled, total_parsed,
@@ -306,7 +314,12 @@ def run_crawl_sources(
                             norm_loc = normalize_location(raw_loc)
                             remote_type = infer_remote_type(raw_title, raw_loc)
                             seniority = infer_seniority(raw_title)
-                            score, reasons, rejections = score_job_opening(raw_title, raw_loc)
+                            score, reasons, rejections = score_job_opening(
+                                raw_title,
+                                raw_loc,
+                                target_locations=target_locations,
+                                target_roles=target_roles,
+                            )
                             reasons_json = json.dumps(reasons) if reasons else None
                             rejections_json = json.dumps(rejections) if rejections else None
                             description_text = job.get("description") or job.get("snippet") or None

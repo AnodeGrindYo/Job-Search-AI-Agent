@@ -153,6 +153,37 @@ def clear_stop(data_dir: Path) -> None:
 # Cycle step runners (delegate to existing pipeline pieces)
 # ---------------------------------------------------------------------------
 
+
+def _resolve_cycle_user_id() -> int:
+    """Return the authenticated user_id bound to the running cycle.
+
+    Reads ``_current_worker_config`` (set by ``run_single_cycle``/``run_worker``)
+    so step functions can resolve the active user without changing their
+    ``(connection, budget, dry_run)`` signature — same pattern already used by
+    ``_run_step_auto_apply`` for consent checks. Defaults to 1 outside a bound
+    worker context (e.g. ad hoc/operator-local invocations).
+    """
+    import app.workers.continuous as _mod
+
+    worker_config = _mod._current_worker_config
+    return worker_config.user_id if worker_config is not None else 1
+
+
+def _resolve_active_target_profile(connection):
+    """Load the active TargetProfile for the running cycle's authenticated user.
+
+    Centralizes profile loading for step functions (INIT-0154-C) so scoring,
+    qualification, and reporting reuse one lookup instead of scattering their
+    own onboarding-state SQL. Reuses the non-HTTP loader from
+    ``target_profile_guard`` (route code uses the HTTP-raising
+    ``require_active_target_profile_for_user`` instead — workflow/start|step|
+    resume already gate on profile completeness before the worker runs, so
+    this read-only reuse never needs to raise).
+    """
+    from app.server.services.target_profile_guard import load_active_target_profile_for_user
+
+    return load_active_target_profile_for_user(connection, user_id=_resolve_cycle_user_id())
+
 def _make_urllib_fetch_fn(user_agent: str = "FastJobCrawler/0.1 Autopilot"):
     """Build a simple urllib-based fetch function."""
     import urllib.request
@@ -246,10 +277,14 @@ def _run_step_candidate_promotion(connection, budget: CycleBudget, dry_run: bool
 def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
     """Step 3: crawl registered sources with parsers to create job openings."""
     from app.crawlers.run_sources import run_crawl_sources
+    from app.profile.target_profile import scoring_args_from_profile
 
     fetch_fn = _make_urllib_fetch_fn(
         "Mozilla/5.0 (compatible; FastJobCrawler/0.1; +https://github.com/user/fastjobcrawler)"
     )
+
+    target_profile = _resolve_active_target_profile(connection)
+    target_roles, target_locations = scoring_args_from_profile(target_profile)
 
     return run_crawl_sources(
         connection,
@@ -259,6 +294,8 @@ def _run_step_crawl_openings(connection, budget: CycleBudget, dry_run: bool):
         enable_llm_extraction=True,
         page_limit=budget.page_limit,
         links_per_page_limit=budget.links_per_page_limit,
+        target_roles=target_roles,
+        target_locations=target_locations,
     )
 
 
@@ -268,6 +305,7 @@ def _run_step_qualification(connection, budget: CycleBudget, dry_run: bool):
 
     return qualify_openings(
         connection,
+        user_id=_resolve_cycle_user_id(),
         dry_run=dry_run,
         status_filter="discovered",
     )
@@ -461,11 +499,9 @@ def _run_step_auto_apply(connection, budget: CycleBudget, dry_run: bool):
     blocking non-email channels. Blocked attempts are recorded in
     live_action_audit_log. Dry-run is always allowed without consent.
     """
-    import app.workers.continuous as _mod
     from app.applier.queue import run_auto_apply_queue
 
-    worker_config = _mod._current_worker_config
-    user_id = worker_config.user_id if worker_config is not None else 1
+    user_id = _resolve_cycle_user_id()
 
     if not dry_run:
         runtime_config = None

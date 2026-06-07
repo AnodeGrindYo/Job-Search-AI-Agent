@@ -14,6 +14,8 @@ from app.profile.target_profile import (
     TargetProfile,
     normalize_profile,
     require_complete_profile,
+    scoring_args_from_profile,
+    summarize_target_profile,
 )
 
 
@@ -158,6 +160,74 @@ class TestProfileDoesNotDefaultToToulouse(unittest.TestCase):
         self.assertFalse(p.is_compat_default)
         self.assertNotIn("toulouse", p.target_locations)
         self.assertIn("paris", p.target_locations)
+
+
+class TestScoringArgsFromProfile(unittest.TestCase):
+    """scoring_args_from_profile() must never leak compat-default vocabulary (INIT-0154-C)."""
+
+    def test_compat_default_degrades_to_generic_none_none(self):
+        roles, locations = scoring_args_from_profile(COMPATIBILITY_DEFAULT)
+        self.assertIsNone(roles)
+        self.assertIsNone(locations)
+
+    def test_real_profile_returns_its_own_tuples(self):
+        profile = normalize_profile({
+            "display_name": "Chef Martin",
+            "target_roles": ["cuisinier", "commis de cuisine"],
+            "target_locations": ["marseille"],
+        })
+        roles, locations = scoring_args_from_profile(profile)
+        self.assertEqual(roles, ("cuisinier", "commis de cuisine"))
+        self.assertEqual(locations, ("marseille",))
+
+    def test_real_profile_with_empty_roles_returns_none_for_that_field(self):
+        profile = normalize_profile({
+            "display_name": "Alice",
+            "target_locations": ["paris"],
+        })
+        roles, locations = scoring_args_from_profile(profile)
+        self.assertIsNone(roles)
+        self.assertEqual(locations, ("paris",))
+
+
+class TestSummarizeTargetProfile(unittest.TestCase):
+    """summarize_target_profile() must expose only safe, non-sensitive fields (INIT-0154-C)."""
+
+    def test_real_profile_summary_shape_and_values(self):
+        profile = normalize_profile({
+            "display_name": "Chef Martin",
+            "target_roles": ["cuisinier"],
+            "target_locations": ["marseille"],
+            "target_countries": ["fr"],
+            "remote_policy": "no_remote",
+        })
+        summary = summarize_target_profile(profile)
+        self.assertEqual(
+            summary,
+            {
+                "target_roles": ["cuisinier"],
+                "target_locations": ["marseille"],
+                "target_countries": ["fr"],
+                "remote_policy": "no_remote",
+                "is_compat_default": False,
+            },
+        )
+
+    def test_compat_default_summary_flags_itself(self):
+        summary = summarize_target_profile(COMPATIBILITY_DEFAULT)
+        self.assertTrue(summary["is_compat_default"])
+
+    def test_summary_excludes_unsafe_fields(self):
+        profile = normalize_profile({
+            "display_name": "Chef Martin",
+            "target_roles": ["cuisinier"],
+            "target_locations": ["marseille"],
+        })
+        summary = summarize_target_profile(profile)
+        self.assertNotIn("display_name", summary)
+        self.assertNotIn("cv_text", summary)
+        self.assertNotIn("notes", summary)
+        self.assertNotIn("email", summary)
 
 
 if __name__ == "__main__":

@@ -39,10 +39,10 @@ Compatibility shims are acceptable only for explicit local demo/dev modes. In be
 ## Acceptance criteria
 
 - [x] In product/beta mode, missing or incomplete profile returns a clear `PROFILE_REQUIRED` style error. (INIT-0154-B: 422 `TARGET_PROFILE_REQUIRED` on `/workflow/start`, `/workflow/step`, `/workflow/resume`)
-- [ ] No production path silently uses Toulouse/AI/Data/DevOps defaults. (scorer/company_analyst/followup done in INIT-0154-A; source discovery and report/export metadata still open — see OPEN ISSUES / INIT-0154-C)
-- [ ] Scoring and source discovery differ materially according to the active target profile. (scorer accepts `target_locations`/`target_roles` since INIT-0154-A; not yet wired through from the active TargetProfile at the workflow-step call sites — INIT-0154-C)
+- [x] No production path silently uses Toulouse/AI/Data/DevOps defaults. (scorer/company_analyst/followup done in INIT-0154-A; continuous-worker scoring and qualification now load the active profile per-user in INIT-0154-C — `scoring_args_from_profile` explicitly degrades `COMPATIBILITY_DEFAULT` to `(None, None)` rather than leaking its hardcoded tech/Toulouse vocabulary. Live *active* source discovery via `run_active_discovery` remains admin/CLI-only by design — see INIT-0154-C "explicitly out of scope" / proposed INIT-0154-D)
+- [x] Scoring and source discovery differ materially according to the active target profile. (scorer accepts `target_locations`/`target_roles` since INIT-0154-A; INIT-0154-C wires the active TargetProfile through `_run_step_crawl_openings` → `run_crawl_sources` → `score_job_opening`, proven by `TestProfileDrivenWorkerContext.test_two_complete_profiles_drive_materially_different_scoring_args`)
 - [x] Tests cover at least six non-tech/non-Toulouse profiles. (restaurant, administrative assistant, construction, healthcare, teaching, student/career-change, international — `test_profile_required.py` + `test_scorer.py` matrices, plus INIT-0154-B `WorkflowTargetProfileGateTests`)
-- [ ] Reports/exports include enough metadata to show which profile drove the result. (open — INIT-0154-C)
+- [x] Reports/exports include enough metadata to show which profile drove the result. (INIT-0154-C: `target_profile_summary` added to `GET /workflow/runs/{id}` and `/workflow/runs/latest` detail payloads via `summarize_target_profile` — safe fields only, proven by extended `test_server_workflow.py` assertions)
 
 
 ## INIT-0154-A: Completed
@@ -168,14 +168,93 @@ BRANCH: dev
 INIT-0154-A built the gate primitives (ProfileRequiredError, require_complete_profile, COMPATIBILITY_DEFAULT) but did not wire them into any route. Wire require_complete_profile into the personalized-automation entry points: POST /api/v1/workflow/start, POST /api/v1/workflow/step, POST /api/v1/workflow/resume must return 422 TARGET_PROFILE_REQUIRED when the authenticated user's active TargetProfile is the COMPATIBILITY_DEFAULT placeholder. Do NOT gate onboarding (progress/step), profile read/update, or read-only catalog browsing (companies, workflow runs/status) — those routes must stay reachable for a user who has not completed their profile yet, and catalog browsing does not score or recommend. Do not gate admin/global catalog maintenance routes. Add regression tests proving both sides: a multi-profile matrix (restaurant/admin/construction/healthcare/legacy-Toulouse-tech) showing the gate accepts ANY complete profile (content-agnostic, completeness-only check), and a scope suite proving onboarding/profile/catalog stay reachable without a profile. Run targeted tests and python dev.py validate. Do not introduce a generic fake default profile.
 ```
 
-## INIT-0154-C (proposed follow-up, not yet started)
+## INIT-0154-C: Completed
 
-The genericity gap noted in the acceptance criteria is broader than the route gate:
-the active TargetProfile is not yet threaded through to the scoring, source-discovery,
-and reporting/export call sites inside the continuous-worker step functions, and
-report/export payloads do not carry profile metadata. `score_job_opening` already
-accepts optional `target_locations`/`target_roles` (INIT-0154-A) and degrades to
-generic mode when they are absent — the remaining work is to load the active
-TargetProfile at each step-function call site and pass its fields through, plus add
-profile metadata to report/export payloads. This is a distinct, independently
-testable slice and should be tracked as INIT-0154-C rather than folded into -B.
+### Slice: thread the active TargetProfile through scoring, source discovery, workflow reports, and exports
+
+Threaded the authenticated user's active `TargetProfile` from the continuous-worker
+context down into `score_job_opening` and into workflow run report payloads, closing
+the genericity gap noted in the acceptance criteria (the route gate from -B only
+covered entry points, not the actual scoring/report behavior driven by the profile).
+
+**New translation/summary helpers** (`src/app/profile/target_profile.py`):
+- `scoring_args_from_profile(profile) -> (target_roles, target_locations)` —
+  translates a `TargetProfile` into `score_job_opening`'s profile-driven args.
+  Explicitly branches on `is_compat_default` (NOT truthiness) because
+  `COMPATIBILITY_DEFAULT` carries real hardcoded
+  python-developer/data-engineer/Toulouse/`fr`/`remote_ok` vocabulary — letting it
+  leak through would silently reintroduce the hidden tech/Toulouse default this
+  whole initiative exists to remove. Compat-default degrades to `(None, None)`,
+  which keeps `score_job_opening` in its generic, profile-agnostic mode.
+- `summarize_target_profile(profile) -> dict` — builds safe, non-sensitive report
+  metadata: only `target_roles`/`target_locations`/`target_countries`/
+  `remote_policy`/`is_compat_default`. Never `display_name`, CV text, contact
+  details, or any other private profile data.
+
+**Scoring call sites wired** (`src/app/crawlers/run_sources.py`,
+`src/app/workers/continuous.py`):
+- `run_crawl_sources` gained optional `target_roles`/`target_locations` params,
+  forwarded straight into its `score_job_opening` call (generic mode preserved
+  when `None`).
+- `continuous.py` gained `_resolve_cycle_user_id()` /
+  `_resolve_active_target_profile(connection)` helpers (the "profile-context
+  adapter", reusing the existing non-HTTP
+  `target_profile_guard.load_active_target_profile_for_user` loader — no new
+  HTTP-unsafe loader, no circular import between `app.server.services` and
+  `app.workers`). `_run_step_crawl_openings` now loads the active profile, derives
+  `(target_roles, target_locations)` via `scoring_args_from_profile`, and forwards
+  them into `run_crawl_sources`.
+
+**Adjacent bug found and fixed**: `_run_step_qualification` was hardcoded to
+qualify every user's openings against `user_id=1`'s legacy profile. Now threads
+the authenticated user's real `user_id` via `_resolve_cycle_user_id()`. This is a
+genuine cross-user correctness fix in the same spirit as "thread the active
+profile through" — without it, qualification would silently use the wrong user's
+preferences for every user except user 1.
+
+**Report/export metadata** (`src/app/server/routes/workflow.py`):
+- `_serialize_run_detail` now takes the `connection` and adds a
+  `target_profile_summary` key (via `summarize_target_profile`) to the per-run
+  detail payload returned by `GET /workflow/runs/{id}` and
+  `GET /workflow/runs/latest`. Deliberately NOT added to `_serialize_run` (used by
+  the paginated list view) to avoid an N+1 profile-load cost — the detail view is
+  also where a user actually inspects "what drove this run".
+
+**Multi-profile test coverage** (`tests/test_workflow_autopilot.py`,
+`tests/test_server_workflow.py`, `tests/test_profile_required.py`):
+- `TestProfileDrivenWorkerContext` (4 new tests): profile-derived
+  `target_roles`/`target_locations` reach `run_crawl_sources`'s
+  `score_job_opening` call; two materially different complete profiles
+  (restaurant-cook/Marseille/FR vs. python-developer/Berlin/DE) yield materially
+  different scoring args; a user with NO seeded profile (compat-default) degrades
+  to `(None, None)` — never the hidden tech/Toulouse vocabulary; the qualification
+  step uses the authenticated user's real `user_id`.
+- `test_get_workflow_run_returns_detail_with_steps` and
+  `test_get_latest_workflow_run_returns_latest_detail` extended to assert the
+  exact `target_profile_summary` shape/values (matching the seeded
+  restaurant-server/Lyon/FR/no_remote profile) and the absence of unsafe keys
+  (`display_name`, `cv_text`, `notes`).
+- `TestScoringArgsFromProfile` / `TestSummarizeTargetProfile` (6 new tests in
+  `test_profile_required.py`): direct unit coverage of the two new pure helpers —
+  compat-default → `(None, None)` / `is_compat_default: true`, real profile → its
+  own tuples / safe summary dict, empty-roles real profile → `None` for that field
+  only, and explicit exclusion of unsafe summary keys.
+
+### Explicitly out of scope for this slice (proposed INIT-0154-D)
+
+`run_active_discovery` (the only profile-aware *source-discovery* mechanism via
+`query_seeds`) makes REAL DuckDuckGo network calls and potential LLM
+classification, and is currently reachable only via the admin route
+(`admin_sources.py`) and the operator-local CLI
+(`cli/main.py::handle_sources_discover_active`) — it is NOT part of the
+continuous-worker pipeline. Wiring a brand-new live-discovery step into the
+worker would mean rewriting worker control flow (forbidden: "do not rewrite the
+entire workflow runner") and would require either making real network/LLM calls in
+tests (forbidden: "do not make real network/LLM/S3/Sheets/SMTP calls in tests") or
+extensive new fakes disproportionate to this bounded slice. Source discovery
+remains driven by the registry/rotation logic already in `run_crawl_sources`
+(now profile-aware via `target_roles`/`target_locations`). Proposed follow-up:
+**INIT-0154-D** — design a properly-scoped, testable per-user entry point for
+profile-driven *active* source discovery (e.g. an explicit user-triggered route or
+a rate-limited worker step with injectable fetch/LLM seams), independent from this
+slice.
