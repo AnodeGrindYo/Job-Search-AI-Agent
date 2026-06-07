@@ -2553,6 +2553,16 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
         profile = get_profile(connection)
         cv_profile = get_cv_profile(connection)
         profile_queries = build_profile_discovery_queries(profile, cv_profile)
+        if not profile_queries:
+            print(
+                "Active discovery requires a configured profile (job titles, "
+                "skills, sectors, locations, or remote preference). Complete "
+                "the profile and CV profile (see `fastjobcrawler profile set` "
+                "/ `fastjobcrawler cv-profile set`) before running active "
+                "discovery — there is no generic fallback.",
+                file=sys.stderr,
+            )
+            return 2
 
         def persist_fn(**kwargs):
             record, created = upsert_source_candidate(connection, **kwargs)

@@ -273,6 +273,28 @@ class TestClassifySourceWithLLM(unittest.TestCase):
         self.assertEqual(call_kwargs["model"], "nemotron")
 
     @patch("app.sources.llm_classifier.generate")
+    def test_prompt_does_not_encode_tech_toulouse_bias(self, mock_generate):
+        """The classification prompt must not steer the LLM toward a
+        developer/AI/Toulouse framing — active discovery must classify sites
+        for any profession, sector, or geography (INIT-0154-D)."""
+        mock_generate.return_value = json.dumps({
+            "site_type": "job_board",
+            "relevance_score": 0.5,
+            "geography": "global",
+            "job_domain": "general",
+            "estimated_volume": "medium",
+            "has_developer_jobs": False,
+            "reasoning": "Generic board",
+        })
+        classify_source_with_llm("https://example.com")
+        prompt = mock_generate.call_args[0][0]
+        lowered = prompt.casefold()
+        self.assertNotIn("dev/ai job search", lowered)
+        self.assertNotIn("developer/ai/tech jobs", lowered)
+        self.assertNotIn("especially in toulouse", lowered)
+        self.assertIn("any profession", lowered)
+
+    @patch("app.sources.llm_classifier.generate")
     def test_classification_is_frozen_dataclass(self, mock_generate):
         mock_generate.return_value = json.dumps({
             "site_type": "job_board",

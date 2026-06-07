@@ -8,17 +8,6 @@ import json
 from typing import Any
 
 
-GENERIC_DISCOVERY_QUERIES: tuple[str, ...] = (
-    "awesome job boards list",
-    "awesome remote job resources",
-    "hiring without whiteboards company list",
-    "top remote job sites list",
-    "remote dev jobs aggregator",
-    "remote programming jobs",
-    "digital nomad jobs",
-)
-
-
 @dataclass(frozen=True, slots=True)
 class ProfileDiscoveryInput:
     """Normalized profile signals used to build discovery queries."""
@@ -141,7 +130,13 @@ def build_profile_discovery_queries(
     *,
     max_queries: int = 30,
 ) -> list[str]:
-    """Build DuckDuckGo-compatible source discovery queries from profile data."""
+    """Build DuckDuckGo-compatible source discovery queries from profile data.
+
+    Returns an empty list when the profile carries no usable signal (no job
+    titles, skills, sectors, cities, country, or remote preference). Callers
+    must treat an empty result as "profile required" rather than substituting
+    a generic tech-biased fallback — there is no neutral default occupation.
+    """
 
     profile = normalize_profile_discovery_input(user_profile, cv_profile)
     has_signal = any((
@@ -153,9 +148,9 @@ def build_profile_discovery_queries(
         profile.sectors,
     ))
     if not has_signal:
-        return list(GENERIC_DISCOVERY_QUERIES[:max_queries])
+        return []
 
-    titles = profile.job_titles or ("software developer", "developer")
+    titles = profile.job_titles or profile.sectors
     cities = profile.cities
     queries: list[str] = []
     is_france = _looks_france(profile)
@@ -173,23 +168,19 @@ def build_profile_discovery_queries(
 
         if profile.remote_ok:
             queries.append(f"remote {title} job board")
-            queries.append(f"full remote {title} developer jobs")
+            queries.append(f"full remote {title} jobs")
 
     for skill in profile.skills[:6]:
-        queries.append(f"{skill} developer jobs board")
+        queries.append(f"{skill} jobs board")
         if is_france:
             if cities:
-                queries.append(f"developpeur {skill} offre emploi {cities[0]}")
-            queries.append(f"{skill} emploi tech France")
+                queries.append(f"{skill} offre emploi {cities[0]}")
+            queries.append(f"{skill} emploi France")
 
     ats_targets = profile.sectors or profile.skills[:3] or titles[:3]
     for target in ats_targets[:4]:
         queries.append(f"{target} careers greenhouse")
         queries.append(f"{target} careers lever.co")
         queries.append(f"{target} careers ashby")
-
-    if is_france:
-        queries.append("job board developpeur France")
-        queries.append("recrutement tech Occitanie")
 
     return list(_dedupe(tuple(queries), limit=max_queries))

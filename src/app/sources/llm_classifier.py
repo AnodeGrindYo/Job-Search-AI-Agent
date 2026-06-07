@@ -2,7 +2,8 @@
 
 Uses a local Ollama model to semantically evaluate whether a web page
 is a useful job-hunting source (job board, careers page, aggregator, etc.)
-and how relevant it is for developer/AI jobs in Toulouse/France/remote.
+for job searching across any profession, sector, geography, or remote
+arrangement — the assessment must not assume a tech/developer/Toulouse focus.
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ Page content (first {max_chars} chars):
 Respond with ONLY a JSON object (no markdown, no explanation) with these fields:
 {{
   "site_type": one of "job_board", "company_careers", "aggregator", "staffing_agency", "news", "unrelated",
-  "relevance_score": float from 0.0 to 1.0 (1.0 = very relevant for dev/AI job search),
+  "relevance_score": float from 0.0 to 1.0 (1.0 = a genuinely useful job-search resource for any profession),
   "geography": one of "toulouse", "france", "europe", "global", "other",
   "job_domain": one of "tech", "ai_ml", "general", "niche_other",
   "estimated_volume": one of "high", "medium", "low", "unknown",
@@ -40,7 +41,9 @@ Respond with ONLY a JSON object (no markdown, no explanation) with these fields:
   "reasoning": "Brief one-sentence explanation"
 }}
 
-Focus: Is this site useful for finding developer/AI/tech jobs, especially in Toulouse, France, or remote positions?
+Focus: Is this site a genuine job-search resource (job board, careers page,
+aggregator, staffing agency) — for ANY profession, sector, or location, not
+limited to tech, developer, AI, or any specific city or region?
 """
 
 # Maximum characters of page content to send to the LLM

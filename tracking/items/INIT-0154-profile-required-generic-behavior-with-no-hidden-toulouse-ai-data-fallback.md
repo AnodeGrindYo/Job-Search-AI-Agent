@@ -2,11 +2,12 @@
 
 ## Metadata
 
-- Status: IN-PROGRESS (INIT-0154-A, INIT-0154-B committed)
+- Status: DONE (INIT-0154-A through INIT-0154-D committed)
 - Phase: commercial agent hardening / generic job-search behavior
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
-- Commits: INIT-0154-A (5245380), INIT-0154-B (pending local commit)
+- Commits: INIT-0154-A (5245380), INIT-0154-B (eaa749e), INIT-0154-C (a4fa9bf),
+  INIT-0154-D (local, pending hash — see report)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -39,7 +40,7 @@ Compatibility shims are acceptable only for explicit local demo/dev modes. In be
 ## Acceptance criteria
 
 - [x] In product/beta mode, missing or incomplete profile returns a clear `PROFILE_REQUIRED` style error. (INIT-0154-B: 422 `TARGET_PROFILE_REQUIRED` on `/workflow/start`, `/workflow/step`, `/workflow/resume`)
-- [x] No production path silently uses Toulouse/AI/Data/DevOps defaults. (scorer/company_analyst/followup done in INIT-0154-A; continuous-worker scoring and qualification now load the active profile per-user in INIT-0154-C — `scoring_args_from_profile` explicitly degrades `COMPATIBILITY_DEFAULT` to `(None, None)` rather than leaking its hardcoded tech/Toulouse vocabulary. Live *active* source discovery via `run_active_discovery` remains admin/CLI-only by design — see INIT-0154-C "explicitly out of scope" / proposed INIT-0154-D)
+- [x] No production path silently uses Toulouse/AI/Data/DevOps defaults. (scorer/company_analyst/followup done in INIT-0154-A; continuous-worker scoring and qualification now load the active profile per-user in INIT-0154-C — `scoring_args_from_profile` explicitly degrades `COMPATIBILITY_DEFAULT` to `(None, None)` rather than leaking its hardcoded tech/Toulouse vocabulary. INIT-0154-D closed the remaining gap in the admin/CLI-only *active* source-discovery path: removed `GENERIC_DISCOVERY_QUERIES` and the hardcoded developer/Toulouse/Occitanie query fragments from `profile_query_builder.py`, neutralized the `llm_classifier.py` classification prompt's "developer/AI jobs in Toulouse" framing, and made the CLI block with exit code 2 + clear message when the local profile carries no signal — see "INIT-0154-D: Completed" below for the full audit and a noted residual non-blocking limitation in the classifier's structured-output enum vocabulary)
 - [x] Scoring and source discovery differ materially according to the active target profile. (scorer accepts `target_locations`/`target_roles` since INIT-0154-A; INIT-0154-C wires the active TargetProfile through `_run_step_crawl_openings` → `run_crawl_sources` → `score_job_opening`, proven by `TestProfileDrivenWorkerContext.test_two_complete_profiles_drive_materially_different_scoring_args`)
 - [x] Tests cover at least six non-tech/non-Toulouse profiles. (restaurant, administrative assistant, construction, healthcare, teaching, student/career-change, international — `test_profile_required.py` + `test_scorer.py` matrices, plus INIT-0154-B `WorkflowTargetProfileGateTests`)
 - [x] Reports/exports include enough metadata to show which profile drove the result. (INIT-0154-C: `target_profile_summary` added to `GET /workflow/runs/{id}` and `/workflow/runs/latest` detail payloads via `summarize_target_profile` — safe fields only, proven by extended `test_server_workflow.py` assertions)
@@ -258,3 +259,175 @@ remains driven by the registry/rotation logic already in `run_crawl_sources`
 profile-driven *active* source discovery (e.g. an explicit user-triggered route or
 a rate-limited worker step with injectable fetch/LLM seams), independent from this
 slice.
+
+## INIT-0154-D: Completed
+
+### Slice: close active-discovery profile-genericity gap (no architecture rewrite)
+
+**Date:** 2026-06-07
+
+**Surfaces audited and classified:**
+
+- `POST /admin/sources/discover-active` (`admin_sources.py`, `require_admin`,
+  `confirm_network_access`/`confirm_llm_usage` consent gates) — **admin/operator-only
+  global catalog discovery**. It either takes an explicit `query_seeds` payload or
+  delegates query generation to an injected LLM (`generate_discovery_queries`,
+  whose prompt explicitly instructs "Any professional role category (tech, data,
+  business, creative, etc.)" — already neutral, no Toulouse/dev defaults). Left
+  unchanged: this route legitimately does not require a per-user `TargetProfile`.
+- `fastjobcrawler sources discover-active` (`cli/main.py::handle_sources_discover_active`)
+  — **single-operator local CLI**, the closest thing this local-first product has
+  to a "product-facing" active-discovery entry point: it derives query seeds from
+  the local operator's own `user_profile`/`cv_profile` (legacy `user_id=1` records,
+  not the onboarding `TargetProfile`) via `build_profile_discovery_queries`. **This
+  is where the hidden tech/Toulouse/developer defaults lived.**
+- `run_active_discovery` and its rescue-query path (`active_discovery.py`,
+  `query_generator.py`) — pure orchestration; queries come either from
+  `query_seeds` (profile-driven) or `generate_discovery_queries` (neutral LLM
+  prompt, audited and confirmed clean — no hardcoded Toulouse/tech defaults in
+  `_build_query_generation_prompt`/`_build_rescue_prompt`).
+- `classify_source_with_llm` (`llm_classifier.py`) — used by `run_active_discovery`
+  to score every discovered candidate regardless of which surface launched it.
+  **Found a second hidden bias here**: the prompt told the LLM to assess
+  "relevance for dev/AI job search" and explicitly to focus on "developer/AI/tech
+  jobs, especially in Toulouse, France, or remote positions" — meaning even a
+  perfectly profile-driven, restaurant-flavoured query set would have its
+  candidates scored against a hardcoded developer/Toulouse yardstick, silently
+  suppressing non-tech results via the `min_relevance` filter.
+
+**Hidden defaults found and removed:**
+
+1. `src/app/sources/profile_query_builder.py`:
+   - `GENERIC_DISCOVERY_QUERIES` — a dev-biased fallback ("remote dev jobs
+     aggregator", "remote programming jobs", "digital nomad jobs", "hiring without
+     whiteboards company list") silently returned whenever the local profile
+     carried zero usable signal. Removed entirely; `build_profile_discovery_queries`
+     now returns `[]` when there is no signal — callers must treat that as
+     "profile required", not substitute a generic occupation.
+   - `titles = profile.job_titles or ("software developer", "developer")` —
+     invented tech-developer job titles whenever the profile had *some* signal
+     (e.g. only skills/cities) but no explicit `target_roles`. Replaced with
+     `profile.job_titles or profile.sectors` (no invented occupation; falls back to
+     the user's own declared sector, never a hardcoded one).
+   - Hardcoded `"developer"` / `"developpeur"` / `"tech"` substrings baked into
+     otherwise profile-driven query templates — `f"full remote {title} developer
+     jobs"`, `f"{skill} developer jobs board"`, `f"developpeur {skill} offre emploi
+     {city}"`, `f"{skill} emploi tech France"` — rewritten to neutral
+     `f"full remote {title} jobs"`, `f"{skill} jobs board"`, `f"{skill} offre emploi
+     {city}"`, `f"{skill} emploi France"`. The actual skill/title/city/sector
+     strings were already profile-driven; only the hardcoded occupation/sector
+     qualifiers were hidden defaults.
+   - `if is_france: queries.append("job board developpeur France");
+     queries.append("recrutement tech Occitanie")` — **the most blatant one**: two
+     fully hardcoded developer/Occitanie(=Toulouse-region) queries appended
+     unconditionally for *any* France-located profile, completely independent of
+     the user's actual role/sector/skills (e.g. a Lyon-based restaurant server's
+     discovery run would silently also search for Toulouse-area developer jobs).
+     Removed outright — no profile-driven replacement invented in its place.
+2. `src/app/sources/llm_classifier.py` — `_CLASSIFICATION_PROMPT` and its module
+   docstring told the LLM the goal was "developer/AI jobs in Toulouse/France/remote"
+   and to score `relevance_score` as "1.0 = very relevant for dev/AI job search".
+   Reworded to a neutral framing ("a genuine job-search resource … for ANY
+   profession, sector, or location, not limited to tech, developer, AI, or any
+   specific city or region"; "1.0 = a genuinely useful job-search resource for any
+   profession"). The structured-output schema/enum (`site_type`, `geography`,
+   `job_domain`, `has_developer_jobs`, …) and the `LLMSourceClassification`
+   dataclass/persistence contract were deliberately left untouched — changing the
+   enum values would touch the DB schema and dozens of persistence tests, which is
+   an architecture rewrite out of scope for this slice. This is a noted residual
+   limitation (see "Remaining genericity gap" below), not a hidden default: the
+   enum values are a fixed structured-output vocabulary the LLM must pick from, not
+   a silently injected assumption about the user.
+
+**Hidden defaults audited and confirmed clean (no change needed):**
+
+- `_build_query_generation_prompt` / `_build_rescue_prompt`
+  (`query_generator.py`) — explicitly instruct the LLM to consider "Any
+  professional role category (tech, data, business, creative, etc.)", "Any
+  geography or remote-first companies", "ESN and consulting companies"; no
+  hardcoded Toulouse/dev/AI seed terms. `SAMPLE_JSON_RESPONSE` in
+  `test_llm_query_generator.py` containing Toulouse/Occitanie/IA strings is a
+  *mocked LLM response fixture* exercising `parse_query_response`, not a
+  production default.
+- Admin route `discover-active` payload/consent flow — already requires explicit
+  `confirm_network_access` + (`confirm_llm_usage` or injected `classify_fn`/
+  `generate_fn`/`query_seeds`); no implicit network/LLM activation.
+
+### Active discovery behavior after this slice
+
+- **Product-facing (single-operator local CLI `sources discover-active`)**: now
+  blocks cleanly when the local profile carries no usable signal — prints a clear
+  "Active discovery requires a configured profile … there is no generic fallback"
+  message to stderr and returns **exit code 2**, matching the CLI convention used
+  elsewhere (`handle_sources_promote_candidate`). When the profile *does* carry
+  signal, queries are built purely from the operator's own job titles / sectors /
+  skills / cities / country / remote preference — no hidden tech/Toulouse
+  qualifiers mixed in.
+- **Admin (`POST /admin/sources/discover-active`)**: unchanged — remains an
+  explicit, consent-gated, admin-only global catalog-maintenance route that either
+  takes operator-supplied `query_seeds` or delegates to an already-neutral LLM
+  query generator. Does not require (and should not require) a per-user
+  `TargetProfile` — it discovers sources for the whole catalog, not for one user's
+  job search.
+- **CLI/operator behavior**: see "product-facing" above — they are the same
+  surface in this local-first single-operator product.
+- **Missing profile behavior**: `build_profile_discovery_queries(None, None) ==
+  []`; the CLI handler checks `if not profile_queries:` and exits 2 before any
+  network/LLM activity. No `GENERIC_DISCOVERY_QUERIES`-style fallback remains.
+- **Multi-profile query behavior**: proven by new tests — a restaurant/service
+  profile (Lyon, "Serveur", sector "Restauration") yields
+  `"serveur lyon …"`/`"restauration careers greenhouse"` seeds; an administrative
+  assistant profile (Bordeaux, "Assistant administratif") yields
+  `"assistant administratif bordeaux …"`/`"secretariat jobs board"`; a healthcare
+  profile ("Infirmier"/"Sante") and a restaurant profile ("Cuisinier"/"Restauration")
+  in the *same city* (Nantes) produce materially different, non-overlapping role
+  terms; an *explicit* tech/Toulouse demo profile ("Backend Developer", Toulouse,
+  Python) is allowed to surface "backend developer toulouse …"/"python jobs board"
+  **because the profile itself names them**, while the two previously-unconditional
+  defaults (`"recrutement tech occitanie"`, `"job board developpeur france"`) are
+  asserted absent even from that explicit tech/Toulouse profile's output (proving
+  they were never profile-driven in the first place).
+- **Network/LLM test isolation**: unchanged — all new/updated tests
+  (`test_profile_query_builder.py`, `test_llm_source_classifier.py`) exercise pure
+  functions / mocked `generate()` (`@patch("app.sources.llm_classifier.generate")`).
+  No real DuckDuckGo or Ollama calls.
+
+### Files changed
+
+- `src/app/sources/profile_query_builder.py` — removed `GENERIC_DISCOVERY_QUERIES`
+  and the hardcoded developer/Toulouse/Occitanie query fragments; empty-signal
+  profiles now return `[]`.
+- `src/app/sources/llm_classifier.py` — neutralized the classification prompt and
+  module docstring (structured-output schema/enum untouched).
+- `src/app/cli/main.py` — `handle_sources_discover_active` now blocks with exit
+  code 2 and a clear stderr message when `build_profile_discovery_queries` returns
+  no queries (no profile signal), instead of silently proceeding with whatever the
+  builder used to invent.
+- `tests/test_profile_query_builder.py` — rewritten: removed the
+  `GENERIC_DISCOVERY_QUERIES` import/assertions; added restaurant/service,
+  administrative-assistant, healthcare-vs-restaurant, explicit-tech-Toulouse-demo,
+  empty-profile, and country-only-signal coverage; added a shared
+  `_assert_no_hidden_defaults` helper checking for `developer`/`developpeur`/
+  `tech`/`toulouse`/`occitanie`/etc.
+- `tests/test_llm_source_classifier.py` — added
+  `test_prompt_does_not_encode_tech_toulouse_bias`, asserting the prompt sent to
+  the (mocked) LLM no longer contains the "dev/ai job search" / "developer/ai/tech
+  jobs" / "especially in toulouse" framing and does mention "any profession".
+
+### Remaining genericity gap (deferred, non-blocking)
+
+`LLMSourceClassification`'s structured-output schema still has a tech-centric
+vocabulary baked into its *enum values* (`job_domain: tech|ai_ml|general|
+niche_other`, `geography` lists `"toulouse"` as a first-class value alongside
+`"france"/"europe"/"global"/"other"`, and a dedicated `has_developer_jobs`
+boolean field). A non-tech candidate (e.g. a restaurant job board) will always be
+forced into `job_domain="general"` or `"niche_other"` and `has_developer_jobs=False`
+— not wrong, but a structurally tech-centric classification taxonomy. Changing
+these enum values would touch `src/app/db/schema.sql`, `db/bootstrap.py`,
+`db/persistence/source_candidates.py`, `harvest.py`, and a dozen+ persistence/
+classification tests that assert on the exact string values — a genuine
+architecture/schema change disproportionate to this bounded slice (and explicitly
+forbidden: "do not rewrite discovery architecture"). Proposed follow-up (not
+INIT-0154-D, a separate properly-scoped slice): broaden the classification
+taxonomy to a profession-neutral vocabulary with an explicit migration for the
+persisted `llm_job_domain`/`llm_geography`/`has_developer_jobs` columns.
