@@ -47,8 +47,9 @@ SOURCE_CANDIDATE_COLUMNS = (
     "llm_score",
     "llm_reasoning",
     "llm_site_type",
-    "llm_geography",
-    "llm_job_domain",
+    "llm_geographic_scope",
+    "llm_geographic_focus",
+    "llm_resource_focus",
     "llm_assessed_at",
 )
 
@@ -447,8 +448,9 @@ class SourceCandidateRecord:
     llm_score: float | None
     llm_reasoning: str | None
     llm_site_type: str | None
-    llm_geography: str | None
-    llm_job_domain: str | None
+    llm_geographic_scope: str | None
+    llm_geographic_focus: str | None
+    llm_resource_focus: str | None
     llm_assessed_at: str | None
 
     @classmethod
@@ -490,9 +492,10 @@ class SourceCandidateRecord:
             llm_score=float(row[33]) if row[33] is not None else None,
             llm_reasoning=row[34],
             llm_site_type=row[35],
-            llm_geography=row[36],
-            llm_job_domain=row[37],
-            llm_assessed_at=row[38],
+            llm_geographic_scope=row[36],
+            llm_geographic_focus=row[37],
+            llm_resource_focus=row[38],
+            llm_assessed_at=row[39],
         )
 
 
@@ -566,8 +569,9 @@ def create_source_candidate(
     llm_score: float | None = None,
     llm_reasoning: str | None = None,
     llm_site_type: str | None = None,
-    llm_geography: str | None = None,
-    llm_job_domain: str | None = None,
+    llm_geographic_scope: str | None = None,
+    llm_geographic_focus: str | None = None,
+    llm_resource_focus: str | None = None,
     llm_assessed_at: str | None = None,
 ) -> SourceCandidateRecord:
     if dedupe_key is None:
@@ -611,9 +615,9 @@ def create_source_candidate(
             duplicate_match_method, duplicate_match_score,
             discovery_session_id, review_status, review_notes, reviewed_at,
             llm_score, llm_reasoning, llm_site_type,
-            llm_geography, llm_job_domain, llm_assessed_at
+            llm_geographic_scope, llm_geographic_focus, llm_resource_focus, llm_assessed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             discovered_url,
@@ -646,8 +650,9 @@ def create_source_candidate(
             llm_score,
             llm_reasoning,
             llm_site_type,
-            llm_geography,
-            llm_job_domain,
+            llm_geographic_scope,
+            llm_geographic_focus,
+            llm_resource_focus,
             llm_assessed_at,
         ),
     )
@@ -690,8 +695,9 @@ def upsert_source_candidate(
     llm_score: float | None = None,
     llm_reasoning: str | None = None,
     llm_site_type: str | None = None,
-    llm_geography: str | None = None,
-    llm_job_domain: str | None = None,
+    llm_geographic_scope: str | None = None,
+    llm_geographic_focus: str | None = None,
+    llm_resource_focus: str | None = None,
     llm_assessed_at: str | None = None,
 ) -> tuple[SourceCandidateRecord, bool]:
     """Upsert a source candidate by dedupe key.
@@ -774,8 +780,9 @@ def upsert_source_candidate(
                 llm_score = COALESCE(?, llm_score),
                 llm_reasoning = COALESCE(?, llm_reasoning),
                 llm_site_type = COALESCE(?, llm_site_type),
-                llm_geography = COALESCE(?, llm_geography),
-                llm_job_domain = COALESCE(?, llm_job_domain),
+                llm_geographic_scope = COALESCE(?, llm_geographic_scope),
+                llm_geographic_focus = COALESCE(?, llm_geographic_focus),
+                llm_resource_focus = COALESCE(?, llm_resource_focus),
                 llm_assessed_at = COALESCE(?, llm_assessed_at)
             WHERE id = ?;
             """,
@@ -803,8 +810,9 @@ def upsert_source_candidate(
                 llm_score,
                 llm_reasoning,
                 llm_site_type,
-                llm_geography,
-                llm_job_domain,
+                llm_geographic_scope,
+                llm_geographic_focus,
+                llm_resource_focus,
                 llm_assessed_at,
                 existing.id,
             ),
@@ -846,8 +854,9 @@ def upsert_source_candidate(
         llm_score=llm_score,
         llm_reasoning=llm_reasoning,
         llm_site_type=llm_site_type,
-        llm_geography=llm_geography,
-        llm_job_domain=llm_job_domain,
+        llm_geographic_scope=llm_geographic_scope,
+        llm_geographic_focus=llm_geographic_focus,
+        llm_resource_focus=llm_resource_focus,
         llm_assessed_at=llm_assessed_at,
     )
     return (record, True)

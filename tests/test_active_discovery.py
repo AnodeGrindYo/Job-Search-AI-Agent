@@ -49,9 +49,10 @@ def _make_classification(
     *,
     site_type: str = "job_board",
     relevance_score: float = 0.8,
-    geography: str = "france",
-    job_domain: str = "tech",
-    has_developer_jobs: bool = True,
+    geographic_scope: str = "country",
+    geographic_focus: str | None = "France",
+    resource_focus: str = "multi_profession",
+    has_relevant_job_listings: bool = True,
     reasoning: str = "relevant job board",
 ):
     """Build a mock classification object."""
@@ -59,10 +60,11 @@ def _make_classification(
     return LLMSourceClassification(
         site_type=site_type,
         relevance_score=relevance_score,
-        geography=geography,
-        job_domain=job_domain,
+        geographic_scope=geographic_scope,
+        geographic_focus=geographic_focus,
+        resource_focus=resource_focus,
         estimated_volume="medium",
-        has_developer_jobs=has_developer_jobs,
+        has_relevant_job_listings=has_relevant_job_listings,
         reasoning=reasoning,
     )
 
@@ -379,9 +381,10 @@ class TestDiscoveryCandidate(unittest.TestCase):
             snippet="a snippet",
             llm_site_type="job_board",
             llm_relevance_score=0.9,
-            llm_geography="france",
-            llm_job_domain="tech",
-            llm_has_developer_jobs=True,
+            llm_geographic_scope="country",
+            llm_geographic_focus="France",
+            llm_resource_focus="multi_profession",
+            llm_has_relevant_job_listings=True,
             llm_reasoning="test",
         )
         self.assertFalse(c.persisted)

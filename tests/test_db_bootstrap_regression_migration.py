@@ -97,6 +97,129 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_migrates_legacy_source_candidate_classification_vocabulary(self):
+        """Old llm_geography/llm_job_domain values must migrate onto the new
+        neutral llm_geographic_scope/llm_geographic_focus/llm_resource_focus
+        columns (INIT-0154-E), and the migration must be idempotent."""
+        sqlite_path = self.root_dir / "legacy_source_candidates.sqlite3"
+        connection = sqlite3.connect(sqlite_path)
+        try:
+            # Mirrors the real source_candidates table at schema version 32:
+            # has the deprecated llm_geography/llm_job_domain columns and every
+            # other previously-additive column, but lacks the new neutral
+            # llm_geographic_scope/llm_geographic_focus/llm_resource_focus
+            # columns introduced by INIT-0154-E.
+            connection.execute(
+                """
+                CREATE TABLE source_candidates (
+                    id INTEGER PRIMARY KEY,
+                    discovered_url TEXT NOT NULL,
+                    dedupe_key TEXT NOT NULL,
+                    root_url TEXT,
+                    source_name TEXT,
+                    source_type_candidate TEXT,
+                    access_mode_candidate TEXT,
+                    discovery_method TEXT,
+                    discovery_query TEXT,
+                    discovered_from_url TEXT,
+                    domain TEXT,
+                    title_hint TEXT,
+                    description_hint TEXT,
+                    country_hint TEXT,
+                    language_hint TEXT,
+                    remote_friendly_hint INTEGER CHECK(remote_friendly_hint IS NULL OR remote_friendly_hint IN (0, 1)),
+                    confidence_score REAL,
+                    is_promotable INTEGER NOT NULL DEFAULT 0 CHECK(is_promotable IN (0, 1)),
+                    promotion_reason TEXT,
+                    rejection_reason TEXT,
+                    promoted_source_id INTEGER,
+                    first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    duplicate_of_candidate_id INTEGER,
+                    duplicate_of_source_id INTEGER,
+                    duplicate_match_method TEXT,
+                    duplicate_match_score REAL,
+                    discovery_session_id TEXT,
+                    review_status TEXT NOT NULL DEFAULT 'pending',
+                    review_notes TEXT,
+                    reviewed_at TEXT,
+                    llm_score REAL,
+                    llm_reasoning TEXT,
+                    llm_site_type TEXT,
+                    llm_geography TEXT,
+                    llm_job_domain TEXT,
+                    llm_assessed_at TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO source_candidates (id, discovered_url, dedupe_key, llm_geography, llm_job_domain)
+                VALUES (1, 'https://jobs.toulouse.example/dev', 'jobs.toulouse.example/dev', 'toulouse', 'tech');
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO source_candidates (id, discovered_url, dedupe_key, llm_geography, llm_job_domain)
+                VALUES (2, 'https://jobs.example.com/all', 'jobs.example.com/all', 'france', 'general');
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO source_candidates (id, discovered_url, dedupe_key, llm_geography, llm_job_domain)
+                VALUES (3, 'https://example.com/unclassified', 'example.com/unclassified', NULL, NULL);
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(source_candidates);").fetchall()
+            }
+            for col in ("llm_geographic_scope", "llm_geographic_focus", "llm_resource_focus"):
+                self.assertIn(col, columns)
+
+            rows = {
+                row[0]: row[1:]
+                for row in connection.execute(
+                    """
+                    SELECT id, llm_geographic_scope, llm_geographic_focus, llm_resource_focus,
+                           llm_geography, llm_job_domain
+                    FROM source_candidates ORDER BY id;
+                    """
+                ).fetchall()
+            }
+            # old geography=toulouse / job_domain=tech -> city/Toulouse + profession_specific
+            self.assertEqual(rows[1], ("city", "Toulouse", "profession_specific", "toulouse", "tech"))
+            # old geography=france / job_domain=general -> country/France + general_job_board
+            self.assertEqual(rows[2], ("country", "France", "general_job_board", "france", "general"))
+            # rows with no legacy classification stay unclassified, not defaulted to a privileged value
+            self.assertIsNone(rows[3][3])
+            self.assertIsNone(rows[3][4])
+            # deprecated columns are preserved for compatibility, not dropped
+            self.assertEqual(rows[3][3], None)
+        finally:
+            connection.close()
+
+        # Idempotency: running bootstrap again must not change already-migrated values
+        bootstrap_database(sqlite_path)
+        connection = connect_database(sqlite_path)
+        try:
+            row = connection.execute(
+                "SELECT llm_geographic_scope, llm_geographic_focus, llm_resource_focus "
+                "FROM source_candidates WHERE id = 1;"
+            ).fetchone()
+            self.assertEqual(row, ("city", "Toulouse", "profession_specific"))
+        finally:
+            connection.close()
+
     def test_bootstrap_scopes_legacy_github_extraction_tables_by_owner(self):
         connection = sqlite3.connect(self.sqlite_path)
         try:

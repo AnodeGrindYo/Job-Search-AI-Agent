@@ -27,9 +27,10 @@ class DiscoveryCandidate:
     snippet: str
     llm_site_type: str
     llm_relevance_score: float
-    llm_geography: str
-    llm_job_domain: str
-    llm_has_developer_jobs: bool
+    llm_geographic_scope: str
+    llm_geographic_focus: str | None
+    llm_resource_focus: str
+    llm_has_relevant_job_listings: bool
     llm_reasoning: str
     persisted: bool = False
 
@@ -288,7 +289,7 @@ def run_active_discovery(
                 model=model,
             )
             urls_classified += 1
-            _log(f"         → {classification.site_type} | relevance={classification.relevance_score:.2f} | {classification.geography}")
+            _log(f"         → {classification.site_type} | relevance={classification.relevance_score:.2f} | {classification.geographic_scope}")
         except Exception as exc:
             _log(f"         → ERROR: {exc}")
             errors.append(f"Classification failed for {result.url}: {exc}")
@@ -303,9 +304,10 @@ def run_active_discovery(
                 snippet=result.snippet,
                 llm_site_type=classification.site_type,
                 llm_relevance_score=classification.relevance_score,
-                llm_geography=classification.geography,
-                llm_job_domain=classification.job_domain,
-                llm_has_developer_jobs=classification.has_developer_jobs,
+                llm_geographic_scope=classification.geographic_scope,
+                llm_geographic_focus=classification.geographic_focus,
+                llm_resource_focus=classification.resource_focus,
+                llm_has_relevant_job_listings=classification.has_relevant_job_listings,
                 llm_reasoning=classification.reasoning,
                 persisted=False,
             )
@@ -335,8 +337,9 @@ def run_active_discovery(
                     llm_score=classification.relevance_score,
                     llm_reasoning=classification.reasoning,
                     llm_site_type=classification.site_type,
-                    llm_geography=classification.geography,
-                    llm_job_domain=classification.job_domain,
+                    llm_geographic_scope=classification.geographic_scope,
+                    llm_geographic_focus=classification.geographic_focus,
+                    llm_resource_focus=classification.resource_focus,
                     llm_assessed_at=now_iso,
                 )
                 if was_persisted:
@@ -354,9 +357,10 @@ def run_active_discovery(
             snippet=result.snippet,
             llm_site_type=classification.site_type,
             llm_relevance_score=classification.relevance_score,
-            llm_geography=classification.geography,
-            llm_job_domain=classification.job_domain,
-            llm_has_developer_jobs=classification.has_developer_jobs,
+            llm_geographic_scope=classification.geographic_scope,
+            llm_geographic_focus=classification.geographic_focus,
+            llm_resource_focus=classification.resource_focus,
+            llm_has_relevant_job_listings=classification.has_relevant_job_listings,
             llm_reasoning=classification.reasoning,
             persisted=was_persisted,
         )

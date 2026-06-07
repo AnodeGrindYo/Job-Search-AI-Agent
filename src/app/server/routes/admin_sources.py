@@ -280,8 +280,9 @@ def _persist_harvest_candidate(
         llm_score=candidate.llm_score,
         llm_reasoning=candidate.llm_reasoning,
         llm_site_type=candidate.llm_site_type,
-        llm_geography=candidate.llm_geography,
-        llm_job_domain=candidate.llm_job_domain,
+        llm_geographic_scope=candidate.llm_geographic_scope,
+        llm_geographic_focus=candidate.llm_geographic_focus,
+        llm_resource_focus=candidate.llm_resource_focus,
     )
     return created, record.is_promotable
 

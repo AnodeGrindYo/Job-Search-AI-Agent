@@ -16,6 +16,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "source_candidates": {
             "llm_score", "llm_reasoning", "llm_site_type",
             "llm_geography", "llm_job_domain", "llm_assessed_at",
+            "llm_geographic_scope", "llm_geographic_focus", "llm_resource_focus",
             "discovery_session_id", "review_status", "review_notes", "reviewed_at",
             "duplicate_of_candidate_id", "duplicate_of_source_id",
             "duplicate_match_method", "duplicate_match_score",
@@ -93,7 +94,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 32
+SCHEMA_VERSION = 33
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -325,6 +326,9 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "llm_site_type",
         "llm_geography",
         "llm_job_domain",
+        "llm_geographic_scope",
+        "llm_geographic_focus",
+        "llm_resource_focus",
         "llm_assessed_at",
     ),
     "workflow_runs": (
@@ -606,9 +610,13 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("llm_site_type", "TEXT"),
             ("llm_geography", "TEXT"),
             ("llm_job_domain", "TEXT"),
+            ("llm_geographic_scope", "TEXT"),
+            ("llm_geographic_focus", "TEXT"),
+            ("llm_resource_focus", "TEXT"),
             ("llm_assessed_at", "TEXT"),
         ],
     )
+    _migrate_source_candidate_classification_vocabulary(connection)
     _migrate_table_columns(
         connection,
         "sources_registry",
@@ -683,6 +691,67 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _migrate_user_profile_owner_scope(connection)
     _migrate_cv_profile_owner_scope(connection)
     _migrate_github_extraction_owner_scope(connection)
+
+
+_GEOGRAPHY_TO_SCOPE_FOCUS: dict[str, tuple[str, str | None]] = {
+    "toulouse": ("city", "Toulouse"),
+    "france": ("country", "France"),
+    "europe": ("region", "Europe"),
+    "global": ("global", None),
+    "remote": ("remote", None),
+    "other": ("unknown", None),
+}
+
+_JOB_DOMAIN_TO_RESOURCE_FOCUS: dict[str, str] = {
+    "tech": "profession_specific",
+    "ai_ml": "sector_specific",
+    "general": "general_job_board",
+    "niche_other": "niche_other",
+}
+
+
+def _migrate_source_candidate_classification_vocabulary(connection: sqlite3.Connection) -> None:
+    """Backfill neutral classification columns from deprecated vocabulary (INIT-0154-E).
+
+    The legacy `llm_geography`/`llm_job_domain` columns encoded a privileged
+    "tech"/"toulouse" worldview. Existing rows are mapped onto the neutral
+    `llm_geographic_scope`/`llm_geographic_focus`/`llm_resource_focus` columns
+    so old data remains readable without depending on the deprecated fields.
+    Idempotent: only rows where the new columns are still NULL are touched.
+    """
+    rows = connection.execute(
+        """
+        SELECT id, llm_geography, llm_job_domain
+        FROM source_candidates
+        WHERE llm_geographic_scope IS NULL
+           OR llm_resource_focus IS NULL
+        """
+    ).fetchall()
+
+    for row_id, llm_geography, llm_job_domain in rows:
+        scope, focus = (None, None)
+        if llm_geography:
+            scope, focus = _GEOGRAPHY_TO_SCOPE_FOCUS.get(
+                str(llm_geography).lower().strip(), ("unknown", None)
+            )
+
+        resource_focus = None
+        if llm_job_domain:
+            resource_focus = _JOB_DOMAIN_TO_RESOURCE_FOCUS.get(
+                str(llm_job_domain).lower().strip(), "unknown"
+            )
+
+        connection.execute(
+            """
+            UPDATE source_candidates
+            SET
+                llm_geographic_scope = COALESCE(llm_geographic_scope, ?),
+                llm_geographic_focus = COALESCE(llm_geographic_focus, ?),
+                llm_resource_focus = COALESCE(llm_resource_focus, ?)
+            WHERE id = ?
+            """,
+            (scope, focus, resource_focus, row_id),
+        )
 
 
 def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:

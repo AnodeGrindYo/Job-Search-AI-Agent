@@ -458,8 +458,9 @@ class HarvestCandidate:
     llm_score: float | None = None
     llm_reasoning: str | None = None
     llm_site_type: str | None = None
-    llm_geography: str | None = None
-    llm_job_domain: str | None = None
+    llm_geographic_scope: str | None = None
+    llm_geographic_focus: str | None = None
+    llm_resource_focus: str | None = None
 
 
 def _infer_looks_like(url: str, candidate_type: str) -> str:
@@ -786,8 +787,9 @@ def _process_links(
         llm_score = None
         llm_reasoning = None
         llm_site_type = None
-        llm_geography = None
-        llm_job_domain = None
+        llm_geographic_scope = None
+        llm_geographic_focus = None
+        llm_resource_focus = None
 
         if llm_classify_fn is not None and confidence >= llm_min_heuristic:
             try:
@@ -799,8 +801,9 @@ def _process_links(
                 llm_score = classification.relevance_score
                 llm_reasoning = classification.reasoning
                 llm_site_type = classification.site_type
-                llm_geography = classification.geography
-                llm_job_domain = classification.job_domain
+                llm_geographic_scope = classification.geographic_scope
+                llm_geographic_focus = classification.geographic_focus
+                llm_resource_focus = classification.resource_focus
             except Exception:
                 pass  # LLM failure is non-fatal; heuristic score stands
 
@@ -819,8 +822,9 @@ def _process_links(
             llm_score=llm_score,
             llm_reasoning=llm_reasoning,
             llm_site_type=llm_site_type,
-            llm_geography=llm_geography,
-            llm_job_domain=llm_job_domain,
+            llm_geographic_scope=llm_geographic_scope,
+            llm_geographic_focus=llm_geographic_focus,
+            llm_resource_focus=llm_resource_focus,
         ))
 
     return candidates

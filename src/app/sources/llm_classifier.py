@@ -34,16 +34,21 @@ Respond with ONLY a JSON object (no markdown, no explanation) with these fields:
 {{
   "site_type": one of "job_board", "company_careers", "aggregator", "staffing_agency", "news", "unrelated",
   "relevance_score": float from 0.0 to 1.0 (1.0 = a genuinely useful job-search resource for any profession),
-  "geography": one of "toulouse", "france", "europe", "global", "other",
-  "job_domain": one of "tech", "ai_ml", "general", "niche_other",
+  "geographic_scope": one of "global", "remote", "country", "region", "city", "unknown" — how broad or narrow is the site's geographic coverage?,
+  "geographic_focus": the specific place name if geographic_scope is "country", "region", or "city" (e.g. "France", "Europe", "Toulouse", "Lyon"), otherwise null — do not privilege any single place,
+  "resource_focus": one of "multi_profession" (covers many different professions/sectors), "profession_specific" (dedicated to one profession or role, e.g. nurses, chefs, developers, accountants), "sector_specific" (dedicated to one industry across several roles, e.g. healthcare, hospitality, construction, tech), "general_job_board" (broad horizontal aggregator with no particular focus), "niche_other" (some other narrow focus), "unknown",
   "estimated_volume": one of "high", "medium", "low", "unknown",
-  "has_developer_jobs": true or false,
+  "has_relevant_job_listings": true or false (does this site actually list job openings, for any profession — not specifically developer/tech roles?),
   "reasoning": "Brief one-sentence explanation"
 }}
 
 Focus: Is this site a genuine job-search resource (job board, careers page,
 aggregator, staffing agency) — for ANY profession, sector, or location, not
-limited to tech, developer, AI, or any specific city or region?
+limited to tech, developer, AI, or any specific city or region? A site that is
+explicitly about one profession or one place (e.g. nursing jobs, or jobs in
+Toulouse) is just as valid a resource as a generic one — describe it through
+"resource_focus"/"geographic_focus", do not treat tech/developer/Toulouse as a
+universal default or privileged category.
 """
 
 # Maximum characters of page content to send to the LLM
@@ -54,11 +59,12 @@ _VALID_SITE_TYPES = frozenset({
     "job_board", "company_careers", "aggregator",
     "staffing_agency", "news", "unrelated",
 })
-_VALID_GEOGRAPHIES = frozenset({
-    "toulouse", "france", "europe", "global", "other",
+_VALID_GEOGRAPHIC_SCOPES = frozenset({
+    "global", "remote", "country", "region", "city", "unknown",
 })
-_VALID_JOB_DOMAINS = frozenset({
-    "tech", "ai_ml", "general", "niche_other",
+_VALID_RESOURCE_FOCUSES = frozenset({
+    "multi_profession", "profession_specific", "sector_specific",
+    "general_job_board", "niche_other", "unknown",
 })
 _VALID_VOLUMES = frozenset({
     "high", "medium", "low", "unknown",
@@ -67,13 +73,21 @@ _VALID_VOLUMES = frozenset({
 
 @dataclass(frozen=True, slots=True)
 class LLMSourceClassification:
-    """Result of LLM-based source classification."""
+    """Result of LLM-based source classification.
+
+    The structured fields are deliberately profession- and geography-neutral:
+    no profession (e.g. "developer"), sector (e.g. "tech"/"ai_ml"), or place
+    (e.g. "Toulouse") is a privileged built-in category. A source about one
+    specific profession or place is represented as ordinary data via
+    `resource_focus`/`geographic_focus`, on equal footing with any other.
+    """
     site_type: str
     relevance_score: float
-    geography: str
-    job_domain: str
+    geographic_scope: str
+    geographic_focus: str | None
+    resource_focus: str
     estimated_volume: str
-    has_developer_jobs: bool
+    has_relevant_job_listings: bool
     reasoning: str
 
 
@@ -106,28 +120,34 @@ def _parse_classification_response(raw: str) -> LLMSourceClassification:
         relevance_score = 0.0
     relevance_score = _clamp(relevance_score, 0.0, 1.0)
 
-    geography = str(data.get("geography", "other")).lower().strip()
-    if geography not in _VALID_GEOGRAPHIES:
-        geography = "other"
+    geographic_scope = str(data.get("geographic_scope", "unknown")).lower().strip()
+    if geographic_scope not in _VALID_GEOGRAPHIC_SCOPES:
+        geographic_scope = "unknown"
 
-    job_domain = str(data.get("job_domain", "general")).lower().strip()
-    if job_domain not in _VALID_JOB_DOMAINS:
-        job_domain = "general"
+    geographic_focus_raw = data.get("geographic_focus")
+    geographic_focus = str(geographic_focus_raw).strip() if geographic_focus_raw else None
+    if not geographic_focus:
+        geographic_focus = None
+
+    resource_focus = str(data.get("resource_focus", "unknown")).lower().strip()
+    if resource_focus not in _VALID_RESOURCE_FOCUSES:
+        resource_focus = "unknown"
 
     estimated_volume = str(data.get("estimated_volume", "unknown")).lower().strip()
     if estimated_volume not in _VALID_VOLUMES:
         estimated_volume = "unknown"
 
-    has_developer_jobs = bool(data.get("has_developer_jobs", False))
+    has_relevant_job_listings = bool(data.get("has_relevant_job_listings", False))
     reasoning = str(data.get("reasoning", "")).strip()
 
     return LLMSourceClassification(
         site_type=site_type,
         relevance_score=round(relevance_score, 2),
-        geography=geography,
-        job_domain=job_domain,
+        geographic_scope=geographic_scope,
+        geographic_focus=geographic_focus,
+        resource_focus=resource_focus,
         estimated_volume=estimated_volume,
-        has_developer_jobs=has_developer_jobs,
+        has_relevant_job_listings=has_relevant_job_listings,
         reasoning=reasoning,
     )
 
@@ -175,9 +195,10 @@ def _fallback_classification(url: str) -> LLMSourceClassification:
     return LLMSourceClassification(
         site_type="unrelated",
         relevance_score=0.0,
-        geography="other",
-        job_domain="general",
+        geographic_scope="unknown",
+        geographic_focus=None,
+        resource_focus="unknown",
         estimated_volume="unknown",
-        has_developer_jobs=False,
+        has_relevant_job_listings=False,
         reasoning=f"LLM classification failed for {url}; fallback to conservative default",
     )

@@ -310,8 +310,11 @@ CREATE TABLE IF NOT EXISTS source_candidates (
     llm_score REAL,
     llm_reasoning TEXT,
     llm_site_type TEXT,
-    llm_geography TEXT,
-    llm_job_domain TEXT,
+    llm_geography TEXT, -- deprecated (INIT-0154-E): superseded by llm_geographic_scope/llm_geographic_focus
+    llm_job_domain TEXT, -- deprecated (INIT-0154-E): superseded by llm_resource_focus
+    llm_geographic_scope TEXT,
+    llm_geographic_focus TEXT,
+    llm_resource_focus TEXT,
     llm_assessed_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -2,12 +2,12 @@
 
 ## Metadata
 
-- Status: DONE (INIT-0154-A through INIT-0154-D committed)
+- Status: DONE (INIT-0154-A through INIT-0154-E committed) — INIT-0154 fully closed; next item is INIT-0155
 - Phase: commercial agent hardening / generic job-search behavior
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
 - Commits: INIT-0154-A (5245380), INIT-0154-B (eaa749e), INIT-0154-C (a4fa9bf),
-  INIT-0154-D (local, pending hash — see report)
+  INIT-0154-D (3435f45), INIT-0154-E (local, pending hash — see report)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -431,3 +431,163 @@ forbidden: "do not rewrite discovery architecture"). Proposed follow-up (not
 INIT-0154-D, a separate properly-scoped slice): broaden the classification
 taxonomy to a profession-neutral vocabulary with an explicit migration for the
 persisted `llm_job_domain`/`llm_geography`/`has_developer_jobs` columns.
+
+## INIT-0154-E: Completed
+
+### Slice: neutralize LLMSourceClassification schema vocabulary (closes the INIT-0154-D residual gap)
+
+**Date:** 2026-06-07
+
+This slice executes the follow-up identified at the end of INIT-0154-D: the
+`LLMSourceClassification` structured-output schema and its persistence layer
+encoded a privileged tech/Toulouse/developer worldview directly in their
+*data fields and enum vocabulary* — not just in prompt wording. Neutralizing the
+prompt (done in -D) was not sufficient; the schema itself had to stop encoding
+"tech" as the default domain, "AI/ML" as a privileged built-in category,
+"Toulouse" as a special geography, and "developer jobs" as the universal
+relevance signal.
+
+### Schema / classification behavior — old vs new vocabulary
+
+| Old (privileged, tech/Toulouse-centric) | New (profession- and geography-neutral) |
+| --- | --- |
+| `geography: france\|europe\|global\|toulouse\|other` (Toulouse a first-class enum value) | `geographic_scope: global\|remote\|country\|region\|city\|unknown` + free-text `geographic_focus: str \| None` (e.g. "Toulouse", "Lyon", "France" — ordinary data, not a privileged enum member) |
+| `job_domain: tech\|ai_ml\|general\|niche_other` (tech/AI privileged, everything else dumped into "general"/"niche_other") | `resource_focus: multi_profession\|profession_specific\|sector_specific\|general_job_board\|niche_other\|unknown` (any profession or sector — nursing, hospitality, construction, accounting, tech — is "profession_specific"/"sector_specific" on equal footing) |
+| `has_developer_jobs: bool` (developer jobs as *the* universal usefulness signal) | `has_relevant_job_listings: bool` (does the site list job openings for *any* profession) |
+
+A Toulouse-focused source is now represented as ordinary geographic data
+(`geographic_scope="city"`, `geographic_focus="Toulouse"`) — exactly like Lyon,
+Bordeaux, or any other place. A developer-focused source is represented as
+ordinary resource data (`resource_focus="profession_specific"`) — exactly like a
+nursing-jobs board or a restaurant-staffing site. Defaults changed from
+`"general"`/`"other"` (which silently assumed "generic job board, no particular
+focus") to `"unknown"` (an honest neutral default that does not assume anything
+about an unclassified source).
+
+### Genericity guarantee
+
+- `LLMSourceClassification.__dataclass_fields__` no longer contains `geography`,
+  `job_domain`, or `has_developer_jobs` — proven by
+  `test_structured_output_no_longer_requires_old_privileged_fields`.
+- The prompt's requested JSON schema no longer asks the LLM for `"geography"`,
+  `"job_domain"`, `"has_developer_jobs"`, `"tech"`, or `"ai_ml"` — proven by
+  `test_prompt_requests_profession_neutral_structured_fields`.
+- Restaurant, healthcare, construction, and administrative-profession sources all
+  classify cleanly into the new neutral vocabulary without being forced into a
+  tech-shaped residual bucket — proven by
+  `test_restaurant_sector_source_classifies_cleanly`,
+  `test_healthcare_profession_source_classifies_cleanly`,
+  `test_construction_sector_source_classifies_cleanly`,
+  `test_administrative_profession_source_classifies_cleanly`.
+- Toulouse and developer sources are proven to be *ordinary data on equal
+  footing*, not privileged categories — `test_toulouse_source_is_ordinary_city_not_privileged_category`
+  and `test_developer_source_is_ordinary_profession_specific_data` assert both
+  that the values produced are plain `geographic_focus`/`resource_focus` data and
+  that no dedicated `toulouse`/`has_developer_jobs`/`job_domain` field exists on
+  the schema.
+
+### Backward compatibility / migration
+
+- `schema.sql`: the deprecated `llm_geography`/`llm_job_domain TEXT` columns are
+  **kept** (marked `-- deprecated (INIT-0154-E): superseded by …` via SQL
+  comments) so existing rows and any in-flight code remain readable; three new
+  columns (`llm_geographic_scope`, `llm_geographic_focus`, `llm_resource_focus
+  TEXT`) were added alongside them.
+- `bootstrap.py`: `SCHEMA_VERSION` bumped 32 → 33; the three new columns were
+  added to `additive_columns["source_candidates"]` and
+  `REQUIRED_TABLE_COLUMNS["source_candidates"]`, and to the
+  `_migrate_table_columns(... "source_candidates" ...)` additive-ALTER list.
+- New migration function `_migrate_source_candidate_classification_vocabulary`
+  backfills the new neutral columns from the deprecated `llm_geography`/
+  `llm_job_domain` values for existing rows (idempotent — only touches rows where
+  the new columns are still `NULL`), using explicit mapping dicts
+  `_GEOGRAPHY_TO_SCOPE_FOCUS` (e.g. `"toulouse" → ("city", "Toulouse")`,
+  `"france" → ("country", "France")`) and `_JOB_DOMAIN_TO_RESOURCE_FOCUS` (e.g.
+  `"tech" → "profession_specific"`, `"ai_ml" → "sector_specific"`,
+  `"general" → "general_job_board"`, `"niche_other" → "niche_other"`). Rows with
+  no legacy classification (`NULL`/`NULL`) stay unclassified rather than being
+  defaulted to a privileged value.
+- The persistence layer's *public surface* (`SourceCandidateRecord`,
+  `SOURCE_CANDIDATE_COLUMNS`/`SELECT`, `create_source_candidate`/
+  `upsert_source_candidate` kwargs and SQL) now reads/writes **only** the new
+  neutral columns — new product behavior does not depend on the deprecated
+  fields, satisfying "do not make new product behavior depend on deprecated
+  fields". The deprecated columns remain physically present purely for data
+  preservation and to avoid breaking any external/raw-SQL consumers of old rows.
+- `test_bootstrap_migrates_legacy_source_candidate_classification_vocabulary`
+  (new, in `test_db_bootstrap_regression_migration.py`) proves an old (schema
+  v32-shaped) database with `llm_geography="toulouse"/llm_job_domain="tech"` and
+  `llm_geography="france"/llm_job_domain="general"` rows migrates to
+  `("city","Toulouse","profession_specific")` /
+  `("country","France","general_job_board")` respectively, that unclassified rows
+  stay `NULL`, and that re-running `bootstrap_database` is idempotent (values
+  unchanged on a second pass).
+
+### Files changed
+
+- `src/app/sources/llm_classifier.py` — replaced `_VALID_GEOGRAPHIES`/
+  `_VALID_JOB_DOMAINS` with `_VALID_GEOGRAPHIC_SCOPES`/`_VALID_RESOURCE_FOCUSES`;
+  rewrote `LLMSourceClassification` (new fields: `geographic_scope`,
+  `geographic_focus`, `resource_focus`, `has_relevant_job_listings`); rewrote
+  `_CLASSIFICATION_PROMPT`'s requested JSON schema and "Focus:" guidance;
+  rewrote `_parse_classification_response` and `_fallback_classification`.
+- `src/app/sources/active_discovery.py` — `DiscoveryCandidate` fields renamed/
+  added (`llm_geographic_scope`, `llm_geographic_focus`, `llm_resource_focus`,
+  `llm_has_relevant_job_listings`); both candidate-construction sites and the
+  `persist_fn(...)` kwargs updated to the new vocabulary; log line updated.
+- `src/app/sources/harvest.py` — `HarvestCandidate` fields renamed
+  (`llm_geographic_scope`, `llm_geographic_focus`, `llm_resource_focus`);
+  `_process_links` assignment block and constructor call rewritten.
+- `src/app/db/persistence/source_candidates.py` — `SOURCE_CANDIDATE_COLUMNS`,
+  `SourceCandidateRecord`, `from_row` (corrected row indices for the now-39-
+  column SELECT), `create_source_candidate`, and `upsert_source_candidate`
+  (kwargs, INSERT/UPDATE SQL, COALESCE clauses, recursive create call) all
+  updated to expose only the new neutral columns.
+- `src/app/db/schema.sql` — added `llm_geographic_scope`, `llm_geographic_focus`,
+  `llm_resource_focus TEXT` columns; marked `llm_geography`/`llm_job_domain` as
+  deprecated via SQL comments.
+- `src/app/db/bootstrap.py` — `SCHEMA_VERSION` 32 → 33; additive-columns and
+  required-columns sets extended; new
+  `_migrate_source_candidate_classification_vocabulary` backfill migration with
+  `_GEOGRAPHY_TO_SCOPE_FOCUS`/`_JOB_DOMAIN_TO_RESOURCE_FOCUS` mapping dicts,
+  wired into `_migrate_add_columns`.
+- `src/app/cli/main.py` — the two discovery-report candidate display dicts now
+  emit `llm_geographic_scope`/`llm_geographic_focus`/`llm_resource_focus`.
+- `src/app/server/routes/admin_sources.py` — `_persist_harvest_candidate` kwargs
+  passthrough updated to the new `HarvestCandidate` field names.
+- `tests/test_llm_source_classifier.py` — comprehensively rewritten: every
+  existing test updated to the new field/key vocabulary; added
+  `test_blank_geographic_focus_normalized_to_none`,
+  `test_invalid_resource_focus_defaults_to_unknown`,
+  `test_restaurant_sector_source_classifies_cleanly`,
+  `test_healthcare_profession_source_classifies_cleanly`,
+  `test_construction_sector_source_classifies_cleanly`,
+  `test_administrative_profession_source_classifies_cleanly`,
+  `test_toulouse_source_is_ordinary_city_not_privileged_category`,
+  `test_developer_source_is_ordinary_profession_specific_data`,
+  `test_prompt_requests_profession_neutral_structured_fields`,
+  `test_structured_output_no_longer_requires_old_privileged_fields`.
+- `tests/test_active_discovery.py` — `_make_classification` helper and
+  `TestDiscoveryCandidate.test_default_persisted_is_false` updated to the new
+  field names/values.
+- `tests/test_harvest_llm_integration.py` — `FakeLLMClassification`, all
+  `HarvestCandidate`/`_process_links` assertions, and the entire
+  `TestLLMFieldsPersistence` DB-level suite (create/upsert/get-by-dedupe-key)
+  updated to the new field/kwarg names.
+- `tests/test_llm_promotion_logic.py`, `tests/test_promote_candidates_limit.py`,
+  `tests/test_sources_promotion_quality.py` — inline `CREATE TABLE
+  source_candidates` fixtures extended with the three new neutral columns
+  (deprecated columns kept, mirroring the real schema) so `list_source_candidates`
+  (which selects via `SOURCE_CANDIDATE_SELECT`) does not raise "no such column".
+- `tests/test_db_bootstrap_regression_migration.py` — added
+  `test_bootstrap_migrates_legacy_source_candidate_classification_vocabulary`
+  proving the old → new vocabulary backfill and its idempotency.
+
+### INIT-0154 final status
+
+All four audited surfaces (admin discovery route, CLI/operator active discovery,
+`run_active_discovery` orchestration, and `classify_source_with_llm` structured
+classification) are now profession- and geography-neutral both in *prompt
+wording* (INIT-0154-D) and in *structured-data schema/vocabulary* (INIT-0154-E).
+No genericity blocker remains for INIT-0154. **INIT-0154 is DONE.** The next
+executable item per `EVO-MASTER.md` is **INIT-0155**.

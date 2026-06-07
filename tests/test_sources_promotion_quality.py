@@ -187,6 +187,9 @@ class TestBulkPromotionQualityFilter(unittest.TestCase):
                 llm_site_type TEXT,
                 llm_geography TEXT,
                 llm_job_domain TEXT,
+                llm_geographic_scope TEXT,
+                llm_geographic_focus TEXT,
+                llm_resource_focus TEXT,
                 llm_assessed_at TEXT
             )
         """)

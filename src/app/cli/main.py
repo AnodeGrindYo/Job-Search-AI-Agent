@@ -2597,8 +2597,9 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
                     "title": c.title,
                     "llm_site_type": c.llm_site_type,
                     "llm_relevance_score": c.llm_relevance_score,
-                    "llm_geography": c.llm_geography,
-                    "llm_job_domain": c.llm_job_domain,
+                    "llm_geographic_scope": c.llm_geographic_scope,
+                    "llm_geographic_focus": c.llm_geographic_focus,
+                    "llm_resource_focus": c.llm_resource_focus,
                     "persisted": c.persisted,
                 }
                 for c in report.candidates
@@ -2640,8 +2641,9 @@ def handle_sources_discover_active(args: argparse.Namespace) -> int:
                 "title": c.title,
                 "llm_site_type": c.llm_site_type,
                 "llm_relevance_score": c.llm_relevance_score,
-                "llm_geography": c.llm_geography,
-                "llm_job_domain": c.llm_job_domain,
+                "llm_geographic_scope": c.llm_geographic_scope,
+                "llm_geographic_focus": c.llm_geographic_focus,
+                "llm_resource_focus": c.llm_resource_focus,
                 "persisted": c.persisted,
             }
             for c in report.candidates

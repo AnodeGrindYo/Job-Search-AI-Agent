@@ -51,6 +51,9 @@ def _make_db_with_candidates(n: int) -> sqlite3.Connection:
             llm_site_type TEXT,
             llm_geography TEXT,
             llm_job_domain TEXT,
+            llm_geographic_scope TEXT,
+            llm_geographic_focus TEXT,
+            llm_resource_focus TEXT,
             llm_assessed_at TEXT
         )
     """)

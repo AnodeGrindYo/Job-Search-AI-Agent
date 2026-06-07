@@ -36,10 +36,11 @@ class FakeLLMClassification:
     """Mimics LLMSourceClassification for test isolation."""
     site_type: str = "job_board"
     relevance_score: float = 0.85
-    geography: str = "france"
-    job_domain: str = "tech"
+    geographic_scope: str = "country"
+    geographic_focus: str | None = "France"
+    resource_focus: str = "multi_profession"
     estimated_volume: str = "medium"
-    has_developer_jobs: bool = True
+    has_relevant_job_listings: bool = True
     reasoning: str = "Test classification"
 
 
@@ -63,8 +64,9 @@ class TestHarvestCandidateLLMFields(unittest.TestCase):
         self.assertIsNone(c.llm_score)
         self.assertIsNone(c.llm_reasoning)
         self.assertIsNone(c.llm_site_type)
-        self.assertIsNone(c.llm_geography)
-        self.assertIsNone(c.llm_job_domain)
+        self.assertIsNone(c.llm_geographic_scope)
+        self.assertIsNone(c.llm_geographic_focus)
+        self.assertIsNone(c.llm_resource_focus)
 
     def test_llm_fields_can_be_set(self) -> None:
         c = HarvestCandidate(
@@ -82,14 +84,16 @@ class TestHarvestCandidateLLMFields(unittest.TestCase):
             llm_score=0.9,
             llm_reasoning="Great site",
             llm_site_type="job_board",
-            llm_geography="france",
-            llm_job_domain="tech",
+            llm_geographic_scope="country",
+            llm_geographic_focus="France",
+            llm_resource_focus="multi_profession",
         )
         self.assertEqual(c.llm_score, 0.9)
         self.assertEqual(c.llm_reasoning, "Great site")
         self.assertEqual(c.llm_site_type, "job_board")
-        self.assertEqual(c.llm_geography, "france")
-        self.assertEqual(c.llm_job_domain, "tech")
+        self.assertEqual(c.llm_geographic_scope, "country")
+        self.assertEqual(c.llm_geographic_focus, "France")
+        self.assertEqual(c.llm_resource_focus, "multi_profession")
 
 
 class TestProcessLinksLLMIntegration(unittest.TestCase):
@@ -142,8 +146,9 @@ class TestProcessLinksLLMIntegration(unittest.TestCase):
         self.assertEqual(candidates[0].llm_score, 0.85)
         self.assertEqual(candidates[0].llm_reasoning, "Test classification")
         self.assertEqual(candidates[0].llm_site_type, "job_board")
-        self.assertEqual(candidates[0].llm_geography, "france")
-        self.assertEqual(candidates[0].llm_job_domain, "tech")
+        self.assertEqual(candidates[0].llm_geographic_scope, "country")
+        self.assertEqual(candidates[0].llm_geographic_focus, "France")
+        self.assertEqual(candidates[0].llm_resource_focus, "multi_profession")
 
     def test_llm_function_not_called_below_threshold(self) -> None:
         mock_classify = MagicMock(return_value=FakeLLMClassification())
@@ -265,8 +270,9 @@ class TestLLMFieldsPersistence(unittest.TestCase):
             llm_score=0.85,
             llm_reasoning="Excellent job board for Toulouse devs",
             llm_site_type="job_board",
-            llm_geography="france",
-            llm_job_domain="tech",
+            llm_geographic_scope="country",
+            llm_geographic_focus="France",
+            llm_resource_focus="profession_specific",
             llm_assessed_at="2025-01-15T10:00:00",
         )
         self._conn.commit()
@@ -274,8 +280,9 @@ class TestLLMFieldsPersistence(unittest.TestCase):
         self.assertEqual(record.llm_score, 0.85)
         self.assertEqual(record.llm_reasoning, "Excellent job board for Toulouse devs")
         self.assertEqual(record.llm_site_type, "job_board")
-        self.assertEqual(record.llm_geography, "france")
-        self.assertEqual(record.llm_job_domain, "tech")
+        self.assertEqual(record.llm_geographic_scope, "country")
+        self.assertEqual(record.llm_geographic_focus, "France")
+        self.assertEqual(record.llm_resource_focus, "profession_specific")
         self.assertEqual(record.llm_assessed_at, "2025-01-15T10:00:00")
 
     def test_create_without_llm_fields_defaults_to_none(self) -> None:
@@ -288,8 +295,9 @@ class TestLLMFieldsPersistence(unittest.TestCase):
         self.assertIsNone(record.llm_score)
         self.assertIsNone(record.llm_reasoning)
         self.assertIsNone(record.llm_site_type)
-        self.assertIsNone(record.llm_geography)
-        self.assertIsNone(record.llm_job_domain)
+        self.assertIsNone(record.llm_geographic_scope)
+        self.assertIsNone(record.llm_geographic_focus)
+        self.assertIsNone(record.llm_resource_focus)
         self.assertIsNone(record.llm_assessed_at)
 
     def test_upsert_updates_llm_fields(self) -> None:
@@ -309,8 +317,9 @@ class TestLLMFieldsPersistence(unittest.TestCase):
             llm_score=0.75,
             llm_reasoning="Good site",
             llm_site_type="aggregator",
-            llm_geography="europe",
-            llm_job_domain="ai_ml",
+            llm_geographic_scope="region",
+            llm_geographic_focus="Europe",
+            llm_resource_focus="sector_specific",
             llm_assessed_at="2025-01-15T12:00:00",
         )
         self._conn.commit()
@@ -318,8 +327,9 @@ class TestLLMFieldsPersistence(unittest.TestCase):
         self.assertEqual(record2.llm_score, 0.75)
         self.assertEqual(record2.llm_reasoning, "Good site")
         self.assertEqual(record2.llm_site_type, "aggregator")
-        self.assertEqual(record2.llm_geography, "europe")
-        self.assertEqual(record2.llm_job_domain, "ai_ml")
+        self.assertEqual(record2.llm_geographic_scope, "region")
+        self.assertEqual(record2.llm_geographic_focus, "Europe")
+        self.assertEqual(record2.llm_resource_focus, "sector_specific")
         self.assertEqual(record2.llm_assessed_at, "2025-01-15T12:00:00")
 
     def test_upsert_preserves_existing_llm_fields_when_none_passed(self) -> None:
