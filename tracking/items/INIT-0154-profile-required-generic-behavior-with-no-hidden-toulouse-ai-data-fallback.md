@@ -7,8 +7,8 @@
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0126, INIT-0127, INIT-0129
 - Commits: INIT-0154-A (5245380), INIT-0154-B (eaa749e), INIT-0154-C (a4fa9bf),
-  INIT-0154-D (3435f45), INIT-0154-E (local, pending hash — see report),
-  INIT-0154-F (local, pending hash — see report)
+  INIT-0154-D (3435f45), INIT-0154-E (b87098c), INIT-0154-F (366d894, local —
+  not pushed)
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -879,9 +879,74 @@ Run on the current repository state, in the `dev` worktree
 
 #### Commit / push status (INIT-0154-F)
 
-- Local commit: created in this session (see git log on `dev` worktree for the
-  hash) — **not pushed**, per explicit instruction to keep this work local
-  until the user explicitly asks for a push.
+- Local commit: `366d894` — "feat(INIT-0154-F): add application-materials
+  skill-pack engine, A/B evaluation, and dev/test profile dataset", on `dev`
+  — **not pushed**, per explicit instruction to keep this work local until the
+  user explicitly asks for a push.
+
+#### Follow-up audit: profile dataset content verification (2026-06-07)
+
+A dedicated follow-up audit (INIT-0154-F-VALIDATION-AND-PROFILE-AUDIT) read the
+**actual fixture content** of `tests/fixtures/dev_profiles/dev_test_profiles.json`
+end-to-end (not just the loader/tests) to rule out "developer profiles disguised
+as generic fixtures". Result: **confirmed genuinely multi-profession, no fix
+needed**.
+
+| profile_id | target_role (sample) | profession_category | location | tech/dev? | classification |
+| --- | --- | --- | --- | --- | --- |
+| `restaurant_service_lyon` | serveur / commis de salle | restaurant / service | Lyon, Villeurbanne | no | NON_TECH_OK |
+| `administrative_assistant_nantes` | assistant administratif / secrétaire | administrative support | Nantes, Lille | no (Excel/LibreOffice = office tooling, not dev) | NON_TECH_OK |
+| `healthcare_support_bordeaux` | aide-soignant / agent de service hospitalier | healthcare support | Bordeaux, Montpellier | no | NON_TECH_OK |
+| `construction_worker_rennes` | ouvrier bâtiment / manœuvre / aide maçon | construction / building | Rennes, Strasbourg | no | NON_TECH_OK |
+| `education_support_grenoble` | assistant d'éducation / soutien scolaire | teaching / education support | Grenoble | no | NON_TECH_OK |
+| `student_job_paris` | job étudiant polyvalent / caissier | student job (retail/service) | Paris | no | NON_TECH_OK |
+| `career_change_retail_to_admin` | assistant administratif / support client | career change: retail → admin | Nantes, Rennes | no | NON_TECH_OK |
+| `international_remote_support` | customer support remote / virtual assistant | international remote support | remote (fr/pt/ie, no fixed city) | no (support/VA, not developer) | NON_TECH_OK |
+| `demo_tech_toulouse_profile` | python developer / backend developer / data engineer | software development (explicit demo) | Toulouse | **yes** | EXPLICIT_TECH_DEMO_OK |
+
+Findings:
+
+- Only `demo_tech_toulouse_profile` carries Toulouse/Python/AI/ML/LLM/Docker/
+  FastAPI vocabulary anywhere (skills, headlines, summaries, roles, locations,
+  evidence, sample job offer) — confirmed both by manual read-through of the
+  raw JSON and by the existing automated sweep
+  `LegacyTechProfileIsExplicitOptInTests.test_only_legacy_profile_carries_hidden_default_vocabulary`
+  (passes — `_HIDDEN_DEFAULT_TERMS = ("toulouse", "ai/ml", "devops", "python developer", "data engineer")`).
+- No profile is named `default_profile` or any generic/compatibility-default
+  variant (`test_no_profile_uses_a_forbidden_generic_name` passes).
+- `demo_tech_toulouse_profile` is listed **last** (index 8 of 9,
+  `test_legacy_profile_is_last_in_declaration_order` /
+  `test_legacy_profile_is_not_first_in_the_list` pass), marked
+  `_explicit_opt_in_only: true` with an explicit `_note`, and
+  `get_dev_test_profile()` raises `UnknownDevTestProfileError` for any
+  unrecognised id — there is no default-lookup path that could silently
+  resolve to it (`test_demo_tech_profile_is_never_returned_as_a_default` passes).
+- Credentials: every email uses `@example.test` (RFC-2606 reserved domain,
+  `test_credentials_file_only_uses_reserved_domains` /
+  `test_each_profile_has_fake_credentials` pass), every password follows the
+  obvious-fake `TestOnly!<Theme>123` convention, and
+  `dev_test_credentials.md` is prominently marked **DEV / TEST ONLY — FAKE
+  PASSWORDS — NEVER USE IN PRODUCTION — SAFE TO COMMIT BECAUSE THESE ARE TEST
+  FIXTURES ONLY** (`test_credentials_file_is_clearly_marked_dev_test_only`
+  passes). No real personal data, tokens, or production-shaped credentials of
+  any kind are present.
+- **No non-demo profile is developer/tech-biased.** The administrative
+  profile's "Excel/LibreOffice/saisie de données" skills and the international
+  remote-support profile's "ticketing systems/live chat/online communication"
+  skills were specifically checked against the hidden-default-term list and
+  against a manual read of every `skills`/`headline`/`summary`/role field —
+  none reference programming languages, frameworks, AI/ML/LLM, DevOps tooling,
+  or Toulouse. **No engine rewrite, fixture rewrite, or test changes were
+  required.**
+
+Full `dev.py validate` was run for the first time against the INIT-0154-F
+changeset (it had not been run in the original implementation report): **3182
+tests, OK (skipped=9), UI build succeeded (`✓ built in 3.20s`), validation
+smoke check completed, exit code 0.**
+
+**INIT-0154-F is now formally and fully closed**, including the full-validation
+gate that the original implementation report had explicitly flagged as not yet
+run.
 
 ### INIT-0154 (core + extra slice) final status
 
