@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -21,6 +21,14 @@ from app.db.persistence import (
     update_application,
 )
 from app.db.persistence.applications import APPLICATION_COLUMNS
+from app.server.api_contract import (
+    APIErrorEnvelope,
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    build_idempotency_request,
+    paginated_response,
+)
 from app.server.dependencies import get_db, get_runtime_config
 from app.server.services.live_action_safety import (
     count_email_sends_for_quota,
@@ -92,10 +100,7 @@ class ApplicationLetterPayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": error, "code": code},
-    )
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _application_not_found(application_id: int) -> JSONResponse:
@@ -471,7 +476,11 @@ def _build_smtp_transport_from_environment():
     )
 
 
-@router.get("/applications")
+@router.get(
+    "/applications",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_applications(
     status: str | None = Query(default=None),
     company_id: int | None = Query(default=None),
@@ -507,10 +516,13 @@ def list_applications(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
-@router.get("/applications/{application_id}")
+@router.get(
+    "/applications/{application_id}",
+    responses={404: {"model": APIErrorEnvelope}},
+)
 def get_application(
     application_id: int,
     current_user: AuthUser = Depends(get_current_user),
@@ -526,12 +538,28 @@ def get_application(
     return {"data": _get_application_detail(connection, application)}
 
 
-@router.post("/applications")
+@router.post(
+    "/applications",
+    responses={400: {"model": APIErrorEnvelope}, 404: {"model": APIErrorEnvelope}},
+)
 def create_application(
     payload: ApplicationCreatePayload,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
+    try:
+        idempotency_request = build_idempotency_request(
+            key=idempotency_key,
+            payload=payload.model_dump(mode="json"),
+        )
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_IDEMPOTENCY_KEY",
+        )
+
     try:
         data = _normalize_create_payload(payload)
     except ValueError as exc:
@@ -592,7 +620,14 @@ def create_application(
         result=data.get("result"),
         evidence_path=data.get("evidence_path"),
     )
-    return {"data": _get_application_detail(connection, application)}
+    response = {"data": _get_application_detail(connection, application)}
+    if idempotency_request is not None:
+        response["idempotency"] = {
+            "key": idempotency_request.key,
+            "payload_hash": idempotency_request.payload_hash,
+            "storage": "not_enforced_until_INIT-0156-C",
+        }
+    return response
 
 
 @router.patch("/applications/{application_id}")

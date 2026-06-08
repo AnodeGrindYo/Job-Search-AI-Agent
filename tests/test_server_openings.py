@@ -117,6 +117,11 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 10)
         self.assertEqual(payload["offset"], 0)
+        self.assertEqual(payload["pagination"]["total"], 1)
+        self.assertEqual(payload["pagination"]["limit"], 10)
+        self.assertEqual(payload["pagination"]["offset"], 0)
+        self.assertFalse(payload["pagination"]["has_more"])
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         record = payload["data"][0]
         self.assertEqual(record["company_id"], target_company_id)
@@ -221,7 +226,7 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(
             response.json(),
-            {"error": "Opening not found: 999", "code": "OPENING_NOT_FOUND"},
+            {"error": {"code": "OPENING_NOT_FOUND", "message": "Opening not found: 999"}},
         )
 
     def test_invalid_sort_returns_400(self) -> None:
@@ -231,8 +236,10 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported sort field: bad-field",
-                "code": "INVALID_SORT",
+                "error": {
+                    "code": "INVALID_SORT",
+                    "message": "Unsupported sort field: bad-field",
+                },
             },
         )
 
@@ -243,8 +250,10 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported order value: sideways",
-                "code": "INVALID_ORDER",
+                "error": {
+                    "code": "INVALID_ORDER",
+                    "message": "Unsupported order value: sideways",
+                },
             },
         )
 

@@ -9,6 +9,13 @@ from fastapi.responses import JSONResponse
 from app.db.persistence import JobOpeningRecord, get_job_opening_by_id
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS
 from app.auth.session import get_current_user
+from app.server.api_contract import (
+    APIErrorEnvelope,
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 
 
@@ -31,10 +38,7 @@ QUALIFIED_JOB_OPENING_SELECT = ", ".join(f"jo.{column}" for column in JOB_OPENIN
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": error, "code": code},
-    )
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _opening_not_found(opening_id: int) -> JSONResponse:
@@ -193,7 +197,11 @@ def _get_opening_detail(
     return record
 
 
-@router.get("/openings")
+@router.get(
+    "/openings",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_openings(
     company_id: int | None = Query(default=None),
     remote_type: str | None = Query(default=None),
@@ -233,10 +241,13 @@ def list_openings(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
-@router.get("/openings/{opening_id}")
+@router.get(
+    "/openings/{opening_id}",
+    responses={404: {"model": APIErrorEnvelope}},
+)
 def get_opening(
     opening_id: int,
     connection: sqlite3.Connection = Depends(get_db),

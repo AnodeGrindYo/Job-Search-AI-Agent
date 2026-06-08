@@ -155,7 +155,7 @@ class ServerWorkflowOwnerScopeTests(unittest.TestCase):
             headers=self.headers_b,
         )
         self.assertEqual(cross_detail.status_code, 404)
-        self.assertEqual(cross_detail.json()["code"], "WORKFLOW_RUN_NOT_FOUND")
+        self.assertEqual(cross_detail.json()["error"]["code"], "WORKFLOW_RUN_NOT_FOUND")
 
         own_detail = self.client.get(
             f"/api/v1/workflow/runs/{self.run_a.id}",

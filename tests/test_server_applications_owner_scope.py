@@ -144,7 +144,7 @@ class ServerApplicationsOwnerScopeTests(unittest.TestCase):
             headers=self.headers_b,
         )
         self.assertEqual(cross_detail.status_code, 404)
-        self.assertEqual(cross_detail.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(cross_detail.json()["error"]["code"], "APPLICATION_NOT_FOUND")
 
     def test_cross_user_mutations_send_and_followup_are_rejected(self) -> None:
         app_a = self._create_application(self.headers_a)
@@ -156,7 +156,7 @@ class ServerApplicationsOwnerScopeTests(unittest.TestCase):
             json={"status": "sent", "notes": "Beta should not patch Alpha"},
         )
         self.assertEqual(cross_patch.status_code, 404)
-        self.assertEqual(cross_patch.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(cross_patch.json()["error"]["code"], "APPLICATION_NOT_FOUND")
 
         cross_letter = self.client.put(
             f"/api/v1/applications/{app_id}/letter",
@@ -167,7 +167,7 @@ class ServerApplicationsOwnerScopeTests(unittest.TestCase):
             },
         )
         self.assertEqual(cross_letter.status_code, 404)
-        self.assertEqual(cross_letter.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(cross_letter.json()["error"]["code"], "APPLICATION_NOT_FOUND")
 
         cross_send = self.client.post(
             f"/api/v1/applications/{app_id}/send",
@@ -175,7 +175,7 @@ class ServerApplicationsOwnerScopeTests(unittest.TestCase):
             params={"dry_run": "true"},
         )
         self.assertEqual(cross_send.status_code, 404)
-        self.assertEqual(cross_send.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(cross_send.json()["error"]["code"], "APPLICATION_NOT_FOUND")
 
         cross_followup = self.client.post(
             f"/api/v1/applications/{app_id}/followup",

@@ -168,7 +168,7 @@ class ApplicationSendAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         data = response.json()
-        self.assertEqual(data["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(data["error"]["code"], "APPLICATION_NOT_FOUND")
 
     # ------------------------------------------------------------------
     # SMTP not configured
@@ -187,7 +187,7 @@ class ApplicationSendAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 503)
         data = response.json()
-        self.assertEqual(data["code"], "SMTP_NOT_CONFIGURED")
+        self.assertEqual(data["error"]["code"], "SMTP_NOT_CONFIGURED")
 
     # ------------------------------------------------------------------
     # live-send tests (fake transport injected)
@@ -296,7 +296,7 @@ class ApplicationSendAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         data = response.json()
-        self.assertEqual(data["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(data["error"]["code"], "APPLICATION_NOT_FOUND")
 
 
 class ApplicationSendConsentTests(unittest.TestCase):
@@ -450,7 +450,7 @@ class ApplicationSendConsentTests(unittest.TestCase):
         response = self._post_live_send(app_id, transport)
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "APPLICATION_NOT_FOUND")
         self.assertEqual(len(transport.calls), 0)
 
 

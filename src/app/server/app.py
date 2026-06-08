@@ -2,8 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
+from app.server.api_contract import (
+    API_DESCRIPTION,
+    API_VERSION,
+    target_profile_required_exception_handler,
+)
 from app.server.config import ServerConfig, build_server_config
 from app.server.dependencies import bootstrap_app_state
 from app.server.routes import api_router
@@ -18,7 +23,12 @@ def create_app(
 ) -> FastAPI:
     config = server_config or build_server_config(root_dir=root_dir)
 
-    app = FastAPI(title=config.title)
+    app = FastAPI(
+        title=config.title,
+        version=API_VERSION,
+        description=API_DESCRIPTION,
+    )
+    app.add_exception_handler(HTTPException, target_profile_required_exception_handler)
     bootstrap_app_state(app, config)
     app.include_router(api_router, prefix=config.api_prefix)
     app.include_router(websocket_router)

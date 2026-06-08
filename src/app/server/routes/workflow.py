@@ -18,6 +18,14 @@ from app.db.persistence import (
     list_workflow_run_steps,
 )
 from app.profile.target_profile import summarize_target_profile
+from app.server.api_contract import (
+    APIErrorEnvelope,
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    normalize_async_status,
+    paginated_response,
+)
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
 from app.server.services.live_action_safety import require_automation_consent
@@ -59,10 +67,7 @@ class WorkflowStepPayload(WorkflowControlPayload):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": error, "code": code},
-    )
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _workflow_run_not_found(workflow_run_id: int) -> JSONResponse:
@@ -74,13 +79,11 @@ def _workflow_run_not_found(workflow_run_id: int) -> JSONResponse:
 
 
 def _workflow_already_running(lock_info: dict[str, Any] | None) -> JSONResponse:
-    return JSONResponse(
-        status_code=409,
-        content={
-            "error": "Workflow worker is already running",
-            "code": "WORKFLOW_ALREADY_RUNNING",
-            "details": {"lock_info": lock_info},
-        },
+    return api_error_response(
+        409,
+        code="WORKFLOW_ALREADY_RUNNING",
+        message="Workflow worker is already running",
+        details={"lock_info": lock_info},
     )
 
 
@@ -93,24 +96,20 @@ def _workflow_not_running() -> JSONResponse:
 
 
 def _invalid_workflow_step(step_name: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=400,
-        content={
-            "error": f"Unsupported workflow step: {step_name}",
-            "code": "WORKFLOW_STEP_INVALID",
-            "details": {"supported_steps": list(SUPPORTED_WORKFLOW_STEPS)},
-        },
+    return api_error_response(
+        400,
+        code="WORKFLOW_STEP_INVALID",
+        message=f"Unsupported workflow step: {step_name}",
+        details={"supported_steps": list(SUPPORTED_WORKFLOW_STEPS)},
     )
 
 
 def _workflow_step_failed(step_name: str, error: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=500,
-        content={
-            "error": f"Workflow step failed: {step_name}",
-            "code": "WORKFLOW_STEP_FAILED",
-            "details": {"step_name": step_name, "reason": error},
-        },
+    return api_error_response(
+        500,
+        code="WORKFLOW_STEP_FAILED",
+        message=f"Workflow step failed: {step_name}",
+        details={"step_name": step_name, "reason": error},
     )
 
 
@@ -128,6 +127,7 @@ def _serialize_run(run: WorkflowRunRecord) -> dict[str, Any]:
     record = asdict(run)
     record["dry_run"] = bool(run.dry_run)
     record["summary"] = _load_summary_json(run.summary_json)
+    record["contract_status"] = normalize_async_status(run.status)
     return record
 
 
@@ -362,6 +362,9 @@ def _build_workflow_status(
         "current_step": current_step,
         "uptime_seconds": uptime_seconds,
         "workflow_run_status": current_run.status if current_run is not None else (latest_run.status if latest_run is not None else None),
+        "contract_status": normalize_async_status(
+            current_run.status if current_run is not None else (latest_run.status if latest_run is not None else None)
+        ),
     }
 
 
@@ -518,7 +521,11 @@ def run_workflow_step(
     return {"data": result}
 
 
-@router.get("/workflow/runs")
+@router.get(
+    "/workflow/runs",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_workflow_runs_route(
     workflow_name: str | None = Query(default=None),
     status: str | None = Query(default=None),
@@ -535,10 +542,13 @@ def list_workflow_runs_route(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
-@router.get("/workflow/runs/latest")
+@router.get(
+    "/workflow/runs/latest",
+    responses={404: {"model": APIErrorEnvelope}},
+)
 def get_latest_workflow_run(
     workflow_name: str | None = Query(default=None),
     current_user: AuthUser = Depends(get_current_user),
@@ -583,7 +593,10 @@ def get_latest_workflow_run(
     return {"data": _serialize_run_detail(connection, run, steps)}
 
 
-@router.get("/workflow/runs/{workflow_run_id}")
+@router.get(
+    "/workflow/runs/{workflow_run_id}",
+    responses={404: {"model": APIErrorEnvelope}},
+)
 def get_workflow_run(
     workflow_run_id: int,
     current_user: AuthUser = Depends(get_current_user),

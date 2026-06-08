@@ -114,6 +114,11 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 10)
         self.assertEqual(payload["offset"], 0)
+        self.assertEqual(payload["pagination"]["total"], 1)
+        self.assertEqual(payload["pagination"]["limit"], 10)
+        self.assertEqual(payload["pagination"]["offset"], 0)
+        self.assertFalse(payload["pagination"]["has_more"])
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         record = payload["data"][0]
         self.assertEqual(record["company_id"], target_company_id)
@@ -201,7 +206,12 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(
             response.json(),
-            {"error": "Application not found: 999", "code": "APPLICATION_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "APPLICATION_NOT_FOUND",
+                    "message": "Application not found: 999",
+                },
+            },
         )
 
     def test_invalid_sort_returns_400(self) -> None:
@@ -211,8 +221,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported sort field: bad-field",
-                "code": "INVALID_SORT",
+                "error": {
+                    "code": "INVALID_SORT",
+                    "message": "Unsupported sort field: bad-field",
+                },
             },
         )
 
@@ -223,8 +235,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported order value: sideways",
-                "code": "INVALID_ORDER",
+                "error": {
+                    "code": "INVALID_ORDER",
+                    "message": "Unsupported order value: sideways",
+                },
             },
         )
 
@@ -321,8 +335,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Exactly one of opening_id or company_id is required",
-                "code": "INVALID_APPLICATION_CREATE",
+                "error": {
+                    "code": "INVALID_APPLICATION_CREATE",
+                    "message": "Exactly one of opening_id or company_id is required",
+                },
             },
         )
 
@@ -338,8 +354,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported application status: sideways",
-                "code": "INVALID_APPLICATION_CREATE",
+                "error": {
+                    "code": "INVALID_APPLICATION_CREATE",
+                    "message": "Unsupported application status: sideways",
+                },
             },
         )
 
@@ -391,8 +409,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Empty update payload",
-                "code": "INVALID_APPLICATION_UPDATE",
+                "error": {
+                    "code": "INVALID_APPLICATION_UPDATE",
+                    "message": "Empty update payload",
+                },
             },
         )
 
@@ -438,8 +458,10 @@ class ServerApplicationsTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Empty letter payload",
-                "code": "INVALID_APPLICATION_LETTER_UPDATE",
+                "error": {
+                    "code": "INVALID_APPLICATION_LETTER_UPDATE",
+                    "message": "Empty letter payload",
+                },
             },
         )
 

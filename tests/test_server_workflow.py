@@ -137,6 +137,7 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertIsInstance(payload["uptime_seconds"], int)
         self.assertGreaterEqual(payload["uptime_seconds"], 0)
         self.assertEqual(payload["workflow_run_status"], "running")
+        self.assertEqual(payload["contract_status"], "running")
 
     def test_workflow_status_reports_stop_request_without_lock(self) -> None:
         self._write_worker_stop({"pid": 9999, "requested_at": "2026-04-08 12:10:00"})
@@ -201,10 +202,12 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Workflow worker is already running",
-                "code": "WORKFLOW_ALREADY_RUNNING",
-                "details": {
-                    "lock_info": {"pid": 4321, "started_at": "2026-04-08 12:00:00"}
+                "error": {
+                    "code": "WORKFLOW_ALREADY_RUNNING",
+                    "message": "Workflow worker is already running",
+                    "details": {
+                        "lock_info": {"pid": 4321, "started_at": "2026-04-08 12:00:00"}
+                    },
                 },
             },
         )
@@ -238,8 +241,10 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Workflow worker is not running",
-                "code": "WORKFLOW_NOT_RUNNING",
+                "error": {
+                    "code": "WORKFLOW_NOT_RUNNING",
+                    "message": "Workflow worker is not running",
+                },
             },
         )
 
@@ -272,8 +277,10 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Workflow worker is not running",
-                "code": "WORKFLOW_NOT_RUNNING",
+                "error": {
+                    "code": "WORKFLOW_NOT_RUNNING",
+                    "message": "Workflow worker is not running",
+                },
             },
         )
 
@@ -323,7 +330,7 @@ class ServerWorkflowTests(unittest.TestCase):
         response = self.client.post("/api/v1/workflow/resume", json={})
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "WORKFLOW_ALREADY_RUNNING")
+        self.assertEqual(response.json()["error"]["code"], "WORKFLOW_ALREADY_RUNNING")
 
     @patch("app.server.services.workflow_control._get_step_fn")
     def test_post_workflow_step_executes_supported_step(self, mock_get_step_fn) -> None:
@@ -358,8 +365,8 @@ class ServerWorkflowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         payload = response.json()
-        self.assertEqual(payload["code"], "WORKFLOW_STEP_INVALID")
-        self.assertIn("supported_steps", payload["details"])
+        self.assertEqual(payload["error"]["code"], "WORKFLOW_STEP_INVALID")
+        self.assertIn("supported_steps", payload["error"]["details"])
 
     def test_post_workflow_step_rejects_when_worker_running(self) -> None:
         self._write_worker_lock({"pid": 4321, "started_at": "2026-04-08 12:00:00"})
@@ -370,7 +377,7 @@ class ServerWorkflowTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "WORKFLOW_ALREADY_RUNNING")
+        self.assertEqual(response.json()["error"]["code"], "WORKFLOW_ALREADY_RUNNING")
 
     @patch("app.server.services.workflow_control._get_step_fn")
     def test_post_workflow_step_reports_execution_error(self, mock_get_step_fn) -> None:
@@ -388,11 +395,13 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Workflow step failed: source_expansion",
-                "code": "WORKFLOW_STEP_FAILED",
-                "details": {
-                    "step_name": "source_expansion",
-                    "reason": "boom",
+                "error": {
+                    "code": "WORKFLOW_STEP_FAILED",
+                    "message": "Workflow step failed: source_expansion",
+                    "details": {
+                        "step_name": "source_expansion",
+                        "reason": "boom",
+                    },
                 },
             },
         )
@@ -478,11 +487,17 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 1)
         self.assertEqual(payload["offset"], 0)
+        self.assertEqual(payload["pagination"]["total"], 1)
+        self.assertEqual(payload["pagination"]["limit"], 1)
+        self.assertEqual(payload["pagination"]["offset"], 0)
+        self.assertFalse(payload["pagination"]["has_more"])
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         record = payload["data"][0]
         self.assertEqual(record["id"], run_a.id)
         self.assertEqual(record["workflow_name"], "continuous-worker")
         self.assertEqual(record["status"], "ok")
+        self.assertEqual(record["contract_status"], "completed")
         self.assertEqual(record["summary"], {"status": "ok", "cycle": 1})
         self.assertTrue(record["dry_run"] is False)
 
@@ -558,6 +573,7 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(payload["id"], workflow_run.id)
         self.assertEqual(payload["workflow_name"], "continuous-worker")
         self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["contract_status"], "failed")
         self.assertEqual(payload["summary"], {"step_failed": "crawl_openings"})
         self.assertEqual(len(payload["steps"]), 2)
         self.assertEqual(payload["steps"][0]["step_name"], "seed_discovery")
@@ -640,8 +656,10 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             detail_response.json(),
             {
-                "error": "Workflow run not found: 999",
-                "code": "WORKFLOW_RUN_NOT_FOUND",
+                "error": {
+                    "code": "WORKFLOW_RUN_NOT_FOUND",
+                    "message": "Workflow run not found: 999",
+                },
             },
         )
 
@@ -650,8 +668,10 @@ class ServerWorkflowTests(unittest.TestCase):
         self.assertEqual(
             latest_response.json(),
             {
-                "error": "No workflow runs found",
-                "code": "WORKFLOW_RUN_NOT_FOUND",
+                "error": {
+                    "code": "WORKFLOW_RUN_NOT_FOUND",
+                    "message": "No workflow runs found",
+                },
             },
         )
 
@@ -1190,12 +1210,12 @@ class WorkflowTargetProfileGateTests(unittest.TestCase):
     def test_start_without_target_profile_returns_422(self) -> None:
         resp = self.client.post("/api/v1/workflow/start", json={})
         self.assertEqual(resp.status_code, 422)
-        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+        self.assertEqual(resp.json()["error"]["code"], "TARGET_PROFILE_REQUIRED")
 
     def test_resume_without_target_profile_returns_422(self) -> None:
         resp = self.client.post("/api/v1/workflow/resume", json={})
         self.assertEqual(resp.status_code, 422)
-        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+        self.assertEqual(resp.json()["error"]["code"], "TARGET_PROFILE_REQUIRED")
 
     def test_step_without_target_profile_returns_422(self) -> None:
         resp = self.client.post(
@@ -1203,7 +1223,7 @@ class WorkflowTargetProfileGateTests(unittest.TestCase):
             json={"step_name": "source_expansion", "dry_run": True},
         )
         self.assertEqual(resp.status_code, 422)
-        self.assertEqual(resp.json()["detail"], "TARGET_PROFILE_REQUIRED")
+        self.assertEqual(resp.json()["error"]["code"], "TARGET_PROFILE_REQUIRED")
 
     def _use_fake_worker_runner(self) -> None:
         """Replace the real worker loop so /start and /resume don't spawn a
