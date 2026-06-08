@@ -131,7 +131,7 @@ Validation evidence:
 
 ## INIT-0156-B - Product API route contract migration
 
-Status: VALIDATED locally on `dev`; implementation commit pending local commit.
+Status: VALIDATED locally on `dev`; implementation commit `362d65e8`.
 
 Scope implemented in this slice:
 
@@ -236,7 +236,8 @@ Validation evidence so far:
 - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
 - `git diff --check -- src tests docs tracking AGENTS.md .github` -> passed, with Git LF-to-CRLF warnings only.
 - Full validation: `.\.venv\Scripts\python.exe dev.py validate` -> 3234 tests OK, skipped=9, UI bundle build succeeded (`built in 3.14s`), validation smoke check completed, exit code 0.
-- Commit is still pending at the time this section is written; no push will be performed per user policy.
+- Implementation commit: `362d65e8`.
+- No push performed per user policy.
 
 
 ## Prompt executable
