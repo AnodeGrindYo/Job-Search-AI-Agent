@@ -172,6 +172,34 @@ def build_idempotency_request(
     return IdempotencyRequest(key=parsed_key, payload_hash=build_payload_hash(payload))
 
 
+def idempotency_conflict_response(
+    *,
+    route_key: str,
+    request_hash: str,
+    stored_hash: str,
+    request_id: str | None = None,
+) -> JSONResponse:
+    return api_error_response(
+        409,
+        code="IDEMPOTENCY_KEY_CONFLICT",
+        message="Idempotency-Key was already used with a different request payload.",
+        details={
+            "route_key": route_key,
+            "request_payload_hash": request_hash,
+            "stored_payload_hash": stored_hash,
+        },
+        request_id=request_id,
+    )
+
+
+def replay_idempotency_response(
+    *,
+    status_code: int,
+    response_payload: dict[str, Any],
+) -> JSONResponse:
+    return JSONResponse(status_code=status_code, content=response_payload)
+
+
 async def target_profile_required_exception_handler(
     request: Request,
     exc: HTTPException,

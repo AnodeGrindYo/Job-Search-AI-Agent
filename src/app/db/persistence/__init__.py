@@ -20,6 +20,11 @@ from .applications import (
     list_applications_for_target,
     update_application,
 )
+from .idempotency import (
+    APIIdempotencyRecord,
+    get_api_idempotency_record,
+    store_api_idempotency_record,
+)
 from .followup_attempts import (
     FollowupAttemptRecord,
     create_followup_attempt,
@@ -132,6 +137,7 @@ from .workflow_runs import (
 
 __all__ = [
     "ApplicationRecord",
+    "APIIdempotencyRecord",
     "ApplicationTargetRecord",
     "CompanyRecord",
     "CompanyIntelligenceRecord",
@@ -170,6 +176,7 @@ __all__ = [
     "delete_source_crawl_planning_override",
     "extract_domain",
     "get_application_by_id",
+    "get_api_idempotency_record",
     "get_application_target_by_id",
     "get_application_target_by_lookup_key",
     "get_company_by_canonical_name",
@@ -207,6 +214,7 @@ __all__ = [
     "update_form_template",
     "update_interview_session_simulation",
     "update_application",
+    "store_api_idempotency_record",
     "upsert_application_target",
     "update_job_opening_scores",
     "upsert_company",

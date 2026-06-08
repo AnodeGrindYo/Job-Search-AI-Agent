@@ -154,6 +154,25 @@ class ServerOpenAPIContractTests(unittest.TestCase):
             "#/components/schemas/PaginatedResponse",
         )
 
+    def test_openapi_documents_idempotency_headers_on_high_risk_posts(self) -> None:
+        payload = self.client.get("/openapi.json").json()
+
+        routes = [
+            ("/api/v1/applications", "post"),
+            ("/api/v1/applications/{application_id}/send", "post"),
+            ("/api/v1/workflow/start", "post"),
+        ]
+        for path, method in routes:
+            with self.subTest(path=path, method=method):
+                parameters = payload["paths"][path][method].get("parameters", [])
+                self.assertIn(
+                    {"name": IDEMPOTENCY_KEY_HEADER, "in": "header"},
+                    [
+                        {"name": parameter["name"], "in": parameter["in"]}
+                        for parameter in parameters
+                    ],
+                )
+
     def test_target_profile_required_route_uses_standard_error_shape(self) -> None:
         response = self.client.post(
             "/api/v1/workflow/start",
@@ -211,7 +230,7 @@ class ServerOpenAPIContractTests(unittest.TestCase):
         self.assertEqual(payload["idempotency"]["key"], "client-create-1")
         self.assertEqual(
             payload["idempotency"]["storage"],
-            "not_enforced_until_INIT-0156-C",
+            "persistent",
         )
 
 

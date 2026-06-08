@@ -94,7 +94,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -161,6 +161,18 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "api_contract_json",
         "discovered_at",
         "validated_at",
+    ),
+    "api_idempotency_records": (
+        "id",
+        "user_id",
+        "method",
+        "route_key",
+        "idempotency_key",
+        "payload_hash",
+        "status_code",
+        "response_json",
+        "created_at",
+        "updated_at",
     ),
     "company_intelligence": (
         "id",

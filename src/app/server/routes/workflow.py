@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
@@ -14,8 +14,10 @@ from app.auth.session import AuthUser, get_current_user
 from app.db.persistence import (
     WorkflowRunRecord,
     WorkflowRunStepRecord,
+    get_api_idempotency_record,
     get_workflow_run_by_id,
     list_workflow_run_steps,
+    store_api_idempotency_record,
 )
 from app.profile.target_profile import summarize_target_profile
 from app.server.api_contract import (
@@ -23,8 +25,11 @@ from app.server.api_contract import (
     PaginatedResponse,
     STANDARD_ERROR_RESPONSES,
     api_error_response,
+    build_idempotency_request,
+    idempotency_conflict_response,
     normalize_async_status,
     paginated_response,
+    replay_idempotency_response,
 )
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
@@ -40,6 +45,7 @@ router = APIRouter(tags=["workflow"], dependencies=[Depends(get_current_user)])
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+WORKFLOW_START_ROUTE_KEY = "POST /api/v1/workflow/start"
 
 
 class WorkflowControlPayload(BaseModel):
@@ -414,14 +420,50 @@ def get_workflow_status(
     }
 
 
-@router.post("/workflow/start", response_model=None)
+@router.post(
+    "/workflow/start",
+    response_model=None,
+    responses={400: {"model": APIErrorEnvelope}, 409: {"model": APIErrorEnvelope}},
+)
 def start_workflow(
     payload: WorkflowControlPayload,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
+    try:
+        idempotency_request = build_idempotency_request(
+            key=idempotency_key,
+            payload=payload.model_dump(mode="json"),
+        )
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_IDEMPOTENCY_KEY",
+        )
+    if idempotency_request is not None:
+        stored = get_api_idempotency_record(
+            connection,
+            user_id=current_user.id,
+            method="POST",
+            route_key=WORKFLOW_START_ROUTE_KEY,
+            idempotency_key=idempotency_request.key,
+        )
+        if stored is not None:
+            if stored.payload_hash != idempotency_request.payload_hash:
+                return idempotency_conflict_response(
+                    route_key=WORKFLOW_START_ROUTE_KEY,
+                    request_hash=idempotency_request.payload_hash,
+                    stored_hash=stored.payload_hash,
+                )
+            return replay_idempotency_response(
+                status_code=stored.status_code,
+                response_payload=stored.response_payload(),
+            )
+
     require_active_target_profile_for_user(connection, user_id=current_user.id)
     require_automation_consent(
         runtime_config,
@@ -438,7 +480,19 @@ def start_workflow(
     )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
-    return {"data": result}
+    response = {"data": result}
+    if idempotency_request is not None:
+        store_api_idempotency_record(
+            connection,
+            user_id=current_user.id,
+            method="POST",
+            route_key=WORKFLOW_START_ROUTE_KEY,
+            idempotency_key=idempotency_request.key,
+            payload_hash=idempotency_request.payload_hash,
+            status_code=200,
+            response_payload=response,
+        )
+    return response
 
 
 @router.post("/workflow/stop", response_model=None)

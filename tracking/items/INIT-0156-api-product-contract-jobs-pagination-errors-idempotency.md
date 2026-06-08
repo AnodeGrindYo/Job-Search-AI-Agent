@@ -198,6 +198,47 @@ Validation evidence:
 - CI was not triggered and no push was performed per user policy.
 
 
+## INIT-0156-C - Persistent API idempotency for high-risk POST routes
+
+Status: VALIDATED locally on `dev`; implementation commit pending local commit.
+
+Scope implemented in this slice:
+
+- Added persistent API idempotency storage in SQLite via `api_idempotency_records`, with schema version bumped to 34.
+- Added `src/app/db/persistence/idempotency.py` for lookup/store of per-user idempotency records keyed by `user_id`, `method`, `route_key`, and `idempotency_key`.
+- Added standard 409 conflict helper using code `IDEMPOTENCY_KEY_CONFLICT`.
+- Enforced persistent replay/conflict semantics on:
+  - `POST /api/v1/applications`
+  - `POST /api/v1/workflow/start`
+  - `POST /api/v1/applications/{application_id}/send`
+- Replays return the stored response JSON/status without re-running route side effects.
+- Conflicts return the standard error envelope when the same user, method, route key, and idempotency key are reused with a different payload hash.
+- Different users can reuse the same idempotency key independently.
+- Requests without `Idempotency-Key` keep the existing behavior.
+- Stored data is limited to metadata, payload hash, HTTP status, and response JSON; raw request payloads, CV text, email bodies, SMTP credentials, and token values are not stored.
+- `applications/{id}/send` keeps owner checks before replay and stores only successful live sends plus dry-run 200 responses; failed consent/quota/SMTP/send outcomes are not stored.
+
+Tests added/updated:
+
+- `tests/test_server_api_idempotency.py` covers create replay/conflict, cross-user key isolation, live-send replay without duplicate SMTP/audit, consent blocking when no stored success exists, dry-run hash conflict, and workflow/start replay without a second start call.
+- `tests/test_server_api_contract.py` now verifies `Idempotency-Key` is documented on the three high-risk POST routes and that representative create storage is `persistent`.
+- `tests/test_db_bootstrap_regression_migration.py` now verifies bootstrap creates the idempotency table.
+
+Validation evidence so far:
+
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_api_idempotency` -> 7 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_api_contract` -> 14 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_db_bootstrap_regression_migration` -> 11 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_applications tests.test_server_applications_send` -> 39 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest tests.test_server_workflow` -> 63 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest discover tests -p "*api*.py"` -> 118 tests OK.
+- `.\.venv\Scripts\python.exe -m unittest discover tests -p "*idempot*.py"` -> 7 tests OK.
+- `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py` -> passed.
+- `git diff --check -- src tests docs tracking AGENTS.md .github` -> passed, with Git LF-to-CRLF warnings only.
+- Full validation: `.\.venv\Scripts\python.exe dev.py validate` -> 3234 tests OK, skipped=9, UI bundle build succeeded (`built in 3.14s`), validation smoke check completed, exit code 0.
+- Commit is still pending at the time this section is written; no push will be performed per user policy.
+
+
 ## Prompt executable
 
 ```markdown

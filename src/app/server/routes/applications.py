@@ -14,10 +14,12 @@ from app.auth.session import get_current_user
 from app.auth.session import AuthUser
 from app.db.persistence import (
     ApplicationRecord,
+    get_api_idempotency_record,
     get_application_by_id,
     get_application_target_by_id,
     get_company_by_id,
     get_job_opening_by_id,
+    store_api_idempotency_record,
     update_application,
 )
 from app.db.persistence.applications import APPLICATION_COLUMNS
@@ -27,7 +29,9 @@ from app.server.api_contract import (
     STANDARD_ERROR_RESPONSES,
     api_error_response,
     build_idempotency_request,
+    idempotency_conflict_response,
     paginated_response,
+    replay_idempotency_response,
 )
 from app.server.dependencies import get_db, get_runtime_config
 from app.server.services.live_action_safety import (
@@ -41,6 +45,8 @@ router = APIRouter(tags=["applications"], dependencies=[Depends(get_current_user
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+APPLICATIONS_CREATE_ROUTE_KEY = "POST /api/v1/applications"
+APPLICATIONS_SEND_ROUTE_KEY = "POST /api/v1/applications/{application_id}/send"
 
 SORT_SQL = {
     "applied_at": "a.applied_at",
@@ -540,7 +546,11 @@ def get_application(
 
 @router.post(
     "/applications",
-    responses={400: {"model": APIErrorEnvelope}, 404: {"model": APIErrorEnvelope}},
+    responses={
+        400: {"model": APIErrorEnvelope},
+        404: {"model": APIErrorEnvelope},
+        409: {"model": APIErrorEnvelope},
+    },
 )
 def create_application(
     payload: ApplicationCreatePayload,
@@ -559,6 +569,25 @@ def create_application(
             error=str(exc),
             code="INVALID_IDEMPOTENCY_KEY",
         )
+    if idempotency_request is not None:
+        stored = get_api_idempotency_record(
+            connection,
+            user_id=current_user.id,
+            method="POST",
+            route_key=APPLICATIONS_CREATE_ROUTE_KEY,
+            idempotency_key=idempotency_request.key,
+        )
+        if stored is not None:
+            if stored.payload_hash != idempotency_request.payload_hash:
+                return idempotency_conflict_response(
+                    route_key=APPLICATIONS_CREATE_ROUTE_KEY,
+                    request_hash=idempotency_request.payload_hash,
+                    stored_hash=stored.payload_hash,
+                )
+            return replay_idempotency_response(
+                status_code=stored.status_code,
+                response_payload=stored.response_payload(),
+            )
 
     try:
         data = _normalize_create_payload(payload)
@@ -625,8 +654,18 @@ def create_application(
         response["idempotency"] = {
             "key": idempotency_request.key,
             "payload_hash": idempotency_request.payload_hash,
-            "storage": "not_enforced_until_INIT-0156-C",
+            "storage": "persistent",
         }
+        store_api_idempotency_record(
+            connection,
+            user_id=current_user.id,
+            method="POST",
+            route_key=APPLICATIONS_CREATE_ROUTE_KEY,
+            idempotency_key=idempotency_request.key,
+            payload_hash=idempotency_request.payload_hash,
+            status_code=200,
+            response_payload=response,
+        )
     return response
 
 
@@ -727,10 +766,18 @@ def update_application_letter(
     return {"data": detail}
 
 
-@router.post("/applications/{application_id}/send")
+@router.post(
+    "/applications/{application_id}/send",
+    responses={
+        400: {"model": APIErrorEnvelope},
+        404: {"model": APIErrorEnvelope},
+        409: {"model": APIErrorEnvelope},
+    },
+)
 def send_application_email(
     application_id: int,
     dry_run: bool = Query(default=False),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
     runtime_config: Any = Depends(get_runtime_config),
@@ -745,6 +792,42 @@ def send_application_email(
         send_email_application,
     )
 
+    try:
+        idempotency_request = build_idempotency_request(
+            key=idempotency_key,
+            payload={"application_id": application_id, "dry_run": dry_run},
+        )
+    except ValueError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="INVALID_IDEMPOTENCY_KEY",
+        )
+
+    owned = get_application_by_id(connection, application_id, user_id=current_user.id)
+    if owned is None:
+        return _application_not_found(application_id)
+
+    if idempotency_request is not None:
+        stored = get_api_idempotency_record(
+            connection,
+            user_id=current_user.id,
+            method="POST",
+            route_key=APPLICATIONS_SEND_ROUTE_KEY,
+            idempotency_key=idempotency_request.key,
+        )
+        if stored is not None:
+            if stored.payload_hash != idempotency_request.payload_hash:
+                return idempotency_conflict_response(
+                    route_key=APPLICATIONS_SEND_ROUTE_KEY,
+                    request_hash=idempotency_request.payload_hash,
+                    stored_hash=stored.payload_hash,
+                )
+            return replay_idempotency_response(
+                status_code=stored.status_code,
+                response_payload=stored.response_payload(),
+            )
+
     if dry_run:
         preflight = build_email_send_preflight(
             connection,
@@ -754,7 +837,7 @@ def send_application_email(
         if any(i.code == "application_not_found" for i in preflight.issues):
             return _application_not_found(application_id)
         status = "dry_run_ready" if preflight.ready else "dry_run_blocked"
-        return {
+        response = {
             "data": {
                 "application_id": application_id,
                 "channel": "email",
@@ -767,10 +850,18 @@ def send_application_email(
                 ],
             }
         }
-
-    owned = get_application_by_id(connection, application_id, user_id=current_user.id)
-    if owned is None:
-        return _application_not_found(application_id)
+        if idempotency_request is not None:
+            store_api_idempotency_record(
+                connection,
+                user_id=current_user.id,
+                method="POST",
+                route_key=APPLICATIONS_SEND_ROUTE_KEY,
+                idempotency_key=idempotency_request.key,
+                payload_hash=idempotency_request.payload_hash,
+                status_code=200,
+                response_payload=response,
+            )
+        return response
 
     # Snapshot before the consent-gate row is written so its own "allowed" row
     # is not counted toward this request's quota.
@@ -837,7 +928,19 @@ def send_application_email(
     }
 
     if result.status == "sent":
-        return {"data": response_data}
+        response = {"data": response_data}
+        if idempotency_request is not None:
+            store_api_idempotency_record(
+                connection,
+                user_id=current_user.id,
+                method="POST",
+                route_key=APPLICATIONS_SEND_ROUTE_KEY,
+                idempotency_key=idempotency_request.key,
+                payload_hash=idempotency_request.payload_hash,
+                status_code=200,
+                response_payload=response,
+            )
+        return response
     if result.status == "skipped":
         return JSONResponse(status_code=409, content={"data": response_data})
     if result.status == "blocked":

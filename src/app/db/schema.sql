@@ -692,6 +692,23 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);
 
+CREATE TABLE IF NOT EXISTS api_idempotency_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    method TEXT NOT NULL,
+    route_key TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    status_code INTEGER NOT NULL CHECK(status_code BETWEEN 100 AND 599),
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, method, route_key, idempotency_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_api_idempotency_records_user_route
+ON api_idempotency_records(user_id, method, route_key);
+
 -- API session tokens (INIT-0131).
 -- token_hash is SHA-256 hex of the bearer token — never the token itself.
 CREATE TABLE IF NOT EXISTS user_sessions (

@@ -76,6 +76,32 @@ class RegressionMigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_bootstrap_creates_api_idempotency_records_table(self):
+        bootstrap_database(self.sqlite_path)
+        connection = sqlite3.connect(self.sqlite_path)
+        try:
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    """
+                    SELECT name
+                    FROM sqlite_master
+                    WHERE type = 'table';
+                    """
+                ).fetchall()
+            }
+            self.assertIn("api_idempotency_records", tables)
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(api_idempotency_records);"
+                ).fetchall()
+            }
+            self.assertIn("payload_hash", columns)
+            self.assertIn("response_json", columns)
+        finally:
+            connection.close()
+
     def test_read_write_with_new_columns(self):
         bootstrap_database(self.sqlite_path)
         connection = connect_database(self.sqlite_path)
