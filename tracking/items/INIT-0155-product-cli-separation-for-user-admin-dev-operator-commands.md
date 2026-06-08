@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / CLI productization
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154
-- Commits: d9cf94e0, d033e85f, 1380ff51
+- Commits: d9cf94e0, d033e85f, 1380ff51, 490f21bf
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -58,7 +58,7 @@ A commercial CLI must help a normal job seeker safely complete core tasks withou
 
 ## INIT-0155-B local implementation notes
 
-- Status: implemented and fully validated locally; INIT-0155 is DONE.
+- Status: implemented and fully validated locally in commit `490f21bf`; INIT-0155 is DONE.
 - Confirmations added centrally in `src/app/cli/command_registry.py` and exposed as global CLI flags in `src/app/cli/main.py`: `--confirm-external-write`, `--confirm-live-action`, `--confirm-destructive`, `--confirm-secret-sensitive`, and `--confirm-legacy`.
 - Risk levels guarded: `external_write`, `live_action`, `migration_destructive`, and `secret_sensitive`.
 - Legacy guard: legacy commands with `requires_confirmation=true` require `--confirm-legacy` even when their risk level also maps to another high-risk category.
