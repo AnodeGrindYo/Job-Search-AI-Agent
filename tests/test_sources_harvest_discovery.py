@@ -67,7 +67,12 @@ def _cli(*cli_args: str, root_dir: str) -> subprocess.CompletedProcess:
     env = os.environ.copy()
     env.pop("FASTJOBCRAWLER_DB_PATH", None)
     return subprocess.run(
-        [sys.executable, "-m", "app.cli.main", "--root-dir", root_dir, *cli_args],
+        [
+            sys.executable, "-m", "app.cli.main",
+            "--root-dir", root_dir,
+            "--confirm-external-write",
+            *cli_args,
+        ],
         capture_output=True,
         text=True,
         timeout=30,

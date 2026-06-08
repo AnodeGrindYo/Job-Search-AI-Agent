@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: HIGH-PRIORITY
+- Status: DONE
 - Phase: commercial agent hardening / CLI productization
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154
-- Commits: d9cf94e0, d033e85f
+- Commits: d9cf94e0, d033e85f, 1380ff51
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -55,6 +55,19 @@ A commercial CLI must help a normal job seeker safely complete core tasks withou
 - Admin/operator/dangerous command guard: metadata marks external-write/live-action/legacy commands as non-product-visible and `requires_confirmation=true`; runtime confirmation enforcement is deferred to INIT-0155-B to avoid breaking established automation in this slice.
 - UI note: existing UI preservation is not part of this CLI slice; the command separation is API/CLI-side and does not depend on keeping the current UI.
 - Validation notes: targeted CLI/command sanity passed (`python -m unittest tests.test_cli tests.test_cli_command_registry`: 35 tests OK); governance passed (`python scripts/validate_tracking_governance.py`); `git diff --check -- src tests docs tracking AGENTS.md .github` passed. Full `.\.venv\Scripts\python.exe dev.py validate` completed on current repo state: 3198 tests OK, skipped=9, UI bundle build succeeded (`built in 4.76s`), validation smoke check completed, exit code 0. INIT-0155-A is locally validated; runtime confirmation enforcement remains deferred to INIT-0155-B.
+
+## INIT-0155-B local implementation notes
+
+- Status: implemented and fully validated locally; INIT-0155 is DONE.
+- Confirmations added centrally in `src/app/cli/command_registry.py` and exposed as global CLI flags in `src/app/cli/main.py`: `--confirm-external-write`, `--confirm-live-action`, `--confirm-destructive`, `--confirm-secret-sensitive`, and `--confirm-legacy`.
+- Risk levels guarded: `external_write`, `live_action`, `migration_destructive`, and `secret_sensitive`.
+- Legacy guard: legacy commands with `requires_confirmation=true` require `--confirm-legacy` even when their risk level also maps to another high-risk category.
+- Dev/test interaction: `FASTJOBCRAWLER_ENABLE_DEV_CLI=1` remains required for dev commands; a synthetic regression test proves dev high-risk commands would require both dev mode and the matching risk confirmation.
+- Product command behavior: product-visible user commands remain unblocked and are proven not to use high-risk risk levels or legacy role.
+- Representative blocked commands: `applications sync-sheet`, `workflow run-continuously`, `workflow stop-worker`, `workflow build-proof-tracker`, and `reporting init-sheet`.
+- Representative allowed commands with explicit confirmation: `applications sync-sheet --confirm-external-write`, `workflow run-continuously --confirm-live-action`, `workflow build-proof-tracker --confirm-external-write`, and `reporting init-sheet --confirm-legacy`.
+- No high-risk command is deferred in this slice; the guard is central and applies before handler execution for all registered command paths.
+- Validation notes: targeted failing modules after guard enforcement passed (`python -m unittest tests.test_applications_sync_sheet tests.test_openings_sync_sheet tests.test_master_tracker_sync_sheet`: 65 tests OK; `python -m unittest tests.test_sources_expand_registry tests.test_sources_harvest_discovery`: 161 tests OK); CLI sanity passed (`python -m unittest tests.test_cli tests.test_cli_command_registry`: 48 tests OK); governance passed (`python scripts/validate_tracking_governance.py`); `git diff --check -- src tests docs tracking AGENTS.md .github` passed. Full `.\.venv\Scripts\python.exe dev.py validate` completed on current repo state: 3211 tests OK, skipped=9, UI bundle build succeeded (`built in 4.01s`), validation smoke check completed, exit code 0.
 
 ### CLI inventory
 

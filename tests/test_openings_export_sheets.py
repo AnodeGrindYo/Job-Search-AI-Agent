@@ -62,7 +62,7 @@ class OpeningsExportSheetsCLITests(unittest.TestCase):
 
     def test_missing_credentials_returns_exit_code_2(self):
         """Exit code 2 when no Google credentials file is configured."""
-        result = self.run_cli(["--spreadsheet-id", "abc123"])
+        result = self.run_cli(["--spreadsheet-id", "abc123", "--confirm-external-write"])
         self.assertEqual(result.returncode, 2)
         self.assertIn("credentials", result.stderr.lower())
 

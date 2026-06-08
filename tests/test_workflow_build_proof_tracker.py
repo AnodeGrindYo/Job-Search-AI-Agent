@@ -473,7 +473,15 @@ class TestBuildProofTracker(unittest.TestCase):
 
         buf = StringIO()
         with patch("sys.stdout", buf):
-            code = main(["workflow", "build-proof-tracker", "--spreadsheet-id", "XYZ"])
+            code = main(
+                [
+                    "workflow",
+                    "build-proof-tracker",
+                    "--spreadsheet-id",
+                    "XYZ",
+                    "--confirm-external-write",
+                ]
+            )
 
         self.assertEqual(code, 0)
         data = json.loads(buf.getvalue())

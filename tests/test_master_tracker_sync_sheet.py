@@ -51,6 +51,7 @@ class MasterTrackerSyncSheetCLITests(unittest.TestCase):
         cmd = [
             sys.executable, "-m", "app.cli.main",
             "--root-dir", str(self.root_dir),
+            "--confirm-legacy",
             "reporting", "master-tracker-sync-sheet",
             *args,
         ]

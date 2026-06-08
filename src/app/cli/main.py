@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from app.cli.command_registry import enforce_command_guard, handle_commands
+from app.cli.command_registry import CONFIRMATION_FLAGS, enforce_command_guard, handle_commands
 from app.crawlers import (
     materialize_crawl_run_intent,
     serialize_crawl_run_intent,
@@ -42,6 +42,36 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Override the project root used for config and runtime paths.",
+    )
+    parser.add_argument(
+        CONFIRMATION_FLAGS["live_action"],
+        action="store_true",
+        default=False,
+        help="Confirm intentional execution of a high-risk live-action CLI command.",
+    )
+    parser.add_argument(
+        CONFIRMATION_FLAGS["external_write"],
+        action="store_true",
+        default=False,
+        help="Confirm intentional execution of a CLI command that writes to an external system.",
+    )
+    parser.add_argument(
+        CONFIRMATION_FLAGS["migration_destructive"],
+        action="store_true",
+        default=False,
+        help="Confirm intentional execution of a destructive migration CLI command.",
+    )
+    parser.add_argument(
+        CONFIRMATION_FLAGS["secret_sensitive"],
+        action="store_true",
+        default=False,
+        help="Confirm intentional execution of a secret-sensitive CLI command.",
+    )
+    parser.add_argument(
+        CONFIRMATION_FLAGS["legacy"],
+        action="store_true",
+        default=False,
+        help="Confirm intentional execution of a legacy/deprecated high-risk CLI command.",
     )
     subparsers = parser.add_subparsers(dest="command")
 
@@ -2679,27 +2709,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             pass
 
     parser = build_parser()
-    # Normalize argv so --root-dir is always at the front (if present)
-    import shlex
+    # Normalize global options so they are accepted before or after subcommands.
     if argv is None:
         argv = sys.argv[1:]
     else:
         argv = list(argv)
-    root_dir_args = []
+    global_args = []
     other_args = []
+    boolean_global_options = set(CONFIRMATION_FLAGS.values())
     i = 0
     while i < len(argv):
         if argv[i] == "--root-dir":
-            root_dir_args.append(argv[i])
+            global_args.append(argv[i])
             if i + 1 < len(argv):
-                root_dir_args.append(argv[i + 1])
+                global_args.append(argv[i + 1])
                 i += 2
             else:
                 i += 1
+        elif argv[i] in boolean_global_options:
+            global_args.append(argv[i])
+            i += 1
         else:
             other_args.append(argv[i])
             i += 1
-    normalized_argv = root_dir_args + other_args
+    normalized_argv = global_args + other_args
     args = parser.parse_args(normalized_argv)
 
     handler = getattr(args, "handler", None)

@@ -50,6 +50,7 @@ class ApplicationsSyncSheetCLITests(unittest.TestCase):
         cmd = [
             sys.executable, "-m", "app.cli.main",
             "--root-dir", str(self.root_dir),
+            "--confirm-external-write",
             "applications", "sync-sheet",
             *args,
         ]

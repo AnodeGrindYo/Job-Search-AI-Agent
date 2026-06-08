@@ -45,6 +45,23 @@ ROLE_HEADINGS: dict[CliCommandRole, str] = {
 }
 
 DEV_CLI_ENV_VAR = "FASTJOBCRAWLER_ENABLE_DEV_CLI"
+HIGH_RISK_LEVELS: tuple[CliRiskLevel, ...] = (
+    "external_write",
+    "live_action",
+    "migration_destructive",
+    "secret_sensitive",
+)
+CONFIRMATION_FLAGS: dict[CliRiskLevel | Literal["legacy"], str] = {
+    "external_write": "--confirm-external-write",
+    "live_action": "--confirm-live-action",
+    "migration_destructive": "--confirm-destructive",
+    "secret_sensitive": "--confirm-secret-sensitive",
+    "legacy": "--confirm-legacy",
+}
+CONFIRMATION_DESTS: dict[CliRiskLevel | Literal["legacy"], str] = {
+    key: value.removeprefix("--").replace("-", "_")
+    for key, value in CONFIRMATION_FLAGS.items()
+}
 
 
 @dataclass(frozen=True)
@@ -231,6 +248,28 @@ def dev_cli_is_enabled() -> bool:
     return os.environ.get(DEV_CLI_ENV_VAR) == "1"
 
 
+def required_confirmation_kind(spec: CliCommandSpec) -> CliRiskLevel | Literal["legacy"] | None:
+    if spec.role == "legacy" and spec.requires_confirmation:
+        return "legacy"
+    if spec.risk_level in HIGH_RISK_LEVELS:
+        return spec.risk_level
+    return None
+
+
+def required_confirmation_flag(spec: CliCommandSpec) -> str | None:
+    kind = required_confirmation_kind(spec)
+    if kind is None:
+        return None
+    return CONFIRMATION_FLAGS[kind]
+
+
+def confirmation_is_present(args: argparse.Namespace, spec: CliCommandSpec) -> bool:
+    kind = required_confirmation_kind(spec)
+    if kind is None:
+        return True
+    return bool(getattr(args, CONFIRMATION_DESTS[kind], False))
+
+
 def enforce_command_guard(args: argparse.Namespace) -> int | None:
     command_path = command_path_from_args(args)
     if command_path is None:
@@ -256,6 +295,27 @@ def enforce_command_guard(args: argparse.Namespace) -> int | None:
                     "error": "dev_cli_disabled",
                     "command": command_path,
                     "message": f"Set {DEV_CLI_ENV_VAR}=1 to run dev/test CLI commands.",
+                },
+                sort_keys=True,
+            ),
+            file=sys.stderr,
+        )
+        return 2
+    confirmation_flag = required_confirmation_flag(spec)
+    if confirmation_flag is not None and not confirmation_is_present(args, spec):
+        print(
+            json.dumps(
+                {
+                    "error": "high_risk_cli_confirmation_required",
+                    "command": command_path,
+                    "role": spec.role,
+                    "risk_level": spec.risk_level,
+                    "required_confirmation_flag": confirmation_flag,
+                    "message": (
+                        f"Refusing to run high-risk CLI command {command_path!r}: "
+                        f"role={spec.role} risk={spec.risk_level}. Re-run with "
+                        f"{confirmation_flag} if this is intentional."
+                    ),
                 },
                 sort_keys=True,
             ),
