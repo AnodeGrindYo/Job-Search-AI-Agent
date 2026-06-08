@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / CLI productization
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154
-- Commits: d9cf94e0
+- Commits: d9cf94e0, d033e85f
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -47,14 +47,14 @@ A commercial CLI must help a normal job seeker safely complete core tasks withou
 
 ## INIT-0155-A local implementation notes
 
-- Status: implemented locally as INIT-0155-A in commit `d9cf94e0`, not marked DONE because full `dev.py validate` timed out twice.
+- Status: INIT-0155-A validated locally in commits `d9cf94e0` and `d033e85f`; INIT-0155-B remains the next slice for runtime confirmation enforcement.
 - Command count found: 103 parser command paths classified in `src/app/cli/command_registry.py`.
 - Role counts: user=24, admin=24, operator=47, dev=5, legacy=3.
 - Product-visible commands: `commands`, `applications`, `applications create-from-company`, `applications create-from-opening`, `applications export`, `applications inspect`, `applications list`, `applications shortlist-export`, `applications update`, `applications upsert`, `config`, `config show`, `db init`, `github-skills`, `github-skills extract`, `github-skills show`, `github-skills sync-profile`, `openings`, `openings export`, `openings inspect`, `openings list`, `profile`, `profile enrich-skills`, `profile import-cv`.
 - Dev/test guard added: `FASTJOBCRAWLER_ENABLE_DEV_CLI=1`. Guarded commands: `crawl dispatch-stub`, `crawl run-stub`, `crawl task-requests`, `sources discover-candidates`, `workflow browser-agent-model-plan`.
 - Admin/operator/dangerous command guard: metadata marks external-write/live-action/legacy commands as non-product-visible and `requires_confirmation=true`; runtime confirmation enforcement is deferred to INIT-0155-B to avoid breaking established automation in this slice.
 - UI note: existing UI preservation is not part of this CLI slice; the command separation is API/CLI-side and does not depend on keeping the current UI.
-- Validation notes: targeted CLI/command/sheets/workflow/auth/live-action suites passed; governance, diff check, UI build, and manual bootstrap smoke passed. Full `.\.venv\Scripts\python.exe dev.py validate` timed out after 15 minutes and again after 30 minutes with no final verdict; `.\.venv\Scripts\python.exe dev.py test` also timed out after 30 minutes. Treat INIT-0155-A as locally implemented but not release-ready until full validation completes.
+- Validation notes: targeted CLI/command sanity passed (`python -m unittest tests.test_cli tests.test_cli_command_registry`: 35 tests OK); governance passed (`python scripts/validate_tracking_governance.py`); `git diff --check -- src tests docs tracking AGENTS.md .github` passed. Full `.\.venv\Scripts\python.exe dev.py validate` completed on current repo state: 3198 tests OK, skipped=9, UI bundle build succeeded (`built in 4.76s`), validation smoke check completed, exit code 0. INIT-0155-A is locally validated; runtime confirmation enforcement remains deferred to INIT-0155-B.
 
 ### CLI inventory
 
