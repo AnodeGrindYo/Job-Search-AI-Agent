@@ -161,7 +161,10 @@ class ServerInterviewSessionOwnerScopeTests(unittest.TestCase):
             headers=self.headers_b,
         )
         self.assertEqual(cross_detail.status_code, 404)
-        self.assertEqual(cross_detail.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+        self.assertEqual(
+            cross_detail.json()["error"]["code"],
+            "INTERVIEW_SESSION_NOT_FOUND",
+        )
 
     def test_cross_user_session_actions_return_not_found(self) -> None:
         session_a = self._schedule_session(self.headers_a, "2099-01-01T10:00:00Z")
@@ -184,7 +187,10 @@ class ServerInterviewSessionOwnerScopeTests(unittest.TestCase):
                     **kwargs,
                 )
                 self.assertEqual(response.status_code, 404)
-                self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+                self.assertEqual(
+                    response.json()["error"]["code"],
+                    "INTERVIEW_SESSION_NOT_FOUND",
+                )
 
     def test_owner_can_complete_simulation_flow_and_read_responses(self) -> None:
         session_a = self._schedule_session(self.headers_a, "2099-01-01T10:00:00Z")

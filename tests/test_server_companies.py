@@ -139,6 +139,11 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 1)
         self.assertEqual(payload["offset"], 0)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 1, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         self.assertEqual(payload["data"][0]["id"], acme_id)
         self.assertTrue(payload["data"][0]["has_intelligence"])
@@ -276,7 +281,12 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(empty_response.status_code, 400)
         self.assertEqual(
             empty_response.json(),
-            {"error": "Empty update payload", "code": "INVALID_COMPANY_UPDATE"},
+            {
+                "error": {
+                    "code": "INVALID_COMPANY_UPDATE",
+                    "message": "Empty update payload",
+                }
+            },
         )
 
         blank_name_response = self.client.put(
@@ -286,7 +296,12 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(blank_name_response.status_code, 400)
         self.assertEqual(
             blank_name_response.json(),
-            {"error": "name cannot be empty", "code": "INVALID_COMPANY_UPDATE"},
+            {
+                "error": {
+                    "code": "INVALID_COMPANY_UPDATE",
+                    "message": "name cannot be empty",
+                }
+            },
         )
 
     def test_put_company_rejects_canonical_name_conflict(self) -> None:
@@ -302,8 +317,10 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Canonical name already exists: secondco",
-                "code": "COMPANY_CANONICAL_NAME_CONFLICT",
+                "error": {
+                    "code": "COMPANY_CANONICAL_NAME_CONFLICT",
+                    "message": "Canonical name already exists: secondco",
+                }
             },
         )
 
@@ -384,14 +401,24 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(put_response.status_code, 404)
         self.assertEqual(
             put_response.json(),
-            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "COMPANY_NOT_FOUND",
+                    "message": "Company not found: 999",
+                }
+            },
         )
 
         recrawl_response = self.client.post("/api/v1/companies/999/recrawl", json={})
         self.assertEqual(recrawl_response.status_code, 404)
         self.assertEqual(
             recrawl_response.json(),
-            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "COMPANY_NOT_FOUND",
+                    "message": "Company not found: 999",
+                }
+            },
         )
 
     def test_get_company_intelligence_returns_snapshot(self) -> None:
@@ -481,14 +508,24 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(
             response.json(),
-            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "COMPANY_NOT_FOUND",
+                    "message": "Company not found: 999",
+                }
+            },
         )
 
         intelligence_response = self.client.get("/api/v1/companies/999/intelligence")
         self.assertEqual(intelligence_response.status_code, 404)
         self.assertEqual(
             intelligence_response.json(),
-            {"error": "Company not found: 999", "code": "COMPANY_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "COMPANY_NOT_FOUND",
+                    "message": "Company not found: 999",
+                }
+            },
         )
 
     def test_invalid_sort_returns_400(self) -> None:
@@ -498,8 +535,10 @@ class ServerCompaniesTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "error": "Unsupported sort field: bad-field",
-                "code": "INVALID_SORT",
+                "error": {
+                    "code": "INVALID_SORT",
+                    "message": "Unsupported sort field: bad-field",
+                }
             },
         )
 

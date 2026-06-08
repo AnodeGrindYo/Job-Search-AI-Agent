@@ -23,6 +23,12 @@ from app.github_skills.persistence import (
     get_github_skills,
 )
 from app.qualification.profile import get_profile, upsert_profile
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db, get_sqlite_path
 
 
@@ -90,6 +96,10 @@ def _serialize_repo(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
+    return api_error_response(status_code, code=code, message=error)
+
+
 def _job_store(request: Request) -> tuple[dict[str, dict[str, Any]], threading.Lock]:
     if not hasattr(request.app.state, "github_skills_jobs"):
         request.app.state.github_skills_jobs = {}
@@ -144,9 +154,10 @@ def put_github_token(
     username = payload.github_username.strip()
     token = payload.github_token.strip()
     if not username or not token:
-        return JSONResponse(
-            content={"code": "INVALID_GITHUB_CREDENTIALS"},
-            status_code=400,
+        return _error_response(
+            400,
+            error="GitHub username and token are required.",
+            code="INVALID_GITHUB_CREDENTIALS",
         )
 
     upsert_profile(
@@ -170,13 +181,21 @@ def post_github_extract(
     current_user: AuthUser = Depends(get_current_user),
 ):
     if payload.max_repos < 1 or payload.max_repos > MAX_LIMIT:
-        return JSONResponse(content={"code": "INVALID_MAX_REPOS"}, status_code=400)
+        return _error_response(
+            400,
+            error=f"max_repos must be between 1 and {MAX_LIMIT}.",
+            code="INVALID_MAX_REPOS",
+        )
 
     profile = get_profile(db, user_id=current_user.id)
     username = (payload.username or (profile.github_username if profile else "") or "").strip()
     token = (payload.token or (profile.github_token if profile else "") or "").strip()
     if not username:
-        return JSONResponse(content={"code": "GITHUB_USERNAME_REQUIRED"}, status_code=400)
+        return _error_response(
+            400,
+            error="GitHub username is required.",
+            code="GITHUB_USERNAME_REQUIRED",
+        )
 
     job_id = uuid.uuid4().hex
     jobs, lock = _job_store(request)
@@ -222,10 +241,15 @@ def post_github_extract(
     )
 
 
-@router.get("/skills")
+@router.get(
+    "/skills",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_github_skills(
     category: str | None = Query(default=None),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
     db=Depends(get_db),
     current_user: AuthUser = Depends(get_current_user),
 ):
@@ -236,12 +260,22 @@ def list_github_skills(
     if category is not None:
         rows = [row for row in rows if row["category"] == category]
     total = len(rows)
-    return {"data": rows[:limit], "total": total, "limit": limit}
+    return paginated_response(
+        rows[offset: offset + limit],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@router.get("/repos")
+@router.get(
+    "/repos",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_github_repos(
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(default=0, ge=0),
     db=Depends(get_db),
     current_user: AuthUser = Depends(get_current_user),
 ):
@@ -250,7 +284,12 @@ def list_github_repos(
         for row in get_github_repos(db, user_id=current_user.id)
     ]
     total = len(rows)
-    return {"data": rows[:limit], "total": total, "limit": limit}
+    return paginated_response(
+        rows[offset: offset + limit],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/status")

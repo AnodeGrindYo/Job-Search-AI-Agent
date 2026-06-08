@@ -80,6 +80,11 @@ class ServerFormsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["total"], 1)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 50, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(payload["data"][0]["id"], learned.id)
         self.assertTrue(payload["data"][0]["learned"])
         self.assertEqual(payload["data"][0]["mapping"]["resume"]["target_path"], "pdf")
@@ -198,7 +203,10 @@ class ServerFormsTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "FORM_ANALYSIS_INVALID_EVIDENCE")
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "FORM_ANALYSIS_INVALID_EVIDENCE",
+        )
 
         empty_response = self.client.post(
             "/api/v1/forms/analyze",
@@ -210,7 +218,7 @@ class ServerFormsTests(unittest.TestCase):
         )
         self.assertEqual(empty_response.status_code, 400)
         self.assertEqual(
-            empty_response.json()["code"],
+            empty_response.json()["error"]["code"],
             "FORM_ANALYSIS_INVALID_EVIDENCE",
         )
 
@@ -342,7 +350,7 @@ class ServerFormsTests(unittest.TestCase):
         missing_source = self.client.post("/api/v1/forms/fill-plan", json={})
         self.assertEqual(missing_source.status_code, 400)
         self.assertEqual(
-            missing_source.json()["code"],
+            missing_source.json()["error"]["code"],
             "FORM_FILL_PLAN_SOURCE_INVALID",
         )
 
@@ -351,7 +359,10 @@ class ServerFormsTests(unittest.TestCase):
             json={"template_id": 999},
         )
         self.assertEqual(missing_template.status_code, 404)
-        self.assertEqual(missing_template.json()["code"], "FORM_TEMPLATE_NOT_FOUND")
+        self.assertEqual(
+            missing_template.json()["error"]["code"],
+            "FORM_TEMPLATE_NOT_FOUND",
+        )
 
         missing_url = self.client.post(
             "/api/v1/forms/fill-plan",
@@ -359,7 +370,7 @@ class ServerFormsTests(unittest.TestCase):
         )
         self.assertEqual(missing_url.status_code, 400)
         self.assertEqual(
-            missing_url.json()["code"],
+            missing_url.json()["error"]["code"],
             "FORM_FILL_PLAN_SOURCE_URL_REQUIRED",
         )
 
@@ -372,7 +383,7 @@ class ServerFormsTests(unittest.TestCase):
             },
         )
         self.assertEqual(missing_cv.status_code, 404)
-        self.assertEqual(missing_cv.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(missing_cv.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
 
 if __name__ == "__main__":

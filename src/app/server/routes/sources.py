@@ -22,6 +22,12 @@ from app.db.persistence import (
 )
 from app.db.persistence.source_candidates import SOURCE_CANDIDATE_COLUMNS
 from app.db.persistence.sources_registry import SOURCE_COLUMNS
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 from app.sources.discovery import bulk_promote_candidates, promote_candidate_to_source
 from app.sources.discovery_priority import score_source_candidates
@@ -139,10 +145,7 @@ class CandidateReviewPayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": error, "code": code},
-    )
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _source_not_found(source_id: int) -> JSONResponse:
@@ -597,7 +600,11 @@ def _normalize_update_payload(payload: SourceUpdatePayload) -> dict[str, object]
     return updates
 
 
-@sources_router.get("/sources")
+@sources_router.get(
+    "/sources",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_sources(
     source_type: str | None = Query(default=None),
     status: str | None = Query(default=None),
@@ -631,7 +638,7 @@ def list_sources(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @sources_router.get("/sources/{source_id}")
@@ -837,7 +844,11 @@ def clear_source_planning_override(
     return {"data": _get_source_detail(connection, source)}
 
 
-@candidates_router.get("/candidates")
+@candidates_router.get(
+    "/candidates",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_candidates(
     source_type: str | None = Query(default=None),
     is_promotable: bool | None = Query(default=None),
@@ -895,7 +906,7 @@ def list_candidates(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @candidates_router.get("/candidates/{candidate_id}")

@@ -244,7 +244,10 @@ class ServerLearningOwnerScopeTests(unittest.TestCase):
             },
         )
         self.assertEqual(cross_application.status_code, 404)
-        self.assertEqual(cross_application.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(
+            cross_application.json()["error"]["code"],
+            "APPLICATION_NOT_FOUND",
+        )
 
         cross_cv = self.client.post(
             "/api/v1/learning/feedback",
@@ -256,7 +259,7 @@ class ServerLearningOwnerScopeTests(unittest.TestCase):
             },
         )
         self.assertEqual(cross_cv.status_code, 404)
-        self.assertEqual(cross_cv.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(cross_cv.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
 
 if __name__ == "__main__":

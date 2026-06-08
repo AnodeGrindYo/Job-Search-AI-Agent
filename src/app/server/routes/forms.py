@@ -23,6 +23,12 @@ from app.cv_profile import get_cv_profile
 from app.form_filler import FormAnalysisError, analyze_form_structure, build_fill_plan
 from app.qualification.profile import get_profile
 from app.auth.session import AuthUser, get_current_user
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 
 
@@ -55,7 +61,7 @@ class FormFillPlanPayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"error": error, "code": code})
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _serialize_template(template: FormTemplateRecord) -> dict[str, Any]:
@@ -75,7 +81,11 @@ def _serialize_template(template: FormTemplateRecord) -> dict[str, Any]:
     }
 
 
-@router.get("/forms/known", response_model=None)
+@router.get(
+    "/forms/known",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def get_known_forms(
     platform: str | None = Query(default=None, min_length=1),
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
@@ -89,12 +99,8 @@ def get_known_forms(
         limit=limit,
         offset=offset,
     )
-    return {
-        "data": [_serialize_template(record) for record in records],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-    }
+    data = [_serialize_template(record) for record in records]
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @router.post("/forms/analyze", response_model=None)

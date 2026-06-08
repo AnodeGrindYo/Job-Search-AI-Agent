@@ -222,11 +222,11 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     },
     "companies.py": {
         "auth_level": "auth_required",
-        "contract_status": "needs_response_model",
+        "contract_status": "needs_idempotency",
     },
     "cv.py": {
         "auth_level": "auth_required",
-        "contract_status": "deferred",
+        "contract_status": "needs_idempotency",
     },
     "dashboard.py": {
         "auth_level": "auth_required",
@@ -238,7 +238,7 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     },
     "forms.py": {
         "auth_level": "auth_required",
-        "contract_status": "needs_response_model",
+        "contract_status": "needs_idempotency",
     },
     "game.py": {
         "auth_level": "auth_required",
@@ -246,7 +246,7 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     },
     "github_skills.py": {
         "auth_level": "auth_required",
-        "contract_status": "needs_response_model",
+        "contract_status": "needs_idempotency",
     },
     "health.py": {
         "auth_level": "public",
@@ -254,11 +254,11 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     },
     "interview.py": {
         "auth_level": "auth_required",
-        "contract_status": "deferred",
+        "contract_status": "needs_idempotency",
     },
     "learning.py": {
         "auth_level": "auth_required",
-        "contract_status": "deferred",
+        "contract_status": "needs_idempotency",
     },
     "onboarding.py": {
         "auth_level": "auth_required",
@@ -278,7 +278,7 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     },
     "sources.py": {
         "auth_level": "auth_required_and_admin_required",
-        "contract_status": "intentionally_global_catalog",
+        "contract_status": "needs_idempotency",
     },
     "workflow.py": {
         "auth_level": "auth_required",

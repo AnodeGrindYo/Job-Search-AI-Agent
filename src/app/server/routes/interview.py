@@ -33,6 +33,12 @@ from app.interview_coach import (
     list_techniques,
 )
 from app.auth.session import AuthUser, get_current_user
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 
 
@@ -59,7 +65,7 @@ class SimulationResponsePayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"error": error, "code": code})
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _serialize_session(session: InterviewSessionRecord) -> dict[str, Any]:
@@ -73,7 +79,11 @@ def _serialize_response(response: SimulationResponseRecord) -> dict[str, Any]:
     return asdict(response)
 
 
-@router.get("/interview/upcoming")
+@router.get(
+    "/interview/upcoming",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def get_upcoming_interviews(
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
@@ -86,12 +96,8 @@ def get_upcoming_interviews(
         limit=limit,
         offset=offset,
     )
-    return {
-        "data": [_serialize_session(session) for session in sessions],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-    }
+    data = [_serialize_session(session) for session in sessions]
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @router.post("/interview/schedule", response_model=None)

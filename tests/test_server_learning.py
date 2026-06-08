@@ -185,6 +185,11 @@ class ServerLearningFeedbackTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["total"], 1)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 50, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(payload["data"][0]["outcome"], "interview")
 
     def test_create_learning_feedback_maps_expected_errors(self) -> None:
@@ -193,14 +198,14 @@ class ServerLearningFeedbackTests(unittest.TestCase):
             json={"application_id": 999, "outcome": "reply"},
         )
         self.assertEqual(missing_application.status_code, 404)
-        self.assertEqual(missing_application.json()["code"], "APPLICATION_NOT_FOUND")
+        self.assertEqual(missing_application.json()["error"]["code"], "APPLICATION_NOT_FOUND")
 
         invalid_outcome = self.client.post(
             "/api/v1/learning/feedback",
             json={"application_id": self.application.id, "outcome": "maybe"},
         )
         self.assertEqual(invalid_outcome.status_code, 400)
-        self.assertEqual(invalid_outcome.json()["code"], "INVALID_LEARNING_FEEDBACK")
+        self.assertEqual(invalid_outcome.json()["error"]["code"], "INVALID_LEARNING_FEEDBACK")
 
         missing_cv = self.client.post(
             "/api/v1/learning/feedback",
@@ -211,7 +216,7 @@ class ServerLearningFeedbackTests(unittest.TestCase):
             },
         )
         self.assertEqual(missing_cv.status_code, 404)
-        self.assertEqual(missing_cv.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(missing_cv.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
     def test_invalid_list_filters_return_stable_error(self) -> None:
         response = self.client.get(
@@ -220,7 +225,10 @@ class ServerLearningFeedbackTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "INVALID_LEARNING_FEEDBACK_FILTER")
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "INVALID_LEARNING_FEEDBACK_FILTER",
+        )
 
     def test_learning_feedback_summary_reports_deterministic_signals(self) -> None:
         for outcome in ("reply", "interview", "silence"):
@@ -264,7 +272,7 @@ class ServerLearningFeedbackTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            response.json()["code"],
+            response.json()["error"]["code"],
             "INVALID_LEARNING_FEEDBACK_SUMMARY_FILTER",
         )
 

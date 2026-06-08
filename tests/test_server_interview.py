@@ -116,7 +116,13 @@ class ServerInterviewTests(unittest.TestCase):
 
         upcoming_response = self.client.get("/api/v1/interview/upcoming")
         self.assertEqual(upcoming_response.status_code, 200)
-        self.assertEqual(upcoming_response.json()["total"], 1)
+        upcoming_payload = upcoming_response.json()
+        self.assertEqual(upcoming_payload["total"], 1)
+        self.assertEqual(upcoming_payload["items"], upcoming_payload["data"])
+        self.assertEqual(
+            upcoming_payload["pagination"],
+            {"limit": 50, "offset": 0, "total": 1, "has_more": False},
+        )
 
         detail_response = self.client.get(f"/api/v1/interview/{session_id}")
         self.assertEqual(detail_response.status_code, 200)
@@ -178,7 +184,7 @@ class ServerInterviewTests(unittest.TestCase):
         response = self.client.get("/api/v1/interview/9999/company-brief")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "INTERVIEW_SESSION_NOT_FOUND")
 
     def test_salary_preparation_endpoint_returns_local_evidence(self) -> None:
         schedule_response = self.client.post(
@@ -204,7 +210,7 @@ class ServerInterviewTests(unittest.TestCase):
         response = self.client.post("/api/v1/interview/9999/salary-prep")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "INTERVIEW_SESSION_NOT_FOUND")
 
     def test_techniques_endpoint_returns_deterministic_library(self) -> None:
         response = self.client.get("/api/v1/interview/techniques")
@@ -247,13 +253,13 @@ class ServerInterviewTests(unittest.TestCase):
         response = self.client.get("/api/v1/interview/techniques/unknown")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "INTERVIEW_TECHNIQUE_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "INTERVIEW_TECHNIQUE_NOT_FOUND")
 
     def test_schedule_rejects_missing_context(self) -> None:
         response = self.client.post("/api/v1/interview/schedule", json={})
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "INTERVIEW_CONTEXT_INVALID")
+        self.assertEqual(response.json()["error"]["code"], "INTERVIEW_CONTEXT_INVALID")
 
     def test_respond_before_start_returns_conflict(self) -> None:
         schedule_response = self.client.post(
@@ -268,13 +274,16 @@ class ServerInterviewTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "INTERVIEW_SIMULATION_NOT_STARTED")
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "INTERVIEW_SIMULATION_NOT_STARTED",
+        )
 
     def test_start_missing_session_returns_404(self) -> None:
         response = self.client.post("/api/v1/interview/9999/simulate")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "INTERVIEW_SESSION_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "INTERVIEW_SESSION_NOT_FOUND")
 
 
 if __name__ == "__main__":

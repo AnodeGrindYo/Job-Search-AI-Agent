@@ -23,6 +23,12 @@ from app.db.persistence.cv_documents import (
     list_cv_documents,
 )
 from app.auth.session import AuthUser, get_current_user
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 
 
@@ -36,7 +42,7 @@ def _default_cv_profile_dict(*, user_id: int) -> dict[str, Any]:
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"error": error, "code": code})
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _serialize_cv_document(document: CVDocumentRecord) -> dict[str, Any]:
@@ -147,7 +153,11 @@ def post_generate_cv(
     return {"data": _serialize_cv_document(document)}
 
 
-@router.get("/cv/documents")
+@router.get(
+    "/cv/documents",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def get_cv_documents(
     opening_id: int | None = Query(default=None, ge=1),
     template: str | None = Query(default=None),
@@ -166,12 +176,8 @@ def get_cv_documents(
         limit=limit,
         offset=offset,
     )
-    return {
-        "data": [_serialize_cv_document(document) for document in documents],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-    }
+    data = [_serialize_cv_document(document) for document in documents]
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @router.get("/cv/documents/{cv_document_id}/pdf")

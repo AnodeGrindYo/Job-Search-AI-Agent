@@ -119,7 +119,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "CV_PROFILE_MISSING")
+        self.assertEqual(response.json()["error"]["code"], "CV_PROFILE_MISSING")
 
     def test_post_generate_cv_uses_authenticated_users_cv_profile(self) -> None:
         self._store_profile()
@@ -136,7 +136,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "CV_PROFILE_MISSING")
+        self.assertEqual(response.json()["error"]["code"], "CV_PROFILE_MISSING")
 
     def test_post_generate_cv_creates_document_and_list_returns_it(self) -> None:
         self._store_profile()
@@ -163,6 +163,11 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         self.assertEqual(list_response.status_code, 200)
         listing = list_response.json()
         self.assertEqual(listing["total"], 1)
+        self.assertEqual(
+            listing["pagination"],
+            {"limit": 50, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(listing["items"], listing["data"])
         self.assertEqual(listing["data"][0]["id"], document["id"])
 
         documents, total = list_cv_documents(self.conn, opening_id=opening_id)
@@ -228,7 +233,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         self.assertEqual(own_pdf.status_code, 200)
         self.assertEqual(own_pdf.headers["content-type"], "application/pdf")
         self.assertEqual(cross_user_pdf.status_code, 404)
-        self.assertEqual(cross_user_pdf.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(cross_user_pdf.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
     def test_post_generate_cv_reports_missing_opening(self) -> None:
         self._store_profile()
@@ -239,7 +244,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "OPENING_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "OPENING_NOT_FOUND")
 
     def test_post_generate_cv_rejects_invalid_option(self) -> None:
         self._store_profile()
@@ -251,7 +256,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "CV_GENERATION_INVALID_OPTION")
+        self.assertEqual(response.json()["error"]["code"], "CV_GENERATION_INVALID_OPTION")
 
     def test_get_cv_document_pdf_returns_pdf_response(self) -> None:
         opening_id = self._create_opening()
@@ -299,7 +304,7 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         response = self.client.get("/api/v1/cv/documents/9999/pdf")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
 
 if __name__ == "__main__":

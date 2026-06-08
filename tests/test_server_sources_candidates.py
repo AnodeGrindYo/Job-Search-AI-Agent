@@ -152,6 +152,11 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 10)
         self.assertEqual(payload["offset"], 0)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 10, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         record = payload["data"][0]
         self.assertEqual(record["id"], active_source.id)
@@ -274,6 +279,11 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["total"], 1)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 10, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(len(payload["data"]), 1)
         record = payload["data"][0]
         self.assertEqual(record["domain"], "remote.example")
@@ -422,21 +432,31 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "INVALID_CANDIDATE_REVIEW")
+        self.assertEqual(response.json()["error"]["code"], "INVALID_CANDIDATE_REVIEW")
 
     def test_not_found_routes_return_api_error_shape(self) -> None:
         source_response = self.client.get("/api/v1/sources/999")
         self.assertEqual(source_response.status_code, 404)
         self.assertEqual(
             source_response.json(),
-            {"error": "Source not found: 999", "code": "SOURCE_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "SOURCE_NOT_FOUND",
+                    "message": "Source not found: 999",
+                }
+            },
         )
 
         candidate_response = self.client.get("/api/v1/candidates/999")
         self.assertEqual(candidate_response.status_code, 404)
         self.assertEqual(
             candidate_response.json(),
-            {"error": "Candidate not found: 999", "code": "CANDIDATE_NOT_FOUND"},
+            {
+                "error": {
+                    "code": "CANDIDATE_NOT_FOUND",
+                    "message": "Candidate not found: 999",
+                }
+            },
         )
 
     def test_invalid_sort_returns_400(self) -> None:
@@ -444,7 +464,12 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(source_response.status_code, 400)
         self.assertEqual(
             source_response.json(),
-            {"error": "Unsupported sort field: bad-field", "code": "INVALID_SORT"},
+            {
+                "error": {
+                    "code": "INVALID_SORT",
+                    "message": "Unsupported sort field: bad-field",
+                }
+            },
         )
 
         candidate_response = self.client.get(
@@ -454,7 +479,12 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         self.assertEqual(candidate_response.status_code, 400)
         self.assertEqual(
             candidate_response.json(),
-            {"error": "Unsupported sort field: bad-field", "code": "INVALID_SORT"},
+            {
+                "error": {
+                    "code": "INVALID_SORT",
+                    "message": "Unsupported sort field: bad-field",
+                }
+            },
         )
 
     def test_post_sources_creates_source(self) -> None:
@@ -495,7 +525,7 @@ class ServerSourcesCandidatesTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "SOURCE_LOOKUP_CONFLICT")
+        self.assertEqual(response.json()["error"]["code"], "SOURCE_LOOKUP_CONFLICT")
 
     def test_put_sources_updates_partial_fields(self) -> None:
         source = create_source(

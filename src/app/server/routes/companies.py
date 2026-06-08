@@ -25,6 +25,12 @@ from app.enrichment.company_evidence_harvest import (
 )
 from app.enrichment.company_intelligence import run_intelligence_pipeline
 from app.auth.session import get_current_user, require_admin
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db
 
 
@@ -110,10 +116,7 @@ class CompanyRecrawlPayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": error, "code": code},
-    )
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _company_not_found(company_id: int) -> JSONResponse:
@@ -327,7 +330,11 @@ def _run_company_recrawl(
     }
 
 
-@router.get("/companies")
+@router.get(
+    "/companies",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def list_companies(
     search: str | None = Query(default=None),
     min_score: float | None = Query(default=None),
@@ -361,7 +368,7 @@ def list_companies(
         limit=limit,
         offset=offset,
     )
-    return {"data": data, "total": total, "limit": limit, "offset": offset}
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @router.get("/companies/{company_id}")

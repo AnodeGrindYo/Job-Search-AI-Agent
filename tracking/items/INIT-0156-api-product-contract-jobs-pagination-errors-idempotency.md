@@ -129,6 +129,75 @@ Validation evidence:
 - CI: not triggered; no push per user policy.
 
 
+## INIT-0156-B - Product API route contract migration
+
+Status: VALIDATED locally on `dev`; implementation commit pending local commit.
+
+Scope implemented in this slice:
+
+- Migrated remaining product-facing list endpoints with existing list semantics to the central pagination helper while keeping legacy compatibility fields:
+  - `GET /api/v1/companies`
+  - `GET /api/v1/sources`
+  - `GET /api/v1/candidates`
+  - `GET /api/v1/cv/documents`
+  - `GET /api/v1/forms/known`
+  - `GET /api/v1/github/skills`
+  - `GET /api/v1/github/repos`
+  - `GET /api/v1/interview/upcoming`
+  - `GET /api/v1/learning/feedback`
+- Migrated local product-route error helpers in companies, sources/candidates, CV generation/documents, forms, GitHub skills, interview, and learning to the standard error envelope:
+  `{"error": {"code": str, "message": str}}`.
+- Added OpenAPI response model metadata for newly migrated paginated routes.
+- Added a dedicated `*openapi*.py` test so the documented OpenAPI discovery command has real coverage instead of `NO TESTS RAN`.
+- Updated owner-scope and route tests that intentionally exercise migrated local errors.
+- Updated the central route contract inventory to mark migrated product routes as still needing idempotency rather than response/error migration.
+
+Deferred intentionally:
+
+- Persistent idempotency replay/conflict storage remains deferred to INIT-0156-C.
+- Auth/admin broad error migration remains deferred because those tests and clients still rely on FastAPI `{"detail": ...}` or admin ad hoc envelopes.
+- Live-action safety, websocket behavior, tenant/auth behavior, CLI behavior, and route renames were not changed.
+- Game REST still needs a later bounded migration; this slice did not change game command behavior.
+
+Validation evidence:
+
+- Targeted commands passed:
+  - `python -m unittest tests.test_server_api_contract` -> 13 tests OK.
+  - `python -m unittest tests.test_server_profile` -> 17 tests OK.
+  - `python -m unittest tests.test_server_cv_profile` -> 7 tests OK.
+  - `python -m unittest tests.test_server_cv_generation` -> 10 tests OK.
+  - `python -m unittest tests.test_server_companies` -> 25 tests OK.
+  - `python -m unittest tests.test_server_sources_candidates` -> 36 tests OK.
+  - `python -m unittest tests.test_server_applications` -> 15 tests OK.
+  - `python -m unittest tests.test_server_openings` -> 7 tests OK.
+  - `python -m unittest tests.test_server_interview` -> 13 tests OK.
+  - `python -m unittest tests.test_server_learning` -> 8 tests OK.
+  - `python -m unittest tests.test_server_game_state` -> 20 tests OK.
+  - `python -m unittest tests.test_server_workflow` -> 63 tests OK.
+- Additional touched-route commands passed:
+  - `python -m unittest tests.test_server_forms` -> 9 tests OK.
+  - `python -m unittest tests.test_server_forms_owner_scope` -> 2 tests OK.
+  - `python -m unittest tests.test_server_github_skills` -> 12 tests OK.
+- Discovery commands passed after stale old-shape test expectations were updated:
+  - `python -m unittest discover tests -p "*server*.py"` -> 451 tests OK.
+  - `python -m unittest discover tests -p "*api*.py"` -> 109 tests OK.
+  - `python -m unittest discover tests -p "*openapi*.py"` -> 1 test OK.
+  - `python -m unittest discover tests -p "*contract*.py"` -> 55 tests OK.
+  - `python -m unittest discover tests -p "*profile*.py"` -> 110 tests OK.
+  - `python -m unittest discover tests -p "*cv*.py"` -> 44 tests OK.
+  - `python -m unittest discover tests -p "*source*.py"` -> 415 tests OK.
+  - `python -m unittest discover tests -p "*company*.py"` -> 356 tests OK.
+  - `python -m unittest discover tests -p "*application*.py"` -> 263 tests OK.
+  - `python -m unittest discover tests -p "*interview*.py"` -> 33 tests OK.
+  - `python -m unittest discover tests -p "*learning*.py"` -> 23 tests OK.
+  - `python -m unittest discover tests -p "*game*.py"` -> 114 tests OK.
+  - `python -m unittest discover tests -p "*workflow*.py"` -> 350 tests OK.
+- Governance: `python scripts/validate_tracking_governance.py` -> passed.
+- Diff check: `git diff --check -- src tests docs tracking AGENTS.md .github` -> passed, with Git LF-to-CRLF warnings only.
+- Full validation: `.\.venv\Scripts\python.exe dev.py validate` -> 3225 tests OK, skipped=9, UI bundle build succeeded (`built in 3.11s`), validation smoke check completed, exit code 0. An earlier run with a 20-minute tool timeout was inconclusive and was rerun to completion.
+- CI was not triggered and no push was performed per user policy.
+
+
 ## Prompt executable
 
 ```markdown

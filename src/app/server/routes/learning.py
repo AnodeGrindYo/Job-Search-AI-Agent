@@ -22,6 +22,12 @@ from app.db.persistence import (
 )
 from app.auth.session import AuthUser, get_current_user
 from app.reporting.learning_feedback import build_learning_feedback_summary
+from app.server.api_contract import (
+    PaginatedResponse,
+    STANDARD_ERROR_RESPONSES,
+    api_error_response,
+    paginated_response,
+)
 from app.server.dependencies import get_db, get_event_bus
 from app.server.services import EventBus
 from app.server.websocket import EventType
@@ -54,7 +60,7 @@ class LearningFeedbackCreatePayload(BaseModel):
 
 
 def _error_response(status_code: int, *, error: str, code: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"error": error, "code": code})
+    return api_error_response(status_code, code=code, message=error)
 
 
 def _serialize_feedback(feedback: LearningFeedbackRecord) -> dict[str, Any]:
@@ -96,7 +102,11 @@ def get_learning_feedback_summary(
     return {"data": summary}
 
 
-@router.get("/learning/feedback", response_model=None)
+@router.get(
+    "/learning/feedback",
+    response_model=PaginatedResponse,
+    responses=STANDARD_ERROR_RESPONSES,
+)
 def get_learning_feedback(
     application_id: int | None = Query(default=None, ge=1),
     company_id: int | None = Query(default=None, ge=1),
@@ -128,12 +138,8 @@ def get_learning_feedback(
             error=str(exc),
             code="INVALID_LEARNING_FEEDBACK_FILTER",
         )
-    return {
-        "data": [_serialize_feedback(record) for record in records],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-    }
+    data = [_serialize_feedback(record) for record in records]
+    return paginated_response(data, total=total, limit=limit, offset=offset)
 
 
 @router.post("/learning/feedback", response_model=None)

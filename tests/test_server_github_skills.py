@@ -130,7 +130,7 @@ class GithubSkillsAPITests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "INVALID_GITHUB_CREDENTIALS")
+        self.assertEqual(response.json()["error"]["code"], "INVALID_GITHUB_CREDENTIALS")
 
     def test_github_data_routes_require_authentication(self) -> None:
         for path in (
@@ -171,6 +171,11 @@ class GithubSkillsAPITests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["limit"], 1)
+        self.assertEqual(
+            payload["pagination"],
+            {"limit": 1, "offset": 0, "total": 1, "has_more": False},
+        )
+        self.assertEqual(payload["items"], payload["data"])
         self.assertEqual(payload["data"][0]["skill"], "Python")
         self.assertEqual(payload["data"][0]["evidence"], ["api", "crawler"])
 
@@ -195,6 +200,7 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["items"], payload["data"])
         repo = payload["data"][0]
         self.assertEqual(repo["repo_name"], "fastjobcrawler")
         self.assertEqual(repo["languages"], {"Python": 1200})
@@ -274,7 +280,7 @@ class GithubSkillsAPITests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["code"], "GITHUB_USERNAME_REQUIRED")
+        self.assertEqual(response.json()["error"]["code"], "GITHUB_USERNAME_REQUIRED")
 
     def test_extract_starts_background_miner_from_profile(self) -> None:
         calls: list[dict[str, object]] = []

@@ -191,7 +191,7 @@ class ServerFormsOwnerScopeTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["code"], "CV_DOCUMENT_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
 
 
 if __name__ == "__main__":

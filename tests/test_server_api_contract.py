@@ -138,10 +138,21 @@ class ServerOpenAPIContractTests(unittest.TestCase):
 
         self.assertIn("/api/v1/openings", paths)
         self.assertIn("/api/v1/applications", paths)
+        self.assertIn("/api/v1/companies", paths)
+        self.assertIn("/api/v1/sources", paths)
+        self.assertIn("/api/v1/candidates", paths)
+        self.assertIn("/api/v1/cv/documents", paths)
+        self.assertIn("/api/v1/interview/upcoming", paths)
+        self.assertIn("/api/v1/learning/feedback", paths)
         self.assertIn("/api/v1/workflow/runs", paths)
         self.assertEqual(paths["/api/v1/openings"]["get"]["tags"], ["openings"])
         self.assertIn("404", paths["/api/v1/openings/{opening_id}"]["get"]["responses"])
         self.assertIn("400", paths["/api/v1/applications"]["post"]["responses"])
+        self.assertEqual(
+            paths["/api/v1/companies"]["get"]["responses"]["200"]["content"]
+            ["application/json"]["schema"]["$ref"],
+            "#/components/schemas/PaginatedResponse",
+        )
 
     def test_target_profile_required_route_uses_standard_error_shape(self) -> None:
         response = self.client.post(
