@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from app.cli.command_registry import enforce_command_guard, handle_commands
 from app.crawlers import (
     materialize_crawl_run_intent,
     serialize_crawl_run_intent,
@@ -43,6 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override the project root used for config and runtime paths.",
     )
     subparsers = parser.add_subparsers(dest="command")
+
+    commands_parser = subparsers.add_parser(
+        "commands",
+        help="List CLI commands grouped by product/admin/operator/dev/legacy role.",
+    )
+    commands_parser.add_argument(
+        "--product",
+        action="store_true",
+        default=False,
+        help="Only show product-visible user commands.",
+    )
+    commands_parser.set_defaults(handler=handle_commands)
 
     serve_parser = subparsers.add_parser(
         "serve",
@@ -2693,6 +2706,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if handler is None:
         parser.print_help()
         return 0
+
+    guard_exit_code = enforce_command_guard(args)
+    if guard_exit_code is not None:
+        return guard_exit_code
 
     return handler(args)
 

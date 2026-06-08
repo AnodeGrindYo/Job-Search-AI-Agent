@@ -7,8 +7,10 @@ import sqlite3
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from app.cli.main import main
+from app.cli.command_registry import DEV_CLI_ENV_VAR
 from app.sources import CURATED_SOURCE_DEFINITIONS
 
 
@@ -172,7 +174,7 @@ class CliDispatchStubTests(unittest.TestCase):
             with redirect_stdout(seed_buffer):
                 seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
 
-            with redirect_stdout(dispatch_buffer):
+            with patch.dict("os.environ", {DEV_CLI_ENV_VAR: "1"}), redirect_stdout(dispatch_buffer):
                 dispatch_exit_code = main(
                     [
                         "--root-dir",
@@ -986,7 +988,7 @@ class CliTests(unittest.TestCase):
             with redirect_stdout(seed_buffer):
                 seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
 
-            with redirect_stdout(stub_buffer):
+            with patch.dict("os.environ", {DEV_CLI_ENV_VAR: "1"}), redirect_stdout(stub_buffer):
                 stub_exit_code = main(
                     [
                         "--root-dir",
@@ -1048,7 +1050,7 @@ class CliTests(unittest.TestCase):
             with redirect_stdout(seed_buffer):
                 seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
 
-            with redirect_stderr(stderr_buffer):
+            with patch.dict("os.environ", {DEV_CLI_ENV_VAR: "1"}), redirect_stderr(stderr_buffer):
                 stub_exit_code = main(
                     [
                         "--root-dir",
@@ -1079,7 +1081,7 @@ class CliTests(unittest.TestCase):
             with redirect_stdout(seed_buffer):
                 seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
 
-            with redirect_stdout(task_buffer):
+            with patch.dict("os.environ", {DEV_CLI_ENV_VAR: "1"}), redirect_stdout(task_buffer):
                 task_exit_code = main(
                     [
                         "--root-dir",
@@ -1152,7 +1154,7 @@ class CliTests(unittest.TestCase):
             with redirect_stdout(seed_buffer):
                 seed_exit_code = main(["--root-dir", str(root_dir), "sources", "seed"])
 
-            with redirect_stderr(stderr_buffer):
+            with patch.dict("os.environ", {DEV_CLI_ENV_VAR: "1"}), redirect_stderr(stderr_buffer):
                 task_exit_code = main(
                     [
                         "--root-dir",
