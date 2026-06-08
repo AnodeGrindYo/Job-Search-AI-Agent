@@ -56,7 +56,7 @@ Routes that trigger long-running or sensitive behavior should create inspectable
 
 ## INIT-0156-A - API contract audit and foundation
 
-Status: VALIDATED locally on `dev`; local commit pending.
+Status: VALIDATED locally on `dev`; implementation commit `f596a7af`.
 
 Scope implemented in this slice:
 
