@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / CLI productization
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154
-- Commits: pending
+- Commits: d9cf94e0
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -47,7 +47,7 @@ A commercial CLI must help a normal job seeker safely complete core tasks withou
 
 ## INIT-0155-A local implementation notes
 
-- Status: implemented locally as INIT-0155-A, not marked DONE because full `dev.py validate` timed out twice.
+- Status: implemented locally as INIT-0155-A in commit `d9cf94e0`, not marked DONE because full `dev.py validate` timed out twice.
 - Command count found: 103 parser command paths classified in `src/app/cli/command_registry.py`.
 - Role counts: user=24, admin=24, operator=47, dev=5, legacy=3.
 - Product-visible commands: `commands`, `applications`, `applications create-from-company`, `applications create-from-opening`, `applications export`, `applications inspect`, `applications list`, `applications shortlist-export`, `applications update`, `applications upsert`, `config`, `config show`, `db init`, `github-skills`, `github-skills extract`, `github-skills show`, `github-skills sync-profile`, `openings`, `openings export`, `openings inspect`, `openings list`, `profile`, `profile enrich-skills`, `profile import-cv`.
