@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: HIGH-PRIORITY
+- Status: DONE
 - Phase: commercial agent hardening / runtime reliability
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0156
-- Commits: pending
+- Commits: pending implementation commit
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -38,11 +38,31 @@ A commercial agent must persist runs and steps, isolate runs by user/workspace, 
 
 ## Acceptance criteria
 
-- [ ] Workflow runs and steps persist beyond a single HTTP request.
-- [ ] Runs are scoped to user/workspace and cannot be controlled by another user.
-- [ ] Status/progress/errors are inspectable through API and CLI.
-- [ ] Cancellation/retry/resume behavior is tested and honestly documented.
-- [ ] Per-user limits prevent one user's workflow from blocking or overrunning the whole process.
+- [x] Workflow runs and steps persist beyond a single HTTP request.
+- [x] Runs are scoped to user/workspace and cannot be controlled by another user.
+- [x] Status/progress/errors are inspectable through API and CLI.
+- [x] Cancellation/retry/resume behavior is tested and honestly documented.
+- [x] Per-user limits prevent one user's workflow from blocking or overrunning the whole process.
+
+
+## Implementation notes
+
+- Schema version bumped to 35.
+- `workflow_runs` now persists `workspace_id`, `mode`, `queued_at`, `claimed_at`, `cancel_requested_at`, `limits_json`, `consent_snapshot_json`, `artifact_links_json`, `retry_of_run_id`, and `resume_of_run_id`.
+- `workflow_run_steps` now persists `user_id`, `workspace_id`, `progress_json`, and `artifact_links_json`.
+- `/workflow/start` creates a queued persistent run before returning and returns `run_id`; the worker claims that run via `WorkerConfig.initial_run_id` instead of creating a duplicate first-cycle run.
+- Worker lock/stop files are user-scoped for non-local users while preserving the legacy `worker.lock`/`worker.stop` names for user 1.
+- `/workflow/stop` and `/workflow/pause` are authenticated user-scoped and remain graceful between steps; they record `cancel_requested_at` when a running lock carries a run id.
+- `/workflow/resume` starts a new queued persistent run with the current request limits and consent snapshot; it does not pretend to resume a suspended Python frame.
+- `/workflow/runs/{workflow_run_id}/retry` creates a new queued persistent run linked by `retry_of_run_id` and rejects active source runs.
+- API run serialization exposes limits, consent snapshot, progress, artifacts, and normalized contract status; existing CLI `workflow list-runs` and `workflow inspect-run` expose the expanded dataclass JSON.
+- Per-user active run limit is enforced at one active run (`queued`, `running`, or `cancel_requested`) for the local runner so one user's queue cannot be shared or controlled by another user's API session.
+
+
+## Validation log
+
+- Targeted workflow/API suite: `python -m unittest tests.test_workflow_run_ledger tests.test_server_workflow tests.test_server_workflow_owner_scope tests.test_workflow_run_continuously tests.test_workflow_persistent_runner tests.test_db_bootstrap_regression_migration -v` — 154 tests OK.
+- Full repository validation: `python dev.py validate` — tracking governance passed, install/bootstrap/test/validate chain completed, UI production build OK, validation smoke check completed, unittest discovery ran 3239 tests OK with 9 skipped.
 
 
 ## Verification notes

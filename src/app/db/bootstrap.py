@@ -46,7 +46,25 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         },
         "cv_profile": {"user_id"},   # INIT-0132 ownership column
         "cv_documents": {"user_id"}, # INIT-0132 ownership column
-        "workflow_runs": {"user_id"}, # INIT-0132 ownership column
+        "workflow_runs": {
+            "user_id", # INIT-0132 ownership column
+            "workspace_id",
+            "mode",
+            "queued_at",
+            "claimed_at",
+            "cancel_requested_at",
+            "limits_json",
+            "consent_snapshot_json",
+            "artifact_links_json",
+            "retry_of_run_id",
+            "resume_of_run_id",
+        },
+        "workflow_run_steps": {
+            "user_id",
+            "workspace_id",
+            "progress_json",
+            "artifact_links_json",
+        },
         "github_skills": {"user_id"}, # INIT-0152 ownership column
         "github_repos": {"user_id"}, # INIT-0152 ownership column
         "interview_sessions": {"user_id"}, # INIT-0152 ownership column
@@ -94,7 +112,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 34
+SCHEMA_VERSION = 35
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -346,25 +364,39 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "workflow_runs": (
         "id",
         "user_id",
+        "workspace_id",
         "workflow_name",
         "status",
+        "mode",
         "started_at",
+        "queued_at",
+        "claimed_at",
         "finished_at",
+        "cancel_requested_at",
         "duration_seconds",
         "triggered_by",
         "dry_run",
+        "limits_json",
+        "consent_snapshot_json",
         "summary_json",
+        "artifact_links_json",
         "error_message",
+        "retry_of_run_id",
+        "resume_of_run_id",
     ),
     "workflow_run_steps": (
         "id",
         "workflow_run_id",
+        "user_id",
+        "workspace_id",
         "step_name",
         "status",
         "started_at",
         "finished_at",
         "duration_seconds",
+        "progress_json",
         "summary_json",
+        "artifact_links_json",
         "error_message",
     ),
     "user_profile": (
@@ -681,6 +713,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
             ("response_channel", "TEXT"),
         ],
     )
+    _migrate_workflow_runtime_columns(connection)
     _migrate_table_columns(
         connection,
         "user_profile",
@@ -700,9 +733,56 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _seed_local_dev_user(connection)
     # INIT-0132 — add user_id ownership column to user-owned tables
     _migrate_ownership_columns(connection)
+    connection.execute(
+        """
+        UPDATE workflow_run_steps
+        SET user_id = COALESCE((
+                SELECT workflow_runs.user_id
+                FROM workflow_runs
+                WHERE workflow_runs.id = workflow_run_steps.workflow_run_id
+            ), user_id),
+            workspace_id = COALESCE((
+                SELECT workflow_runs.workspace_id
+                FROM workflow_runs
+                WHERE workflow_runs.id = workflow_run_steps.workflow_run_id
+            ), workspace_id)
+        WHERE workflow_run_id IN (SELECT id FROM workflow_runs);
+        """
+    )
     _migrate_user_profile_owner_scope(connection)
     _migrate_cv_profile_owner_scope(connection)
     _migrate_github_extraction_owner_scope(connection)
+
+
+def _migrate_workflow_runtime_columns(connection: sqlite3.Connection) -> None:
+    """Add workflow runtime columns needed before schema indexes are replayed."""
+    _migrate_table_columns(
+        connection,
+        "workflow_runs",
+        [
+            ("user_id", "INTEGER DEFAULT 1"),
+            ("workspace_id", "TEXT NOT NULL DEFAULT 'default'"),
+            ("mode", "TEXT NOT NULL DEFAULT 'once'"),
+            ("queued_at", "TEXT"),
+            ("claimed_at", "TEXT"),
+            ("cancel_requested_at", "TEXT"),
+            ("limits_json", "TEXT"),
+            ("consent_snapshot_json", "TEXT"),
+            ("artifact_links_json", "TEXT"),
+            ("retry_of_run_id", "INTEGER REFERENCES workflow_runs(id) ON DELETE SET NULL"),
+            ("resume_of_run_id", "INTEGER REFERENCES workflow_runs(id) ON DELETE SET NULL"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
+        "workflow_run_steps",
+        [
+            ("user_id", "INTEGER NOT NULL DEFAULT 1"),
+            ("workspace_id", "TEXT NOT NULL DEFAULT 'default'"),
+            ("progress_json", "TEXT"),
+            ("artifact_links_json", "TEXT"),
+        ],
+    )
 
 
 _GEOGRAPHY_TO_SCOPE_FOCUS: dict[str, tuple[str, str | None]] = {
@@ -806,6 +886,18 @@ def _migrate_ownership_columns(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_id ON workflow_runs(user_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_status "
+        "ON workflow_runs(user_id, status);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace "
+        "ON workflow_runs(user_id, workspace_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_user_id "
+        "ON workflow_run_steps(user_id);"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_learning_feedback_user_id ON learning_feedback(user_id);"
@@ -1250,6 +1342,8 @@ def _migrate_table_columns(
     column_rows = connection.execute(
         f"PRAGMA table_info({table_name});"
     ).fetchall()
+    if not column_rows:
+        return
     existing_columns = {row[1] for row in column_rows}
 
     for col_name, col_type in columns:
@@ -1361,6 +1455,7 @@ def bootstrap_database(sqlite_path: Path) -> Path:
         if has_managed:
             # If compatible for additive migration, allow it. Otherwise, validate strictly and fail if incompatible.
             if _is_additive_compatible(connection):
+                _migrate_workflow_runtime_columns(connection)
                 connection.executescript(load_schema_sql())
                 _migrate_add_columns(connection)
                 validate_database_schema(connection, require_all_tables=True)

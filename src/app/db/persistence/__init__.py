@@ -126,6 +126,8 @@ from .sources_registry import (
 from .workflow_runs import (
     WorkflowRunRecord,
     WorkflowRunStepRecord,
+    claim_workflow_run,
+    count_active_workflow_runs,
     create_workflow_run,
     create_workflow_run_step,
     finish_workflow_run,
@@ -133,6 +135,7 @@ from .workflow_runs import (
     get_workflow_run_by_id,
     list_workflow_run_steps,
     list_workflow_runs,
+    request_workflow_run_cancel,
 )
 
 __all__ = [
@@ -225,6 +228,8 @@ __all__ = [
     "upsert_source",
     "WorkflowRunRecord",
     "WorkflowRunStepRecord",
+    "claim_workflow_run",
+    "count_active_workflow_runs",
     "create_workflow_run",
     "create_workflow_run_step",
     "finish_workflow_run",
@@ -233,4 +238,5 @@ __all__ = [
     "get_workflow_run_by_id",
     "list_workflow_run_steps",
     "list_workflow_runs",
+    "request_workflow_run_cancel",
 ]

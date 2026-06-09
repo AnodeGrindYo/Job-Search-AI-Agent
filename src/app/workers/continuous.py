@@ -67,6 +67,8 @@ class WorkerConfig:
     continue_on_error: bool = False
     dry_run: bool = False
     user_id: int = 1
+    workspace_id: str = "default"
+    initial_run_id: int | None = None
     verbose: bool = False
     spreadsheet_id: str | None = None
     worksheet_name: str = "master_tracker"
@@ -85,39 +87,49 @@ def _pid() -> int:
 # Lock management
 # ---------------------------------------------------------------------------
 
-def _lock_path(data_dir: Path) -> Path:
-    return data_dir / LOCK_FILENAME
+def _lock_path(data_dir: Path, *, user_id: int | None = None) -> Path:
+    if user_id is None or user_id == 1:
+        return data_dir / LOCK_FILENAME
+    return data_dir / f"worker.user-{int(user_id)}.lock"
 
 
-def _stop_path(data_dir: Path) -> Path:
-    return data_dir / STOP_FILENAME
+def _stop_path(data_dir: Path, *, user_id: int | None = None) -> Path:
+    if user_id is None or user_id == 1:
+        return data_dir / STOP_FILENAME
+    return data_dir / f"worker.user-{int(user_id)}.stop"
 
 
-def acquire_lock(data_dir: Path) -> bool:
+def _user_scope_kwargs(user_id: int) -> dict[str, int]:
+    return {} if user_id == 1 else {"user_id": user_id}
+
+
+def acquire_lock(data_dir: Path, *, user_id: int | None = None, run_id: int | None = None) -> bool:
     """Try to acquire the worker lock.  Returns True on success."""
-    lock = _lock_path(data_dir)
+    lock = _lock_path(data_dir, user_id=user_id)
     if lock.exists():
         return False
     lock.parent.mkdir(parents=True, exist_ok=True)
-    lock.write_text(
-        json.dumps({"pid": _pid(), "started_at": _now_iso()}, sort_keys=True),
-        encoding="utf-8",
-    )
+    payload = {"pid": _pid(), "started_at": _now_iso()}
+    if user_id is not None:
+        payload["user_id"] = int(user_id)
+    if run_id is not None:
+        payload["run_id"] = int(run_id)
+    lock.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
     return True
 
 
-def release_lock(data_dir: Path) -> None:
+def release_lock(data_dir: Path, *, user_id: int | None = None) -> None:
     """Remove the lock file if it exists."""
-    lock = _lock_path(data_dir)
+    lock = _lock_path(data_dir, user_id=user_id)
     try:
         lock.unlink(missing_ok=True)
     except OSError:
         pass
 
 
-def read_lock(data_dir: Path) -> dict | None:
+def read_lock(data_dir: Path, *, user_id: int | None = None) -> dict | None:
     """Read current lock info or None if unlocked."""
-    lock = _lock_path(data_dir)
+    lock = _lock_path(data_dir, user_id=user_id)
     if not lock.exists():
         return None
     try:
@@ -126,25 +138,25 @@ def read_lock(data_dir: Path) -> dict | None:
         return None
 
 
-def is_stop_requested(data_dir: Path) -> bool:
+def is_stop_requested(data_dir: Path, *, user_id: int | None = None) -> bool:
     """Check if the stop file exists."""
-    return _stop_path(data_dir).exists()
+    return _stop_path(data_dir, user_id=user_id).exists()
 
 
-def request_stop(data_dir: Path) -> None:
+def request_stop(data_dir: Path, *, user_id: int | None = None) -> None:
     """Create the stop file."""
-    stop = _stop_path(data_dir)
+    stop = _stop_path(data_dir, user_id=user_id)
     stop.parent.mkdir(parents=True, exist_ok=True)
-    stop.write_text(
-        json.dumps({"requested_at": _now_iso(), "pid": _pid()}, sort_keys=True),
-        encoding="utf-8",
-    )
+    payload = {"requested_at": _now_iso(), "pid": _pid()}
+    if user_id is not None:
+        payload["user_id"] = int(user_id)
+    stop.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
 
 
-def clear_stop(data_dir: Path) -> None:
+def clear_stop(data_dir: Path, *, user_id: int | None = None) -> None:
     """Remove the stop file if present."""
     try:
-        _stop_path(data_dir).unlink(missing_ok=True)
+        _stop_path(data_dir, user_id=user_id).unlink(missing_ok=True)
     except OSError:
         pass
 
@@ -940,6 +952,7 @@ def run_single_cycle(
     Returns a cycle summary dict with run_id, status, step results.
     """
     from app.db.persistence.workflow_runs import (
+        claim_workflow_run,
         create_workflow_run,
         create_workflow_run_step,
         finish_workflow_run,
@@ -957,14 +970,25 @@ def run_single_cycle(
     t_start = time.monotonic()
     started_at = _now_iso()
 
-    run_record = create_workflow_run(
-        connection,
-        user_id=config.user_id,
-        workflow_name=_WORKFLOW_NAME,
-        triggered_by="continuous-worker",
-        dry_run=config.dry_run,
-        started_at=started_at,
-    )
+    if config.initial_run_id is not None and cycle_index == 0:
+        run_record = claim_workflow_run(
+            connection,
+            config.initial_run_id,
+            user_id=config.user_id,
+            claimed_at=started_at,
+        )
+    else:
+        run_record = create_workflow_run(
+            connection,
+            user_id=config.user_id,
+            workspace_id=config.workspace_id,
+            workflow_name=_WORKFLOW_NAME,
+            triggered_by="continuous-worker",
+            dry_run=config.dry_run,
+            status="running",
+            mode=config.mode,
+            started_at=started_at,
+        )
     connection.commit()
 
     step_results: dict[str, object] = {}
@@ -978,7 +1002,7 @@ def run_single_cycle(
     # Steps 1-N: take (connection, budget, dry_run)
     for step_idx, step_name in enumerate(_CYCLE_STEP_NAMES, 1):
         # Check for stop request between steps
-        if is_stop_requested(data_dir):
+        if is_stop_requested(data_dir, **_user_scope_kwargs(config.user_id)):
             reporter.stop_requested(step_name)
             stopped_early = True
             break
@@ -1031,7 +1055,7 @@ def run_single_cycle(
 
     # Final step: sheets_sync (different signature, tolerant)
     if not step_failed and not stopped_early:
-        if is_stop_requested(data_dir):
+        if is_stop_requested(data_dir, **_user_scope_kwargs(config.user_id)):
             reporter.stop_requested("sheets_sync")
             stopped_early = True
         else:
@@ -1150,8 +1174,9 @@ def run_worker(
     """
     from app.db import connect_database
 
-    if not acquire_lock(data_dir):
-        lock_info = read_lock(data_dir)
+    lock_scope = _user_scope_kwargs(config.user_id)
+    if not acquire_lock(data_dir, **lock_scope, run_id=config.initial_run_id):
+        lock_info = read_lock(data_dir, **lock_scope)
         return {
             "status": "rejected",
             "reason": "another worker is already running",
@@ -1159,7 +1184,7 @@ def run_worker(
         }
 
     # Clear any stale stop file from previous run
-    clear_stop(data_dir)
+    clear_stop(data_dir, **lock_scope)
 
     cycles_completed = 0
     cycles_failed = 0
@@ -1175,7 +1200,7 @@ def run_worker(
             if max_cycles is not None and cycle_index >= max_cycles:
                 break
 
-            if is_stop_requested(data_dir):
+            if is_stop_requested(data_dir, **lock_scope):
                 stopped = True
                 _print(f"[worker] stop requested before cycle {cycle_index}, exiting")
                 break
@@ -1210,7 +1235,7 @@ def run_worker(
 
             # Sleep between cycles in loop mode
             if config.mode == "loop" and (max_cycles is None or cycle_index < max_cycles):
-                if is_stop_requested(data_dir):
+                if is_stop_requested(data_dir, **lock_scope):
                     stopped = True
                     _print(f"[worker] stop requested during sleep interval, exiting")
                     break
@@ -1224,8 +1249,8 @@ def run_worker(
             final_status = "partial"
 
     finally:
-        release_lock(data_dir)
-        clear_stop(data_dir)
+        release_lock(data_dir, **lock_scope)
+        clear_stop(data_dir, **lock_scope)
 
     return {
         "status": final_status,

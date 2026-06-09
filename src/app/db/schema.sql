@@ -348,15 +348,26 @@ ON source_candidates(duplicate_of_source_id);
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL DEFAULT 1 REFERENCES users(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL DEFAULT 'default',
     workflow_name TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'running',
+    status TEXT NOT NULL DEFAULT 'running'
+        CHECK(status IN ('queued', 'running', 'ok', 'error', 'stopped', 'partial', 'cancel_requested', 'cancelled')),
+    mode TEXT NOT NULL DEFAULT 'once',
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    queued_at TEXT,
+    claimed_at TEXT,
     finished_at TEXT,
+    cancel_requested_at TEXT,
     duration_seconds REAL,
     triggered_by TEXT NOT NULL DEFAULT 'cli',
     dry_run INTEGER NOT NULL DEFAULT 0 CHECK(dry_run IN (0, 1)),
+    limits_json TEXT,
+    consent_snapshot_json TEXT,
     summary_json TEXT,
-    error_message TEXT
+    artifact_links_json TEXT,
+    error_message TEXT,
+    retry_of_run_id INTEGER REFERENCES workflow_runs(id) ON DELETE SET NULL,
+    resume_of_run_id INTEGER REFERENCES workflow_runs(id) ON DELETE SET NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow_name
@@ -368,15 +379,25 @@ ON workflow_runs(status);
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_started_at
 ON workflow_runs(started_at);
 
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_status
+ON workflow_runs(user_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace
+ON workflow_runs(user_id, workspace_id);
+
 CREATE TABLE IF NOT EXISTS workflow_run_steps (
     id INTEGER PRIMARY KEY,
     workflow_run_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL DEFAULT 1,
+    workspace_id TEXT NOT NULL DEFAULT 'default',
     step_name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'running',
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at TEXT,
     duration_seconds REAL,
+    progress_json TEXT,
     summary_json TEXT,
+    artifact_links_json TEXT,
     error_message TEXT,
     FOREIGN KEY(workflow_run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE
 );
@@ -386,6 +407,9 @@ ON workflow_run_steps(workflow_run_id);
 
 CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_step_name
 ON workflow_run_steps(step_name);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_user_id
+ON workflow_run_steps(user_id);
 -- User profile, one row per authenticated user.
 CREATE TABLE IF NOT EXISTS user_profile (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

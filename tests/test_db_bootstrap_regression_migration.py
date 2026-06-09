@@ -537,6 +537,15 @@ class RegressionMigrationTests(unittest.TestCase):
                 "    id INTEGER PRIMARY KEY,\n",
                 1,
             )
+            legacy_schema = legacy_schema.replace(
+                "\nCREATE INDEX IF NOT EXISTS idx_workflow_runs_user_status\n"
+                "ON workflow_runs(user_id, status);\n",
+                "\n",
+            ).replace(
+                "\nCREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace\n"
+                "ON workflow_runs(user_id, workspace_id);\n",
+                "\n",
+            )
             connection.executescript(legacy_schema)
             connection.execute(
                 """

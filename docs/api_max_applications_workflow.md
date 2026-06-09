@@ -368,6 +368,12 @@ Invoke-RestMethod "$Base/workflow/start" `
   -Body $Body
 ```
 
+`/workflow/start` creates a persistent `workflow_runs` row before the HTTP
+request returns and includes its `run_id` in the response. The worker then
+claims that queued run when its first cycle starts. Runs and steps are scoped by
+authenticated user and workspace; `/workflow/runs`, `/workflow/runs/latest`,
+and `/workflow/runs/{id}` only expose the caller's own runs.
+
 Pause, resume, or stop:
 
 ```powershell
@@ -376,6 +382,25 @@ Invoke-RestMethod "$Base/workflow/pause" -Method Post
 Invoke-RestMethod "$Base/workflow/resume" -Method Post -ContentType "application/json" -Body $Body
 Invoke-RestMethod "$Base/workflow/stop" -Method Post
 ```
+
+Pause and stop are graceful, not instantaneous: they request cancellation and
+the worker exits between steps. A step already running is allowed to finish or
+fail honestly. Resume starts a new queued run with the supplied limits rather
+than pretending to suspend and thaw the exact same Python frame.
+
+Retry a completed/stopped/failed run:
+
+```powershell
+Invoke-RestMethod "$Base/workflow/runs/<run-id>/retry" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $Body
+```
+
+Retry creates a new persistent run linked by `retry_of_run_id`. Active runs
+(`queued`, `running`, `cancel_requested`) are not retryable. The local runner
+allows at most one active workflow run per user; another user can still queue
+their own run instead of sharing or controlling the first user's run.
 
 ## 7. Phase D - inspect batches, not individual applications
 

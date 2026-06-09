@@ -33,11 +33,15 @@ from app.server.api_contract import (
 )
 from app.server.dependencies import get_db, get_runtime_config, get_workflow_controller
 from app.server.services import SUPPORTED_WORKFLOW_STEPS, WorkflowController
-from app.server.services.live_action_safety import require_automation_consent
+from app.server.services.live_action_safety import (
+    check_automation_consent_flag,
+    require_automation_consent,
+)
 from app.server.services.target_profile_guard import (
     load_active_target_profile_for_user,
     require_active_target_profile_for_user,
 )
+from app.db.persistence.workflow_runs import WORKFLOW_RUN_SELECT
 from app.workers.continuous import _WORKFLOW_NAME, CycleBudget, WorkerConfig, is_stop_requested, read_lock
 
 
@@ -129,17 +133,28 @@ def _load_summary_json(summary_json: str | None) -> dict[str, Any] | None:
     return loaded if isinstance(loaded, dict) else None
 
 
+def _dump_json_object(value: dict[str, Any] | None) -> str | None:
+    if value is None:
+        return None
+    return json.dumps(value, sort_keys=True)
+
+
 def _serialize_run(run: WorkflowRunRecord) -> dict[str, Any]:
     record = asdict(run)
     record["dry_run"] = bool(run.dry_run)
+    record["limits"] = _load_summary_json(run.limits_json)
+    record["consent_snapshot"] = _load_summary_json(run.consent_snapshot_json)
     record["summary"] = _load_summary_json(run.summary_json)
+    record["artifact_links"] = _load_summary_json(run.artifact_links_json)
     record["contract_status"] = normalize_async_status(run.status)
     return record
 
 
 def _serialize_step(step: WorkflowRunStepRecord) -> dict[str, Any]:
     record = asdict(step)
+    record["progress"] = _load_summary_json(step.progress_json)
     record["summary"] = _load_summary_json(step.summary_json)
+    record["artifact_links"] = _load_summary_json(step.artifact_links_json)
     return record
 
 
@@ -202,18 +217,7 @@ def _list_workflow_runs(
 
     rows = connection.execute(
         f"""
-        SELECT
-            id,
-            user_id,
-            workflow_name,
-            status,
-            started_at,
-            finished_at,
-            duration_seconds,
-            triggered_by,
-            dry_run,
-            summary_json,
-            error_message
+        SELECT {WORKFLOW_RUN_SELECT}
         FROM workflow_runs
         {where_clause}
         ORDER BY id DESC
@@ -284,23 +288,15 @@ def _build_workflow_status(
     user_id: int,
 ) -> dict[str, Any]:
     data_dir = runtime_config.paths.data_dir
-    lock_info = read_lock(data_dir)
-    stop_requested = is_stop_requested(data_dir)
+    lock_info = read_lock(data_dir, user_id=user_id)
+    stop_requested = is_stop_requested(data_dir, user_id=user_id)
+    if lock_info is None and user_id != 1:
+        lock_info = read_lock(data_dir)
+        stop_requested = stop_requested or is_stop_requested(data_dir)
 
     running_run_row = connection.execute(
-        """
-        SELECT
-            id,
-            user_id,
-            workflow_name,
-            status,
-            started_at,
-            finished_at,
-            duration_seconds,
-            triggered_by,
-            dry_run,
-            summary_json,
-            error_message
+        f"""
+        SELECT {WORKFLOW_RUN_SELECT}
         FROM workflow_runs
         WHERE workflow_name = ?
           AND user_id = ?
@@ -317,19 +313,8 @@ def _build_workflow_status(
     )
 
     latest_run_row = connection.execute(
-        """
-        SELECT
-            id,
-            user_id,
-            workflow_name,
-            status,
-            started_at,
-            finished_at,
-            duration_seconds,
-            triggered_by,
-            dry_run,
-            summary_json,
-            error_message
+        f"""
+        SELECT {WORKFLOW_RUN_SELECT}
         FROM workflow_runs
         WHERE workflow_name = ?
           AND user_id = ?
@@ -399,10 +384,68 @@ def _build_worker_config(payload: WorkflowControlPayload, *, user_id: int) -> Wo
         continue_on_error=payload.continue_on_error,
         dry_run=payload.dry_run,
         user_id=user_id,
+        workspace_id="default",
         spreadsheet_id=payload.spreadsheet_id,
         worksheet_name=worksheet_name,
         budget=_build_cycle_budget(payload),
     )
+
+
+def _workflow_limits_snapshot(payload: WorkflowControlPayload) -> dict[str, Any]:
+    return payload.model_dump(mode="json")
+
+
+def _workflow_consent_snapshot(runtime_config: Any, *, user_id: int) -> dict[str, Any]:
+    return {
+        "automation_permission": check_automation_consent_flag(
+            runtime_config,
+            user_id=user_id,
+        )
+    }
+
+
+def _start_controller(
+    workflow_controller: WorkflowController,
+    config: WorkerConfig,
+    *,
+    connection: sqlite3.Connection,
+    limits_json: str,
+    consent_snapshot_json: str,
+    retry_of_run_id: int | None = None,
+    resume_of_run_id: int | None = None,
+) -> dict[str, Any]:
+    try:
+        return workflow_controller.start(
+            config,
+            connection=connection,
+            limits_json=limits_json,
+            consent_snapshot_json=consent_snapshot_json,
+            retry_of_run_id=retry_of_run_id,
+            resume_of_run_id=resume_of_run_id,
+        )
+    except TypeError:
+        return workflow_controller.start(config)
+
+
+def _resume_controller(
+    workflow_controller: WorkflowController,
+    config: WorkerConfig,
+    *,
+    connection: sqlite3.Connection,
+    limits_json: str,
+    consent_snapshot_json: str,
+    resume_of_run_id: int | None = None,
+) -> dict[str, Any]:
+    try:
+        return workflow_controller.resume(
+            config,
+            connection=connection,
+            limits_json=limits_json,
+            consent_snapshot_json=consent_snapshot_json,
+            resume_of_run_id=resume_of_run_id,
+        )
+    except TypeError:
+        return workflow_controller.resume(config)
 
 
 @router.get("/workflow/status")
@@ -475,8 +518,14 @@ def start_workflow(
         target_id="start",
         metadata={"route": "workflow.start"},
     )
-    result = workflow_controller.start(
-        _build_worker_config(payload, user_id=current_user.id)
+    result = _start_controller(
+        workflow_controller,
+        _build_worker_config(payload, user_id=current_user.id),
+        connection=connection,
+        limits_json=_dump_json_object(_workflow_limits_snapshot(payload)) or "{}",
+        consent_snapshot_json=_dump_json_object(
+            _workflow_consent_snapshot(runtime_config, user_id=current_user.id)
+        ) or "{}",
     )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
@@ -497,9 +546,11 @@ def start_workflow(
 
 @router.post("/workflow/stop", response_model=None)
 def stop_workflow(
+    current_user: AuthUser = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
-    result = workflow_controller.stop()
+    result = workflow_controller.stop(user_id=current_user.id, connection=connection)
     if result["status"] == "no_worker":
         return _workflow_not_running()
     return {"data": result}
@@ -507,9 +558,11 @@ def stop_workflow(
 
 @router.post("/workflow/pause", response_model=None)
 def pause_workflow(
+    current_user: AuthUser = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
     workflow_controller: WorkflowController = Depends(get_workflow_controller),
 ) -> dict[str, Any] | JSONResponse:
-    result = workflow_controller.pause()
+    result = workflow_controller.pause(user_id=current_user.id, connection=connection)
     if result["status"] == "no_worker":
         return _workflow_not_running()
     return {"data": result}
@@ -534,8 +587,68 @@ def resume_workflow(
         target_id="resume",
         metadata={"route": "workflow.resume"},
     )
-    result = workflow_controller.resume(
-        _build_worker_config(payload, user_id=current_user.id)
+    result = _resume_controller(
+        workflow_controller,
+        _build_worker_config(payload, user_id=current_user.id),
+        connection=connection,
+        limits_json=_dump_json_object(_workflow_limits_snapshot(payload)) or "{}",
+        consent_snapshot_json=_dump_json_object(
+            _workflow_consent_snapshot(runtime_config, user_id=current_user.id)
+        ) or "{}",
+    )
+    if result["status"] == "rejected":
+        return _workflow_already_running(result.get("lock_info"))
+    return {"data": result}
+
+
+@router.post(
+    "/workflow/runs/{workflow_run_id}/retry",
+    response_model=None,
+    responses={404: {"model": APIErrorEnvelope}, 409: {"model": APIErrorEnvelope}},
+)
+def retry_workflow_run(
+    workflow_run_id: int,
+    payload: WorkflowControlPayload,
+    current_user: AuthUser = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
+    runtime_config: Any = Depends(get_runtime_config),
+    workflow_controller: WorkflowController = Depends(get_workflow_controller),
+) -> dict[str, Any] | JSONResponse:
+    source_run = get_workflow_run_by_id(
+        connection,
+        workflow_run_id,
+        user_id=current_user.id,
+    )
+    if source_run is None:
+        return _workflow_run_not_found(workflow_run_id)
+    if source_run.status in {"queued", "running", "cancel_requested"}:
+        return api_error_response(
+            409,
+            code="WORKFLOW_RUN_NOT_RETRYABLE",
+            message="Only completed, stopped, cancelled, or failed workflow runs can be retried",
+            details={"run_id": workflow_run_id, "status": source_run.status},
+        )
+
+    require_active_target_profile_for_user(connection, user_id=current_user.id)
+    require_automation_consent(
+        runtime_config,
+        user_id=current_user.id,
+        dry_run=payload.dry_run,
+        connection=connection,
+        action_type="workflow_retry",
+        target_type="workflow",
+        target_id=str(workflow_run_id),
+        metadata={"route": "workflow.retry"},
+    )
+    result = _start_controller(
+        workflow_controller,
+        _build_worker_config(payload, user_id=current_user.id),
+        connection=connection,
+        limits_json=_dump_json_object(_workflow_limits_snapshot(payload)) or "{}",
+        consent_snapshot_json=_dump_json_object(
+            _workflow_consent_snapshot(runtime_config, user_id=current_user.id)
+        ) or "{}",
+        retry_of_run_id=workflow_run_id,
     )
     if result["status"] == "rejected":
         return _workflow_already_running(result.get("lock_info"))
@@ -616,18 +729,7 @@ def get_latest_workflow_run(
     where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
     row = connection.execute(
         f"""
-        SELECT
-            id,
-            user_id,
-            workflow_name,
-            status,
-            started_at,
-            finished_at,
-            duration_seconds,
-            triggered_by,
-            dry_run,
-            summary_json,
-            error_message
+        SELECT {WORKFLOW_RUN_SELECT}
         FROM workflow_runs
         {where_clause}
         ORDER BY id DESC
