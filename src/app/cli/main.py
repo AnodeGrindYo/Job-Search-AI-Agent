@@ -14,6 +14,8 @@ from app.crawlers import (
 )
 from app.config import load_config, serialize_config
 from app.db import bootstrap_from_config, connect_database
+from app.security.artifact_hygiene import should_exclude_from_distribution
+from app.security.secrets import get_user_secret_metadata, load_or_create_local_secret_key
 from app.sources import (
     CrawlTargetSelection,
     CrawlRunInput,
@@ -261,6 +263,11 @@ def build_parser() -> argparse.ArgumentParser:
     config_subparsers = config_parser.add_subparsers(dest="config_command")
     config_show = config_subparsers.add_parser("show", help="Print the resolved configuration.")
     config_show.set_defaults(handler=handle_config_show)
+    config_doctor = config_subparsers.add_parser(
+        "doctor",
+        help="Check local secret/configuration hygiene.",
+    )
+    config_doctor.set_defaults(handler=handle_config_doctor)
 
     db_parser = subparsers.add_parser("db", help="Database maintenance commands.")
     db_subparsers = db_parser.add_subparsers(dest="db_command")
@@ -1735,6 +1742,38 @@ def add_crawl_target_selection_arguments(parser: argparse.ArgumentParser) -> Non
 def handle_config_show(args: argparse.Namespace) -> int:
     config = load_config(args.root_dir)
     print(json.dumps(serialize_config(config), indent=2, sort_keys=True))
+    return 0
+
+
+def handle_config_doctor(args: argparse.Namespace) -> int:
+    config = load_config(args.root_dir)
+    sqlite_path = bootstrap_from_config(config)
+    secret_key = load_or_create_local_secret_key(config.paths.root_dir)
+    env_example_path = config.paths.root_dir / ".env.example"
+    connection = connect_database(sqlite_path)
+    try:
+        github_secret = get_user_secret_metadata(
+            connection,
+            user_id=1,
+            secret_name="github_token",
+        )
+    finally:
+        connection.close()
+    payload = {
+        "status": "ok",
+        "checks": {
+            "env_example_present": env_example_path.is_file(),
+            "local_secret_key_loaded": bool(secret_key),
+            "db_path_excluded_from_distribution": should_exclude_from_distribution(sqlite_path.name),
+            "var_dir_excluded_from_distribution": should_exclude_from_distribution("var"),
+            "github_token_configured_for_local_user": github_secret.configured,
+        },
+        "limitations": [
+            "Local secret protection uses a local symmetric key, not an enterprise KMS.",
+            "Distribution bundles must exclude .env, .git, var/, local DB files, raw CVs, and private logs.",
+        ],
+    }
+    print(json.dumps(payload, indent=2, sort_keys=True))
     return 0
 
 

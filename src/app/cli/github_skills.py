@@ -12,6 +12,7 @@ def handle_github_skills_extract(args) -> int:
     """Extract GitHub skills for a user and persist to the local DB."""
     from app.github_skills.miner import PortfolioMiner
     from app.qualification.profile import get_profile
+    from app.security.secrets import get_user_secret, load_or_create_local_secret_key
 
     config = load_config(args.root_dir)
     sqlite_path = bootstrap_from_config(config)
@@ -31,8 +32,12 @@ def handle_github_skills_extract(args) -> int:
 
         max_repos = getattr(args, "max_repos", 50) or 50
 
-        profile = get_profile(connection)
-        token = (profile.github_token or "") if profile else ""
+        token = get_user_secret(
+            connection,
+            user_id=1,
+            secret_name="github_token",
+            key=load_or_create_local_secret_key(config.paths.root_dir),
+        ) or ""
 
         miner = PortfolioMiner(username=username, token=token, max_repos=max_repos)
         result = miner.run_sync(connection=connection)

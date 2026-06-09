@@ -13,6 +13,7 @@ import json
 import os
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Sequence
 
 from app.reporting.master_tracker import (
@@ -22,6 +23,8 @@ from app.reporting.master_tracker import (
     count_row_types,
     filter_tracker_rows,
 )
+from app.security.artifact_hygiene import should_exclude_from_distribution
+from app.security.redaction import redact_value
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +205,15 @@ def _write_json(path: str, data: object) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=False)
 
 
+def _resolve_safe_output_dir(output_dir: str) -> str:
+    target = Path(output_dir)
+    if should_exclude_from_distribution(target.name):
+        raise ValueError(
+            "proof-pack output_dir must not target excluded/private bundle paths"
+        )
+    return str(target)
+
+
 # ---------------------------------------------------------------------------
 # Proof-pack builder
 # ---------------------------------------------------------------------------
@@ -224,6 +236,7 @@ def build_proof_pack(
 
     Returns a summary dict suitable for JSON stdout output.
     """
+    output_dir = _resolve_safe_output_dir(output_dir)
     # Build projection
     all_rows = build_master_tracker_projection(connection)
 
@@ -246,7 +259,11 @@ def build_proof_pack(
     intel_flags = _company_intelligence_flags(connection)
 
     enriched = [
-        enrich_row_with_evidence(r, source_counts, opening_counts, app_counts, intel_flags)
+        redact_value(
+            enrich_row_with_evidence(
+                r, source_counts, opening_counts, app_counts, intel_flags
+            )
+        )
         for r in filtered
     ]
 
@@ -265,7 +282,7 @@ def build_proof_pack(
     ]
 
     # Build proof summary
-    proof_summary = build_proof_summary(filtered, enriched, connection)
+    proof_summary = redact_value(build_proof_summary(filtered, enriched, connection))
 
     # Ensure output directory
     os.makedirs(output_dir, exist_ok=True)

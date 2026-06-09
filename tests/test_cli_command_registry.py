@@ -296,6 +296,27 @@ class CliCommandRegistryTests(unittest.TestCase):
             ]
         )
 
+    def test_config_doctor_is_product_visible(self) -> None:
+        spec = COMMAND_SPECS_BY_NAME["config doctor"]
+        self.assertEqual(spec.role, "user")
+        self.assertTrue(spec.product_visible)
+
+    def test_config_doctor_runs_and_reports_hygiene(self) -> None:
+        root_dir = Path(tempfile.mkdtemp(prefix="fjc_cli_doctor_")).resolve()
+        try:
+            exit_code, stdout, stderr = _run_cli(
+                ["config", "doctor", "--root-dir", str(root_dir)]
+            )
+        finally:
+            shutil.rmtree(root_dir, ignore_errors=True)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(stderr, "")
+        payload = json.loads(stdout)
+        self.assertEqual(payload["status"], "ok")
+        self.assertIn("checks", payload)
+        self.assertIn("limitations", payload)
+
     def test_admin_commands_are_not_product_visible(self) -> None:
         self.assertTrue(
             all(not spec.product_visible for spec in COMMAND_SPECS if spec.role == "admin")

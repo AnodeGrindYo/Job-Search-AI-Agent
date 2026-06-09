@@ -844,5 +844,26 @@ class TestJSONOutputFiles(_DBTestBase):
             self.assertIn("proof_strength", records[0])
 
 
+class TestProofPackRedaction(_DBTestBase):
+    def test_redacts_private_contact_content(self):
+        self._seed_company(1, "Airbus", canonical_name="airbus")
+        self._seed_opening(1, 1, "ML Engineer", posting_url="https://airbus.com/jobs/1")
+        self._seed_application(
+            1,
+            1,
+            opening_id=1,
+            status="sent",
+            notes="contact alice@example.test at +33 6 12 34 56 78",
+        )
+        conn = self._conn()
+        try:
+            build_proof_pack(conn, self.output_dir)
+        finally:
+            conn.close()
+        with open(os.path.join(self.output_dir, "master_tracker.json"), encoding="utf-8") as f:
+            records = json.load(f)
+        self.assertIn("[REDACTED]", records[0]["application_notes"])
+
+
 if __name__ == "__main__":
     unittest.main()

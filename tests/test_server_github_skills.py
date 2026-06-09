@@ -22,6 +22,11 @@ from app.github_skills.persistence import (
     upsert_github_skills,
 )
 from app.qualification.profile import get_profile, upsert_profile
+from app.security.secrets import (
+    get_user_secret,
+    get_user_secret_metadata,
+    load_or_create_local_secret_key,
+)
 from app.server.app import create_app
 
 
@@ -79,11 +84,21 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertTrue(payload["token_configured"])
         self.assertNotIn("github_token", payload)
         self.assertNotIn("ghp_secret", response.text)
+        self.assertEqual(payload["token"]["masked_value"], "ghp_...cret")
 
         profile = get_profile(self.connection)
         self.assertIsNotNone(profile)
         self.assertEqual(profile.github_username, "octocat")
-        self.assertEqual(profile.github_token, "ghp_secret")
+        self.assertIsNone(profile.github_token)
+        self.assertEqual(
+            get_user_secret(
+                self.connection,
+                user_id=1,
+                secret_name="github_token",
+                key=load_or_create_local_secret_key(self.root_dir),
+            ),
+            "ghp_secret",
+        )
 
     def test_github_token_is_scoped_to_authenticated_user(self) -> None:
         user_a = create_user(
@@ -118,9 +133,21 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertIsNotNone(profile_a)
         self.assertIsNotNone(profile_b)
         self.assertEqual(profile_a.github_username, "alicehub")
-        self.assertEqual(profile_a.github_token, "ghp_alice")
+        self.assertIsNone(profile_a.github_token)
         self.assertEqual(profile_b.github_username, "bobhub")
-        self.assertEqual(profile_b.github_token, "ghp_bob")
+        self.assertIsNone(profile_b.github_token)
+        self.assertEqual(
+            get_user_secret_metadata(
+                self.connection, user_id=user_a.id, secret_name="github_token"
+            ).masked_value,
+            "ghp_...lice",
+        )
+        self.assertEqual(
+            get_user_secret_metadata(
+                self.connection, user_id=user_b.id, secret_name="github_token"
+            ).masked_value,
+            "****",
+        )
 
     def test_put_token_rejects_empty_credentials(self) -> None:
         response = self.client.put(
@@ -222,6 +249,7 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertEqual(payload["repo_count"], 2)
         self.assertIsNotNone(payload["last_run"])
         self.assertIn("latest_job", payload)
+        self.assertIn("token", payload)
 
     def test_github_skills_repos_and_status_are_scoped_to_authenticated_user(self) -> None:
         user_b = create_user(
@@ -287,7 +315,11 @@ class GithubSkillsAPITests(unittest.TestCase):
         upsert_profile(
             self.connection,
             github_username="octocat",
-            github_token="ghp_secret",
+        )
+        self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "octocat", "github_token": "ghp_secret"},
+            headers=self.auth_headers,
         )
 
         class FakePortfolioMiner:
@@ -349,7 +381,11 @@ class GithubSkillsAPITests(unittest.TestCase):
             self.connection,
             user_id=user_b.id,
             github_username="bobhub",
-            github_token="ghp_bob",
+        )
+        self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "bobhub", "github_token": "ghp_bob"},
+            headers=headers_b,
         )
 
         class FakePortfolioMiner:

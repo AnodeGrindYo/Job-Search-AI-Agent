@@ -36,6 +36,7 @@ from app.profile.diploma_researcher import research_all_diplomas
 from app.profile.skills_dialogue import analyse_profile_gaps
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.qualification.qualifier import qualify_openings
+from app.security.secrets import get_user_secret_metadata
 from app.server.dependencies import get_db, get_runtime_config
 
 
@@ -49,7 +50,11 @@ QUALIFICATION_SELECT = ", ".join(f"jo.{column}" for column in JOB_OPENING_COLUMN
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _profile_to_dict(p: UserProfileRecord) -> dict[str, Any]:
+def _profile_to_dict(
+    p: UserProfileRecord,
+    *,
+    github_token_configured: bool = False,
+) -> dict[str, Any]:
     return {
         "id": p.id,
         "first_name": p.first_name,
@@ -58,7 +63,7 @@ def _profile_to_dict(p: UserProfileRecord) -> dict[str, Any]:
         "phone": p.phone,
         "address": p.address,
         "github_username": p.github_username,
-        "github_token": p.github_token,
+        "github_token_configured": github_token_configured,
         "onsite_zones": p.onsite_zones,
         "remote_level": p.remote_level,
         "min_salary": p.min_salary,
@@ -159,9 +164,22 @@ def get_user_profile(
 ):
     conn = db
     profile = get_profile(conn, user_id=current_user.id)
+    token_status = get_user_secret_metadata(
+        conn,
+        user_id=current_user.id,
+        secret_name="github_token",
+    )
     if profile is None:
-        return JSONResponse(content=_default_profile_dict(), status_code=200)
-    return JSONResponse(content=_profile_to_dict(profile), status_code=200)
+        payload = _default_profile_dict()
+        payload["github_token_configured"] = token_status.configured
+        return JSONResponse(content=payload, status_code=200)
+    return JSONResponse(
+        content=_profile_to_dict(
+            profile,
+            github_token_configured=token_status.configured,
+        ),
+        status_code=200,
+    )
 
 
 class ProfilePayload(BaseModel):
@@ -206,7 +224,18 @@ def put_user_profile(
         portfolio_url=payload.portfolio_url,
         linkedin_url=payload.linkedin_url,
     )
-    return JSONResponse(content=_profile_to_dict(profile), status_code=200)
+    token_status = get_user_secret_metadata(
+        conn,
+        user_id=current_user.id,
+        secret_name="github_token",
+    )
+    return JSONResponse(
+        content=_profile_to_dict(
+            profile,
+            github_token_configured=token_status.configured,
+        ),
+        status_code=200,
+    )
 
 
 # ---------------------------------------------------------------------------

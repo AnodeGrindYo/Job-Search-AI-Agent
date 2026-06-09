@@ -112,7 +112,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 35
+SCHEMA_VERSION = 36
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -600,6 +600,16 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "created_at",
     ),
     # INIT-0153-D — central live action audit log
+    "user_secrets": (
+        "id",
+        "user_id",
+        "secret_name",
+        "encrypted_value",
+        "algorithm",
+        "masked_value",
+        "created_at",
+        "updated_at",
+    ),
     "live_action_audit_log": (
         "id",
         "user_id",
@@ -752,6 +762,46 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _migrate_user_profile_owner_scope(connection)
     _migrate_cv_profile_owner_scope(connection)
     _migrate_github_extraction_owner_scope(connection)
+
+
+def _migrate_legacy_profile_github_tokens(
+    connection: sqlite3.Connection,
+    *,
+    sqlite_path: Path,
+) -> None:
+    """Move legacy plaintext GitHub tokens from user_profile into user_secrets."""
+    from app.security.secrets import SECRET_ALGORITHM, encrypt_secret, load_or_create_local_secret_key
+
+    rows = connection.execute(
+        """
+        SELECT user_id, github_token
+        FROM user_profile
+        WHERE github_token IS NOT NULL AND trim(github_token) != '';
+        """
+    ).fetchall()
+    if not rows:
+        return
+    key = load_or_create_local_secret_key(sqlite_path.parent.parent)
+    for user_id, github_token in rows:
+        token = str(github_token).strip()
+        if not token:
+            continue
+        masked_value = "****" if len(token) <= 8 else f"{token[:4]}...{token[-4:]}"
+        connection.execute(
+            """
+            INSERT INTO user_secrets (
+                user_id, secret_name, encrypted_value, algorithm, masked_value,
+                created_at, updated_at
+            ) VALUES (?, 'github_token', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id, secret_name) DO UPDATE SET
+                encrypted_value = excluded.encrypted_value,
+                algorithm = excluded.algorithm,
+                masked_value = excluded.masked_value,
+                updated_at = CURRENT_TIMESTAMP;
+            """,
+            (user_id, encrypt_secret(token, key), SECRET_ALGORITHM, masked_value),
+        )
+    connection.execute("UPDATE user_profile SET github_token = NULL WHERE github_token IS NOT NULL;")
 
 
 def _migrate_workflow_runtime_columns(connection: sqlite3.Connection) -> None:
@@ -1458,6 +1508,7 @@ def bootstrap_database(sqlite_path: Path) -> Path:
                 _migrate_workflow_runtime_columns(connection)
                 connection.executescript(load_schema_sql())
                 _migrate_add_columns(connection)
+                _migrate_legacy_profile_github_tokens(connection, sqlite_path=sqlite_path)
                 validate_database_schema(connection, require_all_tables=True)
             else:
                 # Will raise controlled error for incompatible managed tables
@@ -1466,6 +1517,7 @@ def bootstrap_database(sqlite_path: Path) -> Path:
             # No managed tables, just create schema
             connection.executescript(load_schema_sql())
             _migrate_add_columns(connection)
+            _migrate_legacy_profile_github_tokens(connection, sqlite_path=sqlite_path)
             validate_database_schema(connection, require_all_tables=True)
 
         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION};")

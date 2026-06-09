@@ -167,7 +167,7 @@ def upsert_profile(
         phone=phone if phone is not None else current.phone,
         address=address if address is not None else current.address,
         github_username=github_username if github_username is not None else current.github_username,
-        github_token=github_token if github_token is not None else current.github_token,
+        github_token=None,
     )
 
     connection.execute(
@@ -199,7 +199,7 @@ def upsert_profile(
             phone = excluded.phone,
             address = excluded.address,
             github_username = excluded.github_username,
-            github_token = excluded.github_token,
+            github_token = NULL,
             updated_at = CURRENT_TIMESTAMP;
         """,
         (
@@ -222,7 +222,7 @@ def upsert_profile(
             new.phone,
             new.address,
             new.github_username,
-            new.github_token,
+            None,
         ),
     )
     connection.commit()

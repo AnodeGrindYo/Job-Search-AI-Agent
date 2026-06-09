@@ -128,6 +128,7 @@ COMMAND_SPECS: tuple[CliCommandSpec, ...] = (
     _spec("companies update", "app.cli.companies.update", "admin", "local_write", False, "Update company catalog data."),
     _spec("companies upsert", "app.cli.companies.upsert", "admin", "local_write", False, "Create or update company catalog data."),
     _spec("config", "app.cli.main", "user", "read_only", True, "Configuration command group."),
+    _spec("config doctor", "app.cli.main", "user", "read_only", True, "Check local secret and distribution hygiene."),
     _spec("config show", "app.cli.main", "user", "read_only", True, "Show resolved local configuration."),
     _spec("crawl", "app.cli", "operator", "live_action", False, "Crawl command group.", requires_confirmation=True),
     _spec("crawl dispatch-stub", "app.cli.main", "dev", "read_only", False, "Materialize dispatch decisions for crawl-task tests.", requires_dev_mode=True, replacement="sources prepare-run"),

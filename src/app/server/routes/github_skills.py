@@ -23,6 +23,12 @@ from app.github_skills.persistence import (
     get_github_skills,
 )
 from app.qualification.profile import get_profile, upsert_profile
+from app.security.secrets import (
+    get_user_secret,
+    get_user_secret_metadata,
+    load_or_create_local_secret_key,
+    store_user_secret,
+)
 from app.server.api_contract import (
     PaginatedResponse,
     STANDARD_ERROR_RESPONSES,
@@ -39,6 +45,7 @@ router = APIRouter(
 )
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+GITHUB_TOKEN_SECRET_NAME = "github_token"
 
 
 class GithubTokenPayload(BaseModel):
@@ -149,6 +156,7 @@ def _run_extraction_job(
 def put_github_token(
     payload: GithubTokenPayload,
     db=Depends(get_db),
+    sqlite_path: Path = Depends(get_sqlite_path),
     current_user: AuthUser = Depends(get_current_user),
 ):
     username = payload.github_username.strip()
@@ -164,10 +172,25 @@ def put_github_token(
         db,
         user_id=current_user.id,
         github_username=username,
-        github_token=token,
+    )
+    key = load_or_create_local_secret_key(Path(sqlite_path).parent.parent)
+    metadata = store_user_secret(
+        db,
+        user_id=current_user.id,
+        secret_name=GITHUB_TOKEN_SECRET_NAME,
+        secret_value=token,
+        key=key,
     )
     return JSONResponse(
-        content={"github_username": username, "token_configured": True},
+        content={
+            "github_username": username,
+            "token_configured": metadata.configured,
+            "token": {
+                "configured": metadata.configured,
+                "masked_value": metadata.masked_value,
+                "updated_at": metadata.updated_at,
+            },
+        },
         status_code=200,
     )
 
@@ -189,7 +212,18 @@ def post_github_extract(
 
     profile = get_profile(db, user_id=current_user.id)
     username = (payload.username or (profile.github_username if profile else "") or "").strip()
-    token = (payload.token or (profile.github_token if profile else "") or "").strip()
+    token = (payload.token or "").strip()
+    if not token:
+        key = load_or_create_local_secret_key(Path(sqlite_path).parent.parent)
+        token = (
+            get_user_secret(
+                db,
+                user_id=current_user.id,
+                secret_name=GITHUB_TOKEN_SECRET_NAME,
+                key=key,
+            )
+            or ""
+        ).strip()
     if not username:
         return _error_response(
             400,
@@ -299,6 +333,16 @@ def get_github_status(
     current_user: AuthUser = Depends(get_current_user),
 ):
     payload = get_github_extraction_status(db, user_id=current_user.id)
+    secret_meta = get_user_secret_metadata(
+        db,
+        user_id=current_user.id,
+        secret_name=GITHUB_TOKEN_SECRET_NAME,
+    )
+    payload["token"] = {
+        "configured": secret_meta.configured,
+        "masked_value": secret_meta.masked_value,
+        "updated_at": secret_meta.updated_at,
+    }
     jobs, lock = _job_store(request)
     with lock:
         user_jobs = [

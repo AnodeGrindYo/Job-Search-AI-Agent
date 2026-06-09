@@ -748,6 +748,24 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash ON user_sessions(token_hash);
 
+-- Per-user local secret store (INIT-0158).
+-- encrypted_value is protected by a local symmetric key; raw secrets must never
+-- be stored in profile rows or returned by API/CLI responses.
+CREATE TABLE IF NOT EXISTS user_secrets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    secret_name TEXT NOT NULL,
+    encrypted_value TEXT NOT NULL,
+    algorithm TEXT NOT NULL,
+    masked_value TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, secret_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_secrets_user_name
+ON user_secrets(user_id, secret_name);
+
 -- Beta onboarding state and consent gates per user (INIT-0133).
 -- One row per user; wizard drives the user through identity -> profile -> consent.
 CREATE TABLE IF NOT EXISTS user_onboarding (
