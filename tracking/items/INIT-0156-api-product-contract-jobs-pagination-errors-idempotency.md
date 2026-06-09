@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: HIGH-PRIORITY
+- Status: DONE
 - Phase: commercial agent hardening / API contract
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154
-- Commits: pending
+- Commits: f596a7af, 5c6cbd92, cfa63520, 362d65e8, 9fc0e3fd
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -38,11 +38,11 @@ Routes that trigger long-running or sensitive behavior should create inspectable
 
 ## Acceptance criteria
 
-- [ ] User-facing API errors are predictable and machine-readable.
-- [ ] List endpoints have bounded pagination and deterministic ordering.
-- [ ] Duplicate POST/send/apply/follow-up actions are safely idempotent or rejected with a duplicate code.
-- [ ] Long-running actions expose a status resource and cancellation path where applicable.
-- [ ] Tests cover error envelopes, pagination bounds, idempotency and job status lifecycle.
+- [x] User-facing API errors are predictable and machine-readable.
+- [x] List endpoints have bounded pagination and deterministic ordering.
+- [x] Duplicate POST/send/apply/follow-up actions are safely idempotent or rejected with a duplicate code.
+- [x] Long-running actions expose a status resource and cancellation path where applicable.
+- [x] Tests cover error envelopes, pagination bounds, idempotency and job status lifecycle.
 
 
 ## Verification notes
@@ -53,6 +53,12 @@ Routes that trigger long-running or sensitive behavior should create inspectable
 - Run `git diff --check -- tracking docs src tests scripts` before commit.
 - No fake/fallback business data may be introduced to hide missing backend behavior.
 - Any live-send, crawler, token or CV handling change must include tests for failure and abuse boundaries, not only happy paths.
+
+Final DONE evidence:
+
+- Full local validation on `dev`: `.\.venv\Scripts\python.exe dev.py validate` -> 3234 tests OK, skipped=9, UI build OK, smoke check OK.
+- Pushed to `origin/dev` at final commit `9fc0e3fdd820b6e1fcffc60b549b032d0b8c114d`.
+- GitHub Actions CI run `27175929360` -> status `completed`, conclusion `success`; job `build-test-validate (3.11)` completed in 28m35s.
 
 ## INIT-0156-A - API contract audit and foundation
 
