@@ -67,6 +67,7 @@ class WorkflowControlPayload(BaseModel):
     max_companies_harvest: int | None = Field(default=None, ge=1)
     max_companies_intelligence: int | None = Field(default=None, ge=1)
     max_motivation_letters: int | None = Field(default=None, ge=1)
+    max_auto_applications: int | None = Field(default=None, ge=1)
     page_limit: int | None = Field(default=None, ge=1)
     links_per_page_limit: int | None = Field(default=None, ge=1)
     min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -368,6 +369,7 @@ def _build_cycle_budget(payload: WorkflowControlPayload) -> CycleBudget:
         max_companies_to_harvest=payload.max_companies_harvest,
         max_companies_to_build_intelligence=payload.max_companies_intelligence,
         max_motivation_letters=payload.max_motivation_letters,
+        max_auto_applications=payload.max_auto_applications,
         page_limit=payload.page_limit,
         links_per_page_limit=payload.links_per_page_limit,
         min_confidence=payload.min_confidence,

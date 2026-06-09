@@ -305,6 +305,7 @@ $Campaign = @{
   max_companies_intelligence = 100
   max_cv_generations = 200
   max_motivation_letters = 200
+  max_auto_applications = 500
   min_confidence = 0.5
 }
 ```
@@ -357,6 +358,7 @@ $Body = @{
   max_companies_intelligence = 100
   max_cv_generations = 200
   max_motivation_letters = 200
+  max_auto_applications = 500
   page_limit = 3
   links_per_page_limit = 30
   min_confidence = 0.5
@@ -373,6 +375,16 @@ request returns and includes its `run_id` in the response. The worker then
 claims that queued run when its first cycle starts. Runs and steps are scoped by
 authenticated user and workspace; `/workflow/runs`, `/workflow/runs/latest`,
 and `/workflow/runs/{id}` only expose the caller's own runs.
+
+The workflow limits above are per-cycle operating budgets, not hidden product
+caps. Omit `max_auto_applications`, `max_cv_generations`, or
+`max_motivation_letters` to leave that dimension uncapped for alpha/dev bulk
+testing. Supplying a value makes the cycle process at most that many items while
+leaving the rest persisted and eligible for later cycles. The local controller's
+active-run limit is configurable operational backpressure
+(`FASTJOBCRAWLER_MAX_ACTIVE_WORKFLOW_RUNS_PER_USER`, default `1` active worker
+run per user); it must not be used to cap the total number of applications a
+campaign can queue, draft, or process over time.
 
 Pause, resume, or stop:
 
@@ -398,9 +410,9 @@ Invoke-RestMethod "$Base/workflow/runs/<run-id>/retry" `
 ```
 
 Retry creates a new persistent run linked by `retry_of_run_id`. Active runs
-(`queued`, `running`, `cancel_requested`) are not retryable. The local runner
-allows at most one active workflow run per user; another user can still queue
-their own run instead of sharing or controlling the first user's run.
+(`queued`, `running`, `cancel_requested`) are not retryable. The default local
+runner allows at most one active workflow run per user; another user can still
+queue their own run instead of sharing or controlling the first user's run.
 
 ## 7. Phase D - inspect batches, not individual applications
 

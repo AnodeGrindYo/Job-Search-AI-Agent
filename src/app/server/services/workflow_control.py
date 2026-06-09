@@ -30,9 +30,13 @@ class WorkflowController:
         *,
         data_dir: Path,
         sqlite_path: Path,
+        max_active_runs_per_user: int = MAX_ACTIVE_RUNS_PER_USER,
     ) -> None:
+        if max_active_runs_per_user < 1:
+            raise ValueError("max_active_runs_per_user must be at least 1")
         self._data_dir = data_dir
         self._sqlite_path = sqlite_path
+        self._max_active_runs_per_user = max_active_runs_per_user
         self._lock = threading.RLock()
         self._threads: dict[int, threading.Thread] = {}
         self._last_result: dict[str, Any] | None = None
@@ -66,12 +70,12 @@ class WorkflowController:
                     user_id=config.user_id,
                     workflow_name="continuous-worker",
                 )
-                if active_runs >= MAX_ACTIVE_RUNS_PER_USER:
+                if active_runs >= self._max_active_runs_per_user:
                     return {
                         "status": "rejected",
                         "reason": "user_active_run_limit_reached",
                         "active_runs": active_runs,
-                        "max_active_runs": MAX_ACTIVE_RUNS_PER_USER,
+                        "max_active_runs": self._max_active_runs_per_user,
                         "user_id": config.user_id,
                     }
                 run = create_workflow_run(

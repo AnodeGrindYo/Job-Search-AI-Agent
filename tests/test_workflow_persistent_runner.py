@@ -9,12 +9,16 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.applier.queue import list_auto_apply_queue, run_auto_apply_queue
 from app.db import connect_database
 from app.db.persistence import create_workflow_run, finish_workflow_run
+from app.db.persistence.applications import create_application
 from app.db.persistence.users import create_session, create_user
 from app.onboarding.wizard import save_profile_step
 from app.server import create_app
+from app.server.services.workflow_control import WorkflowController
 from app.workers.continuous import WorkerConfig, run_single_cycle
+from app.qualification.profile import upsert_profile
 
 
 def _seed_target_profile(connection, user_id: int) -> None:
@@ -30,6 +34,43 @@ def _seed_target_profile(connection, user_id: int) -> None:
         },
     )
     connection.commit()
+
+
+def _seed_sender_profile(connection) -> None:
+    upsert_profile(
+        connection,
+        first_name="Bulk",
+        last_name="Tester",
+        email="bulk.sender@example.test",
+    )
+
+
+def _seed_bulk_email_drafts(connection, *, count: int) -> list[int]:
+    application_ids: list[int] = []
+    for company_id in range(1, count + 1):
+        connection.execute(
+            """
+            INSERT INTO companies (
+                id, name, canonical_name, spontaneous_application_email
+            )
+            VALUES (?, ?, ?, ?);
+            """,
+            (
+                company_id,
+                f"Bulk Company {company_id}",
+                f"bulk-company-{company_id}",
+                f"jobs{company_id}@example.test",
+            ),
+        )
+        application = create_application(
+            connection,
+            company_id=company_id,
+            application_type="spontaneous",
+            cover_letter_body=f"Bulk application {company_id}",
+        )
+        application_ids.append(application.id)
+    connection.commit()
+    return application_ids
 
 
 class WorkflowPersistentRunnerApiTests(unittest.TestCase):
@@ -93,6 +134,52 @@ class WorkflowPersistentRunnerApiTests(unittest.TestCase):
         self.assertEqual(run["limits"]["max_sources_crawl"], 3)
         self.assertEqual(run["consent_snapshot"]["automation_permission"], False)
 
+    def test_default_workflow_limits_do_not_cap_bulk_applications(self) -> None:
+        response = self.client.post(
+            "/api/v1/workflow/start",
+            headers=self.headers_a,
+            json={"once": True, "dry_run": True},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        run_id = response.json()["data"]["run_id"]
+        detail = self.client.get(
+            f"/api/v1/workflow/runs/{run_id}",
+            headers=self.headers_a,
+        )
+
+        self.assertEqual(detail.status_code, 200)
+        limits = detail.json()["data"]["limits"]
+        self.assertIsNone(limits["max_auto_applications"])
+        self.assertIsNone(limits["max_cv_generations"])
+        self.assertIsNone(limits["max_motivation_letters"])
+
+    def test_auto_application_limit_is_explicit_and_high_values_are_persisted(self) -> None:
+        response = self.client.post(
+            "/api/v1/workflow/start",
+            headers=self.headers_a,
+            json={
+                "once": True,
+                "dry_run": True,
+                "max_auto_applications": 500,
+                "max_cv_generations": 500,
+                "max_motivation_letters": 500,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        run_id = response.json()["data"]["run_id"]
+        detail = self.client.get(
+            f"/api/v1/workflow/runs/{run_id}",
+            headers=self.headers_a,
+        )
+
+        self.assertEqual(detail.status_code, 200)
+        limits = detail.json()["data"]["limits"]
+        self.assertEqual(limits["max_auto_applications"], 500)
+        self.assertEqual(limits["max_cv_generations"], 500)
+        self.assertEqual(limits["max_motivation_letters"], 500)
+
     def test_active_run_limit_is_per_user_not_global(self) -> None:
         first_a = self.client.post(
             "/api/v1/workflow/start",
@@ -116,6 +203,52 @@ class WorkflowPersistentRunnerApiTests(unittest.TestCase):
         )
         self.assertEqual(first_b.status_code, 200)
         self.assertNotEqual(first_b.json()["data"]["run_id"], first_a.json()["data"]["run_id"])
+
+    def test_active_run_limit_is_configurable_operational_backpressure(self) -> None:
+        create_workflow_run(
+            self.conn,
+            user_id=1,
+            workflow_name="continuous-worker",
+            status="queued",
+        )
+        create_workflow_run(
+            self.conn,
+            user_id=1,
+            workflow_name="continuous-worker",
+            status="running",
+        )
+        self.conn.commit()
+
+        strict_controller = WorkflowController(
+            data_dir=self.app.state.runtime_config.paths.data_dir,
+            sqlite_path=self.app.state.sqlite_path,
+            max_active_runs_per_user=2,
+        )
+        relaxed_controller = WorkflowController(
+            data_dir=self.app.state.runtime_config.paths.data_dir,
+            sqlite_path=self.app.state.sqlite_path,
+            max_active_runs_per_user=3,
+        )
+
+        def fake_runner(data_dir, sqlite_path, config):
+            return {"status": "ok", "run_ids": [config.initial_run_id]}
+
+        strict_controller._worker_runner = fake_runner
+        relaxed_controller._worker_runner = fake_runner
+
+        strict_result = strict_controller.start(
+            WorkerConfig(mode="once", dry_run=True, user_id=1),
+            connection=self.conn,
+        )
+        relaxed_result = relaxed_controller.start(
+            WorkerConfig(mode="once", dry_run=True, user_id=1),
+            connection=self.conn,
+        )
+
+        self.assertEqual(strict_result["status"], "rejected")
+        self.assertEqual(strict_result["reason"], "user_active_run_limit_reached")
+        self.assertEqual(strict_result["max_active_runs"], 2)
+        self.assertEqual(relaxed_result["status"], "starting")
 
     def test_stop_is_scoped_to_authenticated_user_lock(self) -> None:
         data_dir = self.app.state.runtime_config.paths.data_dir
@@ -219,6 +352,35 @@ class WorkflowPersistentRunnerWorkerTests(unittest.TestCase):
         self.assertEqual(row[0], "ok")
         self.assertIsNotNone(row[1])
         self.assertEqual(row[2], 1)
+
+    def test_bulk_application_queue_is_not_capped_by_default_workflow_budget(self) -> None:
+        _seed_sender_profile(self.conn)
+        application_ids = _seed_bulk_email_drafts(self.conn, count=250)
+
+        queued = list_auto_apply_queue(self.conn)
+        default_result = run_auto_apply_queue(
+            self.conn,
+            limit=None,
+            dry_run=True,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=None,
+        )
+        cycle_limited_result = run_auto_apply_queue(
+            self.conn,
+            limit=25,
+            dry_run=True,
+            email_transport=None,
+            webform_transport=None,
+            api_transport=None,
+        )
+        still_queued = list_auto_apply_queue(self.conn)
+
+        self.assertEqual(len(application_ids), 250)
+        self.assertEqual(len(queued), 250)
+        self.assertEqual(default_result["selected"], 250)
+        self.assertEqual(cycle_limited_result["selected"], 25)
+        self.assertEqual(len(still_queued), 250)
 
 
 if __name__ == "__main__":

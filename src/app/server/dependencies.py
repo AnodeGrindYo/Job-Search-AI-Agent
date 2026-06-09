@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Generator
 from pathlib import Path
@@ -14,6 +15,16 @@ from app.server.services import EventBus, WebSocketManager, WorkflowController
 from app.server.websocket.events import EventChannel
 
 
+def _max_active_workflow_runs_per_user_from_env() -> int:
+    raw_value = os.environ.get("FASTJOBCRAWLER_MAX_ACTIVE_WORKFLOW_RUNS_PER_USER")
+    if raw_value is None or raw_value == "":
+        return 1
+    value = int(raw_value)
+    if value < 1:
+        raise ValueError("FASTJOBCRAWLER_MAX_ACTIVE_WORKFLOW_RUNS_PER_USER must be at least 1")
+    return value
+
+
 def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     runtime_config = load_config(server_config.root_dir)
     sqlite_path = bootstrap_from_config(runtime_config)
@@ -25,6 +36,7 @@ def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     app.state.workflow_controller = WorkflowController(
         data_dir=runtime_config.paths.data_dir,
         sqlite_path=sqlite_path,
+        max_active_runs_per_user=_max_active_workflow_runs_per_user_from_env(),
     )
     for channel in EventChannel:
         app.state.event_bus.subscribe(channel, app.state.websocket_manager.handle_event)

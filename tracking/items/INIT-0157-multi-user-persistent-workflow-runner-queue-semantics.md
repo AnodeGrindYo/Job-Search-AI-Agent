@@ -30,6 +30,23 @@ A commercial agent must persist runs and steps, isolate runs by user/workspace, 
 - Add honest cancellation, retry and resume behavior; document what is immediate vs graceful.
 - Ensure all runner decisions pass through the automation safety gate and audit log from INIT-0153.
 
+## Commercial volume clarification
+
+The per-user limits in this item are operational safety controls, not a low
+commercial volume cap. FastJobCrawler must support preparing and running
+hundreds of optimized job applications in bulk.
+
+Allowed limits are concurrency/backpressure controls, graceful
+pause/resume/cancel behavior, external-service rate limits where needed, and
+explicit configurable quotas for future business tiers. Hidden hardcoded caps
+such as 10/20/50 total applications are not allowed. Default alpha/dev behavior
+must be unlimited or high enough not to block bulk campaign testing.
+
+Expected semantics: a user may queue hundreds of applications/campaign tasks;
+the runner may process them progressively with controlled concurrency; pending
+work remains persisted; any business quota must be explicit, configurable,
+documented, and test-covered rather than embedded in runner logic.
+
 ## Out of scope
 
 - No mandatory Celery/RQ/cloud dependency if a local persistent runner can satisfy the minimal contract.
@@ -56,13 +73,16 @@ A commercial agent must persist runs and steps, isolate runs by user/workspace, 
 - `/workflow/resume` starts a new queued persistent run with the current request limits and consent snapshot; it does not pretend to resume a suspended Python frame.
 - `/workflow/runs/{workflow_run_id}/retry` creates a new queued persistent run linked by `retry_of_run_id` and rejects active source runs.
 - API run serialization exposes limits, consent snapshot, progress, artifacts, and normalized contract status; existing CLI `workflow list-runs` and `workflow inspect-run` expose the expanded dataclass JSON.
-- Per-user active run limit is enforced at one active run (`queued`, `running`, or `cancel_requested`) for the local runner so one user's queue cannot be shared or controlled by another user's API session.
+- Per-user active run limit is enforced as configurable operational backpressure (`FASTJOBCRAWLER_MAX_ACTIVE_WORKFLOW_RUNS_PER_USER`, default 1 active worker run per user) so one user's active worker cannot block or control another user's API session; this is not a cap on total queued or draft applications.
+- Auto-apply volume is uncapped by default (`max_auto_applications = null`) and can be set explicitly to high values for controlled per-cycle processing without dropping pending applications.
 
 
 ## Validation log
 
 - Targeted workflow/API suite: `python -m unittest tests.test_workflow_run_ledger tests.test_server_workflow tests.test_server_workflow_owner_scope tests.test_workflow_run_continuously tests.test_workflow_persistent_runner tests.test_db_bootstrap_regression_migration -v` — 154 tests OK.
 - Full repository validation: `python dev.py validate` — tracking governance passed, install/bootstrap/test/validate chain completed, UI production build OK, validation smoke check completed, unittest discovery ran 3239 tests OK with 9 skipped.
+- Clarification follow-up: `python -m unittest tests.test_workflow_persistent_runner tests.test_applier_auto_apply_queue tests.test_server_workflow tests.test_server_workflow_owner_scope -v` — 92 tests OK, including bulk queue coverage proving 250 draft applications remain queueable by default and per-cycle limits do not drop pending work.
+- Clarification full validation: `python dev.py validate` — tracking governance passed, install/bootstrap/test/validate chain completed, UI production build OK, validation smoke check completed, unittest discovery ran 3243 tests OK with 9 skipped.
 
 
 ## Verification notes
