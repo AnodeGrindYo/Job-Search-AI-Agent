@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / runtime reliability
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0156
-- Commits: pending implementation commit
+- Commits: 0c1ca899
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
