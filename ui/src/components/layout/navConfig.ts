@@ -16,7 +16,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Ma recherche",
     items: [
-      { path: "/", label: "Accueil", icon: "🏠" },
+      { path: "/", label: "Assistant", icon: "💬" },
+      { path: "/dashboard", label: "Tableau de bord", icon: "🏠" },
       { path: "/autopilot", label: "Auto-pilote", icon: "🚀" },
       { path: "/openings", label: "Offres", icon: "💼" },
       { path: "/qualification", label: "Tri des offres", icon: "🎯" },
@@ -54,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** Bottom navigation (mobile): the four primary destinations + menu. */
 export const BOTTOM_NAV: NavItem[] = [
-  { path: "/", label: "Accueil", icon: "🏠" },
+  { path: "/", label: "Assistant", icon: "💬" },
   { path: "/openings", label: "Offres", icon: "💼" },
   { path: "/applications", label: "Candidatures", icon: "✉️" },
   { path: "/autopilot", label: "Pilote", icon: "🚀" },

@@ -18,6 +18,34 @@
   padding: var(--sp-2) var(--sp-1);
 }
 
+/* Full-page concierge: fill the viewport, pin the composer. */
+.chat--page {
+  height: calc(100dvh - var(--topbar-h) - 96px);
+}
+
+.chat--page .chat__thread {
+  max-height: none;
+}
+
+@media (max-width: 899px) {
+  .chat--page {
+    height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - 56px);
+  }
+}
+
+/* Widgets inside chat bubbles should use the full conversation width. */
+.chat__row--widget {
+  align-self: stretch;
+  max-width: 100%;
+}
+
+.chat__row--widget .chat__bubble {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
 .chat__row {
   display: flex;
   gap: var(--sp-2);

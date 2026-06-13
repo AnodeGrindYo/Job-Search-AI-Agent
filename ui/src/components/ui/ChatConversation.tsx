@@ -14,6 +14,8 @@ export interface ChatMessage {
   content: ReactNode;
   /** Render content in a wide bordered bubble instead of a coloured one. */
   rich?: boolean;
+  /** Full-width, chrome-less message hosting an interactive widget. */
+  widget?: boolean;
 }
 
 interface ChatConversationProps {
@@ -29,6 +31,8 @@ interface ChatConversationProps {
   disabled?: boolean;
   /** Replaces the composer entirely when the conversation is over. */
   footer?: ReactNode;
+  /** "page" fills the available height with a pinned composer (home concierge). */
+  variant?: "card" | "page";
 }
 
 /** ChatGPT/Claude-style transcript + composer, reused across agent surfaces. */
@@ -41,6 +45,7 @@ export function ChatConversation({
   suggestions = [],
   disabled = false,
   footer,
+  variant = "card",
 }: ChatConversationProps) {
   const [draft, setDraft] = useState("");
   const threadRef = useRef<HTMLDivElement>(null);
@@ -69,25 +74,35 @@ export function ChatConversation({
   };
 
   return (
-    <div className="chat">
+    <div className={variant === "page" ? "chat chat--page" : "chat"}>
       <div className="chat__thread" ref={threadRef}>
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`chat__row chat__row--${message.role}`}
-            style={message.rich ? { maxWidth: "100%", width: "100%" } : undefined}
-          >
-            <span
-              className={`chat__avatar chat__avatar--${message.role}`}
-              aria-hidden
-            >
-              {message.role === "agent" ? "🤖" : "🙂"}
-            </span>
-            <div className={message.rich ? "chat__bubble chat__bubble--rich" : "chat__bubble"}>
-              {message.content}
+        {messages.map((message) =>
+          message.widget ? (
+            <div key={message.id} className="chat__row chat__row--widget">
+              <div className="chat__bubble">{message.content}</div>
             </div>
-          </div>
-        ))}
+          ) : (
+            <div
+              key={message.id}
+              className={`chat__row chat__row--${message.role}`}
+              style={message.rich ? { maxWidth: "100%", width: "100%" } : undefined}
+            >
+              <span
+                className={`chat__avatar chat__avatar--${message.role}`}
+                aria-hidden
+              >
+                {message.role === "agent" ? "🤖" : "🙂"}
+              </span>
+              <div
+                className={
+                  message.rich ? "chat__bubble chat__bubble--rich" : "chat__bubble"
+                }
+              >
+                {message.content}
+              </div>
+            </div>
+          ),
+        )}
         {pending && (
           <div className="chat__row chat__row--agent">
             <span className="chat__avatar chat__avatar--agent" aria-hidden>

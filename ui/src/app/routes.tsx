@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { ChatHomePage } from "../features/assistant/ChatHomePage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { CvPage } from "../features/cv/CvPage";
@@ -29,7 +30,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<ChatHomePage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/cv" element={<CvPage />} />
