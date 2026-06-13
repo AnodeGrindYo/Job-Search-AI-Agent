@@ -1,0 +1,187 @@
+import { useState } from "react";
+import { workflowApi } from "../../api/endpoints/workflow";
+import { AsyncView } from "../../components/ui/AsyncView";
+import { StatusBadge } from "../../components/ui/Badge";
+import { Card } from "../../components/ui/Card";
+import { DataTable } from "../../components/ui/DataTable";
+import { Modal } from "../../components/ui/Modal";
+import { Pagination } from "../../components/ui/Pagination";
+import { useQuery } from "../../hooks/useQuery";
+import { useRealtime } from "../../state/RealtimeContext";
+import {
+  asArray,
+  asNumber,
+  asRecord,
+  asString,
+  formatDateTime,
+  pickList,
+  unwrap,
+} from "../../lib/format";
+
+const PAGE_SIZE = 15;
+
+/** Run history with per-run step detail + live event feed. */
+export function RunsHistoryPanel() {
+  const [offset, setOffset] = useState(0);
+  const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
+  const { recentEvents, status: wsStatus } = useRealtime();
+
+  const runsQuery = useQuery(
+    () => workflowApi.runs({ limit: PAGE_SIZE, offset }),
+    [offset],
+  );
+  const runDetailQuery = useQuery(
+    () =>
+      selectedRunId
+        ? workflowApi.run(selectedRunId)
+        : Promise.resolve({} as Record<string, unknown>),
+    [selectedRunId],
+  );
+
+  const runs = pickList<Record<string, unknown>>(runsQuery.data, "runs");
+  const total = asNumber(asRecord(runsQuery.data).total);
+  const runDetail = unwrap(runDetailQuery.data ?? {});
+  const steps = asArray<Record<string, unknown>>(runDetail.steps);
+
+  return (
+    <div className="stack">
+      <Card
+        title="Historique des sessions"
+        actions={
+          <span className={`live-pill${wsStatus === "open" ? " live-pill--running" : ""}`}>
+            <span className="live-pill__dot" />
+            {wsStatus === "open" ? "Temps réel connecté" : "Temps réel déconnecté"}
+          </span>
+        }
+      >
+        <AsyncView
+          loading={runsQuery.loading}
+          error={runsQuery.error}
+          data={runsQuery.data}
+          onRetry={runsQuery.refetch}
+          isEmpty={() => runs.length === 0}
+          emptyTitle="Aucune session pour l'instant"
+          emptyHint="Démarrez le moteur pour créer votre première session."
+        >
+          {() => (
+            <>
+              <DataTable
+                rows={runs}
+                rowKey={(row) => asString(row.id, "?")}
+                onRowClick={(row) => setSelectedRunId(asNumber(row.id))}
+                columns={[
+                  { key: "id", header: "N°", render: (row) => asString(row.id) },
+                  {
+                    key: "status",
+                    header: "Statut",
+                    render: (row) => <StatusBadge status={row.status} />,
+                  },
+                  {
+                    key: "started",
+                    header: "Démarrée",
+                    render: (row) => formatDateTime(row.started_at),
+                  },
+                  {
+                    key: "finished",
+                    header: "Terminée",
+                    render: (row) => formatDateTime(row.finished_at),
+                  },
+                  {
+                    key: "dry",
+                    header: "Simulation",
+                    render: (row) => (row.dry_run ? "Oui" : "Non"),
+                  },
+                  {
+                    key: "error",
+                    header: "Erreur",
+                    render: (row) => (
+                      <span className="small text-danger">
+                        {asString(row.error_message ?? row.error, "")}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+              <Pagination
+                offset={offset}
+                limit={PAGE_SIZE}
+                count={runs.length}
+                total={total}
+                onChange={setOffset}
+              />
+            </>
+          )}
+        </AsyncView>
+      </Card>
+
+      <Card title="Activité en direct">
+        {recentEvents.length === 0 ? (
+          <p className="muted small">
+            Les événements du moteur apparaîtront ici en temps réel.
+          </p>
+        ) : (
+          <ul className="stack-sm small" style={{ margin: 0, paddingLeft: 0, listStyle: "none" }}>
+            {recentEvents.slice(0, 20).map((event, index) => (
+              <li key={index} className="row" style={{ alignItems: "baseline" }}>
+                <StatusBadge status={event.channel ?? "event"} />
+                <span className="mono">{event.type}</span>
+                <span className="muted truncate">
+                  {event.data ? JSON.stringify(event.data) : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {selectedRunId !== null && (
+        <Modal
+          title={`Session n°${selectedRunId}`}
+          onClose={() => setSelectedRunId(null)}
+          wide
+        >
+          {runDetailQuery.loading ? (
+            <p className="muted small">Chargement…</p>
+          ) : (
+            <div className="stack-sm">
+              <div className="row-wrap">
+                <StatusBadge status={runDetail.status} />
+                <span className="small muted">
+                  {formatDateTime(runDetail.started_at)} →{" "}
+                  {formatDateTime(runDetail.finished_at)}
+                </span>
+                {runDetail.dry_run === true && <StatusBadge status="dry_run" />}
+              </div>
+              {asString(runDetail.error_message, "") && (
+                <p className="small text-danger prewrap">
+                  {asString(runDetail.error_message)}
+                </p>
+              )}
+              <DataTable
+                rows={steps}
+                rowKey={(row) => asString(row.step_name, String(Math.random()))}
+                columns={[
+                  {
+                    key: "step",
+                    header: "Étape",
+                    render: (row) => asString(row.step_name),
+                  },
+                  {
+                    key: "status",
+                    header: "Statut",
+                    render: (row) => <StatusBadge status={row.status} />,
+                  },
+                  {
+                    key: "duration",
+                    header: "Durée (s)",
+                    render: (row) => asString(row.duration_seconds, "—"),
+                  },
+                ]}
+              />
+            </div>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+import { NavLink } from "react-router-dom";
+import { useAuth } from "../../state/AuthContext";
+import { visibleGroups } from "./navConfig";
+
+interface MobileMenuProps {
+  onClose: () => void;
+}
+
+/** Full navigation drawer for mobile (opened from the bottom bar). */
+export function MobileMenu({ onClose }: MobileMenuProps) {
+  const { me } = useAuth();
+  const groups = visibleGroups(Boolean(me?.is_admin));
+
+  return (
+    <div className="mobile-menu" onClick={onClose}>
+      <div
+        className="mobile-menu__panel"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="sidenav__brand">
+          <span className="brand-mark">F</span>
+          FastJob
+        </div>
+        {groups.map((group) => (
+          <div key={group.label} className="sidenav__group">
+            <div className="sidenav__group-label">{group.label}</div>
+            {group.items.map((item) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === "/"}
+                onClick={onClose}
+                className={({ isActive }) =>
+                  isActive ? "sidenav__link active" : "sidenav__link"
+                }
+              >
+                <span aria-hidden>{item.icon}</span>
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
