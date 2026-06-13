@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { Icon } from "../ui/Icon";
 import { BOTTOM_NAV } from "./navConfig";
 
 interface BottomNavProps {
@@ -18,15 +19,15 @@ export function BottomNav({ onOpenMenu }: BottomNavProps) {
             isActive ? "bottomnav__item active" : "bottomnav__item"
           }
         >
-          <span className="bottomnav__icon" aria-hidden>
-            {item.icon}
+          <span className="bottomnav__icon">
+            <Icon name={item.icon} size={20} />
           </span>
           {item.label}
         </NavLink>
       ))}
       <button type="button" className="bottomnav__item" onClick={onOpenMenu}>
-        <span className="bottomnav__icon" aria-hidden>
-          ☰
+        <span className="bottomnav__icon">
+          <Icon name="menu" size={20} />
         </span>
         Menu
       </button>

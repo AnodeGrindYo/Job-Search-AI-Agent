@@ -47,7 +47,7 @@ export function OnboardingPage() {
     () => onboardingApi.submitStep(stepDef.step, answers, { complete: true }),
     {
       onSuccess: () => {
-        notify(`Étape ${stepDef.step} validée ✓`, "success");
+        notify(`Étape ${stepDef.step} validée `, "success");
         setAnswers({});
         setStructured(null);
         setActiveStep(null);
@@ -91,8 +91,7 @@ export function OnboardingPage() {
                   <span className="spacer" />
                   {allDone && (
                     <Button busy={finish.pending} onClick={() => void finish.run()}>
-                      Terminer l'onboarding ✓
-                    </Button>
+                      Terminer l'onboarding                     </Button>
                   )}
                 </div>
                 <ProgressBar ratio={completedSteps.length / ONBOARDING_STEPS.length} />
@@ -115,7 +114,7 @@ export function OnboardingPage() {
                         setStructured(null);
                       }}
                     >
-                      {completedSteps.includes(item.step) ? "✓ " : ""}
+                      {completedSteps.includes(item.step) ? "" : ""}
                       {item.step}. {item.title}
                     </button>
                   ))}
@@ -156,7 +155,7 @@ export function OnboardingPage() {
                     disabled={!hasAnswers}
                     onClick={() => void analyze.run()}
                   >
-                    🔍 Analyser mes réponses
+                    Analyser mes réponses
                   </Button>
                   <Button
                     busy={validate.pending}

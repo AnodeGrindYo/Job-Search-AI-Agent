@@ -116,11 +116,11 @@ const INTENTS: Intent[] = [
       widget: (
         <LinkWidget
           title="Votre CV"
-          icon="📄"
+          icon="cv"
           actions={[
-            { to: "/cv", label: "Construire avec l'IA", icon: "💬", description: "Bâtir votre CV en discutant" },
-            { to: "/cv", label: "Importer un CV", icon: "📄", description: "Depuis un fichier ou du texte" },
-            { to: "/cv", label: "Éditer à la main", icon: "✏️", description: "Le formulaire complet" },
+            { to: "/cv", label: "Construire avec l'IA", description: "Bâtir votre CV en discutant" },
+            { to: "/cv", label: "Importer un CV", description: "Depuis un fichier ou du texte" },
+            { to: "/cv", label: "Éditer à la main", description: "Le formulaire complet" },
           ]}
         />
       ),
@@ -135,11 +135,11 @@ const INTENTS: Intent[] = [
       widget: (
         <LinkWidget
           title="Profil & préférences"
-          icon="👤"
+          icon="profile"
           actions={[
-            { to: "/profile", label: "Préférences de recherche", icon: "🎯" },
-            { to: "/profile", label: "GitHub", icon: "🐙", description: "Prouver vos compétences" },
-            { to: "/cv", label: "Mon CV", icon: "📄" },
+            { to: "/profile", label: "Préférences de recherche" },
+            { to: "/profile", label: "GitHub", description: "Prouver vos compétences par le code" },
+            { to: "/cv", label: "Mon CV" },
           ]}
         />
       ),
@@ -154,10 +154,10 @@ const INTENTS: Intent[] = [
       widget: (
         <LinkWidget
           title="Sources & découverte"
-          icon="🌐"
+          icon="sources"
           actions={[
-            { to: "/sources", label: "Catalogue des sources", icon: "🌐" },
-            { to: "/discovery", label: "Découvrir de nouvelles sources", icon: "🧭" },
+            { to: "/sources", label: "Catalogue des sources" },
+            { to: "/discovery", label: "Découvrir de nouvelles sources" },
           ]}
         />
       ),

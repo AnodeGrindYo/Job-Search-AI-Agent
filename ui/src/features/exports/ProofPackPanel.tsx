@@ -25,7 +25,7 @@ export function ProofPackPanel() {
         only_actionable: onlyActionable,
         confirm_personal_data_export: confirmPersonal,
       }),
-    { onSuccess: () => notify("Dossier de preuves généré ✓", "success") },
+    { onSuccess: () => notify("Dossier de preuves généré ", "success") },
   );
 
   return (
@@ -66,7 +66,7 @@ export function ProofPackPanel() {
         )}
         <div>
           <Button busy={generate.pending} onClick={() => void generate.run()}>
-            🗂️ Générer le pack
+            Générer le pack
           </Button>
         </div>
         {generate.result != null && (

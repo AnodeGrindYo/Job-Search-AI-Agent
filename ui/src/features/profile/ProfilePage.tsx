@@ -23,7 +23,7 @@ export function ProfilePage() {
         subtitle="Plus votre profil est précis, plus vos candidatures sont pertinentes."
         actions={
           <Link to="/cv" className="btn btn--outline">
-            📄 Gérer mon CV
+            Gérer mon CV
           </Link>
         }
       />

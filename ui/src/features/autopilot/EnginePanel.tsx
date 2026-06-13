@@ -111,20 +111,20 @@ export function EnginePanel() {
   };
 
   const start = useAction(() => workflowApi.start(toPayload(form)), {
-    onSuccess: notifyAnd("Moteur démarré ✓"),
+    onSuccess: notifyAnd("Moteur démarré "),
   });
   const stop = useAction(() => workflowApi.stop(), {
     onSuccess: notifyAnd("Arrêt demandé — le cycle en cours se termine proprement."),
   });
   const pause = useAction(() => workflowApi.pause(), {
-    onSuccess: notifyAnd("Pause demandée ✓"),
+    onSuccess: notifyAnd("Pause demandée "),
   });
   const resume = useAction(() => workflowApi.resume(toPayload(form)), {
-    onSuccess: notifyAnd("Reprise demandée ✓"),
+    onSuccess: notifyAnd("Reprise demandée "),
   });
   const runStep = useAction(
     () => workflowApi.step({ ...toPayload(form), step_name: stepName }),
-    { onSuccess: notifyAnd(`Étape « ${STEP_LABELS[stepName]} » exécutée ✓`) },
+    { onSuccess: notifyAnd(`Étape « ${STEP_LABELS[stepName]} » exécutée `) },
   );
 
   const set = <K extends keyof BudgetFormState>(key: K, value: BudgetFormState[K]) =>
@@ -297,16 +297,16 @@ export function EnginePanel() {
           )}
           <div className="row-wrap">
             <Button busy={start.pending} onClick={() => void start.run()}>
-              ▶️ Démarrer
+              ▶Démarrer
             </Button>
             <Button variant="outline" busy={pause.pending} onClick={() => void pause.run()}>
-              ⏸️ Pause
+              Pause
             </Button>
             <Button variant="outline" busy={resume.pending} onClick={() => void resume.run()}>
-              ⏯️ Reprendre
+              Reprendre
             </Button>
             <Button variant="danger" busy={stop.pending} onClick={() => void stop.run()}>
-              ⏹️ Arrêter
+              Arrêter
             </Button>
           </div>
         </div>
@@ -333,7 +333,7 @@ export function EnginePanel() {
               busy={runStep.pending}
               onClick={() => void runStep.run()}
             >
-              ⚙️ Exécuter cette étape
+              Exécuter cette étape
             </Button>
           </div>
           {runStep.result != null && (

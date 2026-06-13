@@ -10,7 +10,7 @@ export function OverviewWidget() {
   const query = useQuery(() => dashboardApi.get(), []);
 
   return (
-    <WidgetShell title="Vue d'ensemble" icon="📊" to="/dashboard">
+    <WidgetShell title="Vue d'ensemble" icon="dashboard" to="/dashboard">
       <AsyncView
         loading={query.loading}
         error={query.error}

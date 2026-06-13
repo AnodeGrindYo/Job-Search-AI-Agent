@@ -16,7 +16,7 @@ export function QualificationWidget() {
 
   const run = useAction(() => qualificationApi.run({ dry_run: false }), {
     onSuccess: () => {
-      notify("Tri des offres terminé ✓", "success");
+      notify("Tri des offres terminé ", "success");
       query.refetch();
     },
   });
@@ -24,7 +24,7 @@ export function QualificationWidget() {
   return (
     <WidgetShell
       title="Tri des offres"
-      icon="🎯"
+      icon="qualification"
       to="/qualification"
       actions={
         <Button size="sm" busy={run.pending} onClick={() => void run.run()}>

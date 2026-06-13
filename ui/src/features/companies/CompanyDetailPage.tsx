@@ -42,7 +42,7 @@ export function CompanyDetailPage() {
     {
       onSuccess: (result) => {
         const applicationId = asNumber(unwrap(result).id);
-        notify("Candidature spontanée créée ✓", "success");
+        notify("Candidature spontanée créée ", "success");
         navigate(applicationId ? `/applications/${applicationId}` : "/applications");
       },
     },
@@ -73,7 +73,7 @@ export function CompanyDetailPage() {
                   busy={applySpontaneous.pending}
                   onClick={() => void applySpontaneous.run()}
                 >
-                  ✉️ Candidature spontanée
+                  Candidature spontanée
                 </Button>
               }
             />

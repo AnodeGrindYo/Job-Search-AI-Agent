@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
 
 export interface ChatMessage {
   id: string;
@@ -87,11 +88,8 @@ export function ChatConversation({
               className={`chat__row chat__row--${message.role}`}
               style={message.rich ? { maxWidth: "100%", width: "100%" } : undefined}
             >
-              <span
-                className={`chat__avatar chat__avatar--${message.role}`}
-                aria-hidden
-              >
-                {message.role === "agent" ? "🤖" : "🙂"}
+              <span className={`chat__avatar chat__avatar--${message.role}`}>
+                <Icon name={message.role === "agent" ? "agent" : "user"} size={16} />
               </span>
               <div
                 className={
@@ -105,8 +103,8 @@ export function ChatConversation({
         )}
         {pending && (
           <div className="chat__row chat__row--agent">
-            <span className="chat__avatar chat__avatar--agent" aria-hidden>
-              🤖
+            <span className="chat__avatar chat__avatar--agent">
+              <Icon name="agent" size={16} />
             </span>
             <div className="chat__bubble">
               <span className="chat__typing" aria-label="L'agent réfléchit">

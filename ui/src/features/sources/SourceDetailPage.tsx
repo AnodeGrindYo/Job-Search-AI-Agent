@@ -29,7 +29,7 @@ export function SourceDetailPage() {
     (status: string) => sourcesApi.setStatus(id, status),
     {
       onSuccess: () => {
-        notify("Statut mis à jour ✓", "success");
+        notify("Statut mis à jour ", "success");
         query.refetch();
       },
     },
@@ -51,7 +51,7 @@ export function SourceDetailPage() {
               subtitle={asString(source.root_url, "")}
               actions={
                 <Button variant="outline" onClick={() => setEditOpen(true)}>
-                  ✏️ Modifier
+                  Modifier
                 </Button>
               }
             />

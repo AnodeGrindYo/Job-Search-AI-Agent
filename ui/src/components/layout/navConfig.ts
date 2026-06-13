@@ -1,9 +1,10 @@
 /** Single source of truth for app navigation (desktop sidebar + mobile menu). */
+import type { IconName } from "../ui/Icon";
 
 export interface NavItem {
   path: string;
   label: string;
-  icon: string;
+  icon: IconName;
   adminOnly?: boolean;
 }
 
@@ -16,49 +17,49 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Ma recherche",
     items: [
-      { path: "/", label: "Assistant", icon: "💬" },
-      { path: "/dashboard", label: "Tableau de bord", icon: "🏠" },
-      { path: "/autopilot", label: "Auto-pilote", icon: "🚀" },
-      { path: "/openings", label: "Offres", icon: "💼" },
-      { path: "/qualification", label: "Tri des offres", icon: "🎯" },
-      { path: "/companies", label: "Entreprises", icon: "🏢" },
-      { path: "/applications", label: "Candidatures", icon: "✉️" },
-      { path: "/interviews", label: "Entretiens", icon: "🎤" },
+      { path: "/", label: "Assistant", icon: "assistant" },
+      { path: "/dashboard", label: "Tableau de bord", icon: "dashboard" },
+      { path: "/autopilot", label: "Auto-pilote", icon: "autopilot" },
+      { path: "/openings", label: "Offres", icon: "openings" },
+      { path: "/qualification", label: "Tri des offres", icon: "qualification" },
+      { path: "/companies", label: "Entreprises", icon: "companies" },
+      { path: "/applications", label: "Candidatures", icon: "applications" },
+      { path: "/interviews", label: "Entretiens", icon: "interviews" },
     ],
   },
   {
     label: "Mon dossier",
     items: [
-      { path: "/profile", label: "Profil & préférences", icon: "👤" },
-      { path: "/cv", label: "CV", icon: "📄" },
-      { path: "/learning", label: "Retours & apprentissage", icon: "📈" },
+      { path: "/profile", label: "Profil & préférences", icon: "profile" },
+      { path: "/cv", label: "CV", icon: "cv" },
+      { path: "/learning", label: "Retours & apprentissage", icon: "learning" },
     ],
   },
   {
     label: "Données & outils",
     items: [
-      { path: "/sources", label: "Sources d'offres", icon: "🌐" },
-      { path: "/discovery", label: "Découverte", icon: "🧭", adminOnly: true },
-      { path: "/forms", label: "Formulaires ATS", icon: "📋" },
-      { path: "/analytics", label: "Statistiques", icon: "📊" },
-      { path: "/exports", label: "Exports & Sheets", icon: "📤", adminOnly: true },
+      { path: "/sources", label: "Sources d'offres", icon: "sources" },
+      { path: "/discovery", label: "Découverte", icon: "discovery", adminOnly: true },
+      { path: "/forms", label: "Formulaires ATS", icon: "forms" },
+      { path: "/analytics", label: "Statistiques", icon: "analytics" },
+      { path: "/exports", label: "Exports & Sheets", icon: "exports", adminOnly: true },
     ],
   },
   {
     label: "Système",
     items: [
-      { path: "/settings", label: "Réglages", icon: "⚙️" },
-      { path: "/admin", label: "Console admin", icon: "🛡️", adminOnly: true },
+      { path: "/settings", label: "Réglages", icon: "settings" },
+      { path: "/admin", label: "Console admin", icon: "admin", adminOnly: true },
     ],
   },
 ];
 
 /** Bottom navigation (mobile): the four primary destinations + menu. */
 export const BOTTOM_NAV: NavItem[] = [
-  { path: "/", label: "Assistant", icon: "💬" },
-  { path: "/openings", label: "Offres", icon: "💼" },
-  { path: "/applications", label: "Candidatures", icon: "✉️" },
-  { path: "/autopilot", label: "Pilote", icon: "🚀" },
+  { path: "/", label: "Assistant", icon: "assistant" },
+  { path: "/openings", label: "Offres", icon: "openings" },
+  { path: "/applications", label: "Candidatures", icon: "applications" },
+  { path: "/autopilot", label: "Pilote", icon: "autopilot" },
 ];
 
 export function visibleGroups(isAdmin: boolean): NavGroup[] {

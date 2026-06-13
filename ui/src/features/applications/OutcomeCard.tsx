@@ -76,7 +76,7 @@ export function OutcomeCard({ applicationId }: OutcomeCardProps) {
         {create.error && <p className="small text-danger">{create.error.message}</p>}
         <div>
           <Button busy={create.pending} onClick={() => void create.run()}>
-            📈 Enregistrer le retour
+            Enregistrer le retour
           </Button>
         </div>
       </div>

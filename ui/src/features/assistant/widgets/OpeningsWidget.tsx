@@ -11,7 +11,7 @@ export function OpeningsWidget() {
   const openings = pickList<Record<string, unknown>>(query.data, "openings");
 
   return (
-    <WidgetShell title="Offres compatibles" icon="💼" to="/openings">
+    <WidgetShell title="Offres compatibles" icon="openings" to="/openings">
       <AsyncView
         loading={query.loading}
         error={query.error}

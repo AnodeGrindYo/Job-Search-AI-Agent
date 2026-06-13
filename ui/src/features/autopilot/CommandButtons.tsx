@@ -7,15 +7,15 @@ import { useAction } from "../../hooks/useAction";
 import { useToast } from "../../state/ToastContext";
 
 const COMMANDS: { id: GameCommand; label: string; description: string }[] = [
-  { id: "scan", label: "📡 Scanner", description: "Chercher de nouvelles offres" },
-  { id: "qualify", label: "🎯 Trier", description: "Qualifier les offres trouvées" },
+  { id: "scan", label: "Scanner", description: "Chercher de nouvelles offres" },
+  { id: "qualify", label: "Trier", description: "Qualifier les offres trouvées" },
   {
     id: "build-drafts",
-    label: "🛠️ Préparer",
+    label: "Préparer",
     description: "Construire les dossiers de candidature",
   },
-  { id: "pause", label: "⏸️ Pause", description: "Suspendre le moteur" },
-  { id: "resume", label: "▶️ Reprendre", description: "Relancer le moteur" },
+  { id: "pause", label: "Pause", description: "Suspendre le moteur" },
+  { id: "resume", label: "▶Reprendre", description: "Relancer le moteur" },
 ];
 
 interface CommandButtonsProps {
@@ -34,7 +34,7 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
       onSuccess: () => {
         notify(
           dryRun
-            ? "Commande simulée (dry-run) ✓"
+            ? "Commande simulée (dry-run) "
             : "Commande lancée — suivez l'avancement en direct.",
           "success",
         );

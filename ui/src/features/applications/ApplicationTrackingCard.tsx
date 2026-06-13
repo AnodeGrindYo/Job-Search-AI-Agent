@@ -39,7 +39,7 @@ export function ApplicationTrackingCard({
       }),
     {
       onSuccess: () => {
-        notify("Suivi mis à jour ✓", "success");
+        notify("Suivi mis à jour ", "success");
         onSaved();
       },
     },

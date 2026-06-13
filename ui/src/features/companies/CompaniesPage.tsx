@@ -47,7 +47,7 @@ export function CompaniesPage() {
 
   const syncDomains = useAction(() => companiesApi.syncFromOpenings(), {
     onSuccess: () => {
-      notify("Domaines complétés depuis les offres ✓", "success");
+      notify("Domaines complétés depuis les offres ", "success");
       query.refetch();
     },
   });
@@ -63,14 +63,14 @@ export function CompaniesPage() {
         actions={
           <>
             <Button variant="outline" onClick={() => setBatchOpen(true)}>
-              🧠 Analyses en lot
+              Analyses en lot
             </Button>
             <Button
               variant="outline"
               busy={syncDomains.pending}
               onClick={() => void syncDomains.run()}
             >
-              🔗 Compléter les domaines
+              Compléter les domaines
             </Button>
             <Button onClick={() => setImportOpen(true)}>＋ Importer une liste</Button>
           </>
@@ -184,7 +184,7 @@ export function CompaniesPage() {
                     header: "Analyse",
                     render: (row) =>
                       row.has_intelligence ? (
-                        <Badge tone="ok">✓ disponible</Badge>
+                        <Badge tone="ok">disponible</Badge>
                       ) : (
                         <Badge>à construire</Badge>
                       ),

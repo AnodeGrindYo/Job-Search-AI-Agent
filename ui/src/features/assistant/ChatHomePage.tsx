@@ -1,36 +1,98 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { dashboardApi } from "../../api/endpoints/dashboard";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
+import { useQuery } from "../../hooks/useQuery";
+import { asNumber, asRecord, formatNumber, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
 import { routeIntent } from "./intents";
+import { LinkWidget } from "./widgets/LinkWidget";
+import { ScaleWidget } from "./widgets/ScaleWidget";
 
 let seq = 0;
 const nextId = () => `home-${++seq}`;
 
-const DEFAULT_SUGGESTIONS = [
-  "Vue d'ensemble",
+const READY_SUGGESTIONS = [
+  "Lance l'auto-pilote",
   "Mes offres compatibles",
   "Où en sont mes candidatures ?",
-  "Lance l'auto-pilote",
-  "Construire mon CV",
+  "Mes statistiques",
 ];
 
-/** Conversational home: the agent answers and renders contextual widgets inline. */
+const ONBOARDING_SUGGESTIONS = ["Construire mon CV", "Mon profil"];
+
+/**
+ * Conversational home: the agent leads the journey, proposes the next best
+ * action, and renders contextual widgets inline.
+ */
 export function ChatHomePage() {
   const { me } = useAuth();
-  const greeting = me?.display_name ? ` ${me.display_name}` : "";
+  const dashboard = useQuery(() => dashboardApi.get(), []);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: nextId(),
-      role: "agent",
-      content:
-        `Bonjour${greeting} 👋 Je suis votre assistant FastJob. ` +
-        "Demandez-moi vos offres, vos candidatures, de lancer l'auto-pilote, " +
-        "de construire votre CV… et les éléments s'afficheront ici. " +
-        "Tout reste aussi accessible dans le menu.",
-    },
-  ]);
-  const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_SUGGESTIONS);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>(READY_SUGGESTIONS);
+  const [pending, setPending] = useState(true);
+  const seeded = useRef(false);
+
+  // Proactive opening: assess state, then lead with the next best step.
+  useEffect(() => {
+    if (seeded.current || me == null || dashboard.loading) {
+      return;
+    }
+    seeded.current = true;
+    setPending(false);
+
+    const firstName = me.display_name ? ` ${me.display_name.split(" ")[0]}` : "";
+    const counts = asRecord(unwrap(dashboard.data ?? {}).counts);
+    const openings = asNumber(counts.openings) ?? 0;
+    const qualified = asNumber(counts.qualified) ?? 0;
+
+    if (me.onboarding_complete === false) {
+      setMessages([
+        {
+          id: nextId(),
+          role: "agent",
+          content:
+            `Bonjour${firstName}. Je suis l'assistant qui va automatiser votre ` +
+            "recherche d'emploi — préparer et envoyer des centaines de candidatures, " +
+            "chacune optimisée pour l'offre. Pour candidater juste à votre place, " +
+            "je dois d'abord comprendre votre profil. Commençons par votre CV : " +
+            "vous me parlez, je le structure.",
+        },
+        {
+          id: nextId(),
+          role: "agent",
+          widget: true,
+          content: (
+            <LinkWidget
+              title="Par où commencer"
+              icon="agent"
+              actions={[
+                { to: "/cv", label: "Construire mon CV avec l'IA", description: "En discutant, en quelques minutes" },
+                { to: "/onboarding", label: "Compléter mon profil", description: "Préférences, ciblage, consentements" },
+              ]}
+            />
+          ),
+        },
+      ]);
+      setSuggestions(ONBOARDING_SUGGESTIONS);
+      return;
+    }
+
+    setMessages([
+      {
+        id: nextId(),
+        role: "agent",
+        content:
+          `Bonjour${firstName}. Votre profil est prêt. J'ai déjà analysé ` +
+          `${formatNumber(openings)} offres et retenu ${formatNumber(qualified)} postes ` +
+          "compatibles avec vous. Je peux préparer et envoyer les candidatures en " +
+          "continu, à un volume qu'aucune démarche manuelle ne peut suivre — " +
+          "et chacune reste rédigée pour l'offre. Quand vous voulez, je lance.",
+      },
+      { id: nextId(), role: "agent", widget: true, content: <ScaleWidget /> },
+    ]);
+    setSuggestions(READY_SUGGESTIONS);
+  }, [me, dashboard.loading, dashboard.data]);
 
   const handleSend = (text: string) => {
     setMessages((current) => [
@@ -51,7 +113,7 @@ export function ChatHomePage() {
       return next;
     });
 
-    setSuggestions(result.suggestions ?? DEFAULT_SUGGESTIONS);
+    setSuggestions(result.suggestions ?? READY_SUGGESTIONS);
   };
 
   return (
@@ -59,9 +121,10 @@ export function ChatHomePage() {
       variant="page"
       messages={messages}
       onSend={handleSend}
+      pending={pending}
       suggestions={suggestions}
       placeholder="Demandez quelque chose à votre assistant…"
-      hint="Astuce : « mes offres », « lance l'auto-pilote », « construis mon CV »…"
+      hint="Par exemple : « lance l'auto-pilote », « mes offres », « construis mon CV »."
     />
   );
 }

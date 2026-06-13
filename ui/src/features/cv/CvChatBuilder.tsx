@@ -110,12 +110,12 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
           id: nextId(),
           role: "agent",
           content:
-            "Votre CV de référence est construit ✅ Vous pouvez le relire et " +
+            "Votre CV de référence est construit Vous pouvez le relire et " +
             "compléter (langues, certifications, projets) dans l'éditeur.",
         });
         setDone(true);
         onProfileBuilt();
-        notify("CV construit avec l'IA ✓", "success");
+        notify("CV construit avec l'IA ", "success");
       } else {
         setTurnIndex((index) => index + 1);
         append({ id: nextId(), role: "agent", content: TURNS[turnIndex + 1].question });
@@ -172,7 +172,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
                 footer={
                   done ? (
                     <Button onClick={onReviewManually}>
-                      📄 Relire &amp; compléter mon CV
+                      Relire &amp; compléter mon CV
                     </Button>
                   ) : undefined
                 }

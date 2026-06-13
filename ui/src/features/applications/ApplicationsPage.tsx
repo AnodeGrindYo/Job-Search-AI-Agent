@@ -50,7 +50,7 @@ export function ApplicationsPage() {
         subtitle="Votre pipeline complet : brouillons, envois, relances et réponses."
         actions={
           <Button variant="outline" onClick={() => setBatchOpen(true)}>
-            ✍️ Générer les lettres en lot
+            Générer les lettres en lot
           </Button>
         }
       />
@@ -121,7 +121,7 @@ export function ApplicationsPage() {
                     key: "letter",
                     header: "Lettre",
                     render: (row) =>
-                      asString(row.cover_letter_body, "") ? "✓" : "—",
+                      asString(row.cover_letter_body, "") ? "" : "—",
                   },
                   {
                     key: "followups",

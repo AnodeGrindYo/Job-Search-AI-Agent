@@ -42,7 +42,7 @@ export function SourcePlanningCard({
       }),
     {
       onSuccess: () => {
-        notify("Planning enregistré ✓", "success");
+        notify("Planning enregistré ", "success");
         onChanged();
       },
     },

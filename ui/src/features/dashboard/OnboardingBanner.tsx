@@ -10,7 +10,7 @@ export function OnboardingBanner() {
 
   return (
     <div className="risk-banner risk-banner--info" style={{ marginBottom: 16 }}>
-      <span aria-hidden>🧭</span>
+      <span aria-hidden></span>
       <div className="stack-sm" style={{ gap: 4 }}>
         <strong>Terminez votre profil pour activer l'automatisation</strong>
         <span>

@@ -33,7 +33,7 @@ export function BulkPromoteModal({ onClose, onDone }: BulkPromoteModalProps) {
         notify(
           dryRun
             ? "Simulation : voir le détail des candidats éligibles ci-dessous."
-            : "Promotion en lot effectuée ✓",
+            : "Promotion en lot effectuée ",
           "success",
         );
         if (!dryRun) {

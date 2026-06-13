@@ -24,7 +24,7 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
     {
       onSuccess: () =>
         notify(
-          dryRun ? "Scan simulé (dry-run) ✓" : "Scan lancé ✓",
+          dryRun ? "Scan simulé (dry-run) " : "Scan lancé ",
           "success",
         ),
     },
@@ -65,7 +65,7 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
         {crawl.error && <p className="small text-danger">{crawl.error.message}</p>}
         <div>
           <Button busy={crawl.pending} onClick={() => void crawl.run()}>
-            {dryRun ? "Simuler le scan" : "🌐 Scanner maintenant"}
+            {dryRun ? "Simuler le scan" : "Scanner maintenant"}
           </Button>
         </div>
         {crawl.result != null && (

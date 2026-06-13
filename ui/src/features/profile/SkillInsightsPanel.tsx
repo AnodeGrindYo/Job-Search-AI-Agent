@@ -54,7 +54,7 @@ export function SkillInsightsPanel() {
           data={gapsQuery.data}
           onRetry={gapsQuery.refetch}
           isEmpty={() => gaps.length === 0}
-          emptyTitle="Votre profil est complet 🎉"
+          emptyTitle="Votre profil est complet "
           emptyHint="FastJob ne détecte aucune zone floue."
         >
           {() => (

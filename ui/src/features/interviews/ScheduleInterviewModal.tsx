@@ -42,7 +42,7 @@ export function ScheduleInterviewModal({
       }),
     {
       onSuccess: () => {
-        notify("Entretien planifié ✓", "success");
+        notify("Entretien planifié ", "success");
         onScheduled();
       },
     },

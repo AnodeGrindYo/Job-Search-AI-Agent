@@ -17,7 +17,7 @@ export function CompaniesWidget() {
   const companies = pickList<Record<string, unknown>>(query.data, "companies");
 
   return (
-    <WidgetShell title="Entreprises prioritaires" icon="🏢" to="/companies">
+    <WidgetShell title="Entreprises prioritaires" icon="companies" to="/companies">
       <AsyncView
         loading={query.loading}
         error={query.error}

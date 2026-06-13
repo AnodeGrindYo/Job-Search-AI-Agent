@@ -54,7 +54,7 @@ export function CvBuilderForm() {
 
   const save = useAction(
     (payload: CVProfilePayload) => cvApi.saveProfile(payload),
-    { onSuccess: () => notify("CV de référence enregistré ✓", "success") },
+    { onSuccess: () => notify("CV de référence enregistré ", "success") },
   );
 
   const set = <K extends keyof CvFormState>(key: K, value: CvFormState[K]) =>

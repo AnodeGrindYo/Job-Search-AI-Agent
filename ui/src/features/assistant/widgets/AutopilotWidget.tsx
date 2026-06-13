@@ -26,7 +26,7 @@ export function AutopilotWidget() {
     () => workflowApi.start({ once: true, dry_run: false }),
     {
       onSuccess: () => {
-        notify("Auto-pilote démarré ✓", "success");
+        notify("Auto-pilote démarré ", "success");
         query.refresh();
       },
     },
@@ -41,7 +41,7 @@ export function AutopilotWidget() {
   return (
     <WidgetShell
       title="Auto-pilote"
-      icon="🚀"
+      icon="autopilot"
       to="/autopilot"
       actions={
         running ? (

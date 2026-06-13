@@ -94,7 +94,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
           )}
           <div>
             <Button busy={recrawl.pending} onClick={() => void recrawl.run()}>
-              {realRun ? "🔄 Mettre à jour maintenant" : "Simuler la mise à jour"}
+              {realRun ? "Mettre à jour maintenant" : "Simuler la mise à jour"}
             </Button>
           </div>
         </div>

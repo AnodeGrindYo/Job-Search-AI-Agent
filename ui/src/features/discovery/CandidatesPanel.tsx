@@ -50,7 +50,7 @@ export function CandidatesPanel() {
       candidatesApi.review(candidateId, { review_status: status }),
     {
       onSuccess: () => {
-        notify("Revue enregistrée ✓", "success");
+        notify("Revue enregistrée ", "success");
         query.refresh();
       },
     },
@@ -60,7 +60,7 @@ export function CandidatesPanel() {
     (candidateId: number) => candidatesApi.promote(candidateId),
     {
       onSuccess: () => {
-        notify("Source promue au catalogue ✓", "success");
+        notify("Source promue au catalogue ", "success");
         query.refresh();
       },
     },
@@ -148,7 +148,7 @@ export function CandidatesPanel() {
           </SelectField>
           <div className="field" style={{ justifyContent: "flex-end" }}>
             <Button variant="outline" onClick={() => setBulkOpen(true)}>
-              🚀 Promotion en lot…
+              Promotion en lot…
             </Button>
           </div>
         </div>
@@ -207,7 +207,7 @@ export function CandidatesPanel() {
                   header: "Promu",
                   render: (row) =>
                     row.promoted_source_id || row.promoted ? (
-                      <Badge tone="ok">✓</Badge>
+                      <Badge tone="ok">Promu</Badge>
                     ) : (
                       <span className="muted">—</span>
                     ),

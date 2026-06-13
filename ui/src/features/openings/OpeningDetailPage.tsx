@@ -83,10 +83,10 @@ export function OpeningDetailPage() {
               actions={
                 <>
                   <Button variant="outline" onClick={() => setCvModalOpen(true)}>
-                    📄 Générer un CV adapté
+                    Générer un CV adapté
                   </Button>
                   <Button busy={apply.pending} onClick={() => void apply.run()}>
-                    ✉️ Postuler à cette offre
+                    Postuler à cette offre
                   </Button>
                 </>
               }

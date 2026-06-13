@@ -29,14 +29,14 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
         notify(
           dryRun
             ? "Simulation effectuée : aucune lettre générée."
-            : "Génération des lettres lancée ✓",
+            : "Génération des lettres lancée ",
           "success",
         ),
     },
   );
 
   const convert = useAction(() => workflowApi.convertLettersPdf(), {
-    onSuccess: () => notify("Conversion des lettres en PDF effectuée ✓", "success"),
+    onSuccess: () => notify("Conversion des lettres en PDF effectuée ", "success"),
   });
 
   return (
@@ -81,7 +81,7 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
           )}
           <div>
             <Button busy={generate.pending} onClick={() => void generate.run()}>
-              {dryRun ? "Simuler la génération" : "✍️ Générer les lettres"}
+              {dryRun ? "Simuler la génération" : "Générer les lettres"}
             </Button>
           </div>
           {generate.result != null && (
@@ -108,7 +108,7 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
               busy={convert.pending}
               onClick={() => void convert.run()}
             >
-              📄 Convertir en PDF
+              Convertir en PDF
             </Button>
           </div>
         </section>

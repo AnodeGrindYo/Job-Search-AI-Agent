@@ -151,7 +151,7 @@ export function CvDocumentsPanel() {
                           busy={openPdf.pending}
                           onClick={() => void openPdf.run(id)}
                         >
-                          📄 PDF
+                          PDF
                         </Button>
                       ) : null;
                     },

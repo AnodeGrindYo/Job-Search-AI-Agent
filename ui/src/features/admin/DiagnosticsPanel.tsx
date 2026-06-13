@@ -16,7 +16,7 @@ export function DiagnosticsPanel() {
   const diagQuery = useQuery(() => adminConsoleApi.diagnostics({ limit: 50 }), []);
 
   const exportDiag = useAction(() => adminConsoleApi.exportDiagnostics(), {
-    onSuccess: () => notify("Diagnostics exportés ✓", "success"),
+    onSuccess: () => notify("Diagnostics exportés ", "success"),
   });
 
   const bugs = pickList<Record<string, unknown>>(bugsQuery.data, "bug_reports", "reports");
@@ -33,7 +33,7 @@ export function DiagnosticsPanel() {
             busy={exportDiag.pending}
             onClick={() => void exportDiag.run()}
           >
-            ⬇️ Exporter les diagnostics
+            Exporter les diagnostics
           </Button>
         }
       >

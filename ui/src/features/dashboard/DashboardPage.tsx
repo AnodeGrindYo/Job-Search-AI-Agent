@@ -26,11 +26,11 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Bonjour${me?.display_name ? ` ${me.display_name}` : ""} 👋`}
+        title={`Bonjour${me?.display_name ? ` ${me.display_name}` : ""} `}
         subtitle="Voici où en est votre recherche d'emploi automatisée."
         actions={
           <Link to="/autopilot" className="btn">
-            🚀 Ouvrir l'auto-pilote
+            Ouvrir l'auto-pilote
           </Link>
         }
       />

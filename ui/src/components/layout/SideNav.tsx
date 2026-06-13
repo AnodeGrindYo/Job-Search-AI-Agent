@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
+import { Icon } from "../ui/Icon";
 import { visibleGroups } from "./navConfig";
 
 /** Fixed desktop sidebar navigation. */
@@ -13,6 +14,7 @@ export function SideNav() {
         <span className="brand-mark">F</span>
         FastJob
       </NavLink>
+      <p className="sidenav__tagline">Recherche d'emploi automatisée</p>
       {groups.map((group) => (
         <div key={group.label} className="sidenav__group">
           <div className="sidenav__group-label">{group.label}</div>
@@ -25,7 +27,7 @@ export function SideNav() {
                 isActive ? "sidenav__link active" : "sidenav__link"
               }
             >
-              <span aria-hidden>{item.icon}</span>
+              <Icon name={item.icon} />
               {item.label}
             </NavLink>
           ))}

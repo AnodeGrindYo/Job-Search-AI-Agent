@@ -55,7 +55,7 @@ export function CompanyEditForm({ company, onSaved }: CompanyEditFormProps) {
     },
     {
       onSuccess: () => {
-        notify("Entreprise mise à jour ✓", "success");
+        notify("Entreprise mise à jour ", "success");
         onSaved();
       },
     },

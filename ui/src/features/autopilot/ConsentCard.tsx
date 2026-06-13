@@ -16,7 +16,7 @@ export function ConsentCard() {
     (key: string, value: boolean) => gameApi.saveConsent({ [key]: value }),
     {
       onSuccess: () => {
-        notify("Consentement mis à jour ✓", "success");
+        notify("Consentement mis à jour ", "success");
         query.refresh();
       },
     },

@@ -88,7 +88,7 @@ export function DownloadsPanel() {
       downloadBlob(blob, `fastjob-${definition.id}.${format}`);
     },
     {
-      onSuccess: () => notify("Export téléchargé ✓", "success"),
+      onSuccess: () => notify("Export téléchargé ", "success"),
       onError: (error) => notify(`Export refusé : ${error.message}`, "error"),
     },
   );
@@ -161,11 +161,11 @@ export function DownloadsPanel() {
             </div>
           </details>
           <RiskBanner kinds={["personal-data"]}>
-            Les exports marqués 🔒 contiennent des données personnelles (emails,
+            Les exports marqués contiennent des données personnelles (emails,
             notes, contacts). Cochez la confirmation pour les autoriser.
           </RiskBanner>
           <CheckboxField
-            label="Je confirme l'export de données personnelles 🔒"
+            label="Je confirme l'export de données personnelles "
             checked={confirmPersonal}
             onChange={setConfirmPersonal}
           />
@@ -177,7 +177,7 @@ export function DownloadsPanel() {
           <Card key={definition.id} title={definition.label}>
             <div className="stack-sm">
               <p className="small muted">
-                {definition.personalData ? "🔒 " : ""}
+                {definition.personalData ? "" : ""}
                 {definition.description}
               </p>
               <Button
@@ -185,7 +185,7 @@ export function DownloadsPanel() {
                 busy={download.pending}
                 onClick={() => void download.run(definition)}
               >
-                ⬇️ Télécharger
+                Télécharger
               </Button>
             </div>
           </Card>

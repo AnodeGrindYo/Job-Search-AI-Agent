@@ -24,7 +24,7 @@ export function FormAnalyzePanel() {
         platform,
         persist,
       }),
-    { onSuccess: () => notify("Formulaire analysé ✓", "success") },
+    { onSuccess: () => notify("Formulaire analysé ", "success") },
   );
 
   const result = analyze.result ? unwrap(analyze.result) : null;
@@ -71,7 +71,7 @@ export function FormAnalyzePanel() {
               disabled={!html.trim() || !sourceUrl.trim()}
               onClick={() => void analyze.run()}
             >
-              🔍 Analyser le formulaire
+              Analyser le formulaire
             </Button>
           </div>
         </div>

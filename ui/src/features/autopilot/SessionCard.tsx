@@ -17,7 +17,7 @@ export function SessionCard() {
     (mode: string) => gameApi.saveSession({ mode }),
     {
       onSuccess: () => {
-        notify("Mode mis à jour ✓", "success");
+        notify("Mode mis à jour ", "success");
         query.refresh();
       },
     },
@@ -27,7 +27,7 @@ export function SessionCard() {
     () => gameApi.saveSession({ reset_game_preferences: true }),
     {
       onSuccess: () => {
-        notify("Préférences d'affichage réinitialisées ✓", "success");
+        notify("Préférences d'affichage réinitialisées ", "success");
         query.refresh();
       },
     },

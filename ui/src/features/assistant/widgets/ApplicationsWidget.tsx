@@ -17,7 +17,7 @@ export function ApplicationsWidget() {
   const applications = pickList<Record<string, unknown>>(query.data, "applications");
 
   return (
-    <WidgetShell title="Mes candidatures récentes" icon="✉️" to="/applications">
+    <WidgetShell title="Mes candidatures récentes" icon="applications" to="/applications">
       <AsyncView
         loading={query.loading}
         error={query.error}

@@ -55,7 +55,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
-        notify("Profil enrichi depuis le CV ✓", "success");
+        notify("Profil enrichi depuis le CV ", "success");
         onImported?.();
       },
     },
@@ -167,7 +167,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
               disabled={!reviewText.trim()}
               onClick={() => void extract.run()}
             >
-              ✨ Extraire et enrichir mon profil
+              Extraire et enrichir mon profil
             </Button>
           </div>
         </div>

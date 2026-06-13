@@ -24,7 +24,7 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
   const send = useAction(() => applicationsApi.send(applicationId, false), {
     onSuccess: () => {
       setConfirmOpen(false);
-      notify("Candidature envoyée ✓", "success");
+      notify("Candidature envoyée ", "success");
       onSent();
     },
     onError: () => setConfirmOpen(false),
@@ -46,9 +46,9 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
             busy={preflight.pending}
             onClick={() => void preflight.run()}
           >
-            🔎 Vérifier le brouillon (dry-run)
+            Vérifier le brouillon (dry-run)
           </Button>
-          <Button onClick={() => setConfirmOpen(true)}>📨 Envoyer…</Button>
+          <Button onClick={() => setConfirmOpen(true)}>Envoyer…</Button>
         </div>
         {preflight.error && (
           <p className="small text-danger">{preflight.error.message}</p>

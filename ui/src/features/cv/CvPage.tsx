@@ -7,9 +7,9 @@ import { CvBuilderForm } from "./CvBuilderForm";
 import { CvDocumentsPanel } from "./CvDocumentsPanel";
 
 const TABS = [
-  { id: "chat", label: "💬 Construire avec l'IA" },
-  { id: "import", label: "📄 Importer un CV" },
-  { id: "manual", label: "✏️ Mon CV de référence" },
+  { id: "chat", label: "Construire avec l'IA" },
+  { id: "import", label: "Importer un CV" },
+  { id: "manual", label: "Mon CV de référence" },
   { id: "documents", label: "CV générés" },
 ];
 

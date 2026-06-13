@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 
 export type RiskKind = "network" | "llm" | "email" | "personal-data" | "sheets";
 
 const RISK_LABELS: Record<RiskKind, string> = {
   network: "Accès réseau externe",
-  llm: "Utilisation de l'IA locale (LLM)",
+  llm: "Utilisation de l'IA locale",
   email: "Envoi d'email réel",
   "personal-data": "Export de données personnelles",
   sheets: "Écriture vers Google Sheets",
@@ -26,7 +27,7 @@ export function RiskBanner({ kinds, tone = "warn", children }: RiskBannerProps) 
         : "risk-banner";
   return (
     <div className={toneClass} role="note">
-      <span aria-hidden>⚡</span>
+      <Icon name={tone === "info" ? "info" : "warning"} size={18} />
       <div className="stack-sm" style={{ gap: 4 }}>
         <strong>{kinds.map((kind) => RISK_LABELS[kind]).join(" · ")}</strong>
         {children && <span>{children}</span>}

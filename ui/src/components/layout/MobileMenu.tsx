@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
+import { Icon } from "../ui/Icon";
 import { visibleGroups } from "./navConfig";
 
 interface MobileMenuProps {
@@ -34,7 +35,7 @@ export function MobileMenu({ onClose }: MobileMenuProps) {
                   isActive ? "sidenav__link active" : "sidenav__link"
                 }
               >
-                <span aria-hidden>{item.icon}</span>
+                <Icon name={item.icon} />
                 {item.label}
               </NavLink>
             ))}

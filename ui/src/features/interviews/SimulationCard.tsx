@@ -37,7 +37,7 @@ function transcriptFromResponses(responses: Record<string, unknown>[]): ChatMess
         rich: true,
         content: (
           <span className="small">
-            💡 {feedback}
+            {feedback}
             {response.score != null ? ` · score ${formatScore(response.score)}` : ""}
           </span>
         ),
@@ -122,7 +122,7 @@ export function SimulationCard({ sessionId }: { sessionId: number }) {
           rich: true,
           content: (
             <span className="small">
-              💡 {feedback}
+              {feedback}
               {response.score != null ? ` · score ${formatScore(response.score)}` : ""}
             </span>
           ),
@@ -132,7 +132,7 @@ export function SimulationCard({ sessionId }: { sessionId: number }) {
         append({
           id: nextId(),
           role: "agent",
-          content: "Simulation terminée 🎉 Demandez votre bilan complet ci-dessous.",
+          content: "Simulation terminée Demandez votre bilan complet ci-dessous.",
         });
         setPhase("done");
       } else {
@@ -170,7 +170,7 @@ export function SimulationCard({ sessionId }: { sessionId: number }) {
                 </p>
                 <div>
                   <Button busy={start.pending} onClick={() => void start.run()}>
-                    🎬 Démarrer la simulation
+                    Démarrer la simulation
                   </Button>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export function SimulationCard({ sessionId }: { sessionId: number }) {
                       busy={feedback.pending}
                       onClick={() => void feedback.run()}
                     >
-                      📋 Obtenir mon bilan
+                      Obtenir mon bilan
                     </Button>
                   ) : undefined
                 }

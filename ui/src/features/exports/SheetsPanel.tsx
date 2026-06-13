@@ -38,7 +38,7 @@ export function SheetsPanel() {
         ...consents,
         confirm_personal_data_export: consentPersonal,
       }),
-    { onSuccess: () => notify("Feuille initialisée ✓", "success") },
+    { onSuccess: () => notify("Feuille initialisée ", "success") },
   );
 
   const sync = useAction(
@@ -48,7 +48,7 @@ export function SheetsPanel() {
         ...consents,
         confirm_personal_data_export: consentPersonal,
       }),
-    { onSuccess: () => notify("Projection synchronisée ✓", "success") },
+    { onSuccess: () => notify("Projection synchronisée ", "success") },
   );
 
   const refresh = useAction(
@@ -57,7 +57,7 @@ export function SheetsPanel() {
         spreadsheet_id: spreadsheetId,
         ...consents,
       }),
-    { onSuccess: () => notify("Offres + candidatures poussées vers Sheets ✓", "success") },
+    { onSuccess: () => notify("Offres + candidatures poussées vers Sheets ", "success") },
   );
 
   const composite = useAction(
@@ -75,7 +75,7 @@ export function SheetsPanel() {
           }),
     {
       onSuccess: () =>
-        notify("Candidature créée et synchronisée vers Sheets ✓", "success"),
+        notify("Candidature créée et synchronisée vers Sheets ", "success"),
     },
   );
 
@@ -144,7 +144,7 @@ export function SheetsPanel() {
                 disabled={!consentsOk || !spreadsheetId}
                 onClick={() => void sync.run()}
               >
-                📤 Synchroniser
+                Synchroniser
               </Button>
             </div>
           </div>
@@ -163,7 +163,7 @@ export function SheetsPanel() {
               disabled={!consentsOk || !spreadsheetId}
               onClick={() => void refresh.run()}
             >
-              🔄 Tout rafraîchir
+              Tout rafraîchir
             </Button>
           </div>
         </Card>
@@ -202,7 +202,7 @@ export function SheetsPanel() {
               disabled={!consentsOk || !spreadsheetId || !compositeId}
               onClick={() => void composite.run()}
             >
-              ✉️➕📤 Créer et synchroniser
+              Créer et synchroniser
             </Button>
           </div>
         </div>

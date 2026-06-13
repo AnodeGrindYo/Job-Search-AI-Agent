@@ -39,12 +39,12 @@ export function SettingsPage() {
                   { label: "Administrateur", value: me?.is_admin ? "Oui" : "Non" },
                   {
                     label: "Onboarding",
-                    value: me?.onboarding_complete ? "Terminé ✓" : "À compléter",
+                    value: me?.onboarding_complete ? "Terminé " : "À compléter",
                   },
                   {
                     label: "Automatisation",
                     value: me?.automation_allowed
-                      ? "Autorisée ✓"
+                      ? "Autorisée "
                       : "Bloquée (profil ou consentements incomplets)",
                   },
                 ]}

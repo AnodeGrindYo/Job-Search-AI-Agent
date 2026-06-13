@@ -39,7 +39,7 @@ export function GithubPanel() {
     () => githubApi.saveToken({ github_username: username, github_token: token }),
     {
       onSuccess: () => {
-        notify("Accès GitHub enregistrés ✓", "success");
+        notify("Accès GitHub enregistrés ", "success");
         setToken("");
       },
     },
@@ -114,7 +114,7 @@ export function GithubPanel() {
             )}
             <div className="row-wrap">
               <Button busy={extract.pending} onClick={() => void extract.run()}>
-                🔍 Analyser mon GitHub
+                Analyser mon GitHub
               </Button>
               <Button variant="outline" onClick={statusQuery.refetch}>
                 Actualiser le statut
@@ -215,7 +215,7 @@ export function GithubPanel() {
                 },
                 {
                   key: "stars",
-                  header: "★",
+                  header: "Stars",
                   render: (row) => asString(row.stars, "0"),
                 },
                 {

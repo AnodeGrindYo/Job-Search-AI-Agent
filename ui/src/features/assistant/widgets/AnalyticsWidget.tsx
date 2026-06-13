@@ -10,7 +10,7 @@ export function AnalyticsWidget() {
   const query = useQuery(() => analyticsApi.funnel(), []);
 
   return (
-    <WidgetShell title="Performance" icon="📈" to="/analytics">
+    <WidgetShell title="Performance" icon="analytics" to="/analytics">
       <AsyncView
         loading={query.loading}
         error={query.error}

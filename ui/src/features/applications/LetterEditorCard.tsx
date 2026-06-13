@@ -31,7 +31,7 @@ export function LetterEditorCard({
       }),
     {
       onSuccess: () => {
-        notify("Lettre enregistrée ✓", "success");
+        notify("Lettre enregistrée ", "success");
         onSaved();
       },
     },

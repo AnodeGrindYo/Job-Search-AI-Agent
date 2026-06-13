@@ -205,6 +205,68 @@
   color: var(--brand-700);
 }
 
+/* Scale demonstration widget */
+.scale-widget {
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--brand-100), transparent 60%),
+    var(--surface);
+  border-color: var(--ink-200);
+}
+
+.scale-widget__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-4);
+}
+
+@media (min-width: 700px) {
+  .scale-widget__grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.scale-widget__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scale-widget__value {
+  font-size: var(--fs-3xl);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink-900);
+}
+
+.scale-widget__label {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-500);
+}
+
+.scale-widget__note {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--ink-500);
+}
+
+/* Navigation tile (LinkWidget) */
+.link-tile {
+  display: block;
+  padding: var(--sp-4);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.link-tile:hover {
+  text-decoration: none;
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+}
+
 /* Live activity feed */
 .activity {
   display: flex;

@@ -33,7 +33,7 @@ export function FollowupCard({
       onSuccess: () => {
         notify(
           message
-            ? "Relance créée ✓"
+            ? "Relance créée "
             : "Relance créée — le message sera généré automatiquement.",
           "success",
         );
@@ -71,7 +71,7 @@ export function FollowupCard({
         {create.error && <p className="small text-danger">{create.error.message}</p>}
         <div>
           <Button busy={create.pending} onClick={() => void create.run()}>
-            ⏰ Créer la relance
+            Créer la relance
           </Button>
         </div>
       </div>

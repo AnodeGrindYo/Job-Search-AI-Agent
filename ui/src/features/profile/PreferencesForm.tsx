@@ -79,7 +79,7 @@ export function PreferencesForm() {
   }, [query.data, form]);
 
   const save = useAction((payload: ProfilePayload) => profileApi.update(payload), {
-    onSuccess: () => notify("Préférences enregistrées ✓", "success"),
+    onSuccess: () => notify("Préférences enregistrées ", "success"),
   });
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>

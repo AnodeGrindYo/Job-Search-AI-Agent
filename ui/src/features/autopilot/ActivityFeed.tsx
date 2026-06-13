@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "../../components/ui/Icon";
 import { useRealtime } from "../../state/RealtimeContext";
 import { formatActivity } from "./activityFormat";
 
 interface ActivityEntry {
   id: number;
-  icon: string;
+  icon: IconName;
   text: string;
   at: Date;
 }
@@ -34,7 +35,7 @@ export function ActivityFeed({ max = MAX_ENTRIES }: { max?: number }) {
   if (entries.length === 0) {
     return (
       <div className="state-block">
-        <span className="state-block__icon">📡</span>
+        <Icon name="autopilot" size={26} />
         <span className="state-block__title">
           {status === "open" ? "En écoute…" : "Temps réel déconnecté"}
         </span>
@@ -51,8 +52,8 @@ export function ActivityFeed({ max = MAX_ENTRIES }: { max?: number }) {
     <div className="activity">
       {entries.map((entry) => (
         <div key={entry.id} className="activity__item">
-          <span className="activity__icon" aria-hidden>
-            {entry.icon}
+          <span className="activity__icon">
+            <Icon name={entry.icon} size={16} />
           </span>
           <div className="activity__body">
             <div className="activity__text">{entry.text}</div>

@@ -34,7 +34,7 @@ export function BatchIntelligenceModal({ onClose }: BatchIntelligenceModalProps)
       onSuccess: () =>
         notify(
           harvestReal
-            ? "Collecte de preuves lancée ✓"
+            ? "Collecte de preuves lancée "
             : "Simulation de collecte effectuée (aucun accès réseau).",
           "success",
         ),
@@ -53,8 +53,8 @@ export function BatchIntelligenceModal({ onClose }: BatchIntelligenceModalProps)
       onSuccess: () =>
         notify(
           useLlm
-            ? "Analyses entreprise générées avec l'IA locale ✓"
-            : "Analyses construites (sans IA) ✓",
+            ? "Analyses entreprise générées avec l'IA locale "
+            : "Analyses construites (sans IA) ",
           "success",
         ),
     },

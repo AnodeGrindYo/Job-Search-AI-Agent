@@ -60,7 +60,7 @@ export function DiscoveryOpsPanel() {
 
   // Seed
   const seed = useAction(() => adminSourcesApi.seed(), {
-    onSuccess: () => notify("Catalogue de départ installé ✓", "success"),
+    onSuccess: () => notify("Catalogue de départ installé ", "success"),
   });
 
   // Crawl run
@@ -128,7 +128,7 @@ export function DiscoveryOpsPanel() {
         risks={[]}
         showRisks={false}
         action={seed}
-        runLabel="📦 Installer les sources de départ"
+        runLabel="Installer les sources de départ"
       />
 
       <OpCard
@@ -137,7 +137,7 @@ export function DiscoveryOpsPanel() {
         risks={crawlLlm ? ["network", "llm"] : ["network"]}
         showRisks={!crawlDry}
         action={crawlRun}
-        runLabel={crawlDry ? "Simuler le crawl" : "🌐 Lancer le crawl"}
+        runLabel={crawlDry ? "Simuler le crawl" : "Lancer le crawl"}
       >
         <div className="form-grid">
           <TextField
@@ -161,7 +161,7 @@ export function DiscoveryOpsPanel() {
         risks={["network", "llm"]}
         showRisks={!discoveryDry}
         action={discover}
-        runLabel={discoveryDry ? "Simuler la découverte" : "🧭 Lancer la découverte"}
+        runLabel={discoveryDry ? "Simuler la découverte" : "Lancer la découverte"}
       >
         <TextAreaField
           label="Idées de requêtes (une par ligne, optionnel)"
@@ -183,7 +183,7 @@ export function DiscoveryOpsPanel() {
         risks={["network"]}
         showRisks={!expandDry}
         action={expand}
-        runLabel={expandDry ? "Simuler l'extension" : "🔗 Étendre le catalogue"}
+        runLabel={expandDry ? "Simuler l'extension" : "Étendre le catalogue"}
       >
         <div className="form-grid">
           <TextField
@@ -202,7 +202,7 @@ export function DiscoveryOpsPanel() {
         risks={["network"]}
         showRisks={!harvestDry}
         action={harvest}
-        runLabel={harvestDry ? "Simuler la moisson" : "🌾 Moissonner"}
+        runLabel={harvestDry ? "Simuler la moisson" : "Moissonner"}
       >
         <TextAreaField
           label="URLs de départ (une par ligne)"

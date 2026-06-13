@@ -68,7 +68,7 @@ export function FillPlanPanel() {
               disabled={!templateId && !html.trim() && !sourceUrl.trim()}
               onClick={() => void plan.run()}
             >
-              🗺️ Construire le plan
+              Construire le plan
             </Button>
           </div>
         </div>

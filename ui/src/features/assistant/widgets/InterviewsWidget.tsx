@@ -13,7 +13,7 @@ export function InterviewsWidget() {
   const sessions = pickList<Record<string, unknown>>(query.data, "sessions");
 
   return (
-    <WidgetShell title="Entretiens à venir" icon="🎤" to="/interviews">
+    <WidgetShell title="Entretiens à venir" icon="interviews" to="/interviews">
       <AsyncView
         loading={query.loading}
         error={query.error}

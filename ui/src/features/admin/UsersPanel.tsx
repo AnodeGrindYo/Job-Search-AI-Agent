@@ -27,7 +27,7 @@ export function UsersPanel() {
     () => authApi.createUser(newEmail, newName),
     {
       onSuccess: () => {
-        notify("Compte beta créé ✓", "success");
+        notify("Compte beta créé ", "success");
         setNewEmail("");
         setNewName("");
         usersQuery.refetch();
@@ -52,7 +52,7 @@ export function UsersPanel() {
         : adminConsoleApi.disableUser(userId),
     {
       onSuccess: () => {
-        notify("Compte mis à jour ✓", "success");
+        notify("Compte mis à jour ", "success");
         usersQuery.refetch();
       },
     },
@@ -60,7 +60,7 @@ export function UsersPanel() {
 
   const revokeSessions = useAction(
     (userId: number) => adminConsoleApi.revokeUserSessions(userId),
-    { onSuccess: () => notify("Sessions révoquées ✓", "success") },
+    { onSuccess: () => notify("Sessions révoquées ", "success") },
   );
 
   const users = pickList<Record<string, unknown>>(usersQuery.data, "users");
@@ -113,7 +113,7 @@ export function UsersPanel() {
                 disabled={!tokenEmail.trim()}
                 onClick={() => void createToken.run()}
               >
-                🔑 Générer la clé
+                Générer la clé
               </Button>
             </div>
           </div>
@@ -195,7 +195,7 @@ export function UsersPanel() {
         <Modal title="Clé d'accès générée" onClose={() => setIssuedToken(null)}>
           <div className="stack">
             <div className="risk-banner">
-              <span aria-hidden>🔑</span>
+              <span aria-hidden></span>
               <span>
                 Cette clé n'est affichée qu'une seule fois. Transmettez-la de
                 façon sécurisée.
@@ -208,10 +208,10 @@ export function UsersPanel() {
               variant="outline"
               onClick={() => {
                 void navigator.clipboard.writeText(issuedToken);
-                notify("Clé copiée dans le presse-papiers ✓", "success");
+                notify("Clé copiée dans le presse-papiers ", "success");
               }}
             >
-              📋 Copier
+              Copier
             </Button>
           </div>
         </Modal>

@@ -54,7 +54,7 @@ export function SourceFormModal({ source, onClose, onSaved }: SourceFormModalPro
     },
     {
       onSuccess: () => {
-        notify(isEdit ? "Source mise à jour ✓" : "Source créée ✓", "success");
+        notify(isEdit ? "Source mise à jour " : "Source créée ", "success");
         onSaved();
       },
     },

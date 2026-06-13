@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ApiError } from "../../api/http";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
 
 interface AsyncViewProps<T> {
@@ -40,7 +41,7 @@ export function AsyncView<T>({
   if (error) {
     return (
       <div className="state-block" role="alert">
-        <span className="state-block__icon">⚠️</span>
+        <Icon name="warning" size={26} />
         <span className="state-block__title">Une erreur est survenue</span>
         <span className="small">{error.message}</span>
         {onRetry && (
@@ -55,7 +56,7 @@ export function AsyncView<T>({
   if (data === null || (isEmpty && isEmpty(data))) {
     return (
       <div className="state-block">
-        <span className="state-block__icon">🗂️</span>
+        <Icon name="search" size={26} />
         <span className="state-block__title">{emptyTitle}</span>
         {emptyHint && <span className="small">{emptyHint}</span>}
         {emptyAction}

@@ -24,7 +24,7 @@ export function QualificationPage() {
       notify(
         dryRun
           ? "Simulation de tri effectuée (aucune modification)."
-          : "Tri des offres terminé ✓",
+          : "Tri des offres terminé ",
         "success",
       );
       setBoardVersion((version) => version + 1);
@@ -49,7 +49,7 @@ export function QualificationPage() {
               onChange={setDryRun}
             />
             <Button busy={run.pending} onClick={() => void run.run()}>
-              🎯 Qualifier maintenant
+              Qualifier maintenant
             </Button>
           </div>
         }
@@ -61,7 +61,7 @@ export function QualificationPage() {
       )}
       {!profileConfigured && (
         <div className="risk-banner" style={{ marginBottom: 16 }}>
-          <span aria-hidden>⚠️</span>
+          <span aria-hidden></span>
           <span>
             Votre profil de recherche n'est pas configuré : le tri sera peu
             pertinent. Complétez d'abord vos préférences.

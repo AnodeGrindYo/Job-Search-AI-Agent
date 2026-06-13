@@ -19,7 +19,7 @@ export function SalaryPrepCard({ sessionId }: { sessionId: number }) {
         {prep.error && <p className="small text-danger">{prep.error.message}</p>}
         <div>
           <Button busy={prep.pending} onClick={() => void prep.run()}>
-            💶 Préparer la négociation
+            Préparer la négociation
           </Button>
         </div>
         {result && (
