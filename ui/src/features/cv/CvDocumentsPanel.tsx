@@ -4,7 +4,7 @@ import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { DataTable } from "../../components/ui/DataTable";
-import { SelectField } from "../../components/ui/Field";
+import { SelectField, TextField } from "../../components/ui/Field";
 import { Pagination } from "../../components/ui/Pagination";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
@@ -26,6 +26,7 @@ export function CvDocumentsPanel() {
   const { notify } = useToast();
   const [template, setTemplate] = useState("");
   const [language, setLanguage] = useState("");
+  const [openingId, setOpeningId] = useState("");
   const [offset, setOffset] = useState(0);
 
   const query = useQuery(
@@ -33,10 +34,11 @@ export function CvDocumentsPanel() {
       cvApi.listDocuments({
         template: template || undefined,
         language: language || undefined,
+        opening_id: openingId || undefined,
         limit: PAGE_SIZE,
         offset,
       }),
-    [template, language, offset],
+    [template, language, openingId, offset],
   );
 
   const openPdf = useAction(
@@ -76,6 +78,16 @@ export function CvDocumentsPanel() {
             <option value="fr">Français</option>
             <option value="en">Anglais</option>
           </SelectField>
+          <TextField
+            label="Offre ciblée (n°)"
+            type="number"
+            placeholder="Toutes"
+            value={openingId}
+            onChange={(event) => {
+              setOffset(0);
+              setOpeningId(event.target.value);
+            }}
+          />
         </div>
 
         <AsyncView

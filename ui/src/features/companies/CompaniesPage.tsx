@@ -24,6 +24,7 @@ export function CompaniesPage() {
   const { notify } = useToast();
   const [search, setSearch] = useState("");
   const [hasIntelligence, setHasIntelligence] = useState("");
+  const [minScore, setMinScore] = useState("");
   const [sort, setSort] = useState("priority_score");
   const [offset, setOffset] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
@@ -35,12 +36,13 @@ export function CompaniesPage() {
       companiesApi.list({
         search: debouncedSearch || undefined,
         has_intelligence: hasIntelligence || undefined,
+        min_score: minScore || undefined,
         sort,
         order: "desc",
         limit: PAGE_SIZE,
         offset,
       }),
-    [debouncedSearch, hasIntelligence, sort, offset],
+    [debouncedSearch, hasIntelligence, minScore, sort, offset],
   );
 
   const syncDomains = useAction(() => companiesApi.syncFromOpenings(), {
@@ -97,6 +99,18 @@ export function CompaniesPage() {
               <option value="">Toutes</option>
               <option value="true">Avec analyse</option>
               <option value="false">Sans analyse</option>
+            </SelectField>
+            <SelectField
+              label="Score minimal"
+              value={minScore}
+              onChange={(event) => {
+                setOffset(0);
+                setMinScore(event.target.value);
+              }}
+            >
+              <option value="">Tous</option>
+              <option value="4">≥ 4 / 10</option>
+              <option value="7">≥ 7 / 10</option>
             </SelectField>
             <SelectField
               label="Tri"

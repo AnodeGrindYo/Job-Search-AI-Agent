@@ -4,9 +4,10 @@ import { AsyncView } from "../../components/ui/AsyncView";
 import { Badge, StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { DataTable } from "../../components/ui/DataTable";
-import { SelectField } from "../../components/ui/Field";
+import { SelectField, TextField } from "../../components/ui/Field";
 import { Pagination } from "../../components/ui/Pagination";
 import { useAction } from "../../hooks/useAction";
+import { useDebounce } from "../../hooks/useDebounce";
 import { useQuery } from "../../hooks/useQuery";
 import { asNumber, asRecord, asString, formatScore, pickList } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
@@ -19,20 +20,29 @@ export function CandidatesPanel() {
   const { notify } = useToast();
   const [reviewStatus, setReviewStatus] = useState("");
   const [promoted, setPromoted] = useState("");
+  const [sourceType, setSourceType] = useState("");
+  const [domain, setDomain] = useState("");
+  const [minConfidence, setMinConfidence] = useState("");
+  const [minLlmScore, setMinLlmScore] = useState("");
   const [offset, setOffset] = useState(0);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const debouncedDomain = useDebounce(domain);
 
   const query = useQuery(
     () =>
       candidatesApi.list({
         review_status: reviewStatus || undefined,
         promoted: promoted || undefined,
+        source_type: sourceType || undefined,
+        domain: debouncedDomain || undefined,
+        min_confidence: minConfidence || undefined,
+        min_llm_score: minLlmScore || undefined,
         sort: "confidence_score",
         order: "desc",
         limit: PAGE_SIZE,
         offset,
       }),
-    [reviewStatus, promoted, offset],
+    [reviewStatus, promoted, sourceType, debouncedDomain, minConfidence, minLlmScore, offset],
   );
 
   const review = useAction(
@@ -87,6 +97,54 @@ export function CandidatesPanel() {
             <option value="">Tous</option>
             <option value="true">Déjà promus</option>
             <option value="false">Non promus</option>
+          </SelectField>
+          <SelectField
+            label="Type"
+            value={sourceType}
+            onChange={(event) => {
+              setOffset(0);
+              setSourceType(event.target.value);
+            }}
+          >
+            <option value="">Tous types</option>
+            <option value="job_board">Job board</option>
+            <option value="company_careers">Page carrières</option>
+            <option value="ats">ATS</option>
+            <option value="aggregator">Agrégateur</option>
+          </SelectField>
+          <TextField
+            label="Domaine"
+            placeholder="ex. : exemple.com"
+            value={domain}
+            onChange={(event) => {
+              setOffset(0);
+              setDomain(event.target.value);
+            }}
+          />
+          <SelectField
+            label="Confiance min."
+            value={minConfidence}
+            onChange={(event) => {
+              setOffset(0);
+              setMinConfidence(event.target.value);
+            }}
+          >
+            <option value="">Toutes</option>
+            <option value="0.5">≥ 50 %</option>
+            <option value="0.7">≥ 70 %</option>
+            <option value="0.9">≥ 90 %</option>
+          </SelectField>
+          <SelectField
+            label="Score IA min."
+            value={minLlmScore}
+            onChange={(event) => {
+              setOffset(0);
+              setMinLlmScore(event.target.value);
+            }}
+          >
+            <option value="">Tous</option>
+            <option value="0.5">≥ 50 %</option>
+            <option value="0.7">≥ 70 %</option>
           </SelectField>
           <div className="field" style={{ justifyContent: "flex-end" }}>
             <Button variant="outline" onClick={() => setBulkOpen(true)}>

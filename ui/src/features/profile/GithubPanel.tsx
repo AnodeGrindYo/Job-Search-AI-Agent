@@ -1,25 +1,39 @@
 import { useState } from "react";
 import { githubApi } from "../../api/endpoints/github";
 import { AsyncView } from "../../components/ui/AsyncView";
-import { StatusBadge } from "../../components/ui/Badge";
+import { Badge, StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { DataTable } from "../../components/ui/DataTable";
 import { TextField } from "../../components/ui/Field";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
-import { asArray, asRecord, asString, formatScore } from "../../lib/format";
+import { asArray, asRecord, asString, formatScore, pickList } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
+
+/** Render the languages object ({Python: 1234, ...}) as a short label. */
+function formatLanguages(value: unknown): string {
+  const record = asRecord(value);
+  const names = Object.keys(record);
+  if (names.length === 0) {
+    return "—";
+  }
+  return names.slice(0, 3).join(", ");
+}
 
 /** GitHub portfolio mining: credentials, extraction job, repos and proven skills. */
 export function GithubPanel() {
   const { notify } = useToast();
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
+  const [category, setCategory] = useState("");
 
   const statusQuery = useQuery(() => githubApi.status(), []);
   const reposQuery = useQuery(() => githubApi.repos(30), []);
-  const skillsQuery = useQuery(() => githubApi.skills(undefined, 50), []);
+  const skillsQuery = useQuery(
+    () => githubApi.skills(category || undefined, 100),
+    [category],
+  );
 
   const saveToken = useAction(
     () => githubApi.saveToken({ github_username: username, github_token: token }),
@@ -35,17 +49,17 @@ export function GithubPanel() {
     onSuccess: () => {
       notify("Analyse GitHub lancée — suivez l'avancement ci-dessous.", "success");
       statusQuery.refetch();
+      reposQuery.refetch();
+      skillsQuery.refetch();
     },
   });
 
+  // The status endpoint returns the payload flat (no `data` wrapper);
+  // repos and skills are wrapped as { data: [...], total }.
   const status = asRecord(statusQuery.data);
   const job = asRecord(status.latest_job);
-  const repos = asArray<Record<string, unknown>>(
-    asRecord(reposQuery.data).repos ?? reposQuery.data,
-  );
-  const skills = asArray<Record<string, unknown>>(
-    asRecord(skillsQuery.data).skills ?? skillsQuery.data,
-  );
+  const repos = pickList<Record<string, unknown>>(reposQuery.data);
+  const skills = pickList<Record<string, unknown>>(skillsQuery.data);
 
   return (
     <div className="stack">
@@ -110,7 +124,24 @@ export function GithubPanel() {
         </Card>
       </div>
 
-      <Card title="Compétences prouvées par votre code">
+      <Card
+        title="Compétences prouvées par votre code"
+        actions={
+          <select
+            className="select"
+            style={{ width: "auto" }}
+            value={category}
+            aria-label="Filtrer par catégorie"
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="">Toutes catégories</option>
+            <option value="language">Langages</option>
+            <option value="framework">Frameworks</option>
+            <option value="tool">Outils</option>
+            <option value="domain">Domaines</option>
+          </select>
+        }
+      >
         <AsyncView
           loading={skillsQuery.loading}
           error={skillsQuery.error}
@@ -123,17 +154,17 @@ export function GithubPanel() {
           {() => (
             <DataTable
               rows={skills}
-              rowKey={(row) => asString(row.skill_name ?? row.name, String(Math.random()))}
+              rowKey={(row) => asString(row.id ?? row.skill, String(Math.random()))}
               columns={[
                 {
                   key: "name",
                   header: "Compétence",
-                  render: (row) => <strong>{asString(row.skill_name ?? row.name)}</strong>,
+                  render: (row) => <strong>{asString(row.skill)}</strong>,
                 },
                 {
                   key: "category",
                   header: "Catégorie",
-                  render: (row) => asString(row.category),
+                  render: (row) => <Badge>{asString(row.category, "—")}</Badge>,
                 },
                 {
                   key: "score",
@@ -144,6 +175,11 @@ export function GithubPanel() {
                   key: "repos",
                   header: "Dépôts",
                   render: (row) => asString(row.repo_count, "0"),
+                },
+                {
+                  key: "evidence",
+                  header: "Preuves",
+                  render: (row) => asArray(row.evidence).length || "—",
                 },
               ]}
             />
@@ -163,23 +199,32 @@ export function GithubPanel() {
           {() => (
             <DataTable
               rows={repos}
-              rowKey={(row) => asString(row.repo_name ?? row.name, String(Math.random()))}
+              rowKey={(row) => asString(row.id ?? row.repo_name, String(Math.random()))}
               columns={[
                 {
                   key: "name",
                   header: "Dépôt",
-                  render: (row) => <strong>{asString(row.repo_name ?? row.name)}</strong>,
+                  render: (row) => (
+                    <strong>{asString(row.repo_name ?? row.full_name)}</strong>
+                  ),
                 },
                 {
                   key: "language",
-                  header: "Langage",
-                  render: (row) => asString(row.primary_language ?? row.language),
+                  header: "Langages",
+                  render: (row) => formatLanguages(row.languages),
+                },
+                {
+                  key: "stars",
+                  header: "★",
+                  render: (row) => asString(row.stars, "0"),
                 },
                 {
                   key: "description",
                   header: "Description",
                   render: (row) => (
-                    <span className="muted">{asString(row.description, "")}</span>
+                    <span className="muted">
+                      {asString(row.summary ?? row.description, "")}
+                    </span>
                   ),
                 },
               ]}

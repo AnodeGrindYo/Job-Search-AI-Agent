@@ -53,22 +53,44 @@ function buildUrl(path: string, query?: QueryParams): string {
   return encoded ? `${url}?${encoded}` : url;
 }
 
+function messageFromRecord(record: Record<string, unknown>): string | null {
+  if (typeof record.detail === "string") {
+    return record.detail;
+  }
+  if (Array.isArray(record.detail) && record.detail.length > 0) {
+    const first = record.detail[0] as Record<string, unknown>;
+    const loc = Array.isArray(first.loc) ? first.loc.join(".") : "";
+    return `${loc}: ${String(first.msg ?? "champ invalide")}`;
+  }
+  if (typeof record.error === "string") {
+    return record.error;
+  }
+  if (typeof record.message === "string") {
+    return record.message;
+  }
+  // Action envelopes (e.g. email send) carry blocking reasons in `problems`/`issues`.
+  for (const key of ["problems", "issues", "blocking_reasons", "errors"]) {
+    const value = record[key];
+    if (Array.isArray(value) && value.length > 0) {
+      return value.map((item) => String(item)).join(" · ");
+    }
+  }
+  return null;
+}
+
 function extractErrorMessage(status: number, body: unknown): string {
   if (body && typeof body === "object") {
     const record = body as Record<string, unknown>;
-    if (typeof record.detail === "string") {
-      return record.detail;
+    const direct = messageFromRecord(record);
+    if (direct) {
+      return direct;
     }
-    if (Array.isArray(record.detail) && record.detail.length > 0) {
-      const first = record.detail[0] as Record<string, unknown>;
-      const loc = Array.isArray(first.loc) ? first.loc.join(".") : "";
-      return `${loc}: ${String(first.msg ?? "champ invalide")}`;
-    }
-    if (typeof record.error === "string") {
-      return record.error;
-    }
-    if (typeof record.message === "string") {
-      return record.message;
+    // Many routes wrap the payload (and its error context) inside `data`.
+    if (record.data && typeof record.data === "object") {
+      const nested = messageFromRecord(record.data as Record<string, unknown>);
+      if (nested) {
+        return nested;
+      }
     }
   }
   return `Erreur HTTP ${status}`;

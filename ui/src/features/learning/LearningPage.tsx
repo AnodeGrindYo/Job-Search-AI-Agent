@@ -25,16 +25,18 @@ const PAGE_SIZE = 25;
 /** Learning hub: outcome history + what works best (channels, CV, templates). */
 export function LearningPage() {
   const [outcome, setOutcome] = useState("");
+  const [source, setSource] = useState("");
   const [offset, setOffset] = useState(0);
 
   const listQuery = useQuery(
     () =>
       learningApi.list({
         outcome: outcome || undefined,
+        source: source || undefined,
         limit: PAGE_SIZE,
         offset,
       }),
-    [outcome, offset],
+    [outcome, source, offset],
   );
   const summaryQuery = useQuery(() => learningApi.summary(), []);
 
@@ -121,21 +123,35 @@ export function LearningPage() {
 
         <Card title="Historique des retours">
           <div className="stack">
-            <SelectField
-              label="Filtrer par résultat"
-              value={outcome}
-              onChange={(event) => {
-                setOffset(0);
-                setOutcome(event.target.value);
-              }}
-            >
-              <option value="">Tous</option>
-              {OUTCOMES.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </SelectField>
+            <div className="row-wrap">
+              <SelectField
+                label="Filtrer par résultat"
+                value={outcome}
+                onChange={(event) => {
+                  setOffset(0);
+                  setOutcome(event.target.value);
+                }}
+              >
+                <option value="">Tous</option>
+                {OUTCOMES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Origine"
+                value={source}
+                onChange={(event) => {
+                  setOffset(0);
+                  setSource(event.target.value);
+                }}
+              >
+                <option value="">Toutes</option>
+                <option value="manual">Saisie manuelle</option>
+                <option value="auto">Détection automatique</option>
+              </SelectField>
+            </div>
             <AsyncView
               loading={listQuery.loading}
               error={listQuery.error}

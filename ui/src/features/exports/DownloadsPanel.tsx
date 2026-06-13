@@ -61,12 +61,26 @@ export function DownloadsPanel() {
   const [format, setFormat] = useState("csv");
   const [limit, setLimit] = useState("500");
   const [confirmPersonal, setConfirmPersonal] = useState(false);
+  // Optional server-side filters. Each export ignores the keys it doesn't declare.
+  const [status, setStatus] = useState("");
+  const [minScore, setMinScore] = useState("");
+  const [remoteType, setRemoteType] = useState("");
+  const [onlyActionable, setOnlyActionable] = useState(false);
+  const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+  const [includeNotes, setIncludeNotes] = useState(false);
 
   const download = useAction(
     async (definition: ExportDef) => {
       const blob = await definition.fetcher({
         format,
         limit: limit || undefined,
+        status: status || undefined,
+        min_score: minScore || undefined,
+        min_fit_score: minScore || undefined,
+        remote_type: remoteType || undefined,
+        only_actionable: onlyActionable || undefined,
+        only_needs_review: onlyNeedsReview || undefined,
+        include_notes: includeNotes || undefined,
         confirm_personal_data_export: definition.personalData
           ? confirmPersonal
           : undefined,
@@ -99,6 +113,53 @@ export function DownloadsPanel() {
               onChange={(event) => setLimit(event.target.value)}
             />
           </div>
+          <details>
+            <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>
+              Filtres optionnels (appliqués selon l'export)
+            </summary>
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <TextField
+                label="Statut"
+                placeholder="ex. : sent, qualified…"
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              />
+              <TextField
+                label="Score minimal"
+                type="number"
+                placeholder="ex. : 7"
+                value={minScore}
+                onChange={(event) => setMinScore(event.target.value)}
+              />
+              <SelectField
+                label="Télétravail (offres)"
+                value={remoteType}
+                onChange={(event) => setRemoteType(event.target.value)}
+              >
+                <option value="">Tous</option>
+                <option value="full">Full remote</option>
+                <option value="hybrid">Hybride</option>
+                <option value="onsite">Sur site</option>
+              </SelectField>
+            </div>
+            <div className="row-wrap" style={{ marginTop: 8 }}>
+              <CheckboxField
+                label="Seulement actionnables (master-tracker)"
+                checked={onlyActionable}
+                onChange={setOnlyActionable}
+              />
+              <CheckboxField
+                label="Seulement à revoir (master-tracker)"
+                checked={onlyNeedsReview}
+                onChange={setOnlyNeedsReview}
+              />
+              <CheckboxField
+                label="Inclure les notes (shortlists)"
+                checked={includeNotes}
+                onChange={setIncludeNotes}
+              />
+            </div>
+          </details>
           <RiskBanner kinds={["personal-data"]}>
             Les exports marqués 🔒 contiennent des données personnelles (emails,
             notes, contacts). Cochez la confirmation pour les autoriser.

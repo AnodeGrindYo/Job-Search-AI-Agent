@@ -33,24 +33,44 @@ const STEP_LABELS: Record<WorkflowStepName, string> = {
 interface BudgetFormState {
   once: boolean;
   dryRun: boolean;
+  continueOnError: boolean;
   maxCycles: string;
   sleepSeconds: string;
+  maxSourcesExpand: string;
+  maxCandidatePromotions: string;
   maxSourcesCrawl: string;
   maxCvGenerations: string;
+  maxCompaniesHarvest: string;
+  maxCompaniesIntelligence: string;
   maxLetters: string;
   pageLimit: string;
+  linksPerPageLimit: string;
+  minConfidence: string;
+  spreadsheetId: string;
+  worksheetName: string;
 }
+
+const num = (value: string): number | null => (value ? Number(value) : null);
 
 function toPayload(form: BudgetFormState): WorkflowControlPayload {
   return {
     once: form.once,
     dry_run: form.dryRun,
-    max_cycles: form.maxCycles ? Number(form.maxCycles) : null,
+    continue_on_error: form.continueOnError,
+    max_cycles: num(form.maxCycles),
     sleep_seconds: form.sleepSeconds ? Number(form.sleepSeconds) : 300,
-    max_sources_crawl: form.maxSourcesCrawl ? Number(form.maxSourcesCrawl) : null,
-    max_cv_generations: form.maxCvGenerations ? Number(form.maxCvGenerations) : null,
-    max_motivation_letters: form.maxLetters ? Number(form.maxLetters) : null,
-    page_limit: form.pageLimit ? Number(form.pageLimit) : null,
+    max_sources_expand: num(form.maxSourcesExpand),
+    max_candidate_promotions: num(form.maxCandidatePromotions),
+    max_sources_crawl: num(form.maxSourcesCrawl),
+    max_cv_generations: num(form.maxCvGenerations),
+    max_companies_harvest: num(form.maxCompaniesHarvest),
+    max_companies_intelligence: num(form.maxCompaniesIntelligence),
+    max_motivation_letters: num(form.maxLetters),
+    page_limit: num(form.pageLimit),
+    links_per_page_limit: num(form.linksPerPageLimit),
+    min_confidence: form.minConfidence ? Number(form.minConfidence) : 0,
+    spreadsheet_id: form.spreadsheetId || null,
+    worksheet_name: form.worksheetName || null,
   };
 }
 
@@ -67,12 +87,21 @@ export function EnginePanel() {
   const [form, setForm] = useState<BudgetFormState>({
     once: true,
     dryRun: true,
+    continueOnError: false,
     maxCycles: "",
     sleepSeconds: "300",
+    maxSourcesExpand: "5",
+    maxCandidatePromotions: "10",
     maxSourcesCrawl: "10",
     maxCvGenerations: "10",
+    maxCompaniesHarvest: "10",
+    maxCompaniesIntelligence: "10",
     maxLetters: "10",
     pageLimit: "5",
+    linksPerPageLimit: "20",
+    minConfidence: "",
+    spreadsheetId: "",
+    worksheetName: "",
   });
   const [stepName, setStepName] = useState<WorkflowStepName>("crawl_openings");
 
@@ -171,6 +200,18 @@ export function EnginePanel() {
               onChange={(event) => set("sleepSeconds", event.target.value)}
             />
             <TextField
+              label="Sources étendues max"
+              type="number"
+              value={form.maxSourcesExpand}
+              onChange={(event) => set("maxSourcesExpand", event.target.value)}
+            />
+            <TextField
+              label="Candidats promus max"
+              type="number"
+              value={form.maxCandidatePromotions}
+              onChange={(event) => set("maxCandidatePromotions", event.target.value)}
+            />
+            <TextField
               label="Sources crawlées max"
               type="number"
               value={form.maxSourcesCrawl}
@@ -181,6 +222,18 @@ export function EnginePanel() {
               type="number"
               value={form.maxCvGenerations}
               onChange={(event) => set("maxCvGenerations", event.target.value)}
+            />
+            <TextField
+              label="Entreprises moissonnées max"
+              type="number"
+              value={form.maxCompaniesHarvest}
+              onChange={(event) => set("maxCompaniesHarvest", event.target.value)}
+            />
+            <TextField
+              label="Analyses entreprise max"
+              type="number"
+              value={form.maxCompaniesIntelligence}
+              onChange={(event) => set("maxCompaniesIntelligence", event.target.value)}
             />
             <TextField
               label="Lettres générées max"
@@ -194,6 +247,31 @@ export function EnginePanel() {
               value={form.pageLimit}
               onChange={(event) => set("pageLimit", event.target.value)}
             />
+            <TextField
+              label="Liens par page max"
+              type="number"
+              value={form.linksPerPageLimit}
+              onChange={(event) => set("linksPerPageLimit", event.target.value)}
+            />
+            <TextField
+              label="Confiance minimale (0–1)"
+              type="number"
+              value={form.minConfidence}
+              placeholder="0"
+              onChange={(event) => set("minConfidence", event.target.value)}
+            />
+            <TextField
+              label="Google Spreadsheet ID (sync)"
+              value={form.spreadsheetId}
+              placeholder="Optionnel"
+              onChange={(event) => set("spreadsheetId", event.target.value)}
+            />
+            <TextField
+              label="Onglet Sheets"
+              value={form.worksheetName}
+              placeholder="Optionnel"
+              onChange={(event) => set("worksheetName", event.target.value)}
+            />
           </div>
           <div className="row-wrap">
             <CheckboxField
@@ -205,6 +283,11 @@ export function EnginePanel() {
               label="Simulation (dry-run)"
               checked={form.dryRun}
               onChange={(checked) => set("dryRun", checked)}
+            />
+            <CheckboxField
+              label="Continuer malgré les erreurs"
+              checked={form.continueOnError}
+              onChange={(checked) => set("continueOnError", checked)}
             />
           </div>
           {actionError && (

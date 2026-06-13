@@ -1,19 +1,18 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Tabs } from "../../components/ui/Tabs";
 import { PreferencesForm } from "./PreferencesForm";
-import { CvImportPanel } from "./CvImportPanel";
 import { GithubPanel } from "./GithubPanel";
 import { SkillInsightsPanel } from "./SkillInsightsPanel";
 
 const TABS = [
   { id: "preferences", label: "Préférences de recherche" },
-  { id: "import", label: "Importer un CV" },
   { id: "github", label: "GitHub" },
   { id: "insights", label: "Analyse du profil" },
 ];
 
-/** Candidate profile hub: search preferences, CV import, GitHub mining, gaps. */
+/** Candidate profile hub: search preferences, GitHub mining, skill gaps. */
 export function ProfilePage() {
   const [tab, setTab] = useState("preferences");
 
@@ -22,11 +21,15 @@ export function ProfilePage() {
       <PageHeader
         title="Profil & préférences"
         subtitle="Plus votre profil est précis, plus vos candidatures sont pertinentes."
+        actions={
+          <Link to="/cv" className="btn btn--outline">
+            📄 Gérer mon CV
+          </Link>
+        }
       />
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />
         {tab === "preferences" && <PreferencesForm />}
-        {tab === "import" && <CvImportPanel />}
         {tab === "github" && <GithubPanel />}
         {tab === "insights" && <SkillInsightsPanel />}
       </div>

@@ -10,6 +10,8 @@ import { OnboardingBanner } from "./OnboardingBanner";
 import { CountersGrid } from "./CountersGrid";
 import { LastCycleCard } from "./LastCycleCard";
 import { MachineStatusCard } from "./MachineStatusCard";
+import { Card } from "../../components/ui/Card";
+import { ActivityFeed } from "../autopilot/ActivityFeed";
 
 /** Home: product overview counters, machine state and last automation cycle. */
 export function DashboardPage() {
@@ -48,6 +50,9 @@ export function DashboardPage() {
                 <MachineStatusCard machine={data.machine_status} worker={data.worker_status} />
                 <LastCycleCard lastCycle={data.last_cycle} />
               </div>
+              <Card title="Activité de l'agent en direct">
+                <ActivityFeed max={25} />
+              </Card>
             </div>
           );
         }}

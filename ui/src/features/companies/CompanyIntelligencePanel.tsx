@@ -3,7 +3,7 @@ import { companiesApi } from "../../api/endpoints/companies";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { CheckboxField } from "../../components/ui/Field";
+import { CheckboxField, TextField } from "../../components/ui/Field";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
@@ -16,12 +16,18 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
   const query = useQuery(() => companiesApi.intelligence(companyId), [companyId]);
   const [realRun, setRealRun] = useState(false);
   const [useLlm, setUseLlm] = useState(false);
+  const [maxPages, setMaxPages] = useState("10");
+  const [includeOpeningUrls, setIncludeOpeningUrls] = useState(true);
+  const [includeSourceUrls, setIncludeSourceUrls] = useState(false);
 
   const recrawl = useAction(
     () =>
       companiesApi.recrawl(companyId, {
         dry_run: !realRun,
         skip_llm: !useLlm,
+        max_pages_per_company: maxPages ? Number(maxPages) : undefined,
+        include_opening_urls: includeOpeningUrls,
+        include_source_urls: includeSourceUrls,
       }),
     {
       onSuccess: () => {
@@ -48,6 +54,24 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
             label="Exécution réelle (sinon simulation)"
             checked={realRun}
             onChange={setRealRun}
+          />
+          <div className="form-grid">
+            <TextField
+              label="Pages max à recollecter"
+              type="number"
+              value={maxPages}
+              onChange={(event) => setMaxPages(event.target.value)}
+            />
+          </div>
+          <CheckboxField
+            label="Inclure les URLs des offres"
+            checked={includeOpeningUrls}
+            onChange={setIncludeOpeningUrls}
+          />
+          <CheckboxField
+            label="Inclure les URLs des sources"
+            checked={includeSourceUrls}
+            onChange={setIncludeSourceUrls}
           />
           <CheckboxField
             label="Rédiger l'analyse avec l'IA locale"

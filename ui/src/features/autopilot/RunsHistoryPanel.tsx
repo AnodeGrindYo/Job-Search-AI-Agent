@@ -17,18 +17,25 @@ import {
   pickList,
   unwrap,
 } from "../../lib/format";
+import { ActivityFeed } from "./ActivityFeed";
 
 const PAGE_SIZE = 15;
 
 /** Run history with per-run step detail + live event feed. */
 export function RunsHistoryPanel() {
   const [offset, setOffset] = useState(0);
+  const [statusFilter, setStatusFilter] = useState("");
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
-  const { recentEvents, status: wsStatus } = useRealtime();
+  const { status: wsStatus } = useRealtime();
 
   const runsQuery = useQuery(
-    () => workflowApi.runs({ limit: PAGE_SIZE, offset }),
-    [offset],
+    () =>
+      workflowApi.runs({
+        status: statusFilter || undefined,
+        limit: PAGE_SIZE,
+        offset,
+      }),
+    [statusFilter, offset],
   );
   const runDetailQuery = useQuery(
     () =>
@@ -48,10 +55,27 @@ export function RunsHistoryPanel() {
       <Card
         title="Historique des sessions"
         actions={
-          <span className={`live-pill${wsStatus === "open" ? " live-pill--running" : ""}`}>
-            <span className="live-pill__dot" />
-            {wsStatus === "open" ? "Temps réel connecté" : "Temps réel déconnecté"}
-          </span>
+          <>
+            <select
+              className="select"
+              style={{ width: "auto" }}
+              value={statusFilter}
+              aria-label="Filtrer par statut"
+              onChange={(event) => {
+                setOffset(0);
+                setStatusFilter(event.target.value);
+              }}
+            >
+              <option value="">Tous les statuts</option>
+              <option value="running">En cours</option>
+              <option value="succeeded">Réussis</option>
+              <option value="failed">Échoués</option>
+            </select>
+            <span className={`live-pill${wsStatus === "open" ? " live-pill--running" : ""}`}>
+              <span className="live-pill__dot" />
+              {wsStatus === "open" ? "Temps réel connecté" : "Temps réel déconnecté"}
+            </span>
+          </>
         }
       >
         <AsyncView
@@ -115,23 +139,7 @@ export function RunsHistoryPanel() {
       </Card>
 
       <Card title="Activité en direct">
-        {recentEvents.length === 0 ? (
-          <p className="muted small">
-            Les événements du moteur apparaîtront ici en temps réel.
-          </p>
-        ) : (
-          <ul className="stack-sm small" style={{ margin: 0, paddingLeft: 0, listStyle: "none" }}>
-            {recentEvents.slice(0, 20).map((event, index) => (
-              <li key={index} className="row" style={{ alignItems: "baseline" }}>
-                <StatusBadge status={event.channel ?? "event"} />
-                <span className="mono">{event.type}</span>
-                <span className="muted truncate">
-                  {event.data ? JSON.stringify(event.data) : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ActivityFeed />
       </Card>
 
       {selectedRunId !== null && (

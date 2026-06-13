@@ -15,6 +15,7 @@ const PAGE_SIZE = 20;
 export function OpeningsPage() {
   const [search, setSearch] = useState("");
   const [remoteType, setRemoteType] = useState("");
+  const [contractType, setContractType] = useState("");
   const [status, setStatus] = useState("");
   const [minRelevance, setMinRelevance] = useState("");
   const [sort, setSort] = useState("relevance_score");
@@ -26,6 +27,7 @@ export function OpeningsPage() {
       openingsApi.list({
         search: debouncedSearch || undefined,
         remote_type: remoteType || undefined,
+        contract_type: contractType || undefined,
         status: status || undefined,
         min_relevance: minRelevance || undefined,
         sort,
@@ -33,7 +35,7 @@ export function OpeningsPage() {
         limit: PAGE_SIZE,
         offset,
       }),
-    [debouncedSearch, remoteType, status, minRelevance, sort, offset],
+    [debouncedSearch, remoteType, contractType, status, minRelevance, sort, offset],
   );
 
   const openings = pickList<Record<string, unknown>>(query.data);
@@ -69,6 +71,22 @@ export function OpeningsPage() {
               <option value="full">Full remote</option>
               <option value="hybrid">Hybride</option>
               <option value="onsite">Sur site</option>
+            </SelectField>
+            <SelectField
+              label="Contrat"
+              value={contractType}
+              onChange={(event) => {
+                setOffset(0);
+                setContractType(event.target.value);
+              }}
+            >
+              <option value="">Tous</option>
+              <option value="CDI">CDI</option>
+              <option value="CDD">CDD</option>
+              <option value="freelance">Freelance</option>
+              <option value="internship">Stage</option>
+              <option value="apprenticeship">Alternance</option>
+              <option value="temporary">Intérim</option>
             </SelectField>
             <SelectField
               label="Statut"
