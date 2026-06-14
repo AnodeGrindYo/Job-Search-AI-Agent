@@ -1,0 +1,337 @@
+# Checklist de correction UX FastJob
+
+Date: 2026-06-14
+
+Source: `docs/evolution/29_local_ui_ux_user_journey_audit.md`
+
+Statut: checklist produit et implementation, corrections en cours.
+
+## TRES IMPORTANT - Ce qu'est vraiment FastJob
+
+FastJob n'est pas une application de recherche d'emploi classique. Ce n'est pas un job board, pas un CRM de candidatures, pas une interface pour filtrer des offres a la main, pas un outil ou l'utilisateur doit configurer des sources, lancer des scans, lire des tableaux techniques et postuler lui-meme.
+
+FastJob est un agent IA de prospection et de candidature. Son but est de transformer une activite penible, chronophage, stressante et souvent humiliante en une mission deleguee: l'utilisateur donne son CV, ses preferences, ses criteres cibles, ses vrais non-negociables et ses autorisations d'envoi; l'agent cherche largement, identifie les opportunites, trie, adapte les candidatures, prepare les messages et permet de lancer des volumes importants sous controle explicite.
+
+La promesse produit est: l'utilisateur n'a pas a porter la charge mentale de la recherche d'emploi. Il doit pouvoir inspecter, corriger, poser des non-negociables, reprendre la main et valider les envois reels, mais il ne doit pas avoir a faire le travail de prospection lui-meme. Le controle ne doit pas devenir une baisse d'ambition: l'agent doit rester capable de viser de tres gros volumes quand l'utilisateur l'autorise. Toute decision UX ou technique qui remet l'utilisateur dans une logique de recherche manuelle rate le produit.
+
+Ce point est critique. Le produit existe pour aider des personnes dans des situations parfois urgentes, fragiles ou vitales. Il doit pouvoir generer de la valeur economique rapidement, y compris pour des utilisateurs qui n'ont plus l'energie, la stabilite ou la securite materielle necessaires pour passer des semaines a chercher, filtrer, recopier, candidater et relancer a la main. L'objectif n'est pas seulement de rendre une interface agreable: l'objectif est de rendre l'agent capable d'obtenir des resultats concrets avec un minimum d'effort utilisateur.
+
+Toute implementation doit donc etre jugee contre cette question: est-ce que FastJob prend plus de travail en charge pour l'utilisateur, ou est-ce qu'on vient de lui redonner du travail a faire ?
+
+Objectif: transformer l'audit UX en liste de modifications concretes pour tenir la promesse produit: FastJob n'est pas une appli classique de recherche d'emploi. L'utilisateur ne doit pas faire sa recherche a la main. Il donne un minimum d'informations, l'agent comprend le profil, cherche largement, trie, adapte les candidatures, prepare les envois en masse et laisse l'utilisateur inspecter, corriger, poser ses non-negociables ou valider.
+
+## Promesse produit non negociable
+
+- [ ] Le parcours par defaut doit etre `je confie ma recherche a l'agent`, pas `je cherche des offres dans une interface`.
+- [ ] L'utilisateur ne doit pas connaitre les sources, les crawlers, les scans, les job boards, les parseurs ou les statuts internes pour obtenir des candidatures preparees.
+- [ ] Les ecrans avances servent a inspecter et reprendre le controle, pas a rendre l'utilisateur responsable du travail de prospection.
+- [ ] L'agent doit proposer un plan d'action automatiquement apres le CV et quelques criteres simples.
+- [ ] L'agent doit pouvoir travailler en simulation sans charge mentale: collecter, trier, preparer, expliquer.
+- [ ] L'utilisateur valide les criteres, les non-negociables et les envois reels; il ne pilote pas chaque operation technique.
+
+## Anti-objectifs
+
+- [ ] Ne pas construire une interface ou l'utilisateur cherche lui-meme des offres une par une.
+- [ ] Ne pas demander a l'utilisateur de configurer des URLs de job boards pour obtenir un resultat.
+- [ ] Ne pas faire du scan, des sources ou du crawling une etape obligatoire visible.
+- [ ] Ne pas demander a l'utilisateur de copier du HTML, du texte de CV ou des donnees techniques comme chemin normal.
+- [ ] Ne pas transformer l'auto-pilote en tableau de bord d'operateur que l'utilisateur doit comprendre pour avancer.
+- [ ] Ne pas afficher une liste d'offres comme resultat final suffisant: l'agent doit trier, expliquer et preparer les candidatures.
+- [ ] Ne pas demander une validation humaine a chaque micro-etape; demander validation seulement pour criteres structurants, corrections importantes et envoi reel.
+
+## P0 - Rendre le parcours principal possible
+
+### 1. Corriger l'import de CV reel
+
+- [ ] Remplacer l'input fichier natif par une grande zone drag and drop visible des la home et dans la page CV.
+- [ ] Mettre `Importer mon CV` comme action principale du premier ecran.
+- [x] Garder `Coller le texte de mon CV` comme option secondaire, pas comme chemin egal.
+- [x] Ajouter une detection claire des conversions MarkItDown qui produisent zero texte.
+- [ ] Distinguer les causes quand c'est possible: fichier sans texte extrait, format mal supporte, dependance manquante, erreur de configuration, fichier image.
+- [x] Afficher un message francais non affirmatif: `Je n'ai pas reussi a extraire de texte exploitable de ce fichier.`
+- [ ] Proposer immediatement des alternatives: autre fichier, DOCX, LinkedIn, texte du CV, saisie guidee courte.
+- [ ] Sauvegarder le fichier ou l'evenement d'import comme brouillon recuperable, meme si l'extraction echoue.
+- [ ] Supprimer les details techniques type `MarkItDown` du parcours principal.
+
+Comment modifier: creer un composant d'import unique reutilisable par la home et la page CV. Le composant doit gerer les etats `idle`, `file_selected`, `extracting`, `no_text_extracted`, `failed_recoverable`, `success`. Le backend doit retourner des erreurs typees plutot qu'une chaine technique brute.
+
+Definition of done:
+
+- [x] Un PDF texte donne une synthese editable.
+- [x] Un fichier qui produit zero texte ne bloque pas sans explication ni action suivante.
+- [x] Le message d'erreur est en francais, non technique et propose une action suivante.
+- [ ] Le chemin `CV -> synthese profil` fonctionne avec au moins un CV du dataset.
+
+### 2. Rendre l'extraction CV robuste quand le modele local est absent
+
+- [x] Ajouter un preflight modele local avant de proposer `Extraire et enrichir mon profil`.
+- [x] Remplacer `Erreur HTTP 500` par une erreur utilisateur actionnable.
+- [x] Dire explicitement si le modele local est absent, non lance ou mal configure.
+- [x] Sauvegarder le texte colle avant l'appel IA.
+- [x] Permettre de continuer en mode degrade sans IA.
+- [x] Ajouter une extraction minimale deterministe si possible: nom, email, telephone, experiences brutes, competences brutes.
+- [x] Ajouter un bouton `Continuer avec ce que FastJob a compris`.
+
+Comment modifier: separer `upload/paste CV`, `persist draft`, `extract profile` et `review profile`. L'etape de persistence ne doit pas dependre d'Ollama. Le frontend doit consommer des codes d'erreur applicatifs comme `local_model_unavailable`.
+
+Definition of done:
+
+- [x] Coller un CV ne peut pas perdre le texte saisi.
+- [x] Si Ollama renvoie 404, l'utilisateur voit une explication claire et une option de continuation.
+- [x] Le profil minimal peut etre cree sans modele local.
+- [x] Aucune erreur 500 brute n'apparait dans l'UI.
+
+### 3. Remplacer l'onboarding lourd par un parcours doux
+
+- [x] Commencer par une question simple: `Avez-vous deja un CV ?`
+- [x] Proposer trois chemins: importer CV, LinkedIn, repondre a quelques questions.
+- [x] Ajouter `Je ne sais pas`, `Passer`, `FastJob fera avec`.
+- [x] Decouper les demandes en micro-questions.
+- [x] Ne jamais demander toute la vie professionnelle en un seul message.
+- [ ] Afficher une synthese editable au lieu de demander un long recit.
+
+Comment modifier: transformer l'onboarding en machine d'etats progressive. Chaque etape doit produire un petit morceau de profil et pouvoir etre ignoree. Le chat peut accompagner, mais le chemin principal doit etre cliquable et rassurant.
+
+Definition of done:
+
+- [ ] Un utilisateur peut terminer un profil minimal en moins de 2 minutes.
+- [x] Un utilisateur peut avancer sans savoir quoi ecrire.
+- [x] Le parcours ne demande jamais un long paragraphe obligatoire.
+
+### 4. Confier la recherche a l'agent, sans travail manuel de prospection
+
+- [x] Remplacer le besoin initial d'ajouter une URL source par une mission confiee a l'agent.
+- [x] Demander uniquement les criteres humains utiles: metiers cibles, lieux, remote, type de contrat, exclusions reelles, niveau d'agressivite de prospection.
+- [ ] Generer automatiquement une strategie de prospection: sources, mots-cles, variantes de titres, zones, cadence.
+- [x] Lancer la collecte en simulation par defaut sans demander a l'utilisateur de gerer les sources.
+- [x] Afficher un plan clair: `Je vais chercher sur ces familles de plateformes, trier les offres, preparer les meilleures candidatures.`
+- [x] Garder `Sources d'offres` en mode avance ou admin.
+- [x] Proposer un bouton simple: `Confier ma recherche a FastJob`.
+
+Comment modifier: creer une couche produit au-dessus des sources techniques. Le frontend ne doit pas exposer `RemoteOK URL`, `seed`, `pending`, `broken`, `dry-run` au premier parcours. L'utilisateur donne une mission et des garde-fous; le systeme construit et execute le plan de prospection.
+
+Definition of done:
+
+- [ ] Un nouvel utilisateur peut obtenir une premiere liste d'offres candidates sans connaitre d'URL de job board.
+- [ ] Le plan de prospection est lisible avant execution, mais l'utilisateur n'a pas a le construire.
+- [ ] L'agent prepare les prochaines actions apres collecte: tri, candidatures adaptees, demandes de validation.
+- [ ] Les sources techniques restent inspectables en mode avance.
+
+### 5. Rendre le travail de l'agent observable
+
+- [x] Remplacer le vocabulaire principal `Scanner` par une action agent: `Chercher et preparer`.
+- [x] Chaque mission confiee a l'agent doit creer un run visible.
+- [x] Afficher les etats `en attente`, `en cours`, `termine`, `echoue`, `bloque`.
+- [x] Persister le resultat de la mission apres navigation ou reload.
+- [x] Afficher les sources testees seulement dans le detail inspectable.
+- [ ] Afficher le nombre d'offres trouvees, rejetees, dedupliquees, importees.
+- [x] Afficher le nombre de candidatures que l'agent peut preparer.
+- [ ] Afficher les erreurs par source en langage humain dans le detail, pas comme responsabilite utilisateur.
+- [x] Ajouter une prochaine action automatique quand il y a 0 offre: elargir les mots-cles, changer zone, essayer d'autres sources, demander un critere manquant.
+
+Comment modifier: introduire un journal de mission accessible depuis l'auto-pilote et les candidatures preparees. Le backend doit stocker un resume de mission et des erreurs typees. Le frontend ne doit jamais revenir silencieusement a `idle`.
+
+Definition of done:
+
+- [x] Apres une mission, l'utilisateur sait ce que l'agent a fait.
+- [x] Si aucune offre n'est trouvee, l'agent propose lui-meme le prochain essai.
+- [x] Un reload ne fait pas disparaitre le resultat ni le plan suivant.
+
+## P0 - Restaurer confiance et securite percue
+
+### 6. Supprimer les donnees personnelles prechargees du parcours utilisateur
+
+- [x] Detecter un workspace contenant deja un profil ou des candidatures.
+- [x] Bloquer l'affichage des donnees personnelles avant confirmation.
+- [x] Afficher `Ce workspace contient deja des donnees. Sont-elles a vous ?`
+- [x] Proposer `C'est mon profil`, `Reinitialiser`, `Ouvrir en demo`, `Importer un autre CV`.
+- [x] Ne jamais afficher un nom, email, telephone ou candidature avant cette decision.
+- [ ] Separer donnees demo, donnees developpeur et donnees utilisateur.
+
+Comment modifier: ajouter un gate de workspace avant le shell authentifie quand des donnees locales existent sans correspondance utilisateur claire. Le gate doit proteger profil, candidatures, dashboard, offres et auto-pilote.
+
+Definition of done:
+
+- [x] Un utilisateur local ne voit plus le profil de Serge par accident.
+- [x] Le dashboard ne montre pas de compteurs massifs tant que le workspace n'est pas confirme.
+- [ ] Les donnees demo sont marquees comme demo partout.
+
+### 7. Cacher admin et outils operateur aux utilisateurs
+
+- [x] Ne plus donner `is_admin=true` au compte local utilisateur par defaut.
+- [x] Retirer `Console admin` de la navigation utilisateur.
+- [x] Cacher `Decouverte`, `Exports & Sheets`, `Formulaires ATS`, `Sources` hors mode avance.
+- [x] Verifier aussi les roles cote API.
+- [ ] Prevoir une URL ou un mode operateur separe pour l'administration.
+
+Comment modifier: separer les roles `user`, `operator`, `admin`, `dev`. La sidebar doit etre construite depuis les permissions reelles, pas depuis le mode local.
+
+Definition of done:
+
+- [x] Un utilisateur final ne voit aucune route admin.
+- [x] Tenter d'ouvrir une route admin sans role renvoie un refus propre.
+- [x] Le mode local de test utilisateur n'est pas admin par defaut.
+
+### 8. Clarifier consentement, simulation et envoi reel
+
+- [x] Remplacer `dry-run` par `Simulation: rien ne sera envoye`.
+- [x] Afficher une barriere claire avant tout envoi reel.
+- [x] Distinguer visuellement `simulation`, `brouillon`, `pret`, `envoye reel`.
+- [ ] Ajouter un journal `ce qui a vraiment ete envoye`.
+- [x] Masquer ou contextualiser les candidatures `sent` existantes.
+- [x] Bloquer toute candidature contenant des placeholders.
+- [x] Rappeler que la simulation autorise l'agent a travailler largement sans risque d'envoi reel.
+
+Comment modifier: introduire un modele d'etat de candidature centre utilisateur. Les libelles techniques restent en interne; l'UI affiche un statut comprehensible et une preuve d'action.
+
+Definition of done:
+
+- [x] L'utilisateur sait toujours si une action est simulee ou reelle.
+- [x] Aucun envoi reel n'est possible sans confirmation explicite.
+- [ ] Une candidature incomplete ne peut pas etre affichee comme envoyee.
+
+## P1 - Recomposer l'interface autour de l'utilisateur
+
+### 9. Refaire la home assistant
+
+- [x] Remplacer le long message d'accueil par une phrase courte.
+- [x] Supprimer `Bonjour Local`.
+- [x] Afficher une seule prochaine action principale.
+- [x] Afficher `Importer mon CV` avant `Construire mon CV avec l'IA`.
+- [x] Ne pas proposer `lance l'auto-pilote` avant profil minimal.
+- [x] Ajouter une zone fichier ou piece jointe dans le chat.
+
+Comment modifier: rendre la home dependante de l'etat utilisateur: nouveau, CV importe, profil a valider, recherche a lancer, offres a inspecter. Les suggestions du chat doivent venir de cet etat.
+
+Definition of done:
+
+- [x] Le premier ecran dit clairement quoi faire.
+- [x] L'utilisateur n'a pas a chercher l'import CV.
+- [x] Les suggestions conduisent vers la delegation a l'agent, pas vers une recherche manuelle.
+
+### 10. Corriger le composer chat
+
+- [x] Auto-resize du textarea jusqu'a 6 ou 8 lignes.
+- [x] Bouton envoyer iconique et stable.
+- [x] Support clair des pieces jointes.
+- [x] Comportement mobile confortable.
+- [ ] Option editeur plus grand pour reponses longues.
+
+Comment modifier: traiter le composer comme un composant central. Il doit gerer une ligne courte, plusieurs lignes, mobile, chargement et piece jointe sans casser la hauteur.
+
+Definition of done:
+
+- [x] Une reponse de 5 lignes est lisible sans scroll interne minuscule.
+- [x] Le layout ne saute pas sur mobile.
+- [x] L'utilisateur peut joindre un CV depuis le chat.
+
+### 11. Revoir navigation et dashboard
+
+- [ ] Recomposer la navigation autour des intentions: Accueil, Agent, Candidatures preparees, Controle, Profil.
+- [ ] Mettre Sources, Decouverte, Formulaires ATS, Stats, Exports, Admin dans Avance ou Admin.
+- [ ] Si onboarding incomplet, afficher un dashboard de demarrage.
+- [ ] Ne pas afficher des milliers d'offres ou candidatures a un nouveau profil.
+- [ ] Masquer Entretiens et Retours tant qu'il n'y a pas de donnees utiles.
+
+Comment modifier: definir un shell utilisateur simple et un shell avance. Le dashboard doit afficher ce que l'agent fait, ce qu'il propose et ce qui attend validation, pas un cockpit technique.
+
+Definition of done:
+
+- [ ] Un nouvel utilisateur ne voit pas de console d'operations.
+- [ ] Les pages vides inutiles ne chargent pas la navigation.
+- [ ] Le dashboard ne contredit pas l'etat du profil.
+
+### 12. Refaire la microcopy anti-stress
+
+- [ ] Supprimer le vocabulaire anxiogene ou industriel quand il donne l'impression d'une machine hors controle: `machine a candidatures`, `en forge`, `campagnes`.
+- [ ] Remplacer par des formulations agentiques et controlables: `FastJob s'en occupe`, `Voir le plan`, `Verifier avant envoi`, `Mettre en pause`.
+- [ ] Remplacer les tirets longs par ponctuation naturelle ou tirets simples.
+- [ ] Verifier l'encodage UTF-8 visible dans logs, exports et UI.
+- [ ] Ecrire en francais courant, court, non marketing.
+
+Comment modifier: faire une passe globale sur les textes UI avec deux modes: simple par defaut, avance pour utilisateurs experts. Les textes doivent reduire l'effort et clarifier le controle.
+
+Definition of done:
+
+- [ ] Les textes ne donnent pas une impression d'outil IA generique.
+- [ ] Les erreurs et actions sont comprehensibles sans vocabulaire technique.
+- [ ] Aucun mojibake visible dans les sorties utilisateur.
+
+## P2 - Ameliorer les surfaces avancees
+
+### 13. Transformer Sources et Decouverte en inspection de strategie agent
+
+- [x] Renommer la vue utilisateur en `Strategie de recherche`.
+- [x] Afficher ce que l'agent couvre: plateformes, zones, metiers, variantes, exclusions.
+- [x] Cacher les statuts internes dans un panneau avance.
+- [x] Expliquer la couverture: large, specialisee, remote, locale.
+- [ ] Permettre d'ajouter ou exclure une famille de sources sans URL.
+- [x] Ne jamais presenter cette vue comme une etape obligatoire du parcours.
+
+Comment modifier: garder la table technique pour admin, mais creer une facade utilisateur. L'agent pilote la prospection; l'utilisateur ajuste les preferences, les non-negociables et inspecte la strategie.
+
+Definition of done:
+
+- [x] Un utilisateur comprend ce que l'agent couvre.
+- [ ] Il peut elargir ou restreindre la mission sans saisir d'URL.
+- [x] Les concepts `seed`, `pending`, `broken` ne sont pas visibles par defaut.
+
+### 14. Sortir le collage HTML du parcours principal
+
+- [x] Masquer `Formulaires ATS` hors mode avance.
+- [ ] Remplacer le collage HTML par une analyse a partir d'une URL quand possible.
+- [x] Si manuel requis, afficher des etapes simples non techniques.
+- [x] Garder le collage HTML comme outil debug.
+
+Comment modifier: presenter les ATS comme une capacite de l'agent, pas comme une responsabilite utilisateur. Le mode debug peut rester disponible aux operateurs.
+
+Definition of done:
+
+- [x] Aucun utilisateur final n'est invite a copier du HTML dans le parcours standard.
+- [x] Les cas ou l'automatisation ATS ne peut pas tout faire sont expliques calmement.
+
+## Ordre recommande d'implementation
+
+1. Gate workspace et suppression admin utilisateur.
+2. Import CV robuste avec brouillon et messages recuperables.
+3. Preflight modele local et extraction degradee.
+4. Home orientee `Importer mon CV`.
+5. Onboarding doux et profil minimal.
+6. Mission agent `confier ma recherche a FastJob`.
+7. Runs de mission persistants et observables.
+8. Auto-pilote avec plan, etats de blocage, preparation de candidatures et journal.
+9. Navigation simple versus avancee.
+10. Microcopy et nettoyage encodage.
+
+## Regles de verification manuelle
+
+- [ ] Tester avec un workspace neuf.
+- [ ] Tester avec un workspace contenant deja un profil.
+- [ ] Tester avec au moins un PDF texte.
+- [ ] Tester avec au moins un fichier qui produit zero texte avec MarkItDown.
+- [ ] Tester avec un CV colle.
+- [ ] Tester avec un profil non-tech: operations manager.
+- [ ] Tester avec un profil finance/admin: accountant.
+- [ ] Tester avec un profil tech: data engineer.
+- [ ] Confier une recherche a l'agent sans creer manuellement de source.
+- [ ] Laisser l'agent collecter, trier et proposer des candidatures.
+- [ ] Lancer une mission qui reussit.
+- [ ] Lancer ou simuler une mission qui echoue.
+- [ ] Verifier qu'aucune route admin n'est visible pour l'utilisateur.
+- [ ] Verifier mobile: home, import CV, chat, auto-pilote, offres.
+- [ ] Verifier qu'aucune erreur brute 500 n'apparait dans l'UI.
+- [ ] Verifier qu'aucun envoi reel ne peut partir sans confirmation explicite.
+
+## Critere global de sortie
+
+Le chantier UX est acceptable quand un utilisateur non technique, avec un CV reel imparfait, peut:
+
+1. ouvrir l'application sans voir de donnees qui ne sont pas les siennes;
+2. importer ou fournir son CV sans se retrouver bloque par une erreur technique;
+3. obtenir un profil minimal editable;
+4. dire simplement ce qu'il veut et ce qu'il refuse;
+5. confier la prospection a FastJob en simulation;
+6. laisser l'agent chercher, trier et preparer;
+7. comprendre le resultat, meme si aucune offre n'est trouvee;
+8. voir des candidatures preparees ou un plan clair;
+9. garder la certitude que rien n'est envoye sans son accord.

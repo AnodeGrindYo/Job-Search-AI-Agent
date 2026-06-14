@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: pending
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -115,3 +115,87 @@ nothing is sent without explicit consent.
   inside an advanced details panel. UI copy now frames the surface as agent
   delegation and prepared applications, not a scanner/operator cockpit. UI
   build green.
+- INIT-0161-H (DONE locally, commit pending): workspace ownership gate. Before
+  rendering the authenticated shell, the UI probes profile/CV/applications/
+  dashboard data and blocks the sidebar, dashboard, profile, counters and
+  candidate/application pages until the user confirms "C'est mon profil".
+  The gate offers "Importer un autre CV" as a non-destructive path and states
+  honestly that full reset is not available from this screen yet. Updated doc
+  30 checklist section 6 for the verified items only. UI build green.
+- INIT-0161-I (DONE locally, commit pending): local-model preflight in CV
+  import review. The UI consumes `/settings` Ollama status, checks reachability
+  and configured primary model availability before enabling the AI extraction
+  action, and exposes the degraded "Continuer sans IA" path immediately when
+  the model is not ready. Updated doc 30 checklist section 2 for verified
+  preflight/degraded-import items. UI build green.
+- INIT-0161-J (DONE locally, commit pending): recoverable CV import draft.
+  `CvImportPanel` now persists pasted/converted CV text, overwrite choice and
+  import phase in localStorage until reset or successful import. A reload or
+  failed IA extraction restores the review text and shows a draft-restored
+  notice, so pasted CV text is not lost before the model call. Updated doc 30
+  checklist items for secondary paste path, zero-text handling already covered
+  by typed import errors, editable PDF preview, and CV text preservation. UI
+  build green.
+- INIT-0161-K (DONE locally, commit pending): non-admin local user and guarded
+  admin routes. The local-dev fallback user is no longer admin by default,
+  direct UI access to `/admin`, `/discovery`, and `/exports` now redirects
+  non-admin users to the home page, and the existing API `require_admin`
+  boundary remains covered by tests. Updated doc 30 checklist section 7 for
+  verified items only. Tests green:
+  `.\.venv\Scripts\python.exe -m unittest tests.test_auth_session tests.test_admin_console -v`.
+  UI build green.
+- INIT-0161-L (DONE locally, commit pending): chat composer CV attachment and
+  mobile ergonomics. `ChatConversation` now auto-resizes the textarea, uses a
+  stable icon-only send button, exposes an optional file attachment control,
+  and the home assistant converts an attached CV into the recoverable import
+  draft before opening `/cv?tab=import`. Updated doc 30 checklist sections 9
+  and 10 for verified chat attachment/composer items. UI build green.
+- INIT-0161-M (DONE locally, commit pending): workspace gate reset/demo choices.
+  Added `POST /workspace/reset`, backed by the existing GDPR soft-delete
+  primitive, so the gate can offer `Réinitialiser` without hard-deleting the
+  account. The gate now also offers `Ouvrir en démo` and keeps `C'est mon
+  profil` / `Importer un autre CV`. Updated doc 30 checklist section 6 for the
+  verified choice set. Tests green:
+  `.\.venv\Scripts\python.exe -m unittest tests.test_server_workspace tests.test_gdpr_and_launch_gates -v`;
+  follow-up clean test:
+  `.\.venv\Scripts\python.exe -m unittest tests.test_server_workspace -v`.
+  UI build green.
+- INIT-0161-N (DONE locally, commit pending): send consent and simulation copy.
+  `SendCard` now presents email preflight as a simulation, disables real send
+  until simulation is ready and clean, blocks visible placeholders before send,
+  and keeps the real-send confirmation barrier. Application status `sent` is
+  displayed as `Envoyée réelle`; remaining visible `dry-run` checkbox labels in
+  batch letters and advanced engine settings now say simulation/no send.
+  Updated doc 30 checklist section 8 for verified UI/consent items. UI build
+  green.
+- INIT-0161-O (DONE locally, commit pending): sources and ATS advanced facades.
+  `SourcesPage` is now `Stratégie de recherche`, shows source-family coverage
+  and moves technical source filters/statuses into details; the primary action
+  sends the user back to the agent mission instead of source setup. ATS form
+  analysis now presents URL first and keeps HTML paste inside an advanced
+  manual fallback with clear non-technical steps. Updated doc 30 checklist
+  sections 13 and 14 for verified UI items. UI build green.
+- INIT-0161-P (DONE locally, commit pending): onboarding simple-choice entry.
+  The onboarding starter now asks `Avez-vous déjà un CV ?`, keeps import as the
+  primary route, adds a LinkedIn/profile path, adds `Je ne sais pas par où
+  commencer`, preserves `FastJob fera avec`, and keeps the wizard as optional
+  micro-questions with skip/resume controls. Updated doc 30 checklist section 3
+  for verified items only. UI build green.
+- INIT-0161-Q (DONE locally, commit pending): observable agent work wording.
+  Replaced remaining user-visible `scan` copy in source/search surfaces with
+  search/mission language, added an automatic next-step card when no candidate
+  opportunities are ready, and relied on the existing persisted run history/live
+  activity panels for visible mission states and reload-safe results. Updated
+  doc 30 checklist sections 4 and 5 for verified items only. UI build green.
+- INIT-0161-R (DONE locally, commit pending): home assistant next action.
+  Rebuilt `ChatHomePage` around a short CV-first first screen, removed the
+  generic greeting, put `Importer mon CV` first, kept CV attachment support, and
+  only suggests agent delegation after profile readiness. Added explicit routing
+  for `confier ma recherche`. Updated doc 30 checklist section 9. UI build
+  green.
+- INIT-0161-H..R COMMITTED: the previously "commit pending" slices H through R
+  were validated on current state (UI `npm run build` green; 81 backend tests
+  green across test_auth_session/test_cv_documents/test_cv_import_degraded/
+  test_profile_enrichment_api/test_server_cv_generation/test_server_workspace/
+  test_server_auth) and committed as 5731f8e2 (backend H/I/K/M) and 25d8ea77
+  (frontend H..R). Campaign reference docs 29/30 committed alongside.
