@@ -108,3 +108,10 @@ nothing is sent without explicit consent.
   facing a mandatory school-like 5-step form. The wizard is still available,
   but its copy is shorter, less stressful, and framed as optional context for
   the agent. UI build green.
+- INIT-0161-G (DONE, commit a47ed67e): mission-first autopilot entry. The
+  primary pilot tab is now framed as "Mission agent"; the main action is
+  "Confier ma recherche a FastJob", which runs collect -> qualify -> prepare
+  in simulation by default. Separate technical commands remain available only
+  inside an advanced details panel. UI copy now frames the surface as agent
+  delegation and prepared applications, not a scanner/operator cockpit. UI
+  build green.

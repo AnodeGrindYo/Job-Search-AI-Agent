@@ -11,7 +11,7 @@ import { CommandButtons } from "./CommandButtons";
 import { ConsentCard } from "./ConsentCard";
 import { SessionCard } from "./SessionCard";
 
-/** Live cockpit: snapshot of the whole machine + one-tap commands + consents. */
+/** Agent mission center: delegate work first, inspect controls second. */
 export function CommandCenterPanel() {
   const query = useQuery(() => gameApi.state(), []);
 
@@ -41,7 +41,7 @@ export function CommandCenterPanel() {
           <div className="stack">
             <div className="grid-2">
               <Card
-                title="Votre machine à candidatures"
+                title="Votre agent de candidatures"
                 actions={<StatusBadge status={building.machine_state} />}
               >
                 <div className="stack-sm">
@@ -53,8 +53,8 @@ export function CommandCenterPanel() {
                   <ProgressBar ratio={completeness} />
                   <p className="small muted">
                     {completeness >= 0.8
-                      ? "Votre profil est prêt pour des candidatures massives et personnalisées."
-                      : "Complétez votre profil pour des candidatures plus convaincantes."}
+                      ? "FastJob peut preparer des candidatures massives et personnalisees."
+                      : "Donnez un CV ou quelques criteres pour que l'agent prepare mieux les candidatures."}
                   </p>
                 </div>
               </Card>
@@ -63,22 +63,22 @@ export function CommandCenterPanel() {
 
             <div className="grid-cards">
               <StatCard
-                label="Opportunités prêtes"
+                label="Opportunites candidates"
                 value={formatNumber(asNumber(opportunities.quest_board_count) ?? 0)}
                 hint={`${formatNumber(asNumber(opportunities.total_openings) ?? 0)} offres au total`}
               />
               <StatCard
-                label="Brouillons en forge"
+                label="Candidatures preparees"
                 value={formatNumber(asNumber(applications.forge_drafts) ?? 0)}
               />
               <StatCard
-                label="Campagnes envoyées"
+                label="Envois reels effectues"
                 value={formatNumber(asNumber(applications.campaigns_sent) ?? 0)}
               />
               <StatCard
-                label="Sources actives"
+                label="Couverture active"
                 value={formatNumber(asNumber(sources.radar_sources_active) ?? 0)}
-                hint={`${formatNumber(asNumber(sources.scanner_pending_candidates) ?? 0)} candidates à examiner`}
+                hint={`${formatNumber(asNumber(sources.scanner_pending_candidates) ?? 0)} pistes a examiner`}
               />
               <StatCard
                 label="Relances dues"

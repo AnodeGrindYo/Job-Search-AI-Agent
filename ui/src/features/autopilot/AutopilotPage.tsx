@@ -6,12 +6,12 @@ import { EnginePanel } from "./EnginePanel";
 import { RunsHistoryPanel } from "./RunsHistoryPanel";
 
 const TABS = [
-  { id: "pilot", label: "Pilotage" },
-  { id: "engine", label: "Moteur & budgets" },
+  { id: "pilot", label: "Mission agent" },
+  { id: "engine", label: "Reglages avances" },
   { id: "history", label: "Historique & direct" },
 ];
 
-/** Autopilot: one place to launch, supervise and bound the automation. */
+/** Autopilot: delegate prospecting while keeping explicit control. */
 export function AutopilotPage() {
   const [tab, setTab] = useState("pilot");
 
@@ -19,7 +19,7 @@ export function AutopilotPage() {
     <>
       <PageHeader
         title="Auto-pilote"
-        subtitle="Lancez des centaines de candidatures optimisées — toujours dans les limites que vous fixez."
+        subtitle="Confiez la prospection a FastJob: l'agent collecte, trie et prepare les candidatures en volume, sans envoi reel sans validation."
       />
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />
