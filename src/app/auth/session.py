@@ -68,6 +68,7 @@ class AuthUser:
 
 
 def _user_record_to_auth(record: UserRecord, *, is_local_dev: bool = False) -> AuthUser:
+    _attribute_usage(record.id)
     return AuthUser(
         id=record.id,
         email=record.email,
@@ -75,6 +76,16 @@ def _user_record_to_auth(record: UserRecord, *, is_local_dev: bool = False) -> A
         is_admin=record.is_admin,
         is_local_dev=is_local_dev,
     )
+
+
+def _attribute_usage(user_id: int | None) -> None:
+    """Attribute subsequent LLM token usage in this request to ``user_id``."""
+    try:
+        from app.usage.context import set_current_user_id
+
+        set_current_user_id(user_id)
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -95,6 +106,7 @@ def _resolve_auth_user(
             if user and user.status == "active":
                 return _user_record_to_auth(user, is_local_dev=True)
         # Graceful fallback when no DB in test context
+        _attribute_usage(_LOCAL_DEV_USER_ID)
         return AuthUser(
             id=_LOCAL_DEV_USER_ID,
             email="local@dev",

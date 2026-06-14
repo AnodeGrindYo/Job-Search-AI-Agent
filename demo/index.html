@@ -731,12 +731,161 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+  /* ── Auth landing page ── */
+  #authLanding {
+    position:fixed; inset:0; z-index:10000;
+    background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  #authLanding.hidden { display:none; }
+  .auth-card {
+    background:var(--surface); border:1px solid var(--border2);
+    border-radius:20px; padding:40px 44px; width:min(480px,100%);
+    display:flex; flex-direction:column; gap:24px;
+    box-shadow:0 24px 80px rgba(0,0,0,.5);
+  }
+  .auth-logo {
+    width:48px; height:48px; border-radius:14px;
+    background:linear-gradient(135deg,var(--accent),var(--cyan));
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px;
+  }
+  .auth-card h1 { font-size:22px; font-weight:700; color:var(--text); }
+  .auth-card .auth-sub { font-size:13.5px; color:var(--text-dim); line-height:1.55; }
+  .auth-divider { height:1px; background:var(--border); margin:0 -4px; }
+  .auth-section-title { font-size:11px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--text-muted); margin-bottom:10px; }
+  .auth-token-form { display:flex; flex-direction:column; gap:10px; }
+  .auth-token-form input {
+    background:var(--surface2); border:1px solid var(--border2); border-radius:10px;
+    color:var(--text); padding:11px 14px; font-size:13px; font-family:monospace;
+    outline:none; width:100%;
+  }
+  .auth-token-form input:focus { border-color:var(--accent); }
+  .auth-token-form input::placeholder { color:var(--text-muted); }
+  .auth-btn-primary {
+    background:var(--accent); color:#fff; border:none; border-radius:10px;
+    padding:11px 20px; font-size:13.5px; font-weight:600; cursor:pointer;
+    transition:background var(--tr);
+  }
+  .auth-btn-primary:hover { background:var(--accent-h); }
+  .auth-btn-primary:disabled { opacity:.45; cursor:not-allowed; }
+  .auth-btn-secondary {
+    background:var(--surface2); color:var(--text-dim); border:1px solid var(--border2);
+    border-radius:10px; padding:11px 20px; font-size:13px; cursor:pointer;
+    transition:all var(--tr); text-align:center;
+  }
+  .auth-btn-secondary:hover { border-color:var(--accent); color:var(--text); }
+  .auth-error { color:#ef4444; font-size:12px; min-height:16px; }
+  .auth-help { font-size:11.5px; color:var(--text-muted); line-height:1.6; }
+  .auth-help code { background:var(--surface3); padding:1px 5px; border-radius:4px;
+    font-size:11px; color:var(--text-dim); }
+  .auth-feature-list { display:flex; flex-direction:column; gap:7px; }
+  .auth-feature { display:flex; align-items:center; gap:10px;
+    font-size:13px; color:var(--text-dim); }
+  .auth-feature-icon { font-size:16px; flex-shrink:0; }
+
+  /* ── Beta auth bar (INIT-0134) ── */
+  .beta-chip { padding:2px 7px; border-radius:4px; font-size:10.5px; font-weight:700; letter-spacing:.04em; }
+  .beta-online  { background:rgba(16,185,129,.15); color:#10b981; }
+  .beta-local   { background:rgba(245,158,11,.12); color:#f59e0b; }
+  .beta-offline { background:rgba(239,68,68,.1);   color:#ef4444; }
+  .beta-sep  { color:#2e3650; margin:0 2px; }
+  .beta-ok   { color:#10b981; }
+  .beta-warn { color:#f59e0b; }
+  .beta-info { color:#94a3b8; }
+  .beta-btn  { background:none; border:1px solid #252840; border-radius:4px; color:#94a3b8; padding:1px 8px; font-size:11px; cursor:pointer; }
+  .beta-btn:hover { border-color:#6366f1; color:#e2e8f0; }
+  .beta-logout { border-color:#ef4444; color:#ef4444; }
+  .beta-logout:hover { background:rgba(239,68,68,.1); }
+
+  /* ── Token modal (INIT-0134) ── */
+  #tokenModal {
+    display:none; position:fixed; inset:0; z-index:9999;
+    background:rgba(0,0,0,.7); align-items:center; justify-content:center;
+  }
+  .token-modal-box {
+    background:#0f1119; border:1px solid #252840; border-radius:14px;
+    padding:28px 28px 22px; width:min(420px,90vw); display:flex; flex-direction:column; gap:14px;
+  }
+  .token-modal-box h3 { font-size:15px; color:#e2e8f0; }
+  .token-modal-box p  { font-size:12px; color:#94a3b8; line-height:1.5; }
+  .token-modal-box input {
+    width:100%; background:#0a0c14; border:1px solid #1e2235; border-radius:8px;
+    color:#e2e8f0; padding:9px 12px; font-size:13px; font-family:monospace;
+    outline:none;
+  }
+  .token-modal-box input:focus { border-color:#6366f1; }
+  .token-modal-actions { display:flex; gap:8px; justify-content:flex-end; }
   </style>
 </head>
 <body>
 
 <!-- Mobile overlay -->
 <div class="mob-overlay" id="mobOverlay" onclick="closeMobSidebar()"></div>
+
+<!-- ════════════════════════════════════
+     AUTH LANDING (shown until authenticated)
+════════════════════════════════════ -->
+<div id="authLanding">
+  <div class="auth-card">
+    <!-- Logo + titre -->
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div class="auth-logo">⚡</div>
+      <div>
+        <div class="auth-card" style="all:unset;display:block;font-size:20px;font-weight:700;color:#e2e8f0;">FastJobCrawler</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Recherche d'emploi automatisée par IA</div>
+      </div>
+    </div>
+
+    <!-- Pitch -->
+    <p class="auth-sub">
+      L'agent IA découvre des centaines d'offres, génère des CV et lettres personnalisées,
+      les envoie pour toi et te prépare aux entretiens.
+    </p>
+
+    <!-- Features -->
+    <div class="auth-feature-list">
+      <div class="auth-feature"><span class="auth-feature-icon">🔍</span> Crawl multi-sources automatique</div>
+      <div class="auth-feature"><span class="auth-feature-icon">📄</span> CV &amp; lettres générés par LLM local</div>
+      <div class="auth-feature"><span class="auth-feature-icon">📬</span> Envoi automatique avec dry-run et consentement</div>
+      <div class="auth-feature"><span class="auth-feature-icon">🎯</span> Coaching entretien contextualisé</div>
+    </div>
+
+    <div class="auth-divider"></div>
+
+    <!-- Connexion par token -->
+    <div>
+      <div class="auth-section-title">Compte beta — colle ton token d'accès</div>
+      <div class="auth-token-form">
+        <input id="landingTokenInput" type="password"
+               placeholder="Colle ton token ici (fourni par l'administrateur)"
+               autocomplete="off"
+               onkeydown="if(event.key==='Enter')landingLogin()">
+        <div id="landingError" class="auth-error"></div>
+        <button class="auth-btn-primary" id="landingLoginBtn" onclick="landingLogin()">
+          Se connecter →
+        </button>
+      </div>
+      <div class="auth-help" style="margin-top:10px;">
+        Pas encore de token ? Demande à l'admin de créer un compte :<br>
+        <code>POST /api/v1/auth/users</code> puis <code>POST /api/v1/auth/sessions</code>
+      </div>
+    </div>
+
+    <div class="auth-divider"></div>
+
+    <!-- Mode dev local -->
+    <div>
+      <div class="auth-section-title">Développeur — mode local</div>
+      <button class="auth-btn-secondary" onclick="landingDevMode()">
+        🔧 Continuer en mode démo local<br>
+        <span style="font-size:11px;opacity:.6;">(FASTJOBCRAWLER_LOCAL_DEV_MODE=1 requis côté serveur)</span>
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- ════════════════════════════════════
      SIDEBAR
@@ -855,6 +1004,16 @@
       <span class="badge badge-accent" id="tbBadge"><span class="status-dot" id="tbStatusDot"></span><span id="tbBadgeText">Agent actif</span></span>
     </div>
   </header>
+
+  <!-- ── Beta auth status bar (INIT-0134) ── -->
+  <div id="betaBar" style="
+    display:flex; align-items:center; gap:8px; padding:5px 16px;
+    background:#0a0c14; border-bottom:1px solid #1e2235;
+    font-size:11.5px; color:#94a3b8; flex-wrap:wrap; flex-shrink:0;
+    min-height:28px;
+  ">
+    <span class="beta-chip beta-offline" style="opacity:.5">Chargement…</span>
+  </div>
 
   <!-- Content -->
   <div class="content" id="content">
@@ -1192,13 +1351,202 @@
 'use strict';
 
 /* ─── API CONFIG ─── */
-const API_BASE = 'http://127.0.0.1:8420/api/v1';
-const WS_URL   = 'ws://127.0.0.1:8420/ws';
+// Use the same host as the page so the demo works whether served via
+// localhost, 127.0.0.1, a Cloudflare tunnel or a LAN IP (INIT-0134).
+const _HOST    = window.location.hostname || '127.0.0.1';
+const _PORT    = window.location.port || '8420';
+const _ORIGIN  = `${window.location.protocol}//${_HOST}:${_PORT}`;
+const API_BASE = `${_ORIGIN}/api/v1`;
+const WS_URL   = `ws://${_HOST}:${_PORT}/ws`;
 let apiAvailable = false;
 let wsConn = null;
 const wsChannels = new Set();
 const wsListeners = [];
 let streamCollapsed = false;
+
+/* ─── AUTH & BETA MODE (INIT-0134) ─── */
+let _authToken = localStorage.getItem('fjc_token') || null;
+let _currentUser = null;       // resolved from /auth/me
+let _betaMode = false;         // true when backend auth is active
+let _onboardingState = null;   // from /auth/onboarding
+
+function authHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (_authToken) h['Authorization'] = `Bearer ${_authToken}`;
+  return h;
+}
+
+function setToken(token) {
+  _authToken = token ? token.trim() : null;
+  if (_authToken) localStorage.setItem('fjc_token', _authToken);
+  else localStorage.removeItem('fjc_token');
+}
+
+function clearToken() {
+  _authToken = null;
+  localStorage.removeItem('fjc_token');
+  _currentUser = null;
+  _betaMode = false;
+  updateBetaBar();
+}
+
+async function resolveCurrentUser() {
+  try {
+    const r = await fetch(API_BASE + '/auth/me', {
+      headers: _authToken ? { 'Authorization': `Bearer ${_authToken}` } : {},
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+async function initBetaAuth() {
+  _currentUser = await resolveCurrentUser();
+  if (_currentUser) {
+    _betaMode = !_currentUser.is_local_dev;
+    try {
+      const ob = await fetch(API_BASE + '/auth/onboarding', {
+        headers: _authToken ? { 'Authorization': `Bearer ${_authToken}` } : {},
+        signal: AbortSignal.timeout(3000),
+      });
+      if (ob.ok) _onboardingState = await ob.json();
+    } catch {}
+    // Only auto-skip landing if there was already a stored token (returning user).
+    // First-time visitors (no token in localStorage) always see the landing,
+    // even in LOCAL_DEV_MODE — they must explicitly choose how to enter.
+    if (_authToken) {
+      hideLanding();
+    }
+    // else: landing stays, user clicks the dev-mode button or pastes a token
+  }
+  updateBetaBar();
+}
+
+/* ─── Landing page controls ─── */
+
+function showLanding() {
+  const el = document.getElementById('authLanding');
+  if (el) el.classList.remove('hidden');
+}
+
+function hideLanding() {
+  const el = document.getElementById('authLanding');
+  if (el) el.classList.add('hidden');
+}
+
+async function landingLogin() {
+  const input = document.getElementById('landingTokenInput');
+  const btn   = document.getElementById('landingLoginBtn');
+  const err   = document.getElementById('landingError');
+  const token = (input?.value || '').trim();
+  if (!token) { err.textContent = 'Colle ton token d\'accès avant de continuer.'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Vérification…';
+  err.textContent = '';
+
+  setToken(token);
+  const user = await resolveCurrentUser();
+  if (user && user.user_id) {
+    _currentUser = user;
+    _betaMode = !user.is_local_dev;
+    hideLanding();
+    updateBetaBar();
+    streamActivity('ok', 'Auth', `Connecté en tant que ${user.display_name}`);
+  } else {
+    clearToken();
+    err.textContent = 'Token invalide ou expiré. Vérifie avec l\'administrateur.';
+    btn.disabled = false;
+    btn.textContent = 'Se connecter →';
+  }
+}
+
+async function landingDevMode() {
+  // Try to connect without token (relies on LOCAL_DEV_MODE server side)
+  const user = await resolveCurrentUser();
+  if (user && user.is_local_dev) {
+    _currentUser = user;
+    hideLanding();
+    updateBetaBar();
+    streamActivity('info', 'Auth', 'Mode démo local activé (pas de token requis)');
+  } else {
+    const err = document.getElementById('landingError');
+    if (err) err.textContent = 'Le serveur n\'est pas en LOCAL_DEV_MODE. Lance-le avec FASTJOBCRAWLER_LOCAL_DEV_MODE=1.';
+  }
+}
+
+function updateBetaBar() {
+  const bar = document.getElementById('betaBar');
+  if (!bar) return;
+
+  if (!_currentUser) {
+    bar.innerHTML = `
+      <span class="beta-chip beta-offline">⚠ Non authentifié</span>
+      <span class="beta-info">Mode démo local — <button class="beta-btn" onclick="openTokenModal()">Connecter un compte beta</button></span>`;
+    return;
+  }
+
+  const modeChip = _currentUser.is_local_dev
+    ? `<span class="beta-chip beta-local">🔧 Dev local</span>`
+    : `<span class="beta-chip beta-online">🔐 Beta auth</span>`;
+
+  const name = _currentUser.display_name || _currentUser.email;
+  const profileLabel = _currentUser.profile_display_name
+    ? `<span class="beta-sep">·</span><span class="beta-info">Profil&nbsp;<strong>${escHtml(_currentUser.profile_display_name)}</strong></span>`
+    : `<span class="beta-sep">·</span><span class="beta-warn">⚠ Profil non configuré</span>`;
+
+  const gateLabel = _currentUser.automation_allowed
+    ? `<span class="beta-sep">·</span><span class="beta-ok">✓ Automation autorisée</span>`
+    : _currentUser.next_wizard_step
+      ? `<span class="beta-sep">·</span><span class="beta-warn">⚠ Wizard en attente (<code>${_currentUser.next_wizard_step}</code>)</span>`
+      : '';
+
+  const logoutBtn = _betaMode
+    ? `<button class="beta-btn beta-logout" onclick="revokeSession()">Déconnexion</button>`
+    : '';
+
+  bar.innerHTML = `${modeChip}<span class="beta-info">${escHtml(name)}</span>${profileLabel}${gateLabel}${logoutBtn}`;
+}
+
+async function revokeSession() {
+  if (!_authToken) return;
+  try {
+    await fetch(API_BASE + '/auth/sessions/current', {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${_authToken}` },
+    });
+  } catch {}
+  clearToken();
+  streamActivity('info', 'Auth', 'Session révoquée — rechargez pour vous reconnecter');
+}
+
+function openTokenModal() {
+  const modal = document.getElementById('tokenModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeTokenModal() {
+  const modal = document.getElementById('tokenModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function submitToken() {
+  const input = document.getElementById('tokenInput');
+  const token = (input?.value || '').trim();
+  if (!token) return;
+  setToken(token);
+  input.value = '';
+  closeTokenModal();
+  streamActivity('wait', 'Auth', 'Vérification du token…');
+  await initBetaAuth();
+  if (_currentUser) {
+    streamActivity('ok', 'Auth', `Connecté en tant que ${_currentUser.display_name}`);
+  } else {
+    streamActivity('error', 'Auth', 'Token invalide ou expiré');
+    clearToken();
+  }
+}
 
 /* ─── STATE ─── */
 let currentScreen = 1;
@@ -1227,7 +1575,10 @@ const TITLES = [
 /* ─── API HELPERS ─── */
 async function apiGet(path) {
   try {
-    const r = await fetch(API_BASE + path, { signal: AbortSignal.timeout(3000) });
+    const headers = {};
+    if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+    const r = await fetch(API_BASE + path, { headers, signal: AbortSignal.timeout(3000) });
+    if (r.status === 401) { streamActivity('warn', 'Auth', 'Session expirée ou invalide'); clearToken(); return null; }
     if (!r.ok) return null;
     return await r.json();
   } catch { return null; }
@@ -1235,12 +1586,15 @@ async function apiGet(path) {
 
 async function apiPost(path, payload, timeoutMs = 15000) {
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
     const r = await fetch(API_BASE + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload || {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (r.status === 401) { streamActivity('warn', 'Auth', 'Session expirée ou invalide'); clearToken(); return null; }
     if (!r.ok) return null;
     return await r.json();
   } catch {
@@ -1639,6 +1993,26 @@ async function hydrateProfileFromApi() {
   streamActivity('ok', 'Profil', 'Hydratation terminée');
 }
 
+async function resetPersistedProfileForUpload() {
+  resetProfileDraft();
+  if (!apiAvailable) return false;
+  try {
+    const res = await fetch(`${API_BASE}/profile/reset`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      streamActivity('warn', 'Profil', `Reset API HTTP ${res.status}`);
+      return false;
+    }
+    streamActivity('ok', 'Profil', 'Ancien profil efface avant import CV');
+    return true;
+  } catch (_) {
+    streamActivity('warn', 'Profil', 'Reset API indisponible, reset local applique');
+    return false;
+  }
+}
+
 async function onboardingStep(step, answerText) {
   if (!apiAvailable) return null;
   try {
@@ -1689,14 +2063,37 @@ function extractTechKeywords(text) {
   const lexicon = [
     ['python', 'Python'],
     ['fastapi', 'FastAPI'],
+    ['django', 'Django'],
+    ['flask', 'Flask'],
     ['javascript', 'JavaScript'],
     ['typescript', 'TypeScript'],
     ['react', 'React'],
+    ['vue', 'Vue.js'],
+    ['angular', 'Angular'],
     ['node.js', 'Node.js'],
     ['nodejs', 'Node.js'],
     ['postgresql', 'PostgreSQL'],
+    ['postgres', 'PostgreSQL'],
+    ['sql', 'SQL'],
     ['docker', 'Docker'],
+    ['kubernetes', 'Kubernetes'],
     ['aws', 'AWS'],
+    ['azure', 'Azure'],
+    ['java', 'Java'],
+    ['rust', 'Rust'],
+    ['c++', 'C++'],
+    ['c#', 'C#'],
+    ['php', 'PHP'],
+    ['git', 'Git'],
+    ['linux', 'Linux'],
+    ['unity', 'Unity'],
+    ['opencl', 'OpenCL'],
+    ['opengl', 'OpenGL'],
+    ['ffmpeg', 'FFmpeg'],
+    ['gstreamer', 'GStreamer'],
+    ['gtk4', 'Gtk4'],
+    ['gtk3', 'Gtk3'],
+    ['arduino', 'Arduino'],
   ];
   const found = [];
   lexicon.forEach(([needle, label]) => {
@@ -1880,6 +2277,122 @@ function enrichProfileFromFreeText(text) {
 
   const loc = inferLocationText(src);
   if (loc && !PROFILE.loc) PROFILE.loc = loc;
+}
+
+function inferNameFromCvText(text, filename) {
+  const base = String(filename || '')
+    .replace(/\.[^.]+$/, '')
+    .replace(/^cv[_\-\s]*/i, '')
+    .replace(/[_\-]+/g, ' ')
+    .trim();
+  const fileWords = base.split(/\s+/).filter(Boolean);
+  if (fileWords.length >= 2) return normalizeName(fileWords.slice(0, 4).join(' '));
+
+  const lines = String(text || '')
+    .split(/\r?\n/)
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 80);
+  const explicitName = /^(?:nom|name|identite|identite candidat|candidate name)\s*:?\s+(.{3,80})$/i;
+  for (const line of lines) {
+    const match = line.match(explicitName);
+    if (!match) continue;
+    const compact = match[1].replace(/[-_,;:.]/g, ' ').replace(/\s+/g, ' ').trim();
+    const words = compact.split(' ').filter(Boolean);
+    if (words.length < 2 || words.length > 4) continue;
+    const plausible = words.every(word => {
+      const normalized = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return /^[A-Z][A-Za-z'’-]+$/.test(normalized);
+    });
+    if (plausible) return normalizeName(words.join(' '));
+  }
+  return '';
+}
+
+function extractEmailFromText(text) {
+  const m = String(text || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  return m ? m[0] : '';
+}
+
+function extractPhoneFromText(text) {
+  const m = String(text || '').match(/(?:\+33|0)\s*[1-9](?:[\s.\-]?\d{2}){4}/);
+  return m ? m[0].replace(/\s+/g, ' ').trim() : '';
+}
+
+function inferRoleFromCvText(text) {
+  const src = String(text || '').trim();
+  const lower = src.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const explicit = src.match(/(?:poste|titre|profil)\s*:?\s*([^\n]{4,80})/i);
+  if (explicit && explicit[1]) return explicit[1].trim();
+  if (lower.includes('fullstack') || lower.includes('full-stack') || lower.includes('full stack')) return 'Developpeur Full-Stack';
+  if (lower.includes('backend') || lower.includes('back-end')) return 'Developpeur Backend';
+  if (lower.includes('frontend') || lower.includes('front-end')) return 'Developpeur Frontend';
+  if (lower.includes('developpeur')) return 'Developpeur logiciel';
+  if (lower.includes('ingenieur logiciel')) return 'Ingenieur logiciel';
+  return '';
+}
+
+function buildCvProfileFromConvertedText(text, filename) {
+  const cvText = String(text || '');
+  const name = inferNameFromCvText(cvText, filename);
+  const role = inferRoleFromCvText(cvText);
+  const skills = extractTechKeywords(cvText);
+  const loc = inferLocationText(cvText);
+  const remote = /hybride|hybrid/i.test(cvText)
+    ? 'hybrid'
+    : (/full remote|remote|teletravail/i.test(cvText.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) ? 'full' : '');
+  const xp = summarizeExperience(cvText);
+  const email = extractEmailFromText(cvText);
+  const phone = extractPhoneFromText(cvText);
+
+  if (name) PROFILE.name = name;
+  if (role) PROFILE.title = role;
+  if (skills.length) PROFILE.skills = skills.join(', ');
+  if (loc) PROFILE.loc = loc;
+  if (remote) PROFILE.remote = remote;
+  if (xp) PROFILE.xp = xp;
+
+  const words = name.split(/\s+/).filter(Boolean);
+  const userPayload = {
+    first_name: words[0] || null,
+    last_name: words.length > 1 ? words.slice(1).join(' ') : null,
+    email: email || null,
+    phone: phone || null,
+    onsite_zones: loc ? [loc.replace(/\s*\(.+\)$/, '')] : [],
+    remote_level: remote || 'any',
+    skills_required: skills,
+  };
+  const cvPayload = {
+    headline: role || null,
+    summary: cvText.slice(0, 700),
+    target_roles: role ? [role] : [],
+    core_skills: skills,
+    experiences: xp ? [{ raw_notes: xp }] : [],
+    guided_answers: { imported_cv_filename: filename || 'cv' },
+  };
+  return { userPayload, cvPayload };
+}
+
+async function persistConvertedCvProfile(profileData) {
+  if (!apiAvailable || !profileData) return;
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    await fetch(`${API_BASE}/profile`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(profileData.userPayload),
+      signal: AbortSignal.timeout(8000),
+    });
+    await fetch(`${API_BASE}/cv/profile`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(profileData.cvPayload),
+      signal: AbortSignal.timeout(8000),
+    });
+    streamActivity('ok', 'Profil', 'Profil CV persiste depuis le nouveau fichier');
+  } catch (_) {
+    streamActivity('warn', 'Profil', 'Persistance profil CV indisponible');
+  }
 }
 
 function isAlreadySaidIntent(text) {
@@ -2087,6 +2600,7 @@ function openFilePicker() {
 async function handleFileSelected(input) {
   const file = input.files[0];
   if (!file) return;
+  await resetPersistedProfileForUpload();
   document.getElementById('uploadZone').style.display = 'none';
   await addMsg('bot', `⏳ Analyse du CV "<strong>${escHtml(file.name)}</strong>" en cours…`, 200);
 
@@ -2094,11 +2608,14 @@ async function handleFileSelected(input) {
   streamActivity('wait', 'Upload CV', file.name);
 
   let uploadOk = false;
+  let importedFromApi = false;
+  let convertedCvText = '';
   if (apiAvailable) {
     try {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('skip_llm', 'true');
+      formData.append('overwrite', 'true');
       const res = await fetch(`${API_BASE}/profile/import-cv-file`, {
         method: 'POST',
         body: formData,
@@ -2107,6 +2624,8 @@ async function handleFileSelected(input) {
       if (res.ok) {
         const data = await res.json();
         uploadOk = true;
+        importedFromApi = data && data.dry_run === false;
+        convertedCvText = data && data.cv_text ? String(data.cv_text) : '';
         streamActivity('ok', 'Upload CV', 'Fichier traité côté API');
         if (data.characters) {
           await addMsg('bot', `📄 CV converti avec succès : <strong>${data.characters} caractères</strong> extraits.`, 300);
@@ -2119,7 +2638,10 @@ async function handleFileSelected(input) {
     }
   }
 
-  if (apiAvailable) {
+  if (convertedCvText) {
+    const profileData = buildCvProfileFromConvertedText(convertedCvText, file.name);
+    await persistConvertedCvProfile(profileData);
+  } else if (apiAvailable && importedFromApi) {
     setBusyStatus('Hydratation du profil extrait…');
     await hydrateProfileFromApi();
   }
@@ -2244,45 +2766,73 @@ async function startCrawl() {
     }
 
     const before = (await apiGet('/dashboard'))?.data?.counts || null;
+
+    // Connect WebSocket BEFORE starting so we catch all events
     connectWS(['discovery', 'workflow'], handleCrawlWSEvent);
 
-    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Exécution du step crawl_openings</span>');
-    document.getElementById('progFill').style.width = '18%';
-    document.getElementById('progPct').textContent = '18%';
+    addLogItem('crawl', '🚀', '<strong>Démarrage</strong> <span>Lancement du workflow en arrière-plan</span>');
+    document.getElementById('progFill').style.width = '10%';
+    document.getElementById('progPct').textContent = '10%';
 
-    const scanRes = await apiPost('/workflow/step', {
-      step_name: 'crawl_openings',
+    // Use /workflow/start (async, returns immediately) instead of
+    // /workflow/step (synchronous, blocks HTTP thread for entire crawl)
+    const startRes = await apiPost('/workflow/start', {
       once: true,
       dry_run: false,
-    }, 600000);
+    });
 
-    if (!scanRes) {
-      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Échec du lancement du scan réel.</span>');
-    } else {
-      addLogItem('found', '✅', '<strong>Crawl</strong> <span>Scan des sources terminé.</span>');
+    if (!startRes) {
+      addLogItem('warn', '❌', '<strong>Crawl</strong> <span>Impossible de démarrer le workflow.</span>');
+      clearBusyStatus();
+      return;
     }
 
-    document.getElementById('progFill').style.width = '62%';
-    document.getElementById('progPct').textContent = '62%';
-    addLogItem('parse', '🧠', '<strong>Qualification</strong> <span>Exécution du scoring selon le profil courant</span>');
+    addLogItem('found', '✅', '<strong>Workflow</strong> <span>Lancé en arrière-plan — les événements apparaissent ci-dessous</span>');
+    document.getElementById('progFill').style.width = '20%';
+    document.getElementById('progPct').textContent = '20%';
 
-    const qualRes = await apiPost('/workflow/step', {
-      step_name: 'qualification',
-      once: true,
-      dry_run: false,
-    }, 600000);
+    // Poll workflow status until done, updating progress bar
+    let attempts = 0;
+    const maxAttempts = 120; // 10 min max (5s interval)
+    let scanDone = false;
+    let qualDone = false;
 
-    if (!qualRes) {
-      addLogItem('warn', '❌', '<strong>Qualification</strong> <span>Échec de la qualification réelle.</span>');
-    } else {
-      addLogItem('found', '✅', '<strong>Qualification</strong> <span>Scoring terminé.</span>');
+    while (attempts < maxAttempts) {
+      await new Promise(r => setTimeout(r, 5000));
+      attempts++;
+      const status = await apiGet('/workflow/status');
+      const running = status?.data?.running;
+      const currentStep = status?.data?.current_step;
+
+      if (currentStep === 'crawl_openings' || currentStep === 'candidate_promotion') {
+        document.getElementById('progFill').style.width = '40%';
+        document.getElementById('progPct').textContent = '40%';
+        scanDone = true;
+      } else if (currentStep === 'qualification' || currentStep === 'cv_generation') {
+        document.getElementById('progFill').style.width = '70%';
+        document.getElementById('progPct').textContent = '70%';
+        qualDone = true;
+      }
+
+      if (!running) {
+        // Workflow finished
+        break;
+      }
     }
 
+    const scanRes = scanDone;
+    const qualRes = qualDone;
+    document.getElementById('progFill').style.width = '90%';
+    document.getElementById('progPct').textContent = '90%';
+
+    // Don't rely on polling to detect qualification — check the final dashboard state.
+    // qualRes/scanRes may be false simply because the workflow completed before we polled.
     const dash = (await apiGet('/dashboard'))?.data;
     if (!dash || !dash.counts) {
       addLogItem('warn', '⚠️', '<strong>Dashboard</strong> <span>Impossible de charger les métriques après exécution.</span>');
       return;
     }
+    addLogItem('found', '✅', '<strong>Analyse terminée</strong> <span>Scoring et qualification mis à jour.</span>');
 
     const after = dash.counts;
     const targets = {
@@ -2398,7 +2948,7 @@ async function startOfferGen() {
 
     const terms = [];
     if (PROFILE.title) terms.push(PROFILE.title);
-    if (PROFILE.skills) terms.push(...PROFILE.skills.split('·').map(s => s.trim()).filter(Boolean).slice(0, 2));
+    if (PROFILE.skills) terms.push(...PROFILE.skills.split(/[·,]/).map(s => s.trim()).filter(Boolean).slice(0, 2));
     const search = encodeURIComponent(terms.join(' '));
     const baseQualifiedQuery = '/openings?status=qualified&limit=200&sort=relevance_score&order=desc';
     let raw = await apiGet(`${baseQualifiedQuery}${search ? `&search=${search}` : ''}`);
@@ -2549,17 +3099,90 @@ LANGUES
 Français : Natif  ·  Anglais : Courant (C1)  ·  Espagnol : Notions`;
 }
 
-function openModal(o) {
+async function openModal(o) {
   if (offerStatus[o.id] !== 'ready') return;
   document.getElementById('modalTitle').textContent = `${o.co} — ${o.title}`;
-  document.getElementById('modalLetterPane').innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
-  document.getElementById('modalCVPane').innerHTML     = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
   activeTab = 'letter';
   document.getElementById('tabLetter').classList.add('active');
   document.getElementById('tabCV').classList.remove('active');
   document.getElementById('modalLetterPane').style.display = '';
   document.getElementById('modalCVPane').style.display = 'none';
   document.getElementById('modalBg').classList.add('open');
+
+  // Show loading state
+  const letterPane = document.getElementById('modalLetterPane');
+  const cvPane = document.getElementById('modalCVPane');
+  letterPane.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted)">⚙️ Génération de la lettre par l\'IA…<br><small>Le LLM local rédige une lettre adaptée à cette offre</small></div>';
+  cvPane.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted)">⚙️ Génération du CV adapté…</div>';
+
+  if (!apiAvailable) {
+    // Fallback to template if API unavailable
+    letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
+    cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
+    return;
+  }
+
+  // Try to find or create an application for this opening, then get its letter
+  try {
+    // First check if we already have a letter for this opening
+    let letterText = null;
+    let cvText = null;
+
+    // Check existing applications for this opening
+    const existingApps = await apiGet(`/applications?limit=200`);
+    const existingApp = existingApps?.data?.find(a => a.job_opening_id == o.id);
+
+    if (existingApp?.cover_letter_body) {
+      letterText = existingApp.cover_letter_body;
+    }
+
+    // Check existing CV documents for this opening
+    const existingCvs = await apiGet(`/cv/documents?opening_id=${o.id}`);
+    if (existingCvs?.data?.length > 0) {
+      const cvDoc = existingCvs.data[0];
+      if (cvDoc.content_json) {
+        try { cvText = JSON.stringify(JSON.parse(cvDoc.content_json), null, 2); } catch { cvText = String(cvDoc.content_json); }
+      }
+    }
+
+    // If no letter exists, generate one via the letter engine API
+    if (!letterText) {
+      streamActivity('wait', 'Génération', `Lettre pour ${o.co}…`);
+      const genRes = await apiPost(`/workflow/artifacts/generate-letters`, {
+        opening_ids: [o.id],
+        dry_run: false,
+      }, 120000);
+      if (genRes) {
+        // Re-fetch the application to get the generated letter
+        const refreshed = await apiGet(`/applications?limit=200`);
+        const app = refreshed?.data?.find(a => a.job_opening_id == o.id);
+        if (app?.cover_letter_body) letterText = app.cover_letter_body;
+        streamActivity('ok', 'Génération', 'Lettre générée par le LLM local');
+      }
+    }
+
+    // Display letter
+    if (letterText) {
+      letterPane.innerHTML = `<pre class="letter-body">${escHtml(letterText)}</pre>`;
+    } else {
+      // Final fallback: template
+      letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>
+        <p style="color:var(--text-muted);font-size:11px;margin-top:8px;">⚠️ Lettre template — lancez le workflow complet pour générer via le LLM local</p>`;
+    }
+
+    // Display CV
+    if (cvText) {
+      cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(cvText)}</pre>`;
+    } else {
+      cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>
+        <p style="color:var(--text-muted);font-size:11px;margin-top:8px;">⚠️ CV template — lancez cv/generate pour un CV adapté à cette offre</p>`;
+    }
+
+  } catch (err) {
+    letterPane.innerHTML = `<pre class="letter-body">${escHtml(buildLetter(o))}</pre>`;
+    cvPane.innerHTML = `<pre class="letter-body" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${escHtml(buildCV(o))}</pre>`;
+    streamActivity('warn', 'Génération', 'Erreur — fallback template');
+  }
 }
 function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
 function maybeCloseModal(e) { if (e.target === document.getElementById('modalBg')) closeModal(); }
@@ -3247,6 +3870,8 @@ async function loadLearning() {
   setBusyStatus('Initialisation de la démo…');
   streamActivity('wait', 'Boot', 'Vérification API et connexion live');
   apiAvailable = !!(await apiGet('/health'));
+  // Resolve auth — will hide landing if authenticated, keep it if not
+  await initBetaAuth();
   if (apiAvailable) {
     connectWS(['discovery', 'workflow', 'applications'], handleGlobalWSEvent);
     await hydrateProfileFromApi();
@@ -3255,14 +3880,49 @@ async function loadLearning() {
     streamActivity('warn', 'Boot', 'API hors ligne, mode local');
   }
   syncIdentityUI();
-  await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
-  await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
-  setChoices([
-    { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
-    { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
-  ]);
+
+  // Check if profile is already filled — skip the CV wizard if so
+  const profileAlreadyFilled = !!(PROFILE.name && PROFILE.title && PROFILE.skills);
+  if (profileAlreadyFilled) {
+    await addMsg('bot', `Bonjour ${PROFILE.name} ! 👋 Votre profil est déjà configuré. Vous pouvez directement lancer une recherche ou consulter vos candidatures.`, 300);
+    markDone(1);
+    setChoices([
+      { label: '🔍 Lancer une nouvelle recherche', action: () => navGo(2) },
+      { label: '📋 Voir mes candidatures', action: () => navGo(4) },
+    ]);
+  } else {
+    await addMsg('bot', 'Bonjour ! 👋 Je suis votre assistant de candidature IA. Je vais vous aider à trouver et postuler aux meilleures offres adaptées à votre profil.', 300);
+    await addMsg('bot', 'Avez-vous un CV à me partager ? Je pourrai en extraire automatiquement toutes vos informations.', 500);
+    setChoices([
+      { label: '📄 Oui, j\'ai un CV', action: handleYesCV },
+      { label: '✏️ Non, je vais saisir mes infos', action: handleNoCV },
+    ]);
+  }
   clearBusyStatus();
 })();
 </script>
+
+<!-- ── Token auth modal (INIT-0134) ── -->
+<div id="tokenModal" onclick="if(event.target===this)closeTokenModal()">
+  <div class="token-modal-box">
+    <h3>🔐 Connexion compte beta</h3>
+    <p>
+      Collez votre token d'accès beta ci-dessous.<br>
+      Ce token vous a été fourni par l'administrateur.<br>
+      Il sera stocké dans localStorage et envoyé dans l'en-tête
+      <code>Authorization: Bearer …</code> à chaque requête API.
+    </p>
+    <input id="tokenInput" type="password" placeholder="fjc-…" autocomplete="off"
+           onkeydown="if(event.key==='Enter')submitToken()">
+    <div class="token-modal-actions">
+      <button class="beta-btn" onclick="closeTokenModal()">Annuler</button>
+      <button class="beta-btn" style="background:#6366f1;color:#fff;border-color:#6366f1;"
+              onclick="submitToken()">Connexion</button>
+    </div>
+    <p style="font-size:10.5px;color:#4e566e;margin-top:4px;">
+      ⚠ En mode local dev (<code>FASTJOBCRAWLER_LOCAL_DEV_MODE=1</code>), aucun token n'est requis.
+    </p>
+  </div>
+</div>
 </body>
 </html>

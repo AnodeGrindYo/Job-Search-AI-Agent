@@ -8,9 +8,35 @@ from __future__ import annotations
 
 import json
 import urllib.request
+from typing import Callable
 
 _DEFAULT_BASE_URL = "http://localhost:11434"
 _DEFAULT_TIMEOUT = 300  # seconds — LLM can be slow on large prompts
+
+# Optional usage observer. The server registers one (app.usage.recorder) to
+# persist token counts; the LLM layer itself stays free of any DB dependency.
+_usage_observer: Callable[..., None] | None = None
+
+
+def set_usage_observer(observer: Callable[..., None] | None) -> None:
+    """Register (or clear) a callback invoked after each generation with the
+    keyword args ``model``, ``prompt_tokens``, ``completion_tokens``."""
+    global _usage_observer
+    _usage_observer = observer
+
+
+def _emit_usage(model: str, body: dict) -> None:
+    if _usage_observer is None:
+        return
+    try:
+        _usage_observer(
+            model=model,
+            prompt_tokens=int(body.get("prompt_eval_count", 0) or 0),
+            completion_tokens=int(body.get("eval_count", 0) or 0),
+        )
+    except Exception:
+        # An accounting failure must never break generation.
+        pass
 
 
 def generate(
@@ -45,4 +71,5 @@ def generate(
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = json.loads(resp.read())
 
+    _emit_usage(model, body)
     return body.get("response", "")

@@ -1,5 +1,17 @@
 # AGENTS.md
 
+## TRES IMPORTANT - Product promise
+
+FastJob is not a classic job-search application. It is not a job board, not a candidate CRM, not an interface where the user filters offers by hand, configures sources, launches technical scans, reads operator tables, copies HTML, and applies manually.
+
+FastJob is an AI prospecting and application agent. Its purpose is to turn job search, which is painful, time-consuming, stressful, and often humiliating, into a delegated mission. The user provides a CV, preferences, target criteria, deal-breakers, and sending permissions. The agent must understand the profile, search broadly, identify opportunities, rank them, adapt applications, prepare messages, and support high-volume application workflows under explicit user control.
+
+The product promise is that the user does not carry the mental load of job search. The user must be able to inspect, correct, set deal-breakers, pause, resume, and validate real sends, but the user must not be forced to do the prospecting work manually. Control must not become low ambition: the agent should still pursue large-scale, high-volume application workflows when authorized. Any UX or technical decision that pushes the user back into manual job search misses the product.
+
+This point is critical. The product exists for people who may be in urgent, fragile, or life-critical situations. It must be able to create concrete economic value quickly, including for users who no longer have the energy, stability, or material security needed to spend weeks searching, filtering, copying, applying, and following up by hand. The goal is not merely to make a pleasant interface; the goal is to make the agent capable of producing real outcomes with minimal user effort.
+
+All implementation work must be judged against this question: does this make FastJob take more work off the user's shoulders, or does it give work back to the user?
+
 ## Core rule: repository integrity
 
 The repository MUST remain in a trustworthy state.

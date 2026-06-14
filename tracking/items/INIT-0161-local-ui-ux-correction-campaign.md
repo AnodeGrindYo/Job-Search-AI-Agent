@@ -1,0 +1,117 @@
+# INIT-0161 - Local UI/UX correction campaign (agent-led, anti-cockpit)
+
+## Metadata
+
+- Status: IN-PROGRESS
+- Phase: frontend UX correction (audit-driven)
+- Branch: feature/fastjob-frontend
+- Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
+- Commits: pending
+- Related docs:
+  - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
+  - `docs/evolution/30_local_ui_ux_correction_checklist.md`
+
+## Context
+
+A real-user UX audit (doc 29) found the local UI contradicts the product
+promise: the default experience looks like a beta/operator cockpit, exposes
+another user's personal data and massive counters before the workspace is
+confirmed, breaks the core `CV -> profile -> offers` path (CV import "no text",
+extraction HTTP 500 on Ollama 404, scans producing nothing), and repeatedly
+hands manual prospecting work back to the user (add source URLs, copy HTML,
+read operator tables). Doc 30 turns the audit into a prioritized checklist with
+per-item Definition of Done.
+
+FastJob is an AI prospecting/application agent. Every correction is judged
+against one question: does it take work OFF the user, or hand work BACK?
+
+## Scope
+
+Implement the doc 30 checklist in bounded, committed, validated slices,
+following its recommended order:
+
+1. Role/navigation separation: simple-by-default, advanced/operator/admin
+   surfaces opt-in only.
+2. Robust CV import (drag-and-drop, typed errors, recoverable draft, no raw 500).
+3. Local-model preflight + degraded extraction.
+4. Home oriented around "Importer mon CV".
+5. Gentle onboarding / minimal profile.
+6. "Confier ma recherche a FastJob" mission (no manual source setup).
+7. Persistent, observable mission runs.
+8. Auto-pilote with plan, blocking states, prepared applications, journal.
+9. Simple vs advanced navigation.
+10. Microcopy + encoding cleanup.
+11. Workspace-ownership gate (block foreign personal data until confirmed).
+
+## Out of scope
+
+- The dev<->feature backend reconciliation (separate task).
+- Changing EVO-MASTER execution authority for the `dev` track.
+- New live-send shortcuts; all live actions keep existing consent/audit gates.
+
+## Acceptance criteria
+
+Global exit criterion (doc 30): a non-technical user with an imperfect real CV
+can open the app without seeing data that is not theirs, provide their CV
+without a technical dead-end, get an editable minimal profile, state what they
+want/refuse, delegate prospecting in simulation, let the agent search/sort/
+prepare, understand the result even when no offer is found, and stay certain
+nothing is sent without explicit consent.
+
+## Verification notes
+
+- Use `unittest`, never pytest.
+- Frontend slices: the relevant check is the UI bundle build
+  (`npm run build` = tsc --noEmit + vite build) on current state.
+- Backend slices: run the narrow impacted suite, then `python dev.py validate`
+  before claiming the slice DONE.
+- Run `python scripts/validate_tracking_governance.py` after tracker edits.
+
+## Slice log
+
+- INIT-0161-A (DONE, commit f1aca321): role/navigation separation. Added a
+  simple/advanced view-mode store (`ViewModeContext`), tiered `navConfig`
+  (core vs advanced, admin gated), `ViewModeToggle` in SideNav + MobileMenu.
+  Default = simple agent-led nav (Mon agent / Mon dossier); advanced reveals
+  Suivi + Donnees & outils; Console admin is advanced + admin-only. UI build
+  green.
+- INIT-0161-B (DONE, commit 9a533849): backend CV import never dead-ends.
+  `cv_importer.extract_profile_fields_basic` (model-free name/email/phone/
+  skills) + `describe_extraction_error` (typed codes: LOCAL_MODEL_UNAVAILABLE/
+  OFFLINE/TIMEOUT/ERROR, CV_EXTRACTION_FAILED). Routes `import-cv` and
+  `import-cv-file` now catch model failures and return a typed 503 (echoing
+  cv_text + a degraded_preview) instead of a raw 500, and accept `degraded`
+  to persist a minimal profile without the model. Tests:
+  `tests/test_cv_import_degraded.py` (12, green); no regression in
+  test_profile_cv_importer / test_server_profile / test_profile_enrichment_api
+  (31 green).
+- INIT-0161-C (DONE, commit 9a533849): frontend CV import. Drag-and-drop
+  dropzone as the primary path, paste demoted to a secondary disclosure,
+  plain-French typed-error messages (no raw "Erreur HTTP 500"), and a
+  "Continuer sans IA" button on local-model failure that runs the degraded
+  import while preserving the user's text. UI build green.
+- INIT-0161-D (DONE, commit 8bdbc65d): dashboard no longer contradicts the
+  onboarding state (audit P0 #3 / #12). When onboarding is incomplete the
+  dashboard shows a calm starter ("Bienvenue sur FastJob" + Importer mon CV /
+  Répondre à quelques questions) instead of seeded counters and a running
+  cockpit; the "Bonjour Local Dev User" greeting is replaced by the real
+  profile name (or a neutral title). UI build green.
+- INIT-0161-E (DONE, commit 36261bb2): home leads with "Importer mon CV"
+  (audit P1 #5/#6/#9, checklist #9). Shorter, reassuring opening (consent
+  stated); greeting uses profile_display_name not "Local Dev User"; pre-profile
+  suggestions/hint no longer push the auto-pilote. CvPage now leads with the
+  Import tab and honours `?tab=`; home + CV intent link to /cv?tab=import. UI
+  build green.
+- INIT-0161-F (DONE, commit 68f34528): gentle onboarding / minimal profile
+  starter. Onboarding now leads with "Importer mon CV", offers a low-effort
+  fallback for users without a CV, and lets users return later instead of
+  facing a mandatory school-like 5-step form. The wizard is still available,
+  but its copy is shorter, less stressful, and framed as optional context for
+  the agent. UI build green.
+- INIT-0161-G (DONE, commit e11b3109): mission-first autopilot entry. The
+  primary pilot tab is now framed as "Mission agent"; the main action is
+  "Confier ma recherche a FastJob", which runs collect -> qualify -> prepare
+  in simulation by default. Separate technical commands remain available only
+  inside an advanced details panel. UI copy now frames the surface as agent
+  delegation and prepared applications, not a scanner/operator cockpit. UI
+  build green.

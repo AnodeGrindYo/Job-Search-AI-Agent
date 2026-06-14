@@ -232,11 +232,19 @@ STANDARD_ERROR_RESPONSES = {
 
 
 ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
+    "admin_console.py": {
+        "auth_level": "admin_required",
+        "contract_status": "deferred",
+    },
     "admin_reporting.py": {
         "auth_level": "admin_required",
         "contract_status": "deferred",
     },
     "admin_sources.py": {
+        "auth_level": "admin_required",
+        "contract_status": "deferred",
+    },
+    "admin_usage.py": {
         "auth_level": "admin_required",
         "contract_status": "deferred",
     },
@@ -279,6 +287,10 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
     "health.py": {
         "auth_level": "public",
         "contract_status": "good",
+    },
+    "infra.py": {
+        "auth_level": "auth_required_and_admin_required",
+        "contract_status": "deferred",
     },
     "interview.py": {
         "auth_level": "auth_required",

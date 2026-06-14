@@ -1,0 +1,221 @@
+"""Persistence and aggregation for LLM token usage (business-model ledger).
+
+One row per model call: who, which model, how many prompt/completion tokens,
+whether it was synthetic (automated test) traffic, and when. Aggregations
+power the admin usage/cost console.
+"""
+from __future__ import annotations
+
+import sqlite3
+from typing import Any, Literal
+
+from app.usage.pricing import estimate_cost_usd
+
+Scope = Literal["all", "human", "synthetic"]
+
+
+def record_llm_usage(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int | None,
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    operation: str | None = None,
+    is_synthetic: bool = False,
+    correlation_id: str | None = None,
+) -> int:
+    """Insert one usage row. Returns the new row id."""
+    total = int(prompt_tokens) + int(completion_tokens)
+    cursor = connection.execute(
+        """
+        INSERT INTO llm_usage (
+            user_id, model, operation, prompt_tokens, completion_tokens,
+            total_tokens, is_synthetic, correlation_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        """,
+        (
+            user_id,
+            model,
+            operation,
+            int(prompt_tokens),
+            int(completion_tokens),
+            total,
+            1 if is_synthetic else 0,
+            correlation_id,
+        ),
+    )
+    connection.commit()
+    return int(cursor.lastrowid)
+
+
+def _scope_clause(scope: Scope) -> str:
+    if scope == "human":
+        return "WHERE is_synthetic = 0"
+    if scope == "synthetic":
+        return "WHERE is_synthetic = 1"
+    return ""
+
+
+def _totals(connection: sqlite3.Connection, scope: Scope) -> dict[str, Any]:
+    row = connection.execute(
+        f"""
+        SELECT
+            COUNT(*),
+            COALESCE(SUM(prompt_tokens), 0),
+            COALESCE(SUM(completion_tokens), 0),
+            COALESCE(SUM(total_tokens), 0),
+            COUNT(DISTINCT user_id)
+        FROM llm_usage
+        {_scope_clause(scope)};
+        """
+    ).fetchone()
+    events = int(row[0])
+    prompt = int(row[1])
+    completion = int(row[2])
+    total = int(row[3])
+    users = int(row[4])
+    return {
+        "events": events,
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": total,
+        "distinct_users": users,
+    }
+
+
+def _per_model(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, Any]]:
+    rows = connection.execute(
+        f"""
+        SELECT model,
+               COUNT(*),
+               COALESCE(SUM(prompt_tokens), 0),
+               COALESCE(SUM(completion_tokens), 0),
+               COALESCE(SUM(total_tokens), 0)
+        FROM llm_usage
+        {_scope_clause(scope)}
+        GROUP BY model
+        ORDER BY SUM(total_tokens) DESC;
+        """
+    ).fetchall()
+    result = []
+    for model, events, prompt, completion, total in rows:
+        result.append(
+            {
+                "model": model,
+                "events": int(events),
+                "prompt_tokens": int(prompt),
+                "completion_tokens": int(completion),
+                "total_tokens": int(total),
+                "estimated_cost_usd": estimate_cost_usd(
+                    model or "", int(prompt), int(completion)
+                ),
+            }
+        )
+    return result
+
+
+def _per_user(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, Any]]:
+    rows = connection.execute(
+        f"""
+        SELECT u.user_id,
+               us.email,
+               us.display_name,
+               us.account_kind,
+               u.events,
+               u.prompt_tokens,
+               u.completion_tokens,
+               u.total_tokens,
+               u.last_at
+        FROM (
+            SELECT user_id,
+                   COUNT(*) AS events,
+                   COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                   COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                   COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                   MAX(created_at) AS last_at
+            FROM llm_usage
+            {_scope_clause(scope)}
+            GROUP BY user_id
+        ) AS u
+        LEFT JOIN users AS us ON us.id = u.user_id
+        ORDER BY u.total_tokens DESC;
+        """
+    ).fetchall()
+    result = []
+    for row in rows:
+        prompt = int(row[5])
+        completion = int(row[6])
+        result.append(
+            {
+                "user_id": row[0],
+                "email": row[1],
+                "display_name": row[2],
+                "account_kind": row[3] or "tester",
+                "events": int(row[4]),
+                "prompt_tokens": prompt,
+                "completion_tokens": completion,
+                "total_tokens": int(row[7]),
+                "last_at": row[8],
+                "estimated_cost_usd": estimate_cost_usd("", prompt, completion),
+            }
+        )
+    return result
+
+
+def summarize_usage(connection: sqlite3.Connection, *, scope: Scope = "all") -> dict[str, Any]:
+    """Return totals + per-model + per-user breakdown for the given scope."""
+    by_model = _per_model(connection, scope)
+    totals = _totals(connection, scope)
+    totals["estimated_cost_usd"] = round(
+        sum(item["estimated_cost_usd"] for item in by_model), 6
+    )
+    return {
+        "scope": scope,
+        "totals": totals,
+        "by_model": by_model,
+        "by_user": _per_user(connection, scope),
+    }
+
+
+def list_usage_events(
+    connection: sqlite3.Connection,
+    *,
+    scope: Scope = "all",
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Return a page of raw usage events (most recent first)."""
+    clause = _scope_clause(scope)
+    total = int(
+        connection.execute(
+            f"SELECT COUNT(*) FROM llm_usage {clause};"
+        ).fetchone()[0]
+    )
+    rows = connection.execute(
+        f"""
+        SELECT id, user_id, model, operation, prompt_tokens, completion_tokens,
+               total_tokens, is_synthetic, correlation_id, created_at
+        FROM llm_usage
+        {clause}
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?;
+        """,
+        (limit, offset),
+    ).fetchall()
+    events = [
+        {
+            "id": row[0],
+            "user_id": row[1],
+            "model": row[2],
+            "operation": row[3],
+            "prompt_tokens": int(row[4]),
+            "completion_tokens": int(row[5]),
+            "total_tokens": int(row[6]),
+            "is_synthetic": bool(row[7]),
+            "correlation_id": row[8],
+            "created_at": row[9],
+        }
+        for row in rows
+    ]
+    return {"data": events, "total": total, "limit": limit, "offset": offset}

@@ -114,6 +114,10 @@ class CompanyIntelligenceSnapshot:
     france_relevance_score: float = 0.0
     international_friendliness_score: float = 0.0
 
+    # Generic profile-driven scores (INIT-0128 — populated when a real TargetProfile is provided)
+    role_relevance_score: float = 0.0       # how well company openings match profile target roles
+    location_relevance_score: float = 0.0  # how well company locations match profile geography
+
     # Operational signals
     recommended_targeting_bucket: str = "watchlist"
     recommended_next_action: str = "monitor_only"
@@ -439,6 +443,110 @@ def compute_international_friendliness(
 
 
 # ---------------------------------------------------------------------------
+# Generic profile-driven evidence scoring (INIT-0128)
+# ---------------------------------------------------------------------------
+
+def compute_role_relevance(
+    titles: "Sequence[str]",
+    locations: "Sequence[str | None]",
+    company_sector: str | None,
+    company_notes: str | None,
+    profile: "TargetProfile",
+) -> float:
+    """Score [0.0, 1.0] for how well this company's evidence matches the profile's target roles.
+
+    Checks profile.target_roles and profile.required_skills against opening
+    titles, sector and notes. Scales with number of distinct matches.
+    Falls back to 0.0 when profile has no role/skill constraints.
+    """
+    from app.profile.target_profile import TargetProfile  # local import avoids circular
+
+    corpus_parts: list[str] = list(titles)
+    for loc in locations:
+        if loc:
+            corpus_parts.append(loc)
+    if company_sector:
+        corpus_parts.append(company_sector)
+    if company_notes:
+        corpus_parts.append(company_notes)
+    corpus_lower = " ".join(corpus_parts).lower()
+
+    if not corpus_lower.strip():
+        return 0.0
+
+    hits = 0
+    total = len(profile.target_roles) + len(profile.required_skills)
+    if total == 0:
+        return 0.0
+
+    for role in profile.target_roles:
+        if role and role in corpus_lower:
+            hits += 1
+
+    for skill in profile.required_skills:
+        if skill and re.search(r"\b" + re.escape(skill) + r"\b", corpus_lower):
+            hits += 1
+
+    ratio = hits / total
+    # Scale to [0, 1]: few matches = weak signal
+    if ratio >= 0.4:
+        return 1.0
+    if ratio >= 0.2:
+        return 0.7
+    if ratio >= 0.1:
+        return 0.4
+    if hits >= 1:
+        return 0.2
+    return 0.0
+
+
+def compute_location_relevance(
+    company_headquarters_city: str | None,
+    locations: "Sequence[str | None]",
+    profile: "TargetProfile",
+) -> float:
+    """Score [0.0, 1.0] for how well company locations match the profile's geography.
+
+    Uses profile.target_locations and profile.location_area_patterns.
+    Returns 0.5 for remote-friendly companies when profile allows remote.
+    Returns 0.0 when profile has no location constraints (no penalty).
+    """
+    from app.profile.target_profile import TargetProfile, location_area_regex
+
+    # No location constraints → neutral (0.0, not a penalty)
+    if not profile.target_locations and not profile.location_area_patterns:
+        return 0.0
+
+    corpus_parts: list[str] = []
+    if company_headquarters_city:
+        corpus_parts.append(company_headquarters_city)
+    for loc in locations:
+        if loc:
+            corpus_parts.append(loc)
+    corpus_lower = " ".join(corpus_parts).lower()
+
+    if not corpus_lower.strip():
+        return 0.0
+
+    # Check compiled area pattern first (precise)
+    area_re = location_area_regex(profile)
+    if area_re and area_re.search(corpus_lower):
+        return 1.0
+
+    # Check plain city names (fallback)
+    for city in profile.target_locations:
+        if city and city in corpus_lower:
+            return 0.8
+
+    # Remote-friendly signal for profiles that allow remote
+    if profile.remote_policy not in ("no_remote",):
+        if re.search(r"\b(remote|télétravail|teletravail|distanciel)\b", corpus_lower, re.IGNORECASE):
+            return 0.5
+
+    return 0.0
+
+
+# ---------------------------------------------------------------------------
 # Targetability inference
 # ---------------------------------------------------------------------------
 
@@ -464,20 +572,33 @@ def infer_targeting_bucket(
     remote_friendly: float,
     toulouse_relevance: float,
     has_live_openings: bool,
+    role_relevance: float = 0.0,
+    location_relevance: float = 0.0,
 ) -> str:
-    """Assign a priority bucket based on aggregated signals."""
-    # High priority: live openings + relevance signals
+    """Assign a priority bucket based on aggregated signals.
+
+    When role_relevance/location_relevance are provided (profile-driven path)
+    they override ai_data_relevance/toulouse_relevance for the bucket decision.
+    The compat path passes role_relevance=0.0 and uses the old signals.
+    """
+    # Profile-driven path: use generic scores when they carry signal
+    if role_relevance > 0.0 or location_relevance > 0.0:
+        primary = max(role_relevance, location_relevance)
+        if has_live_openings and primary >= 0.3:
+            return "high_priority"
+        if openings_count > 0 and primary >= 0.2:
+            return "medium_priority"
+        if openings_count > 0:
+            return "low_priority"
+        return "watchlist"
+
+    # Compat path: Toulouse + AI/Data signals (unchanged)
     if has_live_openings and (ai_data_relevance >= 0.3 or toulouse_relevance >= 0.5):
         return "high_priority"
-
-    # Medium: has openings or strong relevance
     if openings_count > 0 and (ai_data_relevance >= 0.2 or toulouse_relevance >= 0.3):
         return "medium_priority"
-
-    # Low: some evidence but weak signals
     if openings_count > 0:
         return "low_priority"
-
     return "watchlist"
 
 
@@ -514,6 +635,9 @@ def build_inclusion_reason(
     toulouse_relevance: float,
     remote_friendly: float,
     company_inclusion_reason: str | None,
+    role_relevance: float = 0.0,
+    location_relevance: float = 0.0,
+    profile_display_name: str | None = None,
 ) -> str:
     """Build a deterministic evidence-based inclusion reason string."""
     parts: list[str] = []
@@ -525,10 +649,22 @@ def build_inclusion_reason(
         parts.append(f"{openings_count} opening(s) on record")
     if applications_count > 0:
         parts.append(f"{applications_count} application(s) tracked")
-    if ai_data_relevance >= 0.3:
+
+    # Profile-driven signals (preferred when available)
+    if role_relevance >= 0.2:
+        label = f"profile role match (score={role_relevance:.2f})"
+        if profile_display_name and not profile_display_name.startswith("[compat"):
+            label += f" for {profile_display_name}"
+        parts.append(label)
+    elif ai_data_relevance >= 0.3:
         parts.append("AI/data relevance detected in openings")
-    if toulouse_relevance >= 0.5:
+
+    if location_relevance >= 0.3:
+        label = f"profile location match (score={location_relevance:.2f})"
+        parts.append(label)
+    elif toulouse_relevance >= 0.5:
         parts.append("Toulouse presence or relevance")
+
     if remote_friendly >= 0.5:
         parts.append("remote-friendly signals")
 
@@ -556,6 +692,7 @@ def build_company_intelligence_snapshot(
     sector: str | None,
     notes: str | None,
     inclusion_reason: str | None,
+    profile: "TargetProfile | None" = None,
 ) -> CompanyIntelligenceSnapshot:
     """Build a full intelligence snapshot for one company from local evidence."""
 
@@ -593,7 +730,7 @@ def build_company_intelligence_snapshot(
 
     has_live = any(o.status == "discovered" for o in openings)
 
-    # Relevance scores
+    # Relevance scores — compat path (always computed for backward compat)
     ai_data = compute_ai_data_relevance(titles, locations, sector, notes)
     remote_score = compute_remote_friendly_score(openings, titles, locations)
     toulouse_score = compute_toulouse_relevance(
@@ -607,6 +744,17 @@ def build_company_intelligence_snapshot(
         titles, locations, normalized_domain,
     )
 
+    # Generic profile-driven scores (populated when a real profile is provided)
+    _use_compat = profile is None or profile.is_compat_default
+    if not _use_compat:
+        role_score = compute_role_relevance(titles, locations, sector, notes, profile)
+        loc_score = compute_location_relevance(headquarters_city, locations, profile)
+        profile_name = profile.display_name
+    else:
+        role_score = 0.0
+        loc_score = 0.0
+        profile_name = None
+
     # Targetability
     app_mode = infer_application_mode(
         has_live, spontaneous_application_possible, preferred_careers,
@@ -617,6 +765,8 @@ def build_company_intelligence_snapshot(
     bucket = infer_targeting_bucket(
         len(openings), app_count, ai_data, remote_score,
         toulouse_score, has_live,
+        role_relevance=role_score,
+        location_relevance=loc_score,
     )
     next_action = infer_next_action(
         bucket, has_live, app_count,
@@ -625,6 +775,9 @@ def build_company_intelligence_snapshot(
     reason = build_inclusion_reason(
         len(openings), app_count, ai_data,
         toulouse_score, remote_score, inclusion_reason,
+        role_relevance=role_score,
+        location_relevance=loc_score,
+        profile_display_name=profile_name,
     )
 
     evidence = len(openings) + app_count + (1 if domain else 0) + (1 if careers_url else 0)
@@ -648,6 +801,8 @@ def build_company_intelligence_snapshot(
         toulouse_relevance_score=round(toulouse_score, 2),
         france_relevance_score=round(france_score, 2),
         international_friendliness_score=round(intl_score, 2),
+        role_relevance_score=round(role_score, 2),
+        location_relevance_score=round(loc_score, 2),
         recommended_targeting_bucket=bucket,
         recommended_next_action=next_action,
         inclusion_reason=reason,
@@ -710,7 +865,9 @@ def persist_snapshot(
 
 def _pack_technical_signals(snapshot: CompanyIntelligenceSnapshot) -> str | None:
     parts: list[str] = []
-    if snapshot.ai_data_relevance_score >= 0.2:
+    if snapshot.role_relevance_score >= 0.2:
+        parts.append(f"role_relevance={snapshot.role_relevance_score}")
+    elif snapshot.ai_data_relevance_score >= 0.2:
         parts.append(f"ai_data_relevance={snapshot.ai_data_relevance_score}")
     if snapshot.remote_friendly_score >= 0.2:
         parts.append(f"remote_friendly={snapshot.remote_friendly_score}")
@@ -749,6 +906,8 @@ def _pack_hiring_signals(snapshot: CompanyIntelligenceSnapshot) -> str | None:
 
 def _pack_local_presence(snapshot: CompanyIntelligenceSnapshot) -> str | None:
     parts: list[str] = []
+    if snapshot.location_relevance_score >= 0.1:
+        parts.append(f"location_relevance={snapshot.location_relevance_score}")
     if snapshot.toulouse_relevance_score >= 0.1:
         parts.append(f"toulouse_relevance={snapshot.toulouse_relevance_score}")
     if snapshot.france_relevance_score >= 0.1:

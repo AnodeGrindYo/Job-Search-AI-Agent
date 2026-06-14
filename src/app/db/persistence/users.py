@@ -21,6 +21,7 @@ class UserRecord:
     display_name: str
     status: str          # 'active' | 'suspended' | 'pending'
     is_admin: bool
+    account_kind: str
     created_at: str
     updated_at: str
 
@@ -57,31 +58,44 @@ def hash_token(token: str) -> str:
 # User CRUD
 # ---------------------------------------------------------------------------
 
+def _has_column(connection: sqlite3.Connection, table: str, column: str) -> bool:
+    rows = connection.execute(f"PRAGMA table_info({table});").fetchall()
+    return any(row[1] == column for row in rows)
+
+
 def _row_to_user(row: tuple[Any, ...]) -> UserRecord:
+    has_account_kind = len(row) >= 8
     return UserRecord(
         id=row[0],
         email=row[1],
         display_name=row[2],
         status=row[3],
         is_admin=bool(row[4]),
-        created_at=row[5],
-        updated_at=row[6],
+        account_kind=row[5] if has_account_kind else "tester",
+        created_at=row[6] if has_account_kind else row[5],
+        updated_at=row[7] if has_account_kind else row[6],
     )
 
 
 def get_user_by_id(connection: sqlite3.Connection, user_id: int) -> UserRecord | None:
+    account_kind_column = (
+        "account_kind" if _has_column(connection, "users", "account_kind") else "'tester'"
+    )
     row = connection.execute(
-        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
-        "FROM users WHERE id = ?;",
+        "SELECT id, email, display_name, status, is_admin, "
+        f"{account_kind_column}, created_at, updated_at FROM users WHERE id = ?;",
         (user_id,),
     ).fetchone()
     return _row_to_user(row) if row else None
 
 
 def get_user_by_email(connection: sqlite3.Connection, email: str) -> UserRecord | None:
+    account_kind_column = (
+        "account_kind" if _has_column(connection, "users", "account_kind") else "'tester'"
+    )
     row = connection.execute(
-        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
-        "FROM users WHERE email = ?;",
+        "SELECT id, email, display_name, status, is_admin, "
+        f"{account_kind_column}, created_at, updated_at FROM users WHERE email = ?;",
         (email.strip().lower(),),
     ).fetchone()
     return _row_to_user(row) if row else None
@@ -94,18 +108,39 @@ def create_user(
     *,
     status: str = "active",
     is_admin: bool = False,
+    account_kind: str = "tester",
 ) -> UserRecord:
     """Create a new user account. Raises ValueError on duplicate email."""
     now = datetime.now(timezone.utc).isoformat()
     email_normalized = email.strip().lower()
     try:
-        connection.execute(
-            """
-            INSERT INTO users (email, display_name, status, is_admin, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?);
-            """,
-            (email_normalized, display_name.strip(), status, int(is_admin), now, now),
-        )
+        if _has_column(connection, "users", "account_kind"):
+            connection.execute(
+                """
+                INSERT INTO users (
+                    email, display_name, status, is_admin, account_kind,
+                    created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?);
+                """,
+                (
+                    email_normalized,
+                    display_name.strip(),
+                    status,
+                    int(is_admin),
+                    account_kind,
+                    now,
+                    now,
+                ),
+            )
+        else:
+            connection.execute(
+                """
+                INSERT INTO users (email, display_name, status, is_admin, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?);
+                """,
+                (email_normalized, display_name.strip(), status, int(is_admin), now, now),
+            )
     except sqlite3.IntegrityError as exc:
         raise ValueError(f"Email already registered: {email_normalized}") from exc
 
@@ -116,9 +151,12 @@ def create_user(
 
 
 def list_users(connection: sqlite3.Connection) -> list[UserRecord]:
+    account_kind_column = (
+        "account_kind" if _has_column(connection, "users", "account_kind") else "'tester'"
+    )
     rows = connection.execute(
-        "SELECT id, email, display_name, status, is_admin, created_at, updated_at "
-        "FROM users ORDER BY id ASC;",
+        "SELECT id, email, display_name, status, is_admin, "
+        f"{account_kind_column}, created_at, updated_at FROM users ORDER BY id ASC;",
     ).fetchall()
     return [_row_to_user(r) for r in rows]
 

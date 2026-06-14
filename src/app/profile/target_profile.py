@@ -13,6 +13,7 @@ silently using Toulouse/AI/Data assumptions.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,9 +47,17 @@ class TargetProfile:
 
     display_name: str = "User"
     target_roles: tuple[str, ...] = ()
+    excluded_roles: tuple[str, ...] = ()
+    required_skills: tuple[str, ...] = ()
+    target_industries: tuple[str, ...] = ()
     target_locations: tuple[str, ...] = ()
     target_countries: tuple[str, ...] = ()
+    location_area_patterns: tuple[str, ...] = ()
     remote_policy: str = "any"
+    contract_types: tuple[str, ...] = ()
+    min_salary: float | None = None
+    salary_currency: str = "EUR"
+    preferred_languages: tuple[str, ...] = ()
     is_compat_default: bool = False
 
 
@@ -63,9 +72,14 @@ COMPATIBILITY_DEFAULT = TargetProfile(
         "data engineer",
         "backend developer",
         "software engineer",
+        "devops",
     ),
+    excluded_roles=("sales", "rh"),
+    required_skills=("python", "sql"),
+    target_industries=("tech", "ai", "data"),
     target_locations=("toulouse",),
     target_countries=("fr",),
+    location_area_patterns=(r"\b(toulouse|blagnac|colomiers|haute-garonne|31)\b",),
     remote_policy="remote_ok",
     is_compat_default=True,
 )
@@ -112,6 +126,15 @@ def _coerce_remote_policy(value: Any) -> str:
     return normalized if normalized in REMOTE_POLICIES else "any"
 
 
+def _coerce_float(value: Any) -> float | None:
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def normalize_profile(raw: dict[str, Any] | None) -> TargetProfile:
     """Build a TargetProfile from raw onboarding data.
 
@@ -132,11 +155,118 @@ def normalize_profile(raw: dict[str, Any] | None) -> TargetProfile:
     return TargetProfile(
         display_name=str(raw.get("display_name") or "User").strip(),
         target_roles=target_roles,
+        excluded_roles=_to_lower_tuple(raw.get("excluded_roles")),
+        required_skills=_to_lower_tuple(raw.get("required_skills")),
+        target_industries=_to_lower_tuple(raw.get("target_industries")),
         target_locations=target_locations,
         target_countries=target_countries,
+        location_area_patterns=_to_lower_tuple(raw.get("location_area_patterns")),
         remote_policy=_coerce_remote_policy(raw.get("remote_policy")),
+        contract_types=_to_lower_tuple(raw.get("contract_types")),
+        min_salary=_coerce_float(raw.get("min_salary")),
+        salary_currency=str(raw.get("salary_currency") or "EUR").strip().upper() or "EUR",
+        preferred_languages=_to_lower_tuple(raw.get("preferred_languages")),
         is_compat_default=False,
     )
+
+
+def matches_target_role(title: str | None, profile: TargetProfile) -> bool:
+    """Return whether an opening title matches one of the profile target roles."""
+    text = (title or "").lower()
+    if not text:
+        return False
+    return any(role in text for role in profile.target_roles)
+
+
+def matches_excluded_role(title: str | None, profile: TargetProfile) -> bool:
+    """Return whether an opening title matches one of the profile excluded roles."""
+    text = (title or "").lower()
+    if not text:
+        return False
+    return any(role in text for role in profile.excluded_roles)
+
+
+def _is_full_remote(remote_status: str | None) -> bool:
+    return (remote_status or "").strip().lower() in {
+        "full",
+        "full_remote",
+        "remote",
+        "remote_only",
+        "worldwide",
+    }
+
+
+def is_location_acceptable(
+    location_text: str | None,
+    remote_status: str | None,
+    profile: TargetProfile,
+) -> tuple[bool, str | None]:
+    """Check whether a job location is compatible with the target profile."""
+    remote_is_full = _is_full_remote(remote_status)
+    if remote_is_full:
+        if profile.remote_policy == "no_remote":
+            return False, "Full remote is excluded by the target profile."
+        return True, None
+
+    text = (location_text or "").strip().lower()
+    if not text:
+        return True, None
+
+    constraints = profile.target_locations or profile.location_area_patterns
+    if not constraints:
+        return True, None
+
+    if any(location in text for location in profile.target_locations):
+        return True, None
+
+    for pattern in profile.location_area_patterns:
+        try:
+            if re.search(pattern, text, flags=re.IGNORECASE):
+                return True, None
+        except re.error:
+            if pattern in text:
+                return True, None
+
+    expected = ", ".join(profile.target_locations or profile.location_area_patterns)
+    return False, f"Location does not match target area: {expected}."
+
+
+def location_area_regex(profile: TargetProfile) -> re.Pattern[str] | None:
+    """Build a compiled regex for a profile's location area constraints."""
+    patterns: list[str] = []
+    for pattern in profile.location_area_patterns:
+        if pattern:
+            patterns.append(f"(?:{pattern})")
+    for location in profile.target_locations:
+        if location:
+            patterns.append(r"\b" + re.escape(location) + r"\b")
+    if not patterns:
+        return None
+    try:
+        return re.compile("|".join(patterns), re.IGNORECASE)
+    except re.error:
+        escaped = [re.escape(pattern) for pattern in patterns if pattern]
+        return re.compile("|".join(escaped), re.IGNORECASE) if escaped else None
+
+
+def profile_to_dict(profile: TargetProfile) -> dict[str, Any]:
+    """Serialize a TargetProfile to a JSON-friendly dict."""
+    return {
+        "display_name": profile.display_name,
+        "target_roles": list(profile.target_roles),
+        "excluded_roles": list(profile.excluded_roles),
+        "required_skills": list(profile.required_skills),
+        "target_industries": list(profile.target_industries),
+        "target_locations": list(profile.target_locations),
+        "target_countries": list(profile.target_countries),
+        "location_area_patterns": list(profile.location_area_patterns),
+        "remote_policy": profile.remote_policy,
+        "contract_types": list(profile.contract_types),
+        "min_salary": profile.min_salary,
+        "salary_currency": profile.salary_currency,
+        "preferred_languages": list(profile.preferred_languages),
+        "is_compat_default": profile.is_compat_default,
+    }
 
 
 def require_complete_profile(profile: TargetProfile) -> None:

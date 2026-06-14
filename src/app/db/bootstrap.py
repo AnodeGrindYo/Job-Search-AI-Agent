@@ -70,6 +70,7 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
         "interview_sessions": {"user_id"}, # INIT-0152 ownership column
         "learning_feedback": {"user_id"}, # INIT-0152 ownership column
         "application_clarification_tasks": {"user_id"}, # INIT-0152 ownership column
+        "users": {"account_kind"},
         "application_followup_attempts": {
             "id",
             "application_id",
@@ -112,7 +113,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 36
+SCHEMA_VERSION = 37
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -587,6 +588,7 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "display_name",
         "status",
         "is_admin",
+        "account_kind",
         "created_at",
         "updated_at",
     ),
@@ -624,6 +626,18 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "error_code",
         "error_detail",
         "metadata_json",
+        "created_at",
+    ),
+    "llm_usage": (
+        "id",
+        "user_id",
+        "model",
+        "operation",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "is_synthetic",
+        "correlation_id",
         "created_at",
     ),
 }
@@ -743,6 +757,11 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     _seed_local_dev_user(connection)
     # INIT-0132 — add user_id ownership column to user-owned tables
     _migrate_ownership_columns(connection)
+    _migrate_table_columns(
+        connection,
+        "users",
+        [("account_kind", "TEXT NOT NULL DEFAULT 'tester'")],
+    )
     connection.execute(
         """
         UPDATE workflow_run_steps
@@ -1376,8 +1395,11 @@ def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
         now = datetime.now(timezone.utc).isoformat()
         connection.execute(
             """
-            INSERT INTO users (id, email, display_name, status, is_admin, created_at, updated_at)
-            VALUES (1, 'local@dev', 'Local Dev User', 'active', 1, ?, ?);
+            INSERT INTO users (
+                id, email, display_name, status, is_admin, account_kind,
+                created_at, updated_at
+            )
+            VALUES (1, 'local@dev', 'Local Dev User', 'active', 1, 'operator', ?, ?);
             """,
             (now, now),
         )

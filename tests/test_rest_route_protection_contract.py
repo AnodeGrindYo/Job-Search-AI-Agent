@@ -50,6 +50,7 @@ CLASSIFIED_PREFIXES = (
     "/api/v1/game/",
     "/api/v1/github/",
     "/api/v1/health",
+    "/api/v1/infra/",
     "/api/v1/interview/",
     "/api/v1/learning/",
     "/api/v1/onboarding/",

@@ -147,6 +147,7 @@ def score_job_opening(
     user_skills: list[dict] | None = None,
     target_locations: tuple[str, ...] | None = None,
     target_roles: tuple[str, ...] | None = None,
+    profile=None,
 ) -> tuple[float, list[str], list[str]]:
     """Return (relevance_score, reasons, rejections) for a job opening.
 
@@ -178,9 +179,23 @@ def score_job_opening(
 
     location_text = raw_location or ""
     combined = f"{raw_title} {location_text}"
+    profile_target_pattern = None
+
+    if profile is not None:
+        from app.profile.target_profile import location_area_regex
+
+        target_locations = profile.target_locations
+        target_roles = profile.target_roles
+        profile_target_pattern = location_area_regex(profile)
 
     # --- title signals --------------------------------------------------------
     title_hits: list[str] = []
+
+    if profile is not None:
+        title_lower = raw_title.lower()
+        for excluded in profile.excluded_roles:
+            if excluded and excluded in title_lower:
+                rejections.append(f"Excluded role match: {excluded}")
 
     if target_roles is not None:
         # Profile-driven: match only the user's target roles.
@@ -202,7 +217,7 @@ def score_job_opening(
             location_hits.append(label)
 
     if target_locations:
-        target_area_pattern = _build_target_area_pattern(target_locations)
+        target_area_pattern = profile_target_pattern or _build_target_area_pattern(target_locations)
         if target_area_pattern and target_area_pattern.search(combined):
             location_hits.append("Target location match")
 
@@ -215,11 +230,16 @@ def score_job_opening(
 
     # --- location relevance: onsite/hybrid must match target area ------------
     remote_type = infer_remote_type(raw_title, location_text)
+    if profile is not None and remote_type == "full" and profile.remote_policy == "no_remote":
+        rejections.append("Full remote excluded by target profile")
     if remote_type != "full" and location_text:
         if target_locations:
-            target_area_pattern = _build_target_area_pattern(target_locations)
+            target_area_pattern = profile_target_pattern or _build_target_area_pattern(target_locations)
             if target_area_pattern and not target_area_pattern.search(location_text):
-                rejections.append("Onsite/hybrid outside target area")
+                if profile is not None and profile.is_compat_default and "toulouse" in profile.target_locations:
+                    rejections.append("Onsite/hybrid outside Toulouse area")
+                else:
+                    rejections.append("Onsite/hybrid outside target area")
         # When target_locations is None: no location rejection (generic behavior).
 
     # --- score calculation -----------------------------------------------
