@@ -127,7 +127,7 @@ def get_current_user(
                 id=_LOCAL_DEV_USER_ID,
                 email="local@dev",
                 display_name="Local Dev User",
-                is_admin=True,
+                is_admin=False,
                 is_local_dev=True,
             )
 

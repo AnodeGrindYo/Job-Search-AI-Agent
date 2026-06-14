@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.profile.cv_importer import (
     describe_extraction_error,
+    extract_profile_fields,
     extract_profile_fields_basic,
 )
 from app.server import create_app
@@ -59,6 +60,154 @@ class TestBasicExtraction(unittest.TestCase):
 
     def test_empty_text_returns_empty(self):
         self.assertEqual(extract_profile_fields_basic("   "), {})
+
+    def test_llm_parse_failure_falls_back_to_basic_extraction(self):
+        fields = extract_profile_fields(
+            SAMPLE_CV,
+            lambda _prompt: "Je ne suis pas un objet JSON.",
+        )
+        self.assertEqual(fields["email"], "jean.dupont@example.com")
+        self.assertIn("Python", fields["skills"])
+
+    def test_project_technologies_are_promoted_to_skills(self):
+        fields = extract_profile_fields(
+            SAMPLE_CV,
+            lambda _prompt: (
+                '{"projects": [{"title": "P", "technologies": '
+                '["Python", "TensorFlow", "Docker"]}]}'
+            ),
+        )
+        self.assertIn("TensorFlow", fields["skills"])
+        self.assertIn("Docker", fields["skills"])
+
+    def test_basic_extraction_reads_pdf_style_skill_sections(self):
+        text = """\
+PROFIL
+
+Ingénieur IA
+
+COMPÉTENCES
+
+Collecte, analyse et nettoyage des données
+
+Machine Learning / Deep Learning
+
+LANGAGES ET LIBRAIRIES
+
+Langages
+Python, NodeJS, C++
+
+Base de données
+SQL, SQLite, MySQL
+
+EXPÉRIENCES PROFESSIONNELLES
+"""
+        fields = extract_profile_fields_basic(text)
+        self.assertIn("Python", fields["skills"])
+        self.assertIn("SQL", fields["skills"])
+        self.assertIn("Machine Learning / Deep Learning", fields["skills"])
+
+    def test_basic_extraction_rebuilds_structured_pdf_cv_sections(self):
+        text = """\
+PROFIL
+
+Ingénieur en intelligence artificielle et développeur expérimenté.
+
+EXPÉRIENCES PROFESSIONNELLES
+
+Technicien d'études développeur
+2018 - 2021
+CS Group
+Développement et TMA sur la suite d'outils Publishing d'Airbus.
+
+Développeur Web fullstack
+2017 - 2018
+Domicil'Gym
+Interface de gestion dédiée aux coachs.
+
+Développeur Web Stagiaire
+MyTeleworker
+2017 - 2017
+Développement d'un module de social login et d'un chatbot.
+
+COMPÉTENCES
+Python, SQL
+
+ADRIEN
+GODOY
+DATA SCIENTIST
+INGÉNIEUR IA
+CONTACT
+
+Formation initiale
+Année
+Intitulé
+Etablissement
+LieuLieu
+De 10/2021 à 01/2023
+Titre RNCP Data Scientist
+OpenClassrooms
+En ligne
+De 11/2016 à 07/2017
+Formation Développeur Logiciel (Niveau 3)
+LDNR
+Labège
+
+Licences et certifications
+Data Science et Machine Learning
+Initiez-vous au Machine Learning
+Objectif IA: initiez-vous à l'intelligence artificielle
+
+Langues
+Anglais : niveau C2
+
+Projets réalisés pour le titre RNCP de data scientist niveau 7 (Bac+5)
+Projet 1 : Réinventons l’expérience client
+Objectifs
+Détection de la langue parlée par l'utilisateur
+Environnement technique Microsoft Azure, Jupyter Notebook, VSCode
+Compétences
+Utilisation de modèles pré-entraînés sur le cloud
+Repository
+https://github.com/AnodeGrindYo/OC_IA_P1
+
+Projet 2 : Participez à un concours sur la Smart City
+Objectifs
+Analyser les données des arbres de la ville de Paris.
+Environnement technique Jupyter Notebook, Numpy, Pandas
+Repository
+https://github.com/AnodeGrindYo/OC_IA_P02
+
+Projets personnels
+1. AI-Theremin : Simulateur de theremin en Python avec tracking des mains
+Environnement technique Windows, VSCode, Anaconda, Python, Github
+"""
+        fields = extract_profile_fields_basic(text)
+
+        self.assertEqual(fields["first_name"], "Adrien")
+        self.assertEqual(fields["last_name"], "Godoy")
+        self.assertEqual(fields["headline"], "Data Scientist / Ingénieur IA")
+        self.assertEqual(
+            [record["title"] for record in fields["work_history"]],
+            [
+                "Technicien d'études développeur",
+                "Développeur Web fullstack",
+                "Développeur Web Stagiaire",
+            ],
+        )
+        self.assertEqual(fields["education"][0]["school"], "OpenClassrooms")
+        self.assertEqual(fields["education"][1]["school"], "LDNR")
+        self.assertEqual(fields["languages"], [{"language": "Anglais", "level": "niveau C2"}])
+        self.assertEqual(
+            [project["name"] for project in fields["projects"]],
+            [
+                "Réinventons l’expérience client",
+                "Participez à un concours sur la Smart City",
+                "AI-Theremin",
+            ],
+        )
+        self.assertEqual(fields["projects"][0]["technologies"], ["Microsoft Azure", "Jupyter Notebook", "VSCode"])
+        self.assertIn("Initiez-vous au Machine Learning", [item["name"] for item in fields["certifications"]])
 
 
 class TestErrorClassification(unittest.TestCase):

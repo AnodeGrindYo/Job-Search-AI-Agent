@@ -165,17 +165,23 @@ def get_latest_cv_document_for_opening(
     opening_id: int,
     template: str,
     language: str,
+    profile_snapshot: dict[str, Any] | None = None,
 ) -> CVDocumentRecord | None:
+    filters = ["opening_id = ?", "template = ?", "language = ?"]
+    params: list[object] = [opening_id, template, language]
+    if profile_snapshot is not None:
+        filters.append("profile_snapshot_json = ?")
+        params.append(_dumps_json(profile_snapshot))
     return fetch_optional_single(
         connection,
         f"""
         SELECT {CV_DOCUMENT_SELECT}
         FROM cv_documents
-        WHERE opening_id = ? AND template = ? AND language = ?
+        WHERE {" AND ".join(filters)}
         ORDER BY id DESC
         LIMIT 1;
         """,
-        (opening_id, template, language),
+        params,
         CVDocumentRecord.from_row,
         entity_name="CV document",
         lookup_description=(
@@ -190,6 +196,7 @@ def list_cv_documents(
     opening_id: int | None = None,
     template: str | None = None,
     language: str | None = None,
+    profile_snapshot: dict[str, Any] | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[CVDocumentRecord], int]:
@@ -205,6 +212,9 @@ def list_cv_documents(
     if language:
         filters.append("language = ?")
         params.append(language)
+    if profile_snapshot is not None:
+        filters.append("profile_snapshot_json = ?")
+        params.append(_dumps_json(profile_snapshot))
 
     where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
     total_row = connection.execute(

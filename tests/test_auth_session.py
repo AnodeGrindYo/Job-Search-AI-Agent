@@ -11,6 +11,7 @@ Covers:
 import os
 import sqlite3
 import unittest
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -26,7 +27,7 @@ from app.db.persistence.users import (
     revoke_all_user_sessions,
     revoke_session,
 )
-from app.auth.session import AuthUser, is_local_dev_mode
+from app.auth.session import AuthUser, get_current_user, is_local_dev_mode
 
 
 # ---------------------------------------------------------------------------
@@ -43,6 +44,7 @@ def _make_db() -> sqlite3.Connection:
             display_name TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'active',
             is_admin INTEGER NOT NULL DEFAULT 0,
+            account_kind TEXT NOT NULL DEFAULT 'tester',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
@@ -235,6 +237,15 @@ class TestLocalDevMode(unittest.TestCase):
     def test_disabled_by_false(self):
         with patch.dict(os.environ, {"FASTJOBCRAWLER_LOCAL_DEV_MODE": "false"}):
             self.assertFalse(is_local_dev_mode())
+
+    def test_local_dev_fallback_is_not_admin(self):
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+
+        with patch.dict(os.environ, {"FASTJOBCRAWLER_LOCAL_DEV_MODE": "1"}):
+            user = get_current_user(request)
+
+        self.assertTrue(user.is_local_dev)
+        self.assertFalse(user.is_admin)
 
 
 # ---------------------------------------------------------------------------

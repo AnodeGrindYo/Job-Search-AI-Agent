@@ -114,6 +114,36 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         self.assertEqual(total, 1)
         self.assertEqual(documents[0].id, document["id"])
 
+    def test_list_documents_hides_stale_profile_snapshots(self) -> None:
+        opening_id = self._create_opening()
+        create_cv_document(
+            self.conn,
+            opening_id=opening_id,
+            template="modern",
+            language="fr",
+            profile_snapshot={"headline": "Serge profile"},
+            opening_snapshot={"raw_title": "Python Backend Engineer"},
+            content={"headline": "Serge profile", "skills": ["Legacy"]},
+            ats_score=70.0,
+            ats_keywords=["python"],
+            ats_missing_keywords=[],
+            generation_notes={"llm_used": False},
+        )
+        self.conn.commit()
+
+        upsert_cv_profile(
+            self.conn,
+            headline="Adrien Godoy Data Scientist",
+            core_skills=["Python", "Machine Learning"],
+        )
+
+        response = self.client.get("/api/v1/cv/documents")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 0)
+        self.assertEqual(payload["data"], [])
+
     def test_post_generate_cv_reports_missing_opening(self) -> None:
         self._store_profile()
 

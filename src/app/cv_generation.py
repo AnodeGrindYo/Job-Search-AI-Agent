@@ -307,7 +307,8 @@ def run_cv_generation(
     language: str = "fr",
 ) -> dict[str, Any]:
     template, language = _validate_generation_options(template, language)
-    if get_cv_profile(connection) is None:
+    profile = get_cv_profile(connection)
+    if profile is None:
         return {
             "status": "skipped",
             "reason": "cv_profile_missing",
@@ -315,6 +316,7 @@ def run_cv_generation(
             "generated": 0,
             "dry_run": dry_run,
         }
+    profile_snapshot = _profile_snapshot(profile)
 
     params: list[object] = [status_filter]
     limit_clause = ""
@@ -342,6 +344,7 @@ def run_cv_generation(
             opening_id=opening_id,
             template=template,
             language=language,
+            profile_snapshot=profile_snapshot,
         )
         if existing is not None:
             skipped_existing += 1

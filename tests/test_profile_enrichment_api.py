@@ -114,6 +114,50 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         mock_extract.assert_called_once()
         mock_apply.assert_called_once()
 
+    def test_cv_import_llm_uses_strict_json_system_prompt(self) -> None:
+        captured = {}
+
+        def fake_generate(prompt, **kwargs):
+            captured["prompt"] = prompt
+            captured.update(kwargs)
+            return '{"skills": ["Python"]}'
+
+        with patch("app.llm.ollama_client.generate", fake_generate):
+            response = self.client.post(
+                "/api/v1/profile/import-cv",
+                json={
+                    "cv_text": "# Mon CV\nPython, FastAPI",
+                    "skip_llm": False,
+                    "confirm": True,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("CV Markdown:", captured["prompt"])
+        self.assertIn("strict JSON API", captured["system"])
+        self.assertEqual(captured["temperature"], 0.1)
+        self.assertEqual(captured["response_format"]["type"], "object")
+        self.assertEqual(captured["options"]["num_predict"], 1800)
+
+    def test_cv_import_timeout_falls_back_to_basic_extraction(self) -> None:
+        with patch("app.llm.ollama_client.generate", side_effect=TimeoutError("slow")):
+            response = self.client.post(
+                "/api/v1/profile/import-cv",
+                json={
+                    "cv_text": (
+                        "Jean Dupont\njean.dupont@example.com\n"
+                        "Compétences: Python, Docker"
+                    ),
+                    "skip_llm": False,
+                    "confirm": True,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("cv_llm_timeout_fallback_to_basic", data["warnings"])
+        self.assertIn("user_profile.email", data["fields_updated"])
+
     def test_missing_cv_text_returns_422(self) -> None:
         response = self.client.post("/api/v1/profile/import-cv", json={})
         self.assertEqual(response.status_code, 422)

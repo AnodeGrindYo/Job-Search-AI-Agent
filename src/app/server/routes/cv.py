@@ -138,11 +138,20 @@ def get_cv_documents(
     offset: int = Query(default=0, ge=0),
     db=Depends(get_db),
 ) -> dict[str, Any]:
+    profile = get_cv_profile(db)
+    if profile is None:
+        return {
+            "data": [],
+            "total": 0,
+            "limit": limit,
+            "offset": offset,
+        }
     documents, total = list_cv_documents(
         db,
         opening_id=opening_id,
         template=template,
         language=language,
+        profile_snapshot=asdict(profile),
         limit=limit,
         offset=offset,
     )

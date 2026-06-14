@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
-from typing import Callable
+from typing import Any, Callable
 
 _DEFAULT_BASE_URL = "http://localhost:11434"
 _DEFAULT_TIMEOUT = 300  # seconds — LLM can be slow on large prompts
@@ -47,19 +47,27 @@ def generate(
     base_url: str = _DEFAULT_BASE_URL,
     timeout: int = _DEFAULT_TIMEOUT,
     temperature: float = 0.1,
+    response_format: str | dict[str, Any] | None = None,
+    options: dict[str, Any] | None = None,
 ) -> str:
     """Send a generation request to a local Ollama instance.
 
     Returns the generated text.  Raises on network or API errors.
     """
+    model_options: dict[str, Any] = {"temperature": temperature}
+    if options:
+        model_options.update(options)
+
     payload: dict = {
         "model": model,
         "prompt": prompt,
         "stream": False,
-        "options": {"temperature": temperature},
+        "options": model_options,
     }
     if system:
         payload["system"] = system
+    if response_format is not None:
+        payload["format"] = response_format
 
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(

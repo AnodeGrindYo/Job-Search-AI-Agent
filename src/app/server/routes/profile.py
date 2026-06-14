@@ -310,7 +310,19 @@ class CVImportPayload(BaseModel):
 def _build_cv_llm_fn(model_name: str):
     def llm_fn(prompt: str) -> str:
         from app.llm.ollama_client import generate
-        return generate(prompt, model=model_name, temperature=0.3)
+        from app.profile.cv_importer import (
+            CV_EXTRACTION_JSON_SCHEMA,
+            CV_EXTRACTION_SYSTEM_PROMPT,
+        )
+
+        return generate(
+            prompt,
+            model=model_name,
+            system=CV_EXTRACTION_SYSTEM_PROMPT,
+            temperature=0.1,
+            response_format=CV_EXTRACTION_JSON_SCHEMA,
+            options={"num_predict": 1800},
+        )
 
     return llm_fn
 
@@ -322,12 +334,17 @@ def _persist_cv_text(
     overwrite: bool,
     db,
 ) -> dict[str, object]:
-    fields = extract_profile_fields(cv_text, _build_cv_llm_fn(model_name))
+    warnings: list[str] = []
+    try:
+        fields = extract_profile_fields(cv_text, _build_cv_llm_fn(model_name))
+    except TimeoutError:
+        fields = extract_profile_fields_basic(cv_text)
+        warnings.append("cv_llm_timeout_fallback_to_basic")
     result = apply_extracted_profile_fields(db, fields, overwrite=overwrite)
     return {
         "fields_updated": result.fields_updated,
         "skills_found": result.skills_found,
-        "warnings": result.warnings,
+        "warnings": warnings + result.warnings,
     }
 
 

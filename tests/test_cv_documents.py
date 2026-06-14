@@ -179,6 +179,38 @@ class CVDocumentTests(unittest.TestCase):
         self.assertEqual(total, 1)
         self.assertEqual(documents[0].id, first["generated_ids"][0])
 
+    def test_run_cv_generation_regenerates_when_profile_snapshot_changed(self) -> None:
+        opening = self._create_opening(
+            title="Python Backend Engineer",
+            description="Python FastAPI SQLite API automation.",
+        )
+        create_cv_document(
+            self.conn,
+            opening_id=opening.id,
+            template="modern",
+            language="fr",
+            profile_snapshot={"headline": "Serge profile"},
+            opening_snapshot={"raw_title": opening.raw_title},
+            content={"headline": "Serge profile", "skills": ["Legacy"]},
+            ats_score=70.0,
+            ats_keywords=["python"],
+            ats_missing_keywords=[],
+            generation_notes={"llm_used": False},
+        )
+        self.conn.commit()
+        self._store_profile()
+
+        result = run_cv_generation(self.conn, limit=1)
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["generated"], 1)
+        self.assertEqual(result["skipped_existing"], 0)
+        documents, total = list_cv_documents(self.conn, opening_id=opening.id)
+        self.assertEqual(total, 2)
+        latest = get_cv_document_by_id(self.conn, result["generated_ids"][0])
+        self.assertIsNotNone(latest)
+        self.assertEqual(latest.profile_snapshot["headline"], "Senior Python and React Engineer")
+
     def test_run_cv_generation_skips_when_profile_missing(self) -> None:
         self._create_opening(
             title="Python Backend Engineer",
