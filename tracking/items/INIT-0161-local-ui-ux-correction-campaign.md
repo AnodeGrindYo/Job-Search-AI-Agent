@@ -102,7 +102,7 @@ nothing is sent without explicit consent.
   suggestions/hint no longer push the auto-pilote. CvPage now leads with the
   Import tab and honours `?tab=`; home + CV intent link to /cv?tab=import. UI
   build green.
-- INIT-0161-F (DONE, pending commit): gentle onboarding / minimal profile
+- INIT-0161-F (DONE, commit 68f34528): gentle onboarding / minimal profile
   starter. Onboarding now leads with "Importer mon CV", offers a low-effort
   fallback for users without a CV, and lets users return later instead of
   facing a mandatory school-like 5-step form. The wizard is still available,
