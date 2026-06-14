@@ -107,6 +107,8 @@ export interface CVImportPayload {
   skip_llm?: boolean;
   model?: string | null;
   confirm?: boolean;
+  /** Model-free extraction (no LLM call): name/email/phone/skills only. */
+  degraded?: boolean;
 }
 
 export interface DiplomaResearchPayload {

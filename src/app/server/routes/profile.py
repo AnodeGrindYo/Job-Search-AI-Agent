@@ -28,8 +28,11 @@ from pydantic import BaseModel, ConfigDict
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
+    build_import_preview,
     convert_cv_to_markdown,
+    describe_extraction_error,
     extract_profile_fields,
+    extract_profile_fields_basic,
 )
 from app.profile.diploma_researcher import research_all_diplomas
 from app.profile.skills_dialogue import analyse_profile_gaps
@@ -301,6 +304,7 @@ class CVImportPayload(BaseModel):
     skip_llm: bool = True
     model: str | None = None
     confirm: bool = False
+    degraded: bool = False
 
 
 def _build_cv_llm_fn(model_name: str):
@@ -327,6 +331,47 @@ def _persist_cv_text(
     }
 
 
+def _persist_cv_text_degraded(
+    *,
+    cv_text: str,
+    overwrite: bool,
+    db,
+) -> dict[str, object]:
+    """Model-free extraction + persist, for the degraded path."""
+    fields = extract_profile_fields_basic(cv_text)
+    result = apply_extracted_profile_fields(db, fields, overwrite=overwrite)
+    return {
+        "degraded": True,
+        "message": (
+            "Profil minimal créé sans IA à partir de ce que FastJob a pu lire "
+            "(nom, email, téléphone, compétences détectables). Vous pourrez le "
+            "compléter ou relancer l'analyse IA plus tard."
+        ),
+        "fields_updated": result.fields_updated,
+        "skills_found": result.skills_found,
+        "warnings": result.warnings,
+    }
+
+
+def _model_unavailable_response(*, cv_text: str, exc: Exception) -> JSONResponse:
+    """Typed, user-actionable error (never a raw 500) when the local model call
+    fails. Echoes the CV text back and offers a degraded preview so nothing the
+    user provided is lost."""
+    code, message = describe_extraction_error(exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": message,
+            "code": code,
+            "cv_text": cv_text,
+            "degraded_available": True,
+            "degraded_preview": build_import_preview(
+                extract_profile_fields_basic(cv_text)
+            ),
+        },
+    )
+
+
 @router.post("/profile/import-cv")
 def import_cv(
     payload: CVImportPayload,
@@ -340,6 +385,17 @@ def import_cv(
     ``skip_llm=true`` (default) no LLM call is made and the payload is
     returned as a dry preview only.
     """
+    # Degraded path: no LLM, no token cost, so no consent gate required.
+    if payload.degraded:
+        return JSONResponse(
+            content=_persist_cv_text_degraded(
+                cv_text=payload.cv_text,
+                overwrite=payload.overwrite,
+                db=db,
+            ),
+            status_code=200,
+        )
+
     if not payload.skip_llm and not payload.confirm:
         return JSONResponse(
             status_code=400,
@@ -365,15 +421,16 @@ def import_cv(
         )
 
     model_name = payload.model or config.llm.primary_model
-    return JSONResponse(
-        content=_persist_cv_text(
+    try:
+        content = _persist_cv_text(
             cv_text=payload.cv_text,
             model_name=model_name,
             overwrite=payload.overwrite,
             db=db,
-        ),
-        status_code=200,
-    )
+        )
+    except Exception as exc:  # noqa: BLE001 — classify into a typed user error
+        return _model_unavailable_response(cv_text=payload.cv_text, exc=exc)
+    return JSONResponse(content=content, status_code=200)
 
 
 
@@ -384,6 +441,7 @@ def import_cv_file(
     skip_llm: bool = Form(default=True),
     model: str | None = Form(default=None),
     confirm: bool = Form(default=False),
+    degraded: bool = Form(default=False),
     db=Depends(get_db),
     config=Depends(get_runtime_config),
 ):
@@ -392,7 +450,7 @@ def import_cv_file(
     Supports formats handled by MarkItDown, including PDF and DOCX when the
     local environment has the corresponding converters installed.
     """
-    if not skip_llm and not confirm:
+    if not skip_llm and not degraded and not confirm:
         return JSONResponse(
             status_code=400,
             content={
@@ -433,6 +491,16 @@ def import_cv_file(
             },
         )
 
+    # Degraded path: no LLM, no token cost, so no consent gate required.
+    if degraded:
+        result = _persist_cv_text_degraded(
+            cv_text=cv_text,
+            overwrite=overwrite,
+            db=db,
+        )
+        result.update({"filename": filename, "characters": len(cv_text)})
+        return JSONResponse(content=result, status_code=200)
+
     if skip_llm:
         return JSONResponse(
             content={
@@ -449,12 +517,15 @@ def import_cv_file(
         )
 
     model_name = model or config.llm.primary_model
-    result = _persist_cv_text(
-        cv_text=cv_text,
-        model_name=model_name,
-        overwrite=overwrite,
-        db=db,
-    )
+    try:
+        result = _persist_cv_text(
+            cv_text=cv_text,
+            model_name=model_name,
+            overwrite=overwrite,
+            db=db,
+        )
+    except Exception as exc:  # noqa: BLE001 — classify into a typed user error
+        return _model_unavailable_response(cv_text=cv_text, exc=exc)
     result.update(
         {
             "dry_run": False,

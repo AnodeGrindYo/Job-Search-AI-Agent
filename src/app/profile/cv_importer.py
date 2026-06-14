@@ -61,6 +61,150 @@ def extract_profile_fields(markdown_text: str, llm_fn: LLMFn) -> dict[str, Any]:
     return _normalize_extracted_fields(payload)
 
 
+# ---------------------------------------------------------------------------
+# Degraded extraction (no local model required)
+# ---------------------------------------------------------------------------
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(
+    r"(?:(?:\+|00)\d{1,3}[\s.\-]?)?(?:\(?\d{1,4}\)?[\s.\-]?){2,6}\d{2,4}"
+)
+_NAME_TOKEN_RE = re.compile(r"^[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÿ'’\-]+$")
+_SKILLS_HEADING_RE = re.compile(
+    r"(?i)^\s*#*\s*(?:comp[ée]tences?(?:\s+techniques?)?|skills|technical skills|"
+    r"hard skills|technologies)\b\s*[:\-]?\s*(.*)$"
+)
+_NAME_STOPWORDS = ("curriculum", "vitae", "resume", "résumé", "profil", "profile")
+
+
+def extract_profile_fields_basic(markdown_text: str) -> dict[str, Any]:
+    """Deterministic, model-free extraction of the fields we can read reliably
+    from raw CV text: email, phone, a best-effort name and a labelled skills
+    list.
+
+    Used as the degraded path when the local model is unavailable, so a user is
+    never left empty-handed after handing over their CV.
+    """
+    text = markdown_text.strip()
+    if not text:
+        return {}
+
+    fields: dict[str, Any] = {}
+
+    email_match = _EMAIL_RE.search(text)
+    if email_match:
+        fields["email"] = email_match.group(0)
+
+    phone = _guess_phone(text)
+    if phone:
+        fields["phone"] = phone
+
+    first, last = _guess_name(text)
+    if first:
+        fields["first_name"] = first
+    if last:
+        fields["last_name"] = last
+
+    skills = _guess_skills(text)
+    if skills:
+        fields["skills"] = skills
+
+    return _normalize_extracted_fields(fields)
+
+
+def describe_extraction_error(exc: BaseException) -> tuple[str, str]:
+    """Map an extraction exception to a (code, human French message) pair so the
+    API never leaks a raw HTTP 500 into the user-facing path."""
+    import urllib.error
+
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 404:
+            return (
+                "LOCAL_MODEL_UNAVAILABLE",
+                "Le modèle d'IA local n'est pas disponible. "
+                "Il n'est probablement pas encore installé sur cette machine.",
+            )
+        return (
+            "LOCAL_MODEL_ERROR",
+            f"Le service d'IA local a renvoyé une erreur ({exc.code}).",
+        )
+    if isinstance(exc, urllib.error.URLError):
+        return (
+            "LOCAL_MODEL_OFFLINE",
+            "Le service d'IA local ne répond pas. "
+            "Il n'est probablement pas démarré.",
+        )
+    if isinstance(exc, TimeoutError) or exc.__class__.__name__ == "timeout":
+        return (
+            "LOCAL_MODEL_TIMEOUT",
+            "Le modèle d'IA local a mis trop de temps à répondre.",
+        )
+    return (
+        "CV_EXTRACTION_FAILED",
+        "FastJob n'a pas réussi à analyser ce CV automatiquement.",
+    )
+
+
+def _guess_phone(text: str) -> str | None:
+    best: str | None = None
+    best_len = 0
+    for candidate in _PHONE_RE.findall(text):
+        candidate = candidate.strip()
+        digit_count = len(re.sub(r"\D", "", candidate))
+        if not (8 <= digit_count <= 15):
+            continue
+        if digit_count > best_len:
+            best, best_len = candidate, digit_count
+    return best
+
+
+def _guess_name(text: str) -> tuple[str | None, str | None]:
+    for line in text.splitlines()[:12]:
+        candidate = line.strip().lstrip("#").strip().rstrip("*").strip("*").strip()
+        if not candidate or "@" in candidate:
+            continue
+        if any(ch.isdigit() for ch in candidate):
+            continue
+        lowered = candidate.casefold()
+        if any(word in lowered for word in _NAME_STOPWORDS):
+            continue
+        tokens = candidate.split()
+        if not (2 <= len(tokens) <= 4):
+            continue
+        if not all(_NAME_TOKEN_RE.match(token) for token in tokens):
+            continue
+        return tokens[0], " ".join(tokens[1:])
+    return None, None
+
+
+def _guess_skills(text: str) -> list[str]:
+    lines = text.splitlines()
+    skills: list[str] = []
+    for idx, line in enumerate(lines):
+        match = _SKILLS_HEADING_RE.match(line)
+        if not match:
+            continue
+        chunks: list[str] = []
+        inline = match.group(1).strip()
+        if inline:
+            chunks.append(inline)
+        else:
+            for following in lines[idx + 1 : idx + 6]:
+                stripped = following.strip()
+                if not stripped or stripped.startswith("#"):
+                    break
+                chunks.append(stripped)
+        for chunk in chunks:
+            cleaned = chunk.lstrip("-*•·").strip()
+            for part in re.split(r"[,;•·|/]|•", cleaned):
+                token = part.strip(" .\t-")
+                if token and 1 < len(token) <= 40:
+                    skills.append(token)
+        if skills:
+            break
+    return _dedupe_strings(skills)
+
+
 def import_cv_to_profile(
     file_path: Path,
     connection: sqlite3.Connection,

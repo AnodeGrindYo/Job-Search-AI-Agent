@@ -69,9 +69,24 @@ nothing is sent without explicit consent.
 
 ## Slice log
 
-- INIT-0161-A (DONE, pending commit): role/navigation separation. Added a
+- INIT-0161-A (DONE, commit f1aca321): role/navigation separation. Added a
   simple/advanced view-mode store (`ViewModeContext`), tiered `navConfig`
   (core vs advanced, admin gated), `ViewModeToggle` in SideNav + MobileMenu.
   Default = simple agent-led nav (Mon agent / Mon dossier); advanced reveals
   Suivi + Donnees & outils; Console admin is advanced + admin-only. UI build
   green.
+- INIT-0161-B (DONE, pending commit): backend CV import never dead-ends.
+  `cv_importer.extract_profile_fields_basic` (model-free name/email/phone/
+  skills) + `describe_extraction_error` (typed codes: LOCAL_MODEL_UNAVAILABLE/
+  OFFLINE/TIMEOUT/ERROR, CV_EXTRACTION_FAILED). Routes `import-cv` and
+  `import-cv-file` now catch model failures and return a typed 503 (echoing
+  cv_text + a degraded_preview) instead of a raw 500, and accept `degraded`
+  to persist a minimal profile without the model. Tests:
+  `tests/test_cv_import_degraded.py` (12, green); no regression in
+  test_profile_cv_importer / test_server_profile / test_profile_enrichment_api
+  (31 green).
+- INIT-0161-C (DONE, pending commit): frontend CV import. Drag-and-drop
+  dropzone as the primary path, paste demoted to a secondary disclosure,
+  plain-French typed-error messages (no raw "Erreur HTTP 500"), and a
+  "Continuer sans IA" button on local-model failure that runs the degraded
+  import while preserving the user's text. UI build green.
