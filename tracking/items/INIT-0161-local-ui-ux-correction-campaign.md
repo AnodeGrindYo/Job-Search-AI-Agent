@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -211,6 +211,17 @@ nothing is sent without explicit consent.
   applicationStatus; an application with a leftover placeholder is shown as
   "Incomplète" / "Envoyée (incomplète)", never as a clean send. SendCard reuses
   the shared placeholder check. UI build green.
+- INIT-0161-U (DONE, commit ef5828b6): preflight regression fix. The slice-I CV
+  import preflight matched the configured model against Ollama tags with a strict
+  equality, so a tag-less config value `qwen3.5` never matched the installed
+  `qwen3.5:latest` and the AI analysis button was hard-disabled even with Ollama
+  running — blocking the core CV -> profile path. Fix: tag-tolerant model
+  matching, and "model not detected" (when Ollama is reachable) is now a soft
+  warning that still lets the user run the analysis (only an unreachable Ollama
+  hard-blocks); degraded path stays available. Verified live via the Vite preview
+  against the user's running Ollama: the "Analyser et enrichir mon profil" button
+  is enabled and the calm info banner shows (no "Continuer sans IA" fallback,
+  i.e. model detected). UI build green; no console errors.
 - Doc 30 checklist: ticked the 21 items delivered by committed slices
   (section 1 dropzone/draft/MarkItDown-removal; section 8 journal/incomplete;
   section 11 nav/dashboard; section 12 microcopy/encoding) and recorded an
