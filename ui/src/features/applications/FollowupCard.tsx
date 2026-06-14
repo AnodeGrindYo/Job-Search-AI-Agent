@@ -34,7 +34,7 @@ export function FollowupCard({
         notify(
           message
             ? "Relance créée "
-            : "Relance créée — le message sera généré automatiquement.",
+            : "Relance créée - le message sera généré automatiquement.",
           "success",
         );
         setMessage("");

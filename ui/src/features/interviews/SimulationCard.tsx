@@ -72,7 +72,7 @@ export function SimulationCard({ sessionId }: { sessionId: number }) {
       setMessages(seeded);
       setPhase("done");
     } else if (questions.length > 0) {
-      // Simulation in progress — show the next pending question.
+      // Simulation in progress - show the next pending question.
       seeded.push({
         id: nextId(),
         role: "agent",

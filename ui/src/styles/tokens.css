@@ -1,8 +1,8 @@
-/* FastJob design tokens — dark, premium, single source of visual truth. */
+/* FastJob design tokens - dark, premium, single source of visual truth. */
 :root {
   color-scheme: dark;
 
-  /* Brand — refined electric indigo */
+  /* Brand - refined electric indigo */
   --brand-700: #5b4bd6;
   --brand-600: #6d5dfb;
   --brand-500: #8273ff;
@@ -10,7 +10,7 @@
   --brand-50: rgba(130, 115, 255, 0.1);
   --brand-glow: rgba(109, 93, 251, 0.35);
 
-  /* Neutrals — "ink" scale: 900 = strongest text, 50 = app background.
+  /* Neutrals - "ink" scale: 900 = strongest text, 50 = app background.
      Inverted for dark mode so existing components keep working. */
   --ink-900: #eef1f8;
   --ink-700: #b9c2da;
@@ -26,7 +26,7 @@
   --shell-ink: #9aa6c4;
   --shell-ink-active: #ffffff;
 
-  /* Semantic — tuned for dark surfaces */
+  /* Semantic - tuned for dark surfaces */
   --ok-600: #34d399;
   --ok-100: rgba(52, 211, 153, 0.16);
   --warn-700: #fbbf24;

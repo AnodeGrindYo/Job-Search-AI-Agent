@@ -48,7 +48,7 @@ export function LoginPage() {
         </div>
         <p className="small">
           FastJob trouve les offres, adapte votre CV, rédige vos lettres et suit
-          vos candidatures — par centaines, sans jamais rien envoyer sans votre
+          vos candidatures - par centaines, sans jamais rien envoyer sans votre
           accord.
         </p>
         <TextField

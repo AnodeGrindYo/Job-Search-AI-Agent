@@ -176,7 +176,7 @@ function normalize(text: string): string {
 function helpResult(): IntentResult {
   return {
     reply:
-      "Je suis votre assistant FastJob. Dites-moi ce que vous voulez faire — " +
+      "Je suis votre assistant FastJob. Dites-moi ce que vous voulez faire - " +
       "voir vos offres, vos candidatures, lancer l'auto-pilote, construire votre CV, " +
       "préparer un entretien… Tout reste aussi accessible dans le menu.",
     suggestions: FOLLOW_UPS,
@@ -220,7 +220,7 @@ export function routeIntent(text: string): IntentResult {
 
   return {
     reply:
-      "Je n'ai pas tout saisi. Voici ce que je peux afficher — ou utilisez le menu pour aller plus loin.",
+      "Je n'ai pas tout saisi. Voici ce que je peux afficher - ou utilisez le menu pour aller plus loin.",
     suggestions: FOLLOW_UPS,
   };
 }

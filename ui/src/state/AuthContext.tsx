@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await authApi.revokeCurrentSession();
       } catch {
-        // Token may already be invalid — local logout is still correct.
+        // Token may already be invalid - local logout is still correct.
       }
     }
     clearStoredToken();

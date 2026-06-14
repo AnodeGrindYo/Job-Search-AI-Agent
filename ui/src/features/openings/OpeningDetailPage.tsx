@@ -50,7 +50,7 @@ export function OpeningDetailPage() {
     {
       onSuccess: (result) => {
         const record = unwrap(result);
-        notify("Candidature créée — préparez votre dossier.", "success");
+        notify("Candidature créée - préparez votre dossier.", "success");
         const applicationId = asNumber(record.id);
         navigate(applicationId ? `/applications/${applicationId}` : "/applications");
       },

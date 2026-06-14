@@ -31,7 +31,7 @@ function usd(value: unknown): string {
   return `$${num.toFixed(num < 1 ? 4 : 2)}`;
 }
 
-/** Admin usage & cost console — token consumption per user/model for pricing. */
+/** Admin usage & cost console - token consumption per user/model for pricing. */
 export function UsagePanel() {
   const [scope, setScope] = useState<UsageScope>("all");
   const summaryQuery = useQuery(() => adminUsageApi.summary(scope), [scope]);
@@ -42,7 +42,7 @@ export function UsagePanel() {
         <div className="stack">
           <p className="small muted">
             Coûts <strong>estimés</strong> (tarif équivalent hébergé) pour
-            dimensionner le modèle économique — l'inférence locale n'est pas
+            dimensionner le modèle économique - l'inférence locale n'est pas
             facturée au token. Séparez le trafic des testeurs humains de celui
             des tests automatisés.
           </p>

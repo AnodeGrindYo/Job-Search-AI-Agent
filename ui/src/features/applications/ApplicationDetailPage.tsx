@@ -28,7 +28,7 @@ export function ApplicationDetailPage() {
         const application = unwrap(payload);
         const target =
           asString(application.opening_title, "") ||
-          `Candidature spontanée — ${asString(application.company_name, "?")}`;
+          `Candidature spontanée - ${asString(application.company_name, "?")}`;
 
         return (
           <>

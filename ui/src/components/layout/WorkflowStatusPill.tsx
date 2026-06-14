@@ -31,14 +31,14 @@ export function WorkflowStatusPill() {
       ? " live-pill--stopping"
       : "";
   const label = state.includes("run")
-    ? "Moteur actif"
+    ? "FastJob travaille"
     : state.includes("paus")
       ? "En pause"
       : state.includes("stop")
-        ? "Arrêt en cours"
+        ? "Mise en pause…"
         : state === "…"
           ? "…"
-          : "Moteur au repos";
+          : "FastJob en veille";
 
   return (
     <span className={`live-pill${variant}`} title={`Workflow : ${rawState}`}>

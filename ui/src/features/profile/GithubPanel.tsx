@@ -47,7 +47,7 @@ export function GithubPanel() {
 
   const extract = useAction(() => githubApi.extract({ max_repos: 50 }), {
     onSuccess: () => {
-      notify("Analyse GitHub lancée — suivez l'avancement ci-dessous.", "success");
+      notify("Analyse GitHub lancée - suivez l'avancement ci-dessous.", "success");
       statusQuery.refetch();
       reposQuery.refetch();
       skillsQuery.refetch();

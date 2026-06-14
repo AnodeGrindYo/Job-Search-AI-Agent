@@ -24,7 +24,7 @@ export function GenerateCvModal({ openingId, onClose }: GenerateCvModalProps) {
       onSuccess: (result) => {
         const record = asRecord(asRecord(result).data ?? result);
         notify(
-          `CV généré — score ATS : ${formatScore(record.ats_score ?? "calculé")}`,
+          `CV généré - score ATS : ${formatScore(record.ats_score ?? "calculé")}`,
           "success",
         );
         onClose();

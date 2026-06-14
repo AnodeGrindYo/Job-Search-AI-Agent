@@ -19,7 +19,7 @@ export function FormsPage() {
     <>
       <PageHeader
         title="Formulaires ATS"
-        subtitle="FastJob apprend les formulaires de candidature et prépare leur remplissage — sans jamais soumettre à votre place."
+        subtitle="FastJob apprend les formulaires de candidature et prépare leur remplissage - sans jamais soumettre à votre place."
       />
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />

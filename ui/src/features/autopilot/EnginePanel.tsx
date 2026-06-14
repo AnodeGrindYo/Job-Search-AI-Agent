@@ -114,7 +114,7 @@ export function EnginePanel() {
     onSuccess: notifyAnd("Moteur démarré "),
   });
   const stop = useAction(() => workflowApi.stop(), {
-    onSuccess: notifyAnd("Arrêt demandé — le cycle en cours se termine proprement."),
+    onSuccess: notifyAnd("Arrêt demandé - le cycle en cours se termine proprement."),
   });
   const pause = useAction(() => workflowApi.pause(), {
     onSuccess: notifyAnd("Pause demandée "),

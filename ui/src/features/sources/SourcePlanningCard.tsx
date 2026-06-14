@@ -50,7 +50,7 @@ export function SourcePlanningCard({
 
   const remove = useAction(() => sourcesApi.deletePlanning(sourceId), {
     onSuccess: () => {
-      notify("Planning personnalisé supprimé — retour au défaut.", "success");
+      notify("Planning personnalisé supprimé - retour au défaut.", "success");
       onChanged();
     },
   });

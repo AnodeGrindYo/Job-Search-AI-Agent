@@ -98,7 +98,7 @@ export function ApplicationsPage() {
                       <div className="stack-sm" style={{ gap: 2 }}>
                         <strong>
                           {asString(row.opening_title, "") ||
-                            `Spontanée — ${asString(row.company_name, "?")}`}
+                            `Spontanée - ${asString(row.company_name, "?")}`}
                         </strong>
                         <span className="small muted">
                           {asString(row.company_name, "")}

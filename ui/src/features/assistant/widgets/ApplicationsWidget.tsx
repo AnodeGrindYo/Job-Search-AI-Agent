@@ -38,7 +38,7 @@ export function ApplicationsWidget() {
                 header: "Cible",
                 render: (row) =>
                   asString(row.opening_title, "") ||
-                  `Spontanée — ${asString(row.company_name, "?")}`,
+                  `Spontanée - ${asString(row.company_name, "?")}`,
               },
               {
                 key: "status",

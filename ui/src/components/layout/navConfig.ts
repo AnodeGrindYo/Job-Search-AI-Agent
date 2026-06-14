@@ -3,7 +3,7 @@ import type { IconName } from "../ui/Icon";
 
 /**
  * Navigation tier:
- * - "core": always visible — the agent-led path that delivers the product
+ * - "core": always visible - the agent-led path that delivers the product
  *   promise (delegate the job search, inspect what the agent prepared).
  * - "advanced": inspection / operator surfaces, hidden until the user opts in
  *   to "Mode avancé". These let a user take back fine-grained control; they

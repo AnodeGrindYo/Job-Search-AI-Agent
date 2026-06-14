@@ -83,7 +83,7 @@ export function formatActivity(event: WsEvent): ActivityLine | null {
   const detail = eventDetail(event);
   return {
     icon: mapped.icon,
-    text: detail ? `${mapped.label} — ${detail}` : mapped.label,
+    text: detail ? `${mapped.label} - ${detail}` : mapped.label,
   };
 }
 

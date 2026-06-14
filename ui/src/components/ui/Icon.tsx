@@ -169,7 +169,7 @@ interface IconProps {
   title?: string;
 }
 
-/** Inline stroked SVG icon set — replaces emoji glyphs across the product. */
+/** Inline stroked SVG icon set - replaces emoji glyphs across the product. */
 export function Icon({ name, size = 18, className, title }: IconProps) {
   return (
     <svg

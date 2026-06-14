@@ -35,7 +35,7 @@ export function LastCycleCard({ lastCycle }: { lastCycle: unknown }) {
         <ul style={{ margin: 0, paddingLeft: 18 }} className="small">
           {steps.slice(0, 6).map((step, index) => (
             <li key={index}>
-              {asString(step.step_name)} — <StatusBadge status={step.status} />
+              {asString(step.step_name)} - <StatusBadge status={step.status} />
             </li>
           ))}
         </ul>

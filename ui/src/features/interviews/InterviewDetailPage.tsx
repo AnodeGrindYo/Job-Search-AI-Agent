@@ -27,7 +27,7 @@ export function InterviewDetailPage() {
         return (
           <>
             <PageHeader
-              title={`Entretien — ${asString(session.company_name, "à préparer")}`}
+              title={`Entretien - ${asString(session.company_name, "à préparer")}`}
               subtitle={`${asString(session.interview_type, "")} · ${formatDateTime(
                 session.scheduled_at,
               )}`}

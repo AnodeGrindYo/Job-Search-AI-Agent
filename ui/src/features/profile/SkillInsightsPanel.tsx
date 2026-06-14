@@ -35,7 +35,7 @@ export function SkillInsightsPanel() {
         const record = asRecord(result);
         notify(
           record.dry_run === true
-            ? "Simulation effectuée — aucune recherche réseau lancée."
+            ? "Simulation effectuée - aucune recherche réseau lancée."
             : "Recherche lancée : vos compétences seront enrichies.",
           "success",
         );

@@ -33,7 +33,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
       onSuccess: () => {
         notify(
           realRun
-            ? "Mise à jour lancée — l'analyse sera rafraîchie."
+            ? "Mise à jour lancée - l'analyse sera rafraîchie."
             : "Simulation effectuée (aucun accès réseau).",
           "success",
         );

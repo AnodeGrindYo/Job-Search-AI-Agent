@@ -13,7 +13,7 @@ export type SheetProjection =
   | "master-tracker";
 
 export const adminExportsApi = {
-  /** Raw export downloads (json or csv) — returned as Blob for download. */
+  /** Raw export downloads (json or csv) - returned as Blob for download. */
   exportApplications: (query: QueryParams) =>
     requestBlob("/api/v1/admin/exports/applications", query),
   exportApplicationsShortlist: (query: QueryParams) =>

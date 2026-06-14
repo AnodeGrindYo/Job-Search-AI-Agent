@@ -149,7 +149,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
         const text = asString(asRecord(result).cv_text, "");
         setReviewText(text);
         setPhase("review");
-        notify("Fichier lu — relisez le texte avant l'analyse.", "success");
+        notify("Fichier lu - relisez le texte avant l'analyse.", "success");
       },
     },
   );
@@ -257,7 +257,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <>
                   <p className="dropzone__title">Déposez votre CV ici</p>
                   <p className="dropzone__hint">
-                    ou cliquez pour choisir un fichier — PDF, DOCX, ODT, TXT.
+                    ou cliquez pour choisir un fichier - PDF, DOCX, ODT, TXT.
                     Lu localement puis supprimé, sans modifier votre profil.
                   </p>
                 </>
@@ -279,7 +279,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
         </Card>
 
         <details className="disclosure">
-          <summary>Je n'ai pas de fichier — coller le texte de mon CV</summary>
+          <summary>Je n'ai pas de fichier - coller le texte de mon CV</summary>
           <div className="stack" style={{ marginTop: 12 }}>
             <TextAreaField
               label="Texte du CV"

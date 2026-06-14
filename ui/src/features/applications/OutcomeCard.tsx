@@ -37,7 +37,7 @@ export function OutcomeCard({ applicationId }: OutcomeCardProps) {
       }),
     {
       onSuccess: () => {
-        notify("Retour enregistré — merci, FastJob apprend de chaque résultat.", "success");
+        notify("Retour enregistré - merci, FastJob apprend de chaque résultat.", "success");
         setNotes("");
         setScore("");
       },
