@@ -88,22 +88,39 @@ function hasDegradedFallback(error: ApiError | null): boolean {
   return asRecord(error?.body).degraded_available === true;
 }
 
+/**
+ * Tolerant Ollama model-name match. Ollama tags pulled models as `name:latest`,
+ * so a config value of `qwen3.5` must still match an installed `qwen3.5:latest`.
+ * A tag-less configured name matches any tag of the same base, and vice versa.
+ */
+function modelNameMatches(configured: string, available: string): boolean {
+  const strip = (s: string) => {
+    const t = s.trim();
+    return t.endsWith(":latest") ? t.slice(0, -7) : t;
+  };
+  const c = strip(configured);
+  const a = strip(available);
+  if (!c || !a) return false;
+  if (c === a) return true;
+  if (!configured.includes(":") && a.split(":")[0] === c) return true;
+  if (!available.includes(":") && c.split(":")[0] === a) return true;
+  return false;
+}
+
 function modelPreflight(settings: unknown) {
   const data = asRecord(asRecord(settings).data);
   const ollama = asRecord(data.ollama);
   const configured = asRecord(ollama.configured_models);
   const primaryModel = asString(configured.primary_model, "");
   const availableModels = asArray<Record<string, unknown>>(ollama.available_models);
-  const availableNames = availableModels.flatMap((model) => [
-    asString(model.name, ""),
-    asString(model.model, ""),
-  ]);
+  const availableNames = availableModels
+    .flatMap((model) => [asString(model.name, ""), asString(model.model, "")])
+    .filter(Boolean);
   const reachable = ollama.reachable === true;
-  return {
-    reachable,
-    primaryModel,
-    ready: reachable && primaryModel.length > 0 && availableNames.includes(primaryModel),
-  };
+  const modelDetected =
+    primaryModel.length > 0 &&
+    availableNames.some((name) => modelNameMatches(primaryModel, name));
+  return { reachable, primaryModel, modelDetected };
 }
 
 interface CvImportPanelProps {
@@ -310,9 +327,15 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
     const modelDown = isModelIssue(extract.error);
     const preflight = modelPreflight(modelStatus.data);
     const modelCheckPending = modelStatus.loading;
-    const modelUnavailable = Boolean(modelStatus.data && !preflight.ready);
+    const checkLoaded = Boolean(modelStatus.data);
+    // Hard block only when Ollama itself is unreachable. A "model not detected"
+    // result is a fragile heuristic (tags, custom names) and must never block:
+    // the real call gives a precise error and the degraded path is the fallback.
+    const ollamaDown = checkLoaded && !preflight.reachable;
+    const modelMaybeMissing =
+      checkLoaded && preflight.reachable && !preflight.modelDetected;
     const canContinueWithoutAi =
-      modelUnavailable || hasDegradedFallback(extract.error) || degraded.error;
+      ollamaDown || modelMaybeMissing || hasDegradedFallback(extract.error) || degraded.error;
     return (
       <Card
         title="Relisez le texte avant l'analyse"
@@ -349,20 +372,30 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
               FastJob vérifie le modèle local avant de proposer l'analyse IA.
             </RiskBanner>
           )}
-          {modelUnavailable && (
+          {ollamaDown && (
             <RiskBanner kinds={[]} tone="warn">
               <div className="stack-sm">
-                <strong>Le modèle d'IA local n'est pas prêt.</strong>
+                <strong>Le service d'IA local ne répond pas.</strong>
                 <span className="small muted">
-                  {preflight.reachable
-                    ? `Le modèle ${preflight.primaryModel || "configuré"} n'est pas installé sur cette machine.`
-                    : "Le service Ollama ne répond pas."}{" "}
-                  Vous pouvez créer un profil sans IA et relancer l'analyse plus tard.
+                  Ollama ne semble pas démarré. Vous pouvez créer un profil sans
+                  IA et relancer l'analyse plus tard.
                 </span>
               </div>
             </RiskBanner>
           )}
-          {!modelCheckPending && !modelUnavailable && (
+          {modelMaybeMissing && (
+            <RiskBanner kinds={[]} tone="warn">
+              <div className="stack-sm">
+                <strong>Modèle d'IA non détecté.</strong>
+                <span className="small muted">
+                  {`Le modèle ${preflight.primaryModel || "configuré"} ne figure pas dans la liste d'Ollama. `}
+                  Vous pouvez quand même lancer l'analyse, ou créer un profil sans
+                  IA.
+                </span>
+              </div>
+            </RiskBanner>
+          )}
+          {!modelCheckPending && !ollamaDown && !modelMaybeMissing && (
           <RiskBanner kinds={["llm"]} tone="info">
             L'analyse utilise le modèle local. Vérifiez ensuite le résultat dans
             vos préférences et votre CV.
@@ -395,7 +428,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 !reviewText.trim() ||
                 degraded.pending ||
                 modelCheckPending ||
-                modelUnavailable
+                ollamaDown
               }
               onClick={() => void extract.run()}
             >
