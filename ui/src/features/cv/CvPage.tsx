@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Tabs } from "../../components/ui/Tabs";
 import { CvChatBuilder } from "./CvChatBuilder";
@@ -7,15 +8,18 @@ import { CvBuilderForm } from "./CvBuilderForm";
 import { CvDocumentsPanel } from "./CvDocumentsPanel";
 
 const TABS = [
-  { id: "chat", label: "Construire avec l'IA" },
   { id: "import", label: "Importer un CV" },
+  { id: "chat", label: "Construire avec l'IA" },
   { id: "manual", label: "Mon CV de référence" },
   { id: "documents", label: "CV générés" },
 ];
 
-/** CV hub: build (chat / import / manual) the reference CV, browse variants. */
+/** CV hub: build (import / chat / manual) the reference CV, browse variants. */
 export function CvPage() {
-  const [tab, setTab] = useState("chat");
+  const [params] = useSearchParams();
+  const requested = params.get("tab");
+  const initialTab = TABS.some((t) => t.id === requested) ? requested! : "import";
+  const [tab, setTab] = useState(initialTab);
 
   return (
     <>

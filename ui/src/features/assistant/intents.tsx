@@ -118,8 +118,8 @@ const INTENTS: Intent[] = [
           title="Votre CV"
           icon="cv"
           actions={[
-            { to: "/cv", label: "Construire avec l'IA", description: "Bâtir votre CV en discutant" },
-            { to: "/cv", label: "Importer un CV", description: "Depuis un fichier ou du texte" },
+            { to: "/cv?tab=import", label: "Importer un CV", description: "Déposez un fichier, l'agent s'occupe du reste" },
+            { to: "/cv?tab=chat", label: "Construire avec l'IA", description: "Bâtir votre CV en discutant" },
             { to: "/cv", label: "Éditer à la main", description: "Le formulaire complet" },
           ]}
         />

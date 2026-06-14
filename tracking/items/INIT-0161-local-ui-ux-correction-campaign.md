@@ -90,9 +90,15 @@ nothing is sent without explicit consent.
   plain-French typed-error messages (no raw "Erreur HTTP 500"), and a
   "Continuer sans IA" button on local-model failure that runs the degraded
   import while preserving the user's text. UI build green.
-- INIT-0161-D (DONE, pending commit): dashboard no longer contradicts the
+- INIT-0161-D (DONE, commit 8bdbc65d): dashboard no longer contradicts the
   onboarding state (audit P0 #3 / #12). When onboarding is incomplete the
   dashboard shows a calm starter ("Bienvenue sur FastJob" + Importer mon CV /
   Répondre à quelques questions) instead of seeded counters and a running
   cockpit; the "Bonjour Local Dev User" greeting is replaced by the real
   profile name (or a neutral title). UI build green.
+- INIT-0161-E (DONE, pending commit): home leads with "Importer mon CV"
+  (audit P1 #5/#6/#9, checklist #9). Shorter, reassuring opening (consent
+  stated); greeting uses profile_display_name not "Local Dev User"; pre-profile
+  suggestions/hint no longer push the auto-pilote. CvPage now leads with the
+  Import tab and honours `?tab=`; home + CV intent link to /cv?tab=import. UI
+  build green.
