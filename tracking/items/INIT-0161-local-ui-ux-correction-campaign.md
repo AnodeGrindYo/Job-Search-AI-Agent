@@ -75,7 +75,7 @@ nothing is sent without explicit consent.
   Default = simple agent-led nav (Mon agent / Mon dossier); advanced reveals
   Suivi + Donnees & outils; Console admin is advanced + admin-only. UI build
   green.
-- INIT-0161-B (DONE, pending commit): backend CV import never dead-ends.
+- INIT-0161-B (DONE, commit 9a533849): backend CV import never dead-ends.
   `cv_importer.extract_profile_fields_basic` (model-free name/email/phone/
   skills) + `describe_extraction_error` (typed codes: LOCAL_MODEL_UNAVAILABLE/
   OFFLINE/TIMEOUT/ERROR, CV_EXTRACTION_FAILED). Routes `import-cv` and
@@ -96,9 +96,15 @@ nothing is sent without explicit consent.
   Répondre à quelques questions) instead of seeded counters and a running
   cockpit; the "Bonjour Local Dev User" greeting is replaced by the real
   profile name (or a neutral title). UI build green.
-- INIT-0161-E (DONE, pending commit): home leads with "Importer mon CV"
+- INIT-0161-E (DONE, commit 36261bb2): home leads with "Importer mon CV"
   (audit P1 #5/#6/#9, checklist #9). Shorter, reassuring opening (consent
   stated); greeting uses profile_display_name not "Local Dev User"; pre-profile
   suggestions/hint no longer push the auto-pilote. CvPage now leads with the
   Import tab and honours `?tab=`; home + CV intent link to /cv?tab=import. UI
   build green.
+- INIT-0161-F (DONE, pending commit): gentle onboarding / minimal profile
+  starter. Onboarding now leads with "Importer mon CV", offers a low-effort
+  fallback for users without a CV, and lets users return later instead of
+  facing a mandatory school-like 5-step form. The wizard is still available,
+  but its copy is shorter, less stressful, and framed as optional context for
+  the agent. UI build green.

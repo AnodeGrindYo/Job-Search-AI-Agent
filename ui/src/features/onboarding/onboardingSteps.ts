@@ -18,77 +18,77 @@ export const ONBOARDING_STEPS: StepDef[] = [
     step: 1,
     title: "Votre parcours",
     description:
-      "Racontez votre parcours avec vos mots. L'IA locale le transforme en profil structuré, sans rien inventer.",
+      "Quelques mots suffisent. Vous pourrez completer plus tard; FastJob commence avec ce qu'il a.",
     fields: [
       {
         id: "parcours",
-        label: "Décrivez votre parcours professionnel",
+        label: "Ce que vous avez deja fait",
         placeholder:
-          "Ex. : 6 ans d'expérience en développement, d'abord chez X puis Y, où je travaillais sur…",
+          "Ex. : support client, comptabilite, gestion d'equipe, developpement, logistique...",
       },
       {
         id: "formation",
-        label: "Votre formation et vos diplômes",
-        placeholder: "Ex. : Master informatique à l'université de…, obtenu en…",
+        label: "Formation ou certifications, si utile",
+        placeholder: "Ex. : BTS, master, certification, formation courte, autodidacte...",
       },
     ],
   },
   {
     step: 2,
-    title: "Vos compétences",
+    title: "Ce que vous savez faire",
     description:
-      "Listez tout ce que vous savez faire : langages, outils, méthodes, savoir-faire métier.",
+      "Listez seulement ce qui vous vient. L'agent structurera et completera depuis le CV.",
     fields: [
       {
         id: "competences",
-        label: "Vos compétences principales",
-        placeholder: "Ex. : Python, SQL, gestion de projet, Docker…",
+        label: "Competences principales",
+        placeholder: "Ex. : Excel, relation client, Python, paie, gestion de projet...",
       },
       {
         id: "outils",
-        label: "Outils et environnements que vous maîtrisez",
-        placeholder: "Ex. : Git, Linux, Jira, Figma…",
+        label: "Outils ou environnements",
+        placeholder: "Ex. : Sage, SAP, Git, Jira, Figma, Linux, Google Sheets...",
       },
     ],
   },
   {
     step: 3,
-    title: "Votre recherche",
+    title: "Ce que vous voulez",
     description:
-      "Quels postes visez-vous, où, en remote ou sur site, et pour quel salaire ?",
+      "Donnez la direction. FastJob transformera ca en strategie de prospection large.",
     fields: [
       {
         id: "postes",
-        label: "Les postes que vous visez",
-        placeholder: "Ex. : développeur backend, data engineer…",
+        label: "Postes ou types de postes vises",
+        placeholder: "Ex. : assistant comptable, operations manager, data engineer...",
       },
       {
         id: "geographie",
-        label: "Zones géographiques et télétravail",
-        placeholder: "Ex. : Toulouse et alentours, full remote accepté partout…",
+        label: "Zone et teletravail",
+        placeholder: "Ex. : Toulouse, Lyon, France remote, hybride accepte...",
       },
       {
         id: "salaire",
-        label: "Vos attentes salariales",
-        placeholder: "Ex. : entre 40 et 50 k€ brut annuel",
+        label: "Salaire ou rythme, si vous avez une idee",
+        placeholder: "Ex. : au moins 35 k brut, temps plein, freelance possible...",
       },
     ],
   },
   {
     step: 4,
-    title: "Vos préférences",
+    title: "Preferences et non-negociables",
     description:
-      "Ce qui vous motive, les secteurs à privilégier ou à éviter, vos liens utiles.",
+      "Ce qui aide l'agent a candidater mieux, sans vous redonner le travail.",
     fields: [
       {
         id: "motivation",
-        label: "Ce qui vous motive dans votre prochain poste",
-        placeholder: "Ex. : des projets à impact, une équipe expérimentée…",
+        label: "Ce qui vous convient le mieux",
+        placeholder: "Ex. : equipe stable, horaires previsibles, autonomie, impact...",
       },
       {
         id: "secteurs",
-        label: "Secteurs ou entreprises à éviter / privilégier",
-        placeholder: "Ex. : éviter la défense, privilégier la santé…",
+        label: "A privilegier ou eviter",
+        placeholder: "Ex. : eviter defense, privilegier sante, eviter astreintes...",
       },
       {
         id: "liens",
@@ -99,15 +99,15 @@ export const ONBOARDING_STEPS: StepDef[] = [
   },
   {
     step: 5,
-    title: "Relecture finale",
+    title: "Dernieres consignes",
     description:
-      "Un dernier regard : précisez ce que vous voulez corriger ou mettre en avant.",
+      "Facultatif. Ajoutez seulement ce que l'agent doit absolument savoir.",
     fields: [
       {
         id: "relecture",
-        label: "Remarques finales sur votre profil",
+        label: "A mettre en avant ou eviter",
         placeholder:
-          "Ex. : insister sur mon expérience cloud, corriger l'intitulé du dernier poste…",
+          "Ex. : insister sur l'experience client, eviter les deplacements longs...",
       },
     ],
   },
