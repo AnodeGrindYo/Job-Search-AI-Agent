@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Tabs } from "../../components/ui/Tabs";
 import { PreferencesForm } from "./PreferencesForm";
@@ -12,9 +12,15 @@ const TABS = [
   { id: "insights", label: "Analyse du profil" },
 ];
 
+const TAB_IDS = TABS.map((item) => item.id);
+
 /** Candidate profile hub: search preferences, GitHub mining, skill gaps. */
 export function ProfilePage() {
-  const [tab, setTab] = useState("preferences");
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const [tab, setTab] = useState(
+    requestedTab && TAB_IDS.includes(requestedTab) ? requestedTab : "preferences",
+  );
 
   return (
     <>

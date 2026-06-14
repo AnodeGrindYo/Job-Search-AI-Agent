@@ -11,6 +11,7 @@ import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
+import { GithubDetectionBanner } from "../profile/GithubDetectionBanner";
 import { RecordListEditor, type RecordField } from "./RecordListEditor";
 
 type RecordList = Record<string, unknown>[];
@@ -394,6 +395,7 @@ export function CvBuilderForm() {
               }
             >
               <div className="cv-reference-layout">
+                <GithubDetectionBanner profile={query.data} />
                 <div className="cv-reference-note">
                   Ce CV sert de base aux variantes générées pour chaque offre.
                 </div>
