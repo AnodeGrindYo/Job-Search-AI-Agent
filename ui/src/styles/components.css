@@ -181,6 +181,16 @@
   color: var(--ink-700);
   background: var(--ink-50);
   font-size: var(--fs-sm);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-paper__chip--more {
+  color: var(--ink-500);
+  background: transparent;
+  border-style: dashed;
 }
 
 .cv-paper__list {
@@ -212,6 +222,17 @@
   color: var(--ink-700);
   line-height: 1.5;
   white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cv-paper__more {
+  margin: 0;
+  color: var(--ink-500);
+  font-size: var(--fs-sm);
+  font-style: italic;
 }
 
 .cv-paper__columns {

@@ -120,9 +120,30 @@ function toFormState(profile: Record<string, unknown>): CvFormState {
   };
 }
 
+/** Placeholder strings that extraction leaves behind for "no value". */
+const EMPTY_SENTINELS = new Set([
+  "",
+  "-",
+  "--",
+  "—",
+  "–",
+  "n/a",
+  "na",
+  "null",
+  "none",
+  "à compléter",
+  "a completer",
+]);
+
+/** Returns the trimmed value, or "" when it is empty or a placeholder sentinel. */
+function meaningful(value: string): string {
+  const v = value.trim();
+  return EMPTY_SENTINELS.has(v.toLowerCase()) ? "" : v;
+}
+
 function textValue(record: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
-    const value = asString(record[key]).trim();
+    const value = meaningful(asString(record[key]));
     if (value) {
       return value;
     }
@@ -132,13 +153,26 @@ function textValue(record: Record<string, unknown>, keys: string[]) {
 
 function joinedMeta(record: Record<string, unknown>, keys: string[]) {
   return keys
-    .map((key) => asString(record[key]).trim())
+    .map((key) => meaningful(asString(record[key])))
     .filter(Boolean)
     .join(" · ");
 }
 
 function recordDescription(record: Record<string, unknown>) {
-  return asString(record.description ?? record.summary ?? record.details).trim();
+  return meaningful(asString(record.description ?? record.summary ?? record.details));
+}
+
+/** A record worth showing has at least a title, some meta, or a description. */
+function recordHasContent(
+  record: Record<string, unknown>,
+  titleKeys: string[],
+  metaKeys: string[],
+) {
+  return Boolean(
+    textValue(record, titleKeys) ||
+      joinedMeta(record, metaKeys) ||
+      recordDescription(record),
+  );
 }
 
 function hasAnyContent(form: CvFormState) {
@@ -180,14 +214,22 @@ interface ChipListProps {
   values: string[];
 }
 
+const MAX_CHIPS = 36;
+
 function ChipList({ values }: ChipListProps) {
+  const clean = values.map((value) => value.trim()).filter(Boolean);
+  const shown = clean.slice(0, MAX_CHIPS);
+  const extra = clean.length - shown.length;
   return (
     <div className="cv-paper__chips">
-      {values.map((value) => (
-        <span key={value} className="cv-paper__chip">
+      {shown.map((value, index) => (
+        <span key={`${value}-${index}`} className="cv-paper__chip" title={value}>
           {value}
         </span>
       ))}
+      {extra > 0 && (
+        <span className="cv-paper__chip cv-paper__chip--more">+{extra} autres</span>
+      )}
     </div>
   );
 }
@@ -198,11 +240,21 @@ interface RecordPreviewListProps {
   metaKeys: string[];
 }
 
+const MAX_RECORDS = 8;
+
 function RecordPreviewList({ records, titleKeys, metaKeys }: RecordPreviewListProps) {
+  const withContent = records.filter((record) =>
+    recordHasContent(record, titleKeys, metaKeys),
+  );
+  if (withContent.length === 0) {
+    return <p className="cv-paper__empty">Aucune information renseignée.</p>;
+  }
+  const shown = withContent.slice(0, MAX_RECORDS);
+  const extra = withContent.length - shown.length;
   return (
     <div className="cv-paper__list">
-      {records.map((record, index) => {
-        const title = textValue(record, titleKeys) || `Element ${index + 1}`;
+      {shown.map((record, index) => {
+        const title = textValue(record, titleKeys) || `Élément ${index + 1}`;
         const meta = joinedMeta(record, metaKeys);
         const description = recordDescription(record);
 
@@ -216,6 +268,11 @@ function RecordPreviewList({ records, titleKeys, metaKeys }: RecordPreviewListPr
           </article>
         );
       })}
+      {extra > 0 && (
+        <p className="cv-paper__more">
+          +{extra} autres - modifiez la section pour tout voir.
+        </p>
+      )}
     </div>
   );
 }
