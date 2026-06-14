@@ -1,7 +1,9 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
+import { useViewMode } from "../../state/ViewModeContext";
 import { Icon } from "../ui/Icon";
 import { visibleGroups } from "./navConfig";
+import { ViewModeToggle } from "./ViewModeToggle";
 
 interface MobileMenuProps {
   onClose: () => void;
@@ -10,7 +12,8 @@ interface MobileMenuProps {
 /** Full navigation drawer for mobile (opened from the bottom bar). */
 export function MobileMenu({ onClose }: MobileMenuProps) {
   const { me } = useAuth();
-  const groups = visibleGroups(Boolean(me?.is_admin));
+  const { advanced } = useViewMode();
+  const groups = visibleGroups(Boolean(me?.is_admin), advanced);
 
   return (
     <div className="mobile-menu" onClick={onClose}>
@@ -41,6 +44,9 @@ export function MobileMenu({ onClose }: MobileMenuProps) {
             ))}
           </div>
         ))}
+        <div className="mobile-menu__footer">
+          <ViewModeToggle />
+        </div>
       </div>
     </div>
   );

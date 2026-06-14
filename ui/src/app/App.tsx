@@ -2,6 +2,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../state/AuthContext";
 import { RealtimeProvider } from "../state/RealtimeContext";
 import { ToastProvider } from "../state/ToastContext";
+import { ViewModeProvider } from "../state/ViewModeContext";
 import { LoginPage } from "../features/login/LoginPage";
 import { Spinner } from "../components/ui/Spinner";
 import { AppRoutes } from "./routes";
@@ -23,9 +24,11 @@ function AuthGate() {
   }
 
   return (
-    <RealtimeProvider>
-      <AppRoutes />
-    </RealtimeProvider>
+    <ViewModeProvider>
+      <RealtimeProvider>
+        <AppRoutes />
+      </RealtimeProvider>
+    </ViewModeProvider>
   );
 }
 

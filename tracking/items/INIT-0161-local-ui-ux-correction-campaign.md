@@ -1,0 +1,77 @@
+# INIT-0161 - Local UI/UX correction campaign (agent-led, anti-cockpit)
+
+## Metadata
+
+- Status: IN-PROGRESS
+- Phase: frontend UX correction (audit-driven)
+- Branch: feature/fastjob-frontend
+- Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
+- Commits: pending
+- Related docs:
+  - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
+  - `docs/evolution/30_local_ui_ux_correction_checklist.md`
+
+## Context
+
+A real-user UX audit (doc 29) found the local UI contradicts the product
+promise: the default experience looks like a beta/operator cockpit, exposes
+another user's personal data and massive counters before the workspace is
+confirmed, breaks the core `CV -> profile -> offers` path (CV import "no text",
+extraction HTTP 500 on Ollama 404, scans producing nothing), and repeatedly
+hands manual prospecting work back to the user (add source URLs, copy HTML,
+read operator tables). Doc 30 turns the audit into a prioritized checklist with
+per-item Definition of Done.
+
+FastJob is an AI prospecting/application agent. Every correction is judged
+against one question: does it take work OFF the user, or hand work BACK?
+
+## Scope
+
+Implement the doc 30 checklist in bounded, committed, validated slices,
+following its recommended order:
+
+1. Role/navigation separation: simple-by-default, advanced/operator/admin
+   surfaces opt-in only.
+2. Robust CV import (drag-and-drop, typed errors, recoverable draft, no raw 500).
+3. Local-model preflight + degraded extraction.
+4. Home oriented around "Importer mon CV".
+5. Gentle onboarding / minimal profile.
+6. "Confier ma recherche a FastJob" mission (no manual source setup).
+7. Persistent, observable mission runs.
+8. Auto-pilote with plan, blocking states, prepared applications, journal.
+9. Simple vs advanced navigation.
+10. Microcopy + encoding cleanup.
+11. Workspace-ownership gate (block foreign personal data until confirmed).
+
+## Out of scope
+
+- The dev<->feature backend reconciliation (separate task).
+- Changing EVO-MASTER execution authority for the `dev` track.
+- New live-send shortcuts; all live actions keep existing consent/audit gates.
+
+## Acceptance criteria
+
+Global exit criterion (doc 30): a non-technical user with an imperfect real CV
+can open the app without seeing data that is not theirs, provide their CV
+without a technical dead-end, get an editable minimal profile, state what they
+want/refuse, delegate prospecting in simulation, let the agent search/sort/
+prepare, understand the result even when no offer is found, and stay certain
+nothing is sent without explicit consent.
+
+## Verification notes
+
+- Use `unittest`, never pytest.
+- Frontend slices: the relevant check is the UI bundle build
+  (`npm run build` = tsc --noEmit + vite build) on current state.
+- Backend slices: run the narrow impacted suite, then `python dev.py validate`
+  before claiming the slice DONE.
+- Run `python scripts/validate_tracking_governance.py` after tracker edits.
+
+## Slice log
+
+- INIT-0161-A (DONE, pending commit): role/navigation separation. Added a
+  simple/advanced view-mode store (`ViewModeContext`), tiered `navConfig`
+  (core vs advanced, admin gated), `ViewModeToggle` in SideNav + MobileMenu.
+  Default = simple agent-led nav (Mon agent / Mon dossier); advanced reveals
+  Suivi + Donnees & outils; Console admin is advanced + admin-only. UI build
+  green.

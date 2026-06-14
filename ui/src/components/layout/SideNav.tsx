@@ -1,12 +1,15 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
+import { useViewMode } from "../../state/ViewModeContext";
 import { Icon } from "../ui/Icon";
 import { visibleGroups } from "./navConfig";
+import { ViewModeToggle } from "./ViewModeToggle";
 
 /** Fixed desktop sidebar navigation. */
 export function SideNav() {
   const { me } = useAuth();
-  const groups = visibleGroups(Boolean(me?.is_admin));
+  const { advanced } = useViewMode();
+  const groups = visibleGroups(Boolean(me?.is_admin), advanced);
 
   return (
     <nav className="sidenav" aria-label="Navigation principale">
@@ -34,7 +37,7 @@ export function SideNav() {
         </div>
       ))}
       <div className="sidenav__footer">
-        FastJob — recherche d'emploi automatisée
+        <ViewModeToggle />
       </div>
     </nav>
   );

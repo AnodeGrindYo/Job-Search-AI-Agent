@@ -157,9 +157,76 @@
 
 .sidenav__footer {
   margin-top: auto;
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) var(--sp-3);
   font-size: var(--fs-xs);
   color: var(--ink-400);
+}
+
+/* ---------- View mode toggle (simple vs advanced) ---------- */
+.viewmode-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: 8px var(--sp-3);
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-400);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.viewmode-toggle:hover {
+  color: var(--shell-ink);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.viewmode-toggle__label {
+  flex: 1;
+}
+
+.viewmode-toggle__state {
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--ink-200);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.viewmode-toggle__state::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.viewmode-toggle.is-on {
+  color: var(--shell-ink);
+  border-color: var(--brand-600);
+}
+
+.viewmode-toggle.is-on .viewmode-toggle__state {
+  background: var(--brand-600);
+}
+
+.viewmode-toggle.is-on .viewmode-toggle__state::after {
+  transform: translateX(14px);
+}
+
+.mobile-menu__footer {
+  padding: var(--sp-3);
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--ink-200);
 }
 
 /* ---------- Bottom navigation (mobile) ---------- */
