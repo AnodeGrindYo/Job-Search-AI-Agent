@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { applicationsApi } from "../../api/endpoints/applications";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { AsyncView } from "../../components/ui/AsyncView";
-import { StatusBadge } from "../../components/ui/Badge";
+import { Badge, StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { DataTable } from "../../components/ui/DataTable";
 import { SelectField } from "../../components/ui/Field";
@@ -11,8 +11,9 @@ import { Pagination } from "../../components/ui/Pagination";
 import { useQuery } from "../../hooks/useQuery";
 import { useRealtimeEffect } from "../../state/RealtimeContext";
 import { asNumber, asRecord, asString, formatDate, pickList } from "../../lib/format";
-import { APPLICATION_STATUSES, statusLabel } from "./applicationStatus";
+import { APPLICATION_STATUSES, isIncompleteSend, statusLabel } from "./applicationStatus";
 import { LetterBatchModal } from "./LetterBatchModal";
+import { TrustJournalCard } from "./TrustJournalCard";
 
 const PAGE_SIZE = 25;
 
@@ -55,6 +56,7 @@ export function ApplicationsPage() {
         }
       />
       <div className="stack">
+        <TrustJournalCard />
         <div className="card" style={{ padding: 14 }}>
           <div className="form-grid">
             <SelectField
@@ -109,7 +111,12 @@ export function ApplicationsPage() {
                   {
                     key: "status",
                     header: "Statut",
-                    render: (row) => <StatusBadge status={row.status} />,
+                    render: (row) =>
+                      isIncompleteSend(row) ? (
+                        <Badge tone="danger">Envoyée (incomplète)</Badge>
+                      ) : (
+                        <StatusBadge status={row.status} />
+                      ),
                   },
                   {
                     key: "type",

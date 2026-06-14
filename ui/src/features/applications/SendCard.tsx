@@ -8,6 +8,7 @@ import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { asArray, asString, unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
+import { hasPlaceholder } from "./applicationStatus";
 
 interface SendCardProps {
   applicationId: number;
@@ -22,11 +23,6 @@ function issueMessages(value: unknown): string[] {
       item && typeof item === "object" ? (item as Record<string, unknown>) : {};
     return asString(record.message ?? record.code, "Problème détecté");
   });
-}
-
-function hasPlaceholder(text: unknown): boolean {
-  const value = asString(text, "");
-  return /\{\{|\}\}|\bTODO\b|\bA_COMPLETER\b|\[.+?\]/i.test(value);
 }
 
 /** Email sending: simulation preflight first, then explicit confirmed real send. */
