@@ -29,6 +29,11 @@ def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     for channel in EventChannel:
         app.state.event_bus.subscribe(channel, app.state.websocket_manager.handle_event)
 
+    # Persist LLM token usage (business-model accounting) for every model call.
+    from app.usage.recorder import install_db_usage_recorder
+
+    install_db_usage_recorder(sqlite_path)
+
 
 def get_runtime_config(request: Request) -> Any:
     return request.app.state.runtime_config

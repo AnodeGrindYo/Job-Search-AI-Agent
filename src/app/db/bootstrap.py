@@ -548,6 +548,13 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     """
     _migrate_table_columns(
         connection,
+        "users",
+        [
+            ("account_kind", "TEXT NOT NULL DEFAULT 'tester'"),
+        ],
+    )
+    _migrate_table_columns(
+        connection,
         "job_openings",
         [
             ("description_text", "TEXT"),

@@ -94,17 +94,34 @@ def create_user(
     *,
     status: str = "active",
     is_admin: bool = False,
+    account_kind: str = "tester",
 ) -> UserRecord:
-    """Create a new user account. Raises ValueError on duplicate email."""
+    """Create a new user account. Raises ValueError on duplicate email.
+
+    ``account_kind`` separates 'tester' (human beta), 'synthetic' (automated
+    test harness) and 'operator' accounts so usage analytics can exclude test
+    traffic.
+    """
     now = datetime.now(timezone.utc).isoformat()
     email_normalized = email.strip().lower()
     try:
         connection.execute(
             """
-            INSERT INTO users (email, display_name, status, is_admin, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?);
+            INSERT INTO users (
+                email, display_name, status, is_admin, account_kind,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?);
             """,
-            (email_normalized, display_name.strip(), status, int(is_admin), now, now),
+            (
+                email_normalized,
+                display_name.strip(),
+                status,
+                int(is_admin),
+                account_kind,
+                now,
+                now,
+            ),
         )
     except sqlite3.IntegrityError as exc:
         raise ValueError(f"Email already registered: {email_normalized}") from exc
