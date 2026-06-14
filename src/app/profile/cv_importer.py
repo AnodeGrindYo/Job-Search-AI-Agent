@@ -323,6 +323,41 @@ def _split_skill_line(value: str) -> list[str]:
     return result
 
 
+_MAX_SKILL_CHARS = 48
+_MAX_SKILL_WORDS = 7
+_MAX_SKILLS = 80
+
+
+def _is_plausible_skill(text: str) -> bool:
+    """A real skill is short (e.g. "Python", ".NET", "Machine Learning").
+
+    Extraction sometimes captures full sentences (project bullets,
+    responsibilities) as skills; those are rejected here so the CV does not
+    fill up with paragraphs masquerading as competences.
+    """
+    if len(text) < 2 or len(text) > _MAX_SKILL_CHARS:
+        return False
+    if len(text.split()) > _MAX_SKILL_WORDS:
+        return False
+    if ". " in text or "; " in text:
+        return False
+    return True
+
+
+def _sanitize_skills(values: Any) -> list[str]:
+    """Keep only plausible, deduplicated skills, capped to a sane number."""
+    if not isinstance(values, (list, tuple)):
+        return []
+    cleaned: list[str] = []
+    for value in values:
+        text = str(value).strip().lstrip("-*â€¢Â·").strip()
+        if text and text[-1] in ".,;:":
+            text = text[:-1].strip()
+        if _is_plausible_skill(text):
+            cleaned.append(text)
+    return _dedupe_strings(cleaned)[:_MAX_SKILLS]
+
+
 def _extract_structured_cv_sections(text: str) -> dict[str, Any]:
     lines = _clean_cv_lines(text)
     fields: dict[str, Any] = {}
@@ -751,7 +786,7 @@ def apply_extracted_profile_fields(
         if overwrite or not _has_value(current_value):
             user_updates[field_name] = value
 
-    skills = _dedupe_strings(fields.get("skills", []))
+    skills = _sanitize_skills(fields.get("skills", []))
     existing_required = current_profile.skills_required if current_profile else []
     merged_required = _merge_unique(existing_required, skills)
     if skills and (overwrite or merged_required != existing_required):
