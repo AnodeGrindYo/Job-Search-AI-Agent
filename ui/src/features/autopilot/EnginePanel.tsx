@@ -280,7 +280,7 @@ export function EnginePanel() {
               onChange={(checked) => set("once", checked)}
             />
             <CheckboxField
-              label="Simulation (dry-run)"
+              label="Simulation : rien ne sera envoyé"
               checked={form.dryRun}
               onChange={(checked) => set("dryRun", checked)}
             />

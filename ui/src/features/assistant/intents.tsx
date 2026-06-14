@@ -194,6 +194,13 @@ export function routeIntent(text: string): IntentResult {
     return helpResult();
   }
 
+  if (normalized.includes("confier") || normalized.includes("recherche")) {
+    const autopilot = INTENTS.find((intent) => intent.id === "autopilot");
+    if (autopilot) {
+      return autopilot.build();
+    }
+  }
+
   let best: { intent: Intent; score: number } | null = null;
   for (const intent of INTENTS) {
     let score = 0;

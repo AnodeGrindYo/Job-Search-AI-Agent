@@ -4,6 +4,7 @@ import { RealtimeProvider } from "../state/RealtimeContext";
 import { ToastProvider } from "../state/ToastContext";
 import { ViewModeProvider } from "../state/ViewModeContext";
 import { LoginPage } from "../features/login/LoginPage";
+import { WorkspaceGate } from "../features/workspace/WorkspaceGate";
 import { Spinner } from "../components/ui/Spinner";
 import { AppRoutes } from "./routes";
 
@@ -24,11 +25,13 @@ function AuthGate() {
   }
 
   return (
-    <ViewModeProvider>
-      <RealtimeProvider>
-        <AppRoutes />
-      </RealtimeProvider>
-    </ViewModeProvider>
+    <WorkspaceGate>
+      <ViewModeProvider>
+        <RealtimeProvider>
+          <AppRoutes />
+        </RealtimeProvider>
+      </ViewModeProvider>
+    </WorkspaceGate>
   );
 }
 

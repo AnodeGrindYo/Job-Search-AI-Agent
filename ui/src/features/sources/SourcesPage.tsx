@@ -32,7 +32,20 @@ export const SOURCE_STATUSES = [
   "broken",
 ];
 
-/** Source catalog: every site FastJob crawls for openings. */
+const TYPE_LABELS: Record<string, string> = {
+  job_board: "Plateformes emploi",
+  company_careers: "Pages carrières",
+  aggregator: "Agrégateurs",
+  ats: "ATS",
+  community: "Communautés",
+  other: "Autres",
+};
+
+function sourceTypeLabel(type: unknown): string {
+  return TYPE_LABELS[asString(type)] ?? asString(type, "Autres");
+}
+
+/** User-facing search strategy, with technical source details kept inspectable. */
 export function SourcesPage() {
   const navigate = useNavigate();
   const [sourceType, setSourceType] = useState("");
@@ -55,49 +68,83 @@ export function SourcesPage() {
 
   const sources = pickList<Record<string, unknown>>(query.data, "sources");
   const total = asNumber(asRecord(query.data).total);
+  const familyCounts = sources.reduce<Record<string, number>>((acc, source) => {
+    const label = sourceTypeLabel(source.source_type);
+    acc[label] = (acc[label] ?? 0) + 1;
+    return acc;
+  }, {});
 
   return (
     <>
       <PageHeader
-        title="Sources d'offres"
-        subtitle="Job boards, pages carrières et agrégateurs surveillés par FastJob."
-        actions={<Button onClick={() => setCreateOpen(true)}>＋ Ajouter une source</Button>}
+        title="Stratégie de recherche"
+        subtitle="FastJob couvre plusieurs familles de plateformes, pages carrières et canaux spécialisés. Vous inspectez la couverture ; l'agent se charge de chercher."
+        actions={<Button onClick={() => navigate("/autopilot")}>Confier ma recherche</Button>}
       />
       <div className="stack">
-        <div className="card" style={{ padding: 14 }}>
-          <div className="form-grid">
-            <SelectField
-              label="Type"
-              value={sourceType}
-              onChange={(event) => {
-                setOffset(0);
-                setSourceType(event.target.value);
-              }}
-            >
-              <option value="">Tous</option>
-              {SOURCE_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="Statut"
-              value={status}
-              onChange={(event) => {
-                setOffset(0);
-                setStatus(event.target.value);
-              }}
-            >
-              <option value="">Tous</option>
-              {SOURCE_STATUSES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </SelectField>
-          </div>
+        <div className="grid-cards">
+          {Object.entries(familyCounts).length > 0 ? (
+            Object.entries(familyCounts).map(([label, count]) => (
+              <div key={label} className="card" style={{ padding: 16 }}>
+                <strong>{label}</strong>
+                <p className="small muted">
+                  {count} source(s) que l'agent peut utiliser dans son plan.
+                </p>
+              </div>
+            ))
+          ) : (
+            <div className="card" style={{ padding: 16 }}>
+              <strong>Couverture à initialiser</strong>
+              <p className="small muted">
+                Lancez une mission : FastJob préparera une stratégie large sans
+                vous demander de saisir des URLs une par une.
+              </p>
+            </div>
+          )}
         </div>
+
+        <details className="disclosure">
+          <summary>Détails techniques des sources</summary>
+          <div className="card" style={{ padding: 14, marginTop: 12 }}>
+            <div className="form-grid">
+              <SelectField
+                label="Famille"
+                value={sourceType}
+                onChange={(event) => {
+                  setOffset(0);
+                  setSourceType(event.target.value);
+                }}
+              >
+                <option value="">Toutes</option>
+                {SOURCE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {sourceTypeLabel(type)}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="État technique"
+                value={status}
+                onChange={(event) => {
+                  setOffset(0);
+                  setStatus(event.target.value);
+                }}
+              >
+                <option value="">Tous</option>
+                {SOURCE_STATUSES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <Button variant="outline" onClick={() => setCreateOpen(true)}>
+                Ajouter une source technique
+              </Button>
+            </div>
+          </div>
+        </details>
 
         <AsyncView
           loading={query.loading}
@@ -105,8 +152,8 @@ export function SourcesPage() {
           data={query.data}
           onRetry={query.refetch}
           isEmpty={() => sources.length === 0}
-          emptyTitle="Aucune source"
-          emptyHint="Ajoutez une source ou installez le catalogue de départ (page Découverte)."
+          emptyTitle="Aucune couverture inspectable"
+          emptyHint="Vous pouvez quand même confier une mission : l'agent proposera le prochain essai."
         >
           {() => (
             <div className="card" style={{ padding: 8 }}>
@@ -117,7 +164,7 @@ export function SourcesPage() {
                 columns={[
                   {
                     key: "name",
-                    header: "Source",
+                    header: "Source inspectable",
                     render: (row) => (
                       <div className="stack-sm" style={{ gap: 2 }}>
                         <strong>{asString(row.source_name)}</strong>
@@ -129,12 +176,12 @@ export function SourcesPage() {
                   },
                   {
                     key: "type",
-                    header: "Type",
-                    render: (row) => asString(row.source_type),
+                    header: "Famille",
+                    render: (row) => sourceTypeLabel(row.source_type),
                   },
                   {
                     key: "status",
-                    header: "Statut",
+                    header: "État technique",
                     render: (row) => <StatusBadge status={row.status} />,
                   },
                   {

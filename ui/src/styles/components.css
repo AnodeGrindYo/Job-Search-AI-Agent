@@ -60,6 +60,13 @@
   font-size: var(--fs-xs);
 }
 
+.btn--icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: 0 0 44px;
+}
+
 /* ---------- Card ---------- */
 .card {
   background: var(--surface);
@@ -90,6 +97,148 @@
   .card__body,
   .card__header {
     padding: var(--sp-4);
+  }
+}
+
+/* ---------- Reference CV preview ---------- */
+.cv-reference-layout {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.cv-reference-note {
+  border: 1px solid var(--info-100);
+  border-radius: var(--radius-sm);
+  background: rgb(224 242 254 / 0.55);
+  color: var(--info-700);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-sm);
+}
+
+.cv-paper {
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: clamp(18px, 4vw, 34px);
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.cv-paper__header,
+.cv-paper__section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.cv-paper__eyebrow {
+  margin: 0 0 4px;
+  color: var(--brand-600);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cv-paper__headline {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.1;
+}
+
+.cv-paper__summary {
+  margin: 0;
+  max-width: 76ch;
+  color: var(--ink-700);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.cv-paper__section {
+  border-top: 1px solid var(--ink-100);
+  padding-top: var(--sp-4);
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.cv-paper__section-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--ink-900);
+}
+
+.cv-paper__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.cv-paper__chip {
+  border: 1px solid var(--ink-200);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--ink-700);
+  background: var(--ink-50);
+  font-size: var(--fs-sm);
+}
+
+.cv-paper__list {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.cv-paper__item {
+  display: grid;
+  gap: 4px;
+}
+
+.cv-paper__item-title {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.cv-paper__item-meta,
+.cv-paper__item-text,
+.cv-paper__empty {
+  margin: 0;
+  color: var(--ink-500);
+  font-size: var(--fs-sm);
+}
+
+.cv-paper__item-text {
+  color: var(--ink-700);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.cv-paper__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-5);
+}
+
+.record-editor__item {
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--ink-50);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 700px) {
+  .cv-paper__header,
+  .cv-paper__section-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cv-paper__columns {
+    grid-template-columns: 1fr;
+    gap: var(--sp-4);
   }
 }
 

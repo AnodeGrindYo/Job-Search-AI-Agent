@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -29,6 +30,10 @@ interface ChatConversationProps {
   hint?: string;
   /** One-tap suggested answers shown above the composer. */
   suggestions?: string[];
+  /** Optional file attachment entry point, used for CV import from the home. */
+  onAttachFile?: (file: File) => void;
+  attachLabel?: string;
+  acceptedFiles?: string;
   disabled?: boolean;
   /** Replaces the composer entirely when the conversation is over. */
   footer?: ReactNode;
@@ -44,12 +49,17 @@ export function ChatConversation({
   placeholder = "Votre réponse…",
   hint = "Entrée pour envoyer · Maj+Entrée pour un retour à la ligne",
   suggestions = [],
+  onAttachFile,
+  attachLabel = "Joindre un fichier",
+  acceptedFiles,
   disabled = false,
   footer,
   variant = "card",
 }: ChatConversationProps) {
   const [draft, setDraft] = useState("");
   const threadRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const thread = threadRef.current;
@@ -57,6 +67,13 @@ export function ChatConversation({
       thread.scrollTop = thread.scrollHeight;
     }
   }, [messages, pending]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
+  }, [draft]);
 
   const submit = () => {
     const text = draft.trim();
@@ -71,6 +88,14 @@ export function ChatConversation({
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       submit();
+    }
+  };
+
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file && !pending && !disabled) {
+      onAttachFile?.(file);
     }
   };
 
@@ -139,7 +164,29 @@ export function ChatConversation({
             </div>
           )}
           <div className="chat__composer">
+            {onAttachFile && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={acceptedFiles}
+                  hidden
+                  onChange={onFileChange}
+                />
+                <Button
+                  variant="outline"
+                  className="btn--icon"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={disabled || pending}
+                  aria-label={attachLabel}
+                  title={attachLabel}
+                >
+                  <Icon name="cv" size={18} />
+                </Button>
+              </>
+            )}
             <textarea
+              ref={textareaRef}
               value={draft}
               placeholder={placeholder}
               onChange={(event) => setDraft(event.target.value)}
@@ -147,8 +194,14 @@ export function ChatConversation({
               disabled={disabled || pending}
               rows={1}
             />
-            <Button onClick={submit} disabled={!draft.trim() || pending || disabled}>
-              Envoyer
+            <Button
+              className="btn--icon"
+              onClick={submit}
+              disabled={!draft.trim() || pending || disabled}
+              aria-label="Envoyer"
+              title="Envoyer"
+            >
+              <Icon name="send" size={18} />
             </Button>
           </div>
           <span className="chat__hint">{hint}</span>

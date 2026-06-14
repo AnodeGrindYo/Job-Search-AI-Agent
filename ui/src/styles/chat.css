@@ -162,12 +162,23 @@
   flex: 1;
   resize: none;
   min-height: 44px;
-  max-height: 140px;
+  max-height: 160px;
   padding: 10px 12px;
   border: 1px solid var(--ink-200);
   border-radius: var(--radius);
   font-size: var(--fs-sm);
   font-family: inherit;
+  overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+  .chat__composer {
+    gap: var(--sp-1);
+  }
+
+  .chat__composer textarea {
+    min-width: 0;
+  }
 }
 
 .chat__composer textarea:focus {

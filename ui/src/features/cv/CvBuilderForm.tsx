@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cvApi } from "../../api/endpoints/cv";
 import type { CVProfilePayload } from "../../api/types";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { TextAreaField, TextField } from "../../components/ui/Field";
+import { Modal } from "../../components/ui/Modal";
 import { TagInput } from "../../components/ui/TagInput";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
-import { RecordListEditor } from "./RecordListEditor";
+import { RecordListEditor, type RecordField } from "./RecordListEditor";
 
 type RecordList = Record<string, unknown>[];
 
@@ -26,6 +27,85 @@ interface CvFormState {
   projects: RecordList;
 }
 
+type SectionId =
+  | "header"
+  | "roles"
+  | "skills"
+  | "experiences"
+  | "education_entries"
+  | "languages"
+  | "certifications"
+  | "projects";
+
+const sectionTitles: Record<SectionId, string> = {
+  header: "En-tête",
+  roles: "Postes visés",
+  skills: "Compétences clés",
+  experiences: "Expériences",
+  education_entries: "Formations",
+  languages: "Langues",
+  certifications: "Certifications",
+  projects: "Projets",
+};
+
+const recordFields: Record<
+  Exclude<
+    SectionId,
+    "header" | "roles" | "skills"
+  >,
+  { addLabel: string; fields: RecordField[]; titleKeys: string[]; metaKeys: string[] }
+> = {
+  experiences: {
+    addLabel: "Ajouter une expérience",
+    fields: [
+      { id: "title", label: "Poste" },
+      { id: "company", label: "Entreprise" },
+      { id: "period", label: "Période (ex. : 2021 - 2024)" },
+      { id: "description", label: "Description", multiline: true },
+    ],
+    titleKeys: ["title", "role", "position"],
+    metaKeys: ["company", "period", "location"],
+  },
+  education_entries: {
+    addLabel: "Ajouter une formation",
+    fields: [
+      { id: "degree", label: "Diplôme" },
+      { id: "school", label: "Etablissement" },
+      { id: "year", label: "Année" },
+    ],
+    titleKeys: ["degree", "title", "name"],
+    metaKeys: ["school", "year"],
+  },
+  languages: {
+    addLabel: "Ajouter une langue",
+    fields: [
+      { id: "language", label: "Langue" },
+      { id: "level", label: "Niveau" },
+    ],
+    titleKeys: ["language", "name"],
+    metaKeys: ["level"],
+  },
+  certifications: {
+    addLabel: "Ajouter une certification",
+    fields: [
+      { id: "name", label: "Nom" },
+      { id: "year", label: "Année" },
+    ],
+    titleKeys: ["name", "title"],
+    metaKeys: ["issuer", "year"],
+  },
+  projects: {
+    addLabel: "Ajouter un projet",
+    fields: [
+      { id: "name", label: "Nom du projet" },
+      { id: "url", label: "Lien" },
+      { id: "description", label: "Description", multiline: true },
+    ],
+    titleKeys: ["name", "title"],
+    metaKeys: ["url", "period"],
+  },
+};
+
 function toFormState(profile: Record<string, unknown>): CvFormState {
   return {
     headline: asString(profile.headline, ""),
@@ -40,11 +120,189 @@ function toFormState(profile: Record<string, unknown>): CvFormState {
   };
 }
 
+function textValue(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = asString(record[key]).trim();
+    if (value) {
+      return value;
+    }
+  }
+  return "";
+}
+
+function joinedMeta(record: Record<string, unknown>, keys: string[]) {
+  return keys
+    .map((key) => asString(record[key]).trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function recordDescription(record: Record<string, unknown>) {
+  return asString(record.description ?? record.summary ?? record.details).trim();
+}
+
+function hasAnyContent(form: CvFormState) {
+  return (
+    form.headline.trim() ||
+    form.summary.trim() ||
+    form.target_roles.length > 0 ||
+    form.core_skills.length > 0 ||
+    form.experiences.length > 0 ||
+    form.education_entries.length > 0 ||
+    form.languages.length > 0 ||
+    form.certifications.length > 0 ||
+    form.projects.length > 0
+  );
+}
+
+interface EditableSectionProps {
+  title: string;
+  empty?: boolean;
+  onEdit: () => void;
+  children: ReactNode;
+}
+
+function EditableSection({ title, empty, onEdit, children }: EditableSectionProps) {
+  return (
+    <section className="cv-paper__section">
+      <div className="cv-paper__section-head">
+        <h3 className="cv-paper__section-title">{title}</h3>
+        <Button variant="outline" size="sm" onClick={onEdit}>
+          Modifier
+        </Button>
+      </div>
+      {empty ? <p className="cv-paper__empty">Aucune information renseignée.</p> : children}
+    </section>
+  );
+}
+
+interface ChipListProps {
+  values: string[];
+}
+
+function ChipList({ values }: ChipListProps) {
+  return (
+    <div className="cv-paper__chips">
+      {values.map((value) => (
+        <span key={value} className="cv-paper__chip">
+          {value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+interface RecordPreviewListProps {
+  records: RecordList;
+  titleKeys: string[];
+  metaKeys: string[];
+}
+
+function RecordPreviewList({ records, titleKeys, metaKeys }: RecordPreviewListProps) {
+  return (
+    <div className="cv-paper__list">
+      {records.map((record, index) => {
+        const title = textValue(record, titleKeys) || `Element ${index + 1}`;
+        const meta = joinedMeta(record, metaKeys);
+        const description = recordDescription(record);
+
+        return (
+          <article key={index} className="cv-paper__item">
+            <div>
+              <h4 className="cv-paper__item-title">{title}</h4>
+              {meta && <p className="cv-paper__item-meta">{meta}</p>}
+            </div>
+            {description && <p className="cv-paper__item-text">{description}</p>}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+interface EditModalProps {
+  section: SectionId;
+  form: CvFormState;
+  onClose: () => void;
+  set: <K extends keyof CvFormState>(key: K, value: CvFormState[K]) => void;
+}
+
+function EditSectionModal({ section, form, onClose, set }: EditModalProps) {
+  const title = `Modifier - ${sectionTitles[section]}`;
+
+  let content: ReactNode = null;
+  if (section === "header") {
+    content = (
+      <div className="form-grid">
+        <TextField
+          full
+          label="Titre du CV"
+          placeholder="Ex. : Data scientist - Python / IA"
+          value={form.headline}
+          onChange={(event) => set("headline", event.target.value)}
+        />
+        <TextAreaField
+          full
+          label="Résumé professionnel"
+          rows={6}
+          value={form.summary}
+          onChange={(event) => set("summary", event.target.value)}
+        />
+      </div>
+    );
+  } else if (section === "roles") {
+    content = (
+      <TagInput
+        full
+        label="Postes visés"
+        values={form.target_roles}
+        onChange={(values) => set("target_roles", values)}
+      />
+    );
+  } else if (section === "skills") {
+    content = (
+      <TagInput
+        full
+        label="Compétences clés"
+        values={form.core_skills}
+        onChange={(values) => set("core_skills", values)}
+      />
+    );
+  } else {
+    const config = recordFields[section];
+    content = (
+      <RecordListEditor
+        title={sectionTitles[section]}
+        addLabel={config.addLabel}
+        records={form[section]}
+        onChange={(records) => set(section, records)}
+        fields={config.fields}
+      />
+    );
+  }
+
+  return (
+    <Modal
+      title={title}
+      wide={section !== "roles" && section !== "skills"}
+      onClose={onClose}
+      footer={
+        <Button onClick={onClose}>
+          Appliquer
+        </Button>
+      }
+    >
+      {content}
+    </Modal>
+  );
+}
+
 /** Reference CV editor: the clean base used to generate targeted variants. */
 export function CvBuilderForm() {
   const { notify } = useToast();
   const query = useQuery(() => cvApi.getProfile(), []);
   const [form, setForm] = useState<CvFormState | null>(null);
+  const [activeSection, setActiveSection] = useState<SectionId | null>(null);
 
   useEffect(() => {
     if (query.data && !form) {
@@ -54,7 +312,7 @@ export function CvBuilderForm() {
 
   const save = useAction(
     (payload: CVProfilePayload) => cvApi.saveProfile(payload),
-    { onSuccess: () => notify("CV de référence enregistré ", "success") },
+    { onSuccess: () => notify("CV de référence enregistré", "success") },
   );
 
   const set = <K extends keyof CvFormState>(key: K, value: CvFormState[K]) =>
@@ -69,100 +327,142 @@ export function CvBuilderForm() {
     >
       {() =>
         form && (
-          <Card
-            title="CV de référence"
-            actions={
-              <Button busy={save.pending} onClick={() => void save.run(form)}>
-                Enregistrer
-              </Button>
-            }
-          >
-            <div className="form-grid">
-              <TextField
-                full
-                label="Titre du CV"
-                placeholder="Ex. : Développeuse fullstack — React / Node"
-                value={form.headline}
-                onChange={(event) => set("headline", event.target.value)}
+          <>
+            <Card
+              title="CV de référence"
+              actions={
+                <Button busy={save.pending} onClick={() => void save.run(form)}>
+                  Enregistrer
+                </Button>
+              }
+            >
+              <div className="cv-reference-layout">
+                <div className="cv-reference-note">
+                  Ce CV sert de base aux variantes générées pour chaque offre.
+                </div>
+
+                <article className="cv-paper" aria-label="Aperçu du CV de référence">
+                  <header className="cv-paper__header">
+                    <div>
+                      <p className="cv-paper__eyebrow">CV de référence</p>
+                      <h2 className="cv-paper__headline">
+                        {form.headline || "Titre du CV à compléter"}
+                      </h2>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setActiveSection("header")}
+                    >
+                      Modifier
+                    </Button>
+                  </header>
+
+                  {!hasAnyContent(form) && (
+                    <p className="cv-paper__empty">
+                      Importez un CV ou complétez les sections importantes pour permettre à
+                      FastJob de générer des variantes ciblées.
+                    </p>
+                  )}
+
+                  {form.summary && <p className="cv-paper__summary">{form.summary}</p>}
+
+                  <EditableSection
+                    title={sectionTitles.roles}
+                    empty={form.target_roles.length === 0}
+                    onEdit={() => setActiveSection("roles")}
+                  >
+                    <ChipList values={form.target_roles} />
+                  </EditableSection>
+
+                  <EditableSection
+                    title={sectionTitles.skills}
+                    empty={form.core_skills.length === 0}
+                    onEdit={() => setActiveSection("skills")}
+                  >
+                    <ChipList values={form.core_skills} />
+                  </EditableSection>
+
+                  <EditableSection
+                    title={sectionTitles.experiences}
+                    empty={form.experiences.length === 0}
+                    onEdit={() => setActiveSection("experiences")}
+                  >
+                    <RecordPreviewList
+                      records={form.experiences}
+                      titleKeys={recordFields.experiences.titleKeys}
+                      metaKeys={recordFields.experiences.metaKeys}
+                    />
+                  </EditableSection>
+
+                  <EditableSection
+                    title={sectionTitles.education_entries}
+                    empty={form.education_entries.length === 0}
+                    onEdit={() => setActiveSection("education_entries")}
+                  >
+                    <RecordPreviewList
+                      records={form.education_entries}
+                      titleKeys={recordFields.education_entries.titleKeys}
+                      metaKeys={recordFields.education_entries.metaKeys}
+                    />
+                  </EditableSection>
+
+                  <EditableSection
+                    title={sectionTitles.projects}
+                    empty={form.projects.length === 0}
+                    onEdit={() => setActiveSection("projects")}
+                  >
+                    <RecordPreviewList
+                      records={form.projects}
+                      titleKeys={recordFields.projects.titleKeys}
+                      metaKeys={recordFields.projects.metaKeys}
+                    />
+                  </EditableSection>
+
+                  <div className="cv-paper__columns">
+                    <EditableSection
+                      title={sectionTitles.languages}
+                      empty={form.languages.length === 0}
+                      onEdit={() => setActiveSection("languages")}
+                    >
+                      <RecordPreviewList
+                        records={form.languages}
+                        titleKeys={recordFields.languages.titleKeys}
+                        metaKeys={recordFields.languages.metaKeys}
+                      />
+                    </EditableSection>
+
+                    <EditableSection
+                      title={sectionTitles.certifications}
+                      empty={form.certifications.length === 0}
+                      onEdit={() => setActiveSection("certifications")}
+                    >
+                      <RecordPreviewList
+                        records={form.certifications}
+                        titleKeys={recordFields.certifications.titleKeys}
+                        metaKeys={recordFields.certifications.metaKeys}
+                      />
+                    </EditableSection>
+                  </div>
+                </article>
+
+                {save.error && (
+                  <p className="small text-danger">
+                    {save.error.message}
+                  </p>
+                )}
+              </div>
+            </Card>
+
+            {activeSection && (
+              <EditSectionModal
+                section={activeSection}
+                form={form}
+                set={set}
+                onClose={() => setActiveSection(null)}
               />
-              <TextAreaField
-                full
-                label="Résumé professionnel"
-                rows={4}
-                value={form.summary}
-                onChange={(event) => set("summary", event.target.value)}
-              />
-              <TagInput
-                label="Postes visés"
-                values={form.target_roles}
-                onChange={(values) => set("target_roles", values)}
-              />
-              <TagInput
-                label="Compétences clés"
-                values={form.core_skills}
-                onChange={(values) => set("core_skills", values)}
-              />
-              <RecordListEditor
-                title="Expériences"
-                addLabel="Ajouter une expérience"
-                records={form.experiences}
-                onChange={(records) => set("experiences", records)}
-                fields={[
-                  { id: "title", label: "Poste" },
-                  { id: "company", label: "Entreprise" },
-                  { id: "period", label: "Période (ex. : 2021 – 2024)" },
-                  { id: "description", label: "Description", multiline: true },
-                ]}
-              />
-              <RecordListEditor
-                title="Formations"
-                addLabel="Ajouter une formation"
-                records={form.education_entries}
-                onChange={(records) => set("education_entries", records)}
-                fields={[
-                  { id: "degree", label: "Diplôme" },
-                  { id: "school", label: "Établissement" },
-                  { id: "year", label: "Année" },
-                ]}
-              />
-              <RecordListEditor
-                title="Langues"
-                addLabel="Ajouter une langue"
-                records={form.languages}
-                onChange={(records) => set("languages", records)}
-                fields={[
-                  { id: "language", label: "Langue" },
-                  { id: "level", label: "Niveau" },
-                ]}
-              />
-              <RecordListEditor
-                title="Certifications"
-                addLabel="Ajouter une certification"
-                records={form.certifications}
-                onChange={(records) => set("certifications", records)}
-                fields={[
-                  { id: "name", label: "Nom" },
-                  { id: "year", label: "Année" },
-                ]}
-              />
-              <RecordListEditor
-                title="Projets"
-                addLabel="Ajouter un projet"
-                records={form.projects}
-                onChange={(records) => set("projects", records)}
-                fields={[
-                  { id: "name", label: "Nom du projet" },
-                  { id: "url", label: "Lien" },
-                  { id: "description", label: "Description", multiline: true },
-                ]}
-              />
-            </div>
-            {save.error && (
-              <p className="small text-danger" style={{ marginTop: 12 }}>
-                {save.error.message}
-              </p>
             )}
-          </Card>
+          </>
         )
       }
     </AsyncView>

@@ -97,7 +97,7 @@ export function CvDocumentsPanel() {
           onRetry={query.refetch}
           isEmpty={() => documents.length === 0}
           emptyTitle="Aucun CV généré pour l'instant"
-          emptyHint="Ouvrez une offre compatible et choisissez « Générer un CV adapté »."
+          emptyHint="Les CV générés sont des variantes par offre. Votre CV de référence sert de base ; ouvrez une offre puis lancez la génération d'un CV adapté."
         >
           {() => (
             <>

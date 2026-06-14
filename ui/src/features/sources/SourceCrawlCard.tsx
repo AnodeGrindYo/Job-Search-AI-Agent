@@ -7,7 +7,7 @@ import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { useToast } from "../../state/ToastContext";
 
-/** "Scan this source now" with safe defaults (dry-run, bounded pages). */
+/** Search this source now with safe defaults (simulation, bounded pages). */
 export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
   const { notify } = useToast();
   const [dryRun, setDryRun] = useState(true);
@@ -24,14 +24,14 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
     {
       onSuccess: () =>
         notify(
-          dryRun ? "Scan simulé (dry-run) " : "Scan lancé ",
+          dryRun ? "Recherche simulée : rien n'a été importé." : "Recherche lancée.",
           "success",
         ),
     },
   );
 
   return (
-    <Card title="Scanner cette source">
+    <Card title="Chercher sur cette source">
       <div className="stack">
         <div className="form-grid">
           <TextField
@@ -42,12 +42,12 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
           />
         </div>
         <CheckboxField
-          label="Simulation (dry-run)"
+          label="Simulation : rien ne sera importé"
           checked={dryRun}
           onChange={setDryRun}
         />
         <CheckboxField
-          label="Extraction des offres par IA locale"
+          label="Analyse des offres par IA locale"
           checked={useLlm}
           onChange={setUseLlm}
         />
@@ -65,12 +65,12 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
         {crawl.error && <p className="small text-danger">{crawl.error.message}</p>}
         <div>
           <Button busy={crawl.pending} onClick={() => void crawl.run()}>
-            {dryRun ? "Simuler le scan" : "Scanner maintenant"}
+            {dryRun ? "Simuler la recherche" : "Chercher maintenant"}
           </Button>
         </div>
         {crawl.result != null && (
           <details>
-            <summary className="small">Résultat du scan</summary>
+            <summary className="small">Résultat de la recherche</summary>
             <pre className="mono prewrap small" style={{ maxHeight: 220, overflow: "auto" }}>
               {JSON.stringify(crawl.result, null, 2)}
             </pre>

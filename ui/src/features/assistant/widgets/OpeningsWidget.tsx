@@ -19,7 +19,7 @@ export function OpeningsWidget() {
         onRetry={query.refetch}
         isEmpty={() => openings.length === 0}
         emptyTitle="Aucune offre compatible pour l'instant"
-        emptyHint="Lancez un scan puis le tri depuis l'auto-pilote."
+        emptyHint="Confiez une mission à FastJob : l'agent cherchera, triera et préparera la suite."
       >
         {() => (
           <div className="stack-sm">

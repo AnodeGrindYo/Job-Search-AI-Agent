@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "../../api/endpoints/dashboard";
+import { profileApi } from "../../api/endpoints/profile";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
+import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asNumber, asRecord, formatNumber, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
+import { DRAFT_KEY } from "../profile/CvImportPanel";
 import { routeIntent } from "./intents";
 import { LinkWidget } from "./widgets/LinkWidget";
 import { ScaleWidget } from "./widgets/ScaleWidget";
@@ -12,24 +16,22 @@ let seq = 0;
 const nextId = () => `home-${++seq}`;
 
 const READY_SUGGESTIONS = [
-  "Lance l'auto-pilote",
-  "Mes offres compatibles",
-  "Où en sont mes candidatures ?",
-  "Mes statistiques",
+  "Confier ma recherche",
+  "Voir le plan",
+  "Candidatures préparées",
+  "Vérifier avant envoi",
 ];
 
 const ONBOARDING_SUGGESTIONS = [
   "Importer mon CV",
-  "Construire mon CV",
-  "Mon profil",
+  "Ajouter mon LinkedIn",
+  "Répondre à quelques questions",
 ];
 
-/**
- * Conversational home: the agent leads the journey, proposes the next best
- * action, and renders contextual widgets inline.
- */
+/** Conversational home: one next action, then agent-led delegation. */
 export function ChatHomePage() {
   const { me } = useAuth();
+  const navigate = useNavigate();
   const dashboard = useQuery(() => dashboardApi.get(), []);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -37,7 +39,52 @@ export function ChatHomePage() {
   const [pending, setPending] = useState(true);
   const seeded = useRef(false);
 
-  // Proactive opening: assess state, then lead with the next best step.
+  const importCv = useAction(
+    (file: File) =>
+      profileApi.importCvFile(file, { overwrite: false, skipLlm: true, confirm: false }),
+    {
+      onSuccess: (result) => {
+        const record = asRecord(result);
+        const cvText = String(record.cv_text ?? "");
+        if (cvText.trim()) {
+          window.localStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({
+              phase: "review",
+              reviewText: cvText,
+              overwrite: false,
+              fileName: record.filename ?? null,
+            }),
+          );
+          navigate("/cv?tab=import");
+          return;
+        }
+        setMessages((current) => [
+          ...current,
+          {
+            id: nextId(),
+            role: "agent",
+            content:
+              "Je n'ai pas réussi à extraire de texte exploitable de ce fichier. " +
+              "Essayez un autre fichier, un DOCX, ou collez le texte du CV.",
+          },
+        ]);
+      },
+      onError: () => {
+        setMessages((current) => [
+          ...current,
+          {
+            id: nextId(),
+            role: "agent",
+            content:
+              "Je n'ai pas réussi à lire ce fichier. Essayez un PDF texte, un DOCX, " +
+              "ou collez le texte du CV.",
+          },
+        ]);
+      },
+    },
+  );
+
   useEffect(() => {
     if (seeded.current || me == null || dashboard.loading) {
       return;
@@ -45,8 +92,6 @@ export function ChatHomePage() {
     seeded.current = true;
     setPending(false);
 
-    const profileName = me.profile_display_name?.trim();
-    const firstName = profileName ? ` ${profileName.split(" ")[0]}` : "";
     const counts = asRecord(unwrap(dashboard.data ?? {}).counts);
     const openings = asNumber(counts.openings) ?? 0;
     const qualified = asNumber(counts.qualified) ?? 0;
@@ -57,10 +102,8 @@ export function ChatHomePage() {
           id: nextId(),
           role: "agent",
           content:
-            `Bonjour${firstName}. Je m'occupe de votre recherche d'emploi : je ` +
-            "comprends votre profil, je cherche largement et je prépare vos " +
-            "candidatures. Rien n'est envoyé sans votre accord. Pour démarrer, " +
-            "donnez-moi votre CV.",
+            "Déposez votre CV. FastJob comprendra votre profil, proposera un plan, " +
+            "cherchera largement et préparera les candidatures. Rien n'est envoyé sans votre accord.",
         },
         {
           id: nextId(),
@@ -68,12 +111,24 @@ export function ChatHomePage() {
           widget: true,
           content: (
             <LinkWidget
-              title="Par où commencer"
-              icon="agent"
+              title="Prochaine action"
+              icon="cv"
               actions={[
-                { to: "/cv?tab=import", label: "Importer mon CV", description: "Déposez un PDF ou DOCX, l'agent s'occupe du reste" },
-                { to: "/cv?tab=chat", label: "Construire mon CV avec l'IA", description: "En discutant, si vous n'avez pas de fichier" },
-                { to: "/onboarding", label: "Répondre à quelques questions", description: "Préférences et ciblage, en 2 minutes" },
+                {
+                  to: "/cv?tab=import",
+                  label: "Importer mon CV",
+                  description: "PDF, DOCX ou texte : FastJob en fera une base modifiable",
+                },
+                {
+                  to: "/profile",
+                  label: "Ajouter mon LinkedIn",
+                  description: "Optionnel, utile si le CV n'est pas prêt",
+                },
+                {
+                  to: "/onboarding",
+                  label: "Répondre à quelques questions",
+                  description: "Chemin court si vous ne savez pas quoi fournir",
+                },
               ]}
             />
           ),
@@ -88,11 +143,9 @@ export function ChatHomePage() {
         id: nextId(),
         role: "agent",
         content:
-          `Bonjour${firstName}. Votre profil est prêt. J'ai déjà analysé ` +
-          `${formatNumber(openings)} offres et retenu ${formatNumber(qualified)} postes ` +
-          "compatibles avec vous. Je peux préparer et envoyer les candidatures en " +
-          "continu, à un volume qu'aucune démarche manuelle ne peut suivre — " +
-          "et chacune reste rédigée pour l'offre. Quand vous voulez, je lance.",
+          `Votre profil est prêt. FastJob voit ${formatNumber(openings)} offres ` +
+          `et ${formatNumber(qualified)} pistes qualifiées. Je peux chercher, trier ` +
+          "et préparer les candidatures en simulation.",
       },
       { id: nextId(), role: "agent", widget: true, content: <ScaleWidget /> },
     ]);
@@ -123,17 +176,20 @@ export function ChatHomePage() {
 
   const onboardingComplete = me?.onboarding_complete !== false;
   const hint = onboardingComplete
-    ? "Par exemple : « lance l'auto-pilote », « mes offres », « où en sont mes candidatures ? »."
-    : "Par exemple : « importer mon CV », « construis mon CV », « mon profil ».";
+    ? "Par exemple : « confier ma recherche », « candidatures préparées », « vérifier avant envoi »."
+    : "Déposez votre CV avec le bouton fichier, ou écrivez : « importer mon CV ».";
 
   return (
     <ChatConversation
       variant="page"
       messages={messages}
       onSend={handleSend}
+      onAttachFile={(file) => void importCv.run(file)}
+      attachLabel="Joindre mon CV"
+      acceptedFiles=".pdf,.docx,.doc,.odt,.txt,.md,.rtf"
       pending={pending}
       suggestions={suggestions}
-      placeholder="Demandez quelque chose à votre assistant…"
+      placeholder="Demandez quelque chose à FastJob..."
       hint={hint}
     />
   );

@@ -95,7 +95,7 @@ export function OnboardingPage() {
         {() => (
           <div className="stack" style={{ maxWidth: 760 }}>
             {!showWizard && !allDone && (
-              <Card title="Commencer sans se prendre la tete">
+              <Card title="Avez-vous déjà un CV ?">
                 <div className="stack">
                   <p className="muted">
                     FastJob doit porter la recherche pour vous. Donnez un CV si vous
@@ -106,8 +106,14 @@ export function OnboardingPage() {
                     <Link to="/cv?tab=import" className="btn">
                       Importer mon CV
                     </Link>
+                    <Link to="/profile" className="btn btn--outline">
+                      Ajouter mon LinkedIn
+                    </Link>
                     <Button variant="outline" onClick={() => setShowWizard(true)}>
                       Je n'ai pas de CV sous la main
+                    </Button>
+                    <Button variant="outline" onClick={() => setShowWizard(true)}>
+                      Je ne sais pas par où commencer
                     </Button>
                     <Link to="/" className="btn btn--ghost">
                       FastJob fera avec pour l'instant

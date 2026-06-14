@@ -59,7 +59,11 @@ export function ApplicationDetailPage() {
                   applicationId={id}
                   onSaved={query.refetch}
                 />
-                <SendCard applicationId={id} onSent={query.refetch} />
+                <SendCard
+                  application={application}
+                  applicationId={id}
+                  onSent={query.refetch}
+                />
               </div>
               <LetterEditorCard
                 application={application}

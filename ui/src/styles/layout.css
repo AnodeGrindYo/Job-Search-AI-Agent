@@ -11,6 +11,18 @@
   margin: 0 auto;
 }
 
+.workspace-gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-5);
+  background: var(--bg);
+}
+
+.workspace-gate .card {
+  width: min(100%, 560px);
+}
+
 @media (min-width: 900px) {
   .shell__main {
     margin-left: var(--sidenav-w);

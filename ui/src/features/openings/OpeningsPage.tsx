@@ -133,7 +133,7 @@ export function OpeningsPage() {
           onRetry={query.refetch}
           isEmpty={() => openings.length === 0}
           emptyTitle="Aucune offre ne correspond à ces critères"
-          emptyHint="Élargissez vos filtres ou lancez un scan depuis l'auto-pilote."
+          emptyHint="Élargissez vos critères ou confiez une mission à FastJob depuis l'agent."
         >
           {() => (
             <>

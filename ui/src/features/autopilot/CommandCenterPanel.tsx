@@ -36,6 +36,8 @@ export function CommandCenterPanel() {
         const sources = asRecord(state.sources);
         const notifications = asRecord(state.notifications);
         const completeness = asNumber(player.completeness) ?? 0;
+        const candidateOpportunities =
+          asNumber(opportunities.quest_board_count) ?? 0;
 
         return (
           <div className="stack">
@@ -64,7 +66,7 @@ export function CommandCenterPanel() {
             <div className="grid-cards">
               <StatCard
                 label="Opportunites candidates"
-                value={formatNumber(asNumber(opportunities.quest_board_count) ?? 0)}
+                value={formatNumber(candidateOpportunities)}
                 hint={`${formatNumber(asNumber(opportunities.total_openings) ?? 0)} offres au total`}
               />
               <StatCard
@@ -90,6 +92,16 @@ export function CommandCenterPanel() {
               <ConsentCard />
               <SessionCard />
             </div>
+            {candidateOpportunities === 0 && (
+              <Card title="Prochain essai proposé">
+                <p className="small muted">
+                  Aucune opportunité candidate n'est prête pour l'instant. Lancez
+                  la mission en simulation : FastJob cherchera plus largement,
+                  triera les résultats et préparera les prochaines candidatures
+                  possibles sans envoyer quoi que ce soit.
+                </p>
+              </Card>
+            )}
           </div>
         );
       }}

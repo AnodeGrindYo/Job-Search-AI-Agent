@@ -65,7 +65,7 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
               onChange={(event) => setLimit(event.target.value)}
             />
             <CheckboxField
-              label="Simulation (dry-run)"
+              label="Simulation : rien ne sera envoyé"
               checked={dryRun}
               onChange={setDryRun}
             />

@@ -1,5 +1,6 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { profileApi } from "../../api/endpoints/profile";
+import { systemApi } from "../../api/endpoints/system";
 import { ApiError } from "../../api/http";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -7,12 +8,46 @@ import { Card } from "../../components/ui/Card";
 import { CheckboxField, TextAreaField } from "../../components/ui/Field";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
+import { useQuery } from "../../hooks/useQuery";
 import { asArray, asNumber, asRecord, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 type Phase = "source" | "review" | "done";
 
 const ACCEPTED = ".pdf,.docx,.doc,.odt,.txt,.md,.rtf";
+export const DRAFT_KEY = "fastjob.cv_import.draft.v1";
+
+interface CvImportDraft {
+  phase?: Phase;
+  pasted?: string;
+  reviewText?: string;
+  overwrite?: boolean;
+  fileName?: string | null;
+}
+
+function readDraft(): CvImportDraft | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft: CvImportDraft): void {
+  const hasText = Boolean(draft.pasted?.trim() || draft.reviewText?.trim());
+  if (!hasText) {
+    window.localStorage.removeItem(DRAFT_KEY);
+    return;
+  }
+  window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+function clearDraft(): void {
+  window.localStorage.removeItem(DRAFT_KEY);
+}
 
 /** Plain-French explanations keyed by the backend's typed error codes, so the
  *  user never sees a raw "Erreur HTTP 500" or an English technical string. */
@@ -49,6 +84,28 @@ function isModelIssue(error: ApiError | null): boolean {
   return Boolean(code && code.startsWith("LOCAL_MODEL"));
 }
 
+function hasDegradedFallback(error: ApiError | null): boolean {
+  return asRecord(error?.body).degraded_available === true;
+}
+
+function modelPreflight(settings: unknown) {
+  const data = asRecord(asRecord(settings).data);
+  const ollama = asRecord(data.ollama);
+  const configured = asRecord(ollama.configured_models);
+  const primaryModel = asString(configured.primary_model, "");
+  const availableModels = asArray<Record<string, unknown>>(ollama.available_models);
+  const availableNames = availableModels.flatMap((model) => [
+    asString(model.name, ""),
+    asString(model.model, ""),
+  ]);
+  const reachable = ollama.reachable === true;
+  return {
+    reachable,
+    primaryModel,
+    ready: reachable && primaryModel.length > 0 && availableNames.includes(primaryModel),
+  };
+}
+
 interface CvImportPanelProps {
   /** Refresh the profile/CV tabs once extraction has enriched the profile. */
   onImported?: () => void;
@@ -63,14 +120,26 @@ interface CvImportPanelProps {
  */
 export function CvImportPanel({ onImported }: CvImportPanelProps) {
   const { notify } = useToast();
-  const [phase, setPhase] = useState<Phase>("source");
-  const [pasted, setPasted] = useState("");
-  const [reviewText, setReviewText] = useState("");
-  const [overwrite, setOverwrite] = useState(false);
+  const modelStatus = useQuery(() => systemApi.settings(), []);
+  const [initialDraft] = useState(readDraft);
+  const initialPhase =
+    initialDraft?.phase === "review" && initialDraft.reviewText ? "review" : "source";
+  const [phase, setPhase] = useState<Phase>(initialPhase);
+  const [pasted, setPasted] = useState(initialDraft?.pasted ?? "");
+  const [reviewText, setReviewText] = useState(initialDraft?.reviewText ?? "");
+  const [overwrite, setOverwrite] = useState(initialDraft?.overwrite ?? false);
   const [recap, setRecap] = useState<Record<string, unknown> | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(initialDraft?.fileName ?? null);
+  const [draftRestored, setDraftRestored] = useState(
+    Boolean(initialDraft?.pasted?.trim() || initialDraft?.reviewText?.trim()),
+  );
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (phase === "done") return;
+    writeDraft({ phase, pasted, reviewText, overwrite, fileName });
+  }, [phase, pasted, reviewText, overwrite, fileName]);
 
   const convertFile = useAction(
     (f: File) =>
@@ -97,6 +166,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
+        clearDraft();
+        setDraftRestored(false);
         notify("Profil enrichi depuis le CV.", "success");
         onImported?.();
       },
@@ -110,6 +181,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
+        clearDraft();
+        setDraftRestored(false);
         notify("Profil minimal créé sans IA.", "success");
         onImported?.();
       },
@@ -135,6 +208,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
     setReviewText("");
     setRecap(null);
     setFileName(null);
+    clearDraft();
+    setDraftRestored(false);
     convertFile.reset();
     extract.reset();
     degraded.reset();
@@ -144,6 +219,12 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
   if (phase === "source") {
     return (
       <div className="stack">
+        {draftRestored && (
+          <RiskBanner kinds={[]} tone="info">
+            Brouillon restauré : le texte de CV saisi précédemment est conservé
+            sur cette machine.
+          </RiskBanner>
+        )}
         <Card title="Importer mon CV">
           <div className="stack">
             <div
@@ -227,6 +308,11 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
   // ---- Phase 2: review the converted text ---------------------------------
   if (phase === "review") {
     const modelDown = isModelIssue(extract.error);
+    const preflight = modelPreflight(modelStatus.data);
+    const modelCheckPending = modelStatus.loading;
+    const modelUnavailable = Boolean(modelStatus.data && !preflight.ready);
+    const canContinueWithoutAi =
+      modelUnavailable || hasDegradedFallback(extract.error) || degraded.error;
     return (
       <Card
         title="Relisez le texte avant l'analyse"
@@ -237,6 +323,12 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
         }
       >
         <div className="stack">
+          {draftRestored && (
+            <RiskBanner kinds={[]} tone="info">
+              Brouillon restauré : vous pouvez reprendre l'import sans recoller
+              votre CV.
+            </RiskBanner>
+          )}
           <p className="small muted">
             Corrigez le texte si besoin. À l'étape suivante, FastJob en extrait
             votre profil.
@@ -252,10 +344,30 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
             checked={overwrite}
             onChange={setOverwrite}
           />
+          {modelCheckPending && (
+            <RiskBanner kinds={["llm"]} tone="info">
+              FastJob vérifie le modèle local avant de proposer l'analyse IA.
+            </RiskBanner>
+          )}
+          {modelUnavailable && (
+            <RiskBanner kinds={[]} tone="warn">
+              <div className="stack-sm">
+                <strong>Le modèle d'IA local n'est pas prêt.</strong>
+                <span className="small muted">
+                  {preflight.reachable
+                    ? `Le modèle ${preflight.primaryModel || "configuré"} n'est pas installé sur cette machine.`
+                    : "Le service Ollama ne répond pas."}{" "}
+                  Vous pouvez créer un profil sans IA et relancer l'analyse plus tard.
+                </span>
+              </div>
+            </RiskBanner>
+          )}
+          {!modelCheckPending && !modelUnavailable && (
           <RiskBanner kinds={["llm"]} tone="info">
             L'analyse utilise le modèle local. Vérifiez ensuite le résultat dans
             vos préférences et votre CV.
           </RiskBanner>
+          )}
 
           {extract.error && (
             <RiskBanner kinds={[]} tone="warn">
@@ -279,12 +391,17 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
           <div className="row-wrap">
             <Button
               busy={extract.pending}
-              disabled={!reviewText.trim() || degraded.pending}
+              disabled={
+                !reviewText.trim() ||
+                degraded.pending ||
+                modelCheckPending ||
+                modelUnavailable
+              }
               onClick={() => void extract.run()}
             >
               {extract.error ? "Réessayer l'analyse" : "Analyser et enrichir mon profil"}
             </Button>
-            {(modelDown || degraded.error) && (
+            {canContinueWithoutAi && (
               <Button
                 variant="outline"
                 busy={degraded.pending}

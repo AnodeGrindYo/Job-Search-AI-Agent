@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
+import { useAuth } from "../state/AuthContext";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { ChatHomePage } from "../features/assistant/ChatHomePage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
@@ -25,6 +26,11 @@ import { AdminPage } from "../features/admin/AdminPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 
+function AdminOnlyRoute({ children }: { children: JSX.Element }) {
+  const { me } = useAuth();
+  return me?.is_admin ? children : <Navigate to="/" replace />;
+}
+
 /** Authenticated route table. Every page of the product is declared here. */
 export function AppRoutes() {
   return (
@@ -49,9 +55,30 @@ export function AppRoutes() {
         <Route path="/autopilot" element={<AutopilotPage />} />
         <Route path="/sources" element={<SourcesPage />} />
         <Route path="/sources/:sourceId" element={<SourceDetailPage />} />
-        <Route path="/discovery" element={<DiscoveryPage />} />
-        <Route path="/exports" element={<ExportsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route
+          path="/discovery"
+          element={
+            <AdminOnlyRoute>
+              <DiscoveryPage />
+            </AdminOnlyRoute>
+          }
+        />
+        <Route
+          path="/exports"
+          element={
+            <AdminOnlyRoute>
+              <ExportsPage />
+            </AdminOnlyRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <AdminOnlyRoute>
+              <AdminPage />
+            </AdminOnlyRoute>
+          }
+        />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,11 +4,12 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { CheckboxField, TextAreaField, TextField } from "../../components/ui/Field";
 import { DataTable } from "../../components/ui/DataTable";
+import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { asArray, asString, unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
-/** Paste an application page's HTML to map its fields (local analysis only). */
+/** Analyze an application form while keeping manual HTML as an advanced fallback. */
 export function FormAnalyzePanel() {
   const { notify } = useToast();
   const [html, setHtml] = useState("");
@@ -24,7 +25,7 @@ export function FormAnalyzePanel() {
         platform,
         persist,
       }),
-    { onSuccess: () => notify("Formulaire analysé ", "success") },
+    { onSuccess: () => notify("Formulaire analysé.", "success") },
   );
 
   const result = analyze.result ? unwrap(analyze.result) : null;
@@ -35,8 +36,8 @@ export function FormAnalyzePanel() {
       <Card title="Analyser une page de candidature">
         <div className="stack">
           <p className="small muted">
-            Copiez le HTML de la page (clic droit → afficher le code source) :
-            l'analyse est 100 % locale, aucune navigation n'est effectuée.
+            Donnez d'abord l'URL de la page. Si FastJob ne peut pas encore la
+            lire automatiquement, utilisez le repli manuel ci-dessous.
           </p>
           <TextField
             label="URL de la page"
@@ -45,23 +46,40 @@ export function FormAnalyzePanel() {
             onChange={(event) => setSourceUrl(event.target.value)}
             placeholder="https://jobs.exemple.com/postuler"
           />
-          <TextField
-            label="Plateforme (si connue)"
-            value={platform}
-            onChange={(event) => setPlatform(event.target.value)}
-            hint="Ex. : greenhouse, lever, workday, unknown"
-          />
-          <TextAreaField
-            label="Code HTML de la page"
-            rows={8}
-            value={html}
-            onChange={(event) => setHtml(event.target.value)}
-          />
-          <CheckboxField
-            label="Mémoriser ce formulaire pour les prochaines candidatures"
-            checked={persist}
-            onChange={setPersist}
-          />
+          {!html.trim() && (
+            <RiskBanner kinds={[]} tone="info">
+              L'analyse automatique depuis URL sera branchée dans une prochaine
+              tranche. Pour ce formulaire, ouvrez les détails avancés et collez
+              le HTML si vous devez créer un modèle maintenant.
+            </RiskBanner>
+          )}
+          <details className="disclosure">
+            <summary>Repli manuel avancé</summary>
+            <div className="stack" style={{ marginTop: 12 }}>
+              <p className="small muted">
+                Utilisez ce mode seulement si l'agent ne peut pas lire la page :
+                ouvrez la page de candidature, affichez le code source, puis
+                collez-le ici. Rien n'est soumis.
+              </p>
+              <TextField
+                label="Plateforme si connue"
+                value={platform}
+                onChange={(event) => setPlatform(event.target.value)}
+                hint="Ex. : greenhouse, lever, workday, unknown"
+              />
+              <TextAreaField
+                label="HTML du formulaire"
+                rows={8}
+                value={html}
+                onChange={(event) => setHtml(event.target.value)}
+              />
+              <CheckboxField
+                label="Mémoriser ce formulaire pour les prochaines candidatures"
+                checked={persist}
+                onChange={setPersist}
+              />
+            </div>
+          </details>
           {analyze.error && (
             <p className="small text-danger">{analyze.error.message}</p>
           )}

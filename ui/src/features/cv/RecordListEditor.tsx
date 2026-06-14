@@ -46,11 +46,7 @@ export function RecordListEditor({
         <p className="small muted">Aucun élément pour l'instant.</p>
       )}
       {records.map((record, index) => (
-        <div
-          key={index}
-          className="card"
-          style={{ padding: 12, display: "grid", gap: 8 }}
-        >
+        <div key={index} className="record-editor__item">
           {fields.map((field) =>
             field.multiline ? (
               <label key={field.id} className="field">
