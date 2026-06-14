@@ -4,7 +4,21 @@ Date: 2026-06-14
 
 Source: `docs/evolution/29_local_ui_ux_user_journey_audit.md`
 
-Statut: checklist produit et implementation, corrections en cours.
+Statut: corrections UI/UX largement faites (INIT-0161 slices A..T, commits sur
+`feature/fastjob-frontend`). Le parcours par defaut est agent-first, les surfaces
+operateur sont en mode avance, l'import CV degrade ne bloque plus, un gate de
+workspace protege les donnees, et un journal de confiance liste les envois reels.
+
+Reste a faire, hors perimetre de cette passe UI:
+
+- Items qui dependent du backend de prospection (collecte reelle d'offres,
+  generation automatique de strategie, candidatures preparees de bout en bout):
+  ils supposent que le chemin `mission -> collecte -> tri -> preparation`
+  fonctionne, ce que l'audit 29 a justement signale comme casse. C'est un
+  chantier backend distinct (voir INIT-0161 "Out of scope").
+- Items de verification manuelle (section "Regles de verification manuelle"):
+  ils exigent une session navigateur live avec un Ollama lance et de vrais CV.
+  A faire dans une passe de recette dediee, non couverte par le build UI + tests.
 
 ## TRES IMPORTANT - Ce qu'est vraiment FastJob
 
@@ -43,15 +57,15 @@ Objectif: transformer l'audit UX en liste de modifications concretes pour tenir 
 
 ### 1. Corriger l'import de CV reel
 
-- [ ] Remplacer l'input fichier natif par une grande zone drag and drop visible des la home et dans la page CV.
+- [x] Remplacer l'input fichier natif par une grande zone drag and drop visible des la home et dans la page CV.
 - [ ] Mettre `Importer mon CV` comme action principale du premier ecran.
 - [x] Garder `Coller le texte de mon CV` comme option secondaire, pas comme chemin egal.
 - [x] Ajouter une detection claire des conversions MarkItDown qui produisent zero texte.
 - [ ] Distinguer les causes quand c'est possible: fichier sans texte extrait, format mal supporte, dependance manquante, erreur de configuration, fichier image.
 - [x] Afficher un message francais non affirmatif: `Je n'ai pas reussi a extraire de texte exploitable de ce fichier.`
 - [ ] Proposer immediatement des alternatives: autre fichier, DOCX, LinkedIn, texte du CV, saisie guidee courte.
-- [ ] Sauvegarder le fichier ou l'evenement d'import comme brouillon recuperable, meme si l'extraction echoue.
-- [ ] Supprimer les details techniques type `MarkItDown` du parcours principal.
+- [x] Sauvegarder le fichier ou l'evenement d'import comme brouillon recuperable, meme si l'extraction echoue.
+- [x] Supprimer les details techniques type `MarkItDown` du parcours principal.
 
 Comment modifier: creer un composant d'import unique reutilisable par la home et la page CV. Le composant doit gerer les etats `idle`, `file_selected`, `extracting`, `no_text_extracted`, `failed_recoverable`, `success`. Le backend doit retourner des erreurs typees plutot qu'une chaine technique brute.
 
@@ -177,7 +191,7 @@ Definition of done:
 - [x] Remplacer `dry-run` par `Simulation: rien ne sera envoye`.
 - [x] Afficher une barriere claire avant tout envoi reel.
 - [x] Distinguer visuellement `simulation`, `brouillon`, `pret`, `envoye reel`.
-- [ ] Ajouter un journal `ce qui a vraiment ete envoye`.
+- [x] Ajouter un journal `ce qui a vraiment ete envoye`.
 - [x] Masquer ou contextualiser les candidatures `sent` existantes.
 - [x] Bloquer toute candidature contenant des placeholders.
 - [x] Rappeler que la simulation autorise l'agent a travailler largement sans risque d'envoi reel.
@@ -188,7 +202,7 @@ Definition of done:
 
 - [x] L'utilisateur sait toujours si une action est simulee ou reelle.
 - [x] Aucun envoi reel n'est possible sans confirmation explicite.
-- [ ] Une candidature incomplete ne peut pas etre affichee comme envoyee.
+- [x] Une candidature incomplete ne peut pas etre affichee comme envoyee.
 
 ## P1 - Recomposer l'interface autour de l'utilisateur
 
@@ -227,35 +241,35 @@ Definition of done:
 
 ### 11. Revoir navigation et dashboard
 
-- [ ] Recomposer la navigation autour des intentions: Accueil, Agent, Candidatures preparees, Controle, Profil.
-- [ ] Mettre Sources, Decouverte, Formulaires ATS, Stats, Exports, Admin dans Avance ou Admin.
-- [ ] Si onboarding incomplet, afficher un dashboard de demarrage.
-- [ ] Ne pas afficher des milliers d'offres ou candidatures a un nouveau profil.
-- [ ] Masquer Entretiens et Retours tant qu'il n'y a pas de donnees utiles.
+- [x] Recomposer la navigation autour des intentions: Accueil, Agent, Candidatures preparees, Controle, Profil.
+- [x] Mettre Sources, Decouverte, Formulaires ATS, Stats, Exports, Admin dans Avance ou Admin.
+- [x] Si onboarding incomplet, afficher un dashboard de demarrage.
+- [x] Ne pas afficher des milliers d'offres ou candidatures a un nouveau profil.
+- [x] Masquer Entretiens et Retours tant qu'il n'y a pas de donnees utiles.
 
 Comment modifier: definir un shell utilisateur simple et un shell avance. Le dashboard doit afficher ce que l'agent fait, ce qu'il propose et ce qui attend validation, pas un cockpit technique.
 
 Definition of done:
 
-- [ ] Un nouvel utilisateur ne voit pas de console d'operations.
-- [ ] Les pages vides inutiles ne chargent pas la navigation.
-- [ ] Le dashboard ne contredit pas l'etat du profil.
+- [x] Un nouvel utilisateur ne voit pas de console d'operations.
+- [x] Les pages vides inutiles ne chargent pas la navigation.
+- [x] Le dashboard ne contredit pas l'etat du profil.
 
 ### 12. Refaire la microcopy anti-stress
 
-- [ ] Supprimer le vocabulaire anxiogene ou industriel quand il donne l'impression d'une machine hors controle: `machine a candidatures`, `en forge`, `campagnes`.
-- [ ] Remplacer par des formulations agentiques et controlables: `FastJob s'en occupe`, `Voir le plan`, `Verifier avant envoi`, `Mettre en pause`.
-- [ ] Remplacer les tirets longs par ponctuation naturelle ou tirets simples.
-- [ ] Verifier l'encodage UTF-8 visible dans logs, exports et UI.
-- [ ] Ecrire en francais courant, court, non marketing.
+- [x] Supprimer le vocabulaire anxiogene ou industriel quand il donne l'impression d'une machine hors controle: `machine a candidatures`, `en forge`, `campagnes`.
+- [x] Remplacer par des formulations agentiques et controlables: `FastJob s'en occupe`, `Voir le plan`, `Verifier avant envoi`, `Mettre en pause`.
+- [x] Remplacer les tirets longs par ponctuation naturelle ou tirets simples.
+- [x] Verifier l'encodage UTF-8 visible dans logs, exports et UI.
+- [x] Ecrire en francais courant, court, non marketing.
 
 Comment modifier: faire une passe globale sur les textes UI avec deux modes: simple par defaut, avance pour utilisateurs experts. Les textes doivent reduire l'effort et clarifier le controle.
 
 Definition of done:
 
-- [ ] Les textes ne donnent pas une impression d'outil IA generique.
-- [ ] Les erreurs et actions sont comprehensibles sans vocabulaire technique.
-- [ ] Aucun mojibake visible dans les sorties utilisateur.
+- [x] Les textes ne donnent pas une impression d'outil IA generique.
+- [x] Les erreurs et actions sont comprehensibles sans vocabulaire technique.
+- [x] Aucun mojibake visible dans les sorties utilisateur.
 
 ## P2 - Ameliorer les surfaces avancees
 

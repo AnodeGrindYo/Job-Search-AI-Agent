@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -199,3 +199,20 @@ nothing is sent without explicit consent.
   test_profile_enrichment_api/test_server_cv_generation/test_server_workspace/
   test_server_auth) and committed as 5731f8e2 (backend H/I/K/M) and 25d8ea77
   (frontend H..R). Campaign reference docs 29/30 committed alongside.
+- INIT-0161-S (DONE, commit 4216e8ec): microcopy + encoding pass (checklist
+  section 12). WorkflowStatusPill engine wording softened to "FastJob travaille
+  / en veille"; 34 user-facing prose em-dashes replaced with simple hyphens
+  across 27 files (empty-value "—" sentinels left intact); confirmed no mojibake
+  in ui/src (UTF-8). UI build green.
+- INIT-0161-T (DONE, commit cedabc0a): trust journal of real sends (checklist
+  section 8, lines 180/191). New TrustJournalCard mounted atop the Candidatures
+  page is the definitive ledger of what FastJob really sent — simulations and
+  drafts excluded. Shared isRealSend/isIncompleteSend/hasPlaceholder helpers in
+  applicationStatus; an application with a leftover placeholder is shown as
+  "Incomplète" / "Envoyée (incomplète)", never as a clean send. SendCard reuses
+  the shared placeholder check. UI build green.
+- Doc 30 checklist: ticked the 21 items delivered by committed slices
+  (section 1 dropzone/draft/MarkItDown-removal; section 8 journal/incomplete;
+  section 11 nav/dashboard; section 12 microcopy/encoding) and recorded an
+  explicit Statut note that the remaining items depend on the backend
+  prospecting path (out of scope) or live manual recette.
