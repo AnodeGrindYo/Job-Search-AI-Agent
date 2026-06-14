@@ -85,8 +85,14 @@ nothing is sent without explicit consent.
   `tests/test_cv_import_degraded.py` (12, green); no regression in
   test_profile_cv_importer / test_server_profile / test_profile_enrichment_api
   (31 green).
-- INIT-0161-C (DONE, pending commit): frontend CV import. Drag-and-drop
+- INIT-0161-C (DONE, commit 9a533849): frontend CV import. Drag-and-drop
   dropzone as the primary path, paste demoted to a secondary disclosure,
   plain-French typed-error messages (no raw "Erreur HTTP 500"), and a
   "Continuer sans IA" button on local-model failure that runs the degraded
   import while preserving the user's text. UI build green.
+- INIT-0161-D (DONE, pending commit): dashboard no longer contradicts the
+  onboarding state (audit P0 #3 / #12). When onboarding is incomplete the
+  dashboard shows a calm starter ("Bienvenue sur FastJob" + Importer mon CV /
+  Répondre à quelques questions) instead of seeded counters and a running
+  cockpit; the "Bonjour Local Dev User" greeting is replaced by the real
+  profile name (or a neutral title). UI build green.

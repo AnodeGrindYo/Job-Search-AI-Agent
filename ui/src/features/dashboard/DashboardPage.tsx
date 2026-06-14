@@ -16,6 +16,8 @@ import { ActivityFeed } from "../autopilot/ActivityFeed";
 /** Home: product overview counters, machine state and last automation cycle. */
 export function DashboardPage() {
   const { me } = useAuth();
+  const onboardingComplete = me?.onboarding_complete ?? false;
+  const greetingName = me?.profile_display_name ?? null;
   const query = useQuery(() => dashboardApi.get(), []);
 
   useRealtimeEffect(
@@ -23,10 +25,42 @@ export function DashboardPage() {
     () => query.refresh(),
   );
 
+  // Until onboarding is complete, this workspace's counters may not reflect the
+  // current user. Show a calm starter state instead of an operations cockpit,
+  // so a new user is never confronted with data that is not theirs.
+  if (!onboardingComplete) {
+    return (
+      <>
+        <PageHeader
+          title="Bienvenue sur FastJob"
+          subtitle="Confiez votre recherche d'emploi à l'agent. Rien n'est envoyé sans votre accord."
+        />
+        <OnboardingBanner />
+        <Card title="Commencez ici">
+          <div className="stack">
+            <p className="muted">
+              Donnez votre CV à FastJob : l'agent comprend votre profil, cherche
+              largement et prépare vos candidatures. Vous gardez le contrôle à
+              chaque étape.
+            </p>
+            <div className="row-wrap">
+              <Link to="/cv" className="btn">
+                Importer mon CV
+              </Link>
+              <Link to="/onboarding" className="btn btn--outline">
+                Répondre à quelques questions
+              </Link>
+            </div>
+          </div>
+        </Card>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
-        title={`Bonjour${me?.display_name ? ` ${me.display_name}` : ""} `}
+        title={greetingName ? `Bonjour ${greetingName}` : "Votre recherche d'emploi"}
         subtitle="Voici où en est votre recherche d'emploi automatisée."
         actions={
           <Link to="/autopilot" className="btn">
