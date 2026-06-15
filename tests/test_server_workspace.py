@@ -48,6 +48,10 @@ def _make_db() -> sqlite3.Connection:
             status TEXT DEFAULT 'draft',
             user_id INTEGER DEFAULT 1 REFERENCES users(id)
         );
+        CREATE TABLE user_onboarding (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id),
+            completed INTEGER NOT NULL DEFAULT 1
+        );
         INSERT INTO users (id, email, display_name)
         VALUES (1, 'alice@test.com', 'Alice');
         INSERT INTO user_sessions (user_id, token_hash)
@@ -58,6 +62,8 @@ def _make_db() -> sqlite3.Connection:
         VALUES (1, 'Data analyst', 1);
         INSERT INTO applications (status, user_id)
         VALUES ('draft', 1);
+        INSERT INTO user_onboarding (user_id, completed)
+        VALUES (1, 1);
         """
     )
     return conn
@@ -87,7 +93,7 @@ class TestWorkspaceReset(unittest.TestCase):
 
         self.assertEqual(ctx.exception.status_code, 422)
 
-    def test_reset_soft_deletes_owned_workspace_data(self) -> None:
+    def test_reset_clears_content_and_keeps_user_logged_in(self) -> None:
         result = reset_workspace(
             WorkspaceResetPayload(confirm=True),
             connection=self.conn,
@@ -95,12 +101,14 @@ class TestWorkspaceReset(unittest.TestCase):
         )
 
         self.assertTrue(result["reset"])
-        self.assertTrue(result["anonymized"])
         self.assertGreaterEqual(result["rows_affected"], 3)
 
         profile_count = self.conn.execute("SELECT COUNT(*) FROM user_profile").fetchone()[0]
         cv_count = self.conn.execute("SELECT COUNT(*) FROM cv_profile").fetchone()[0]
         app_count = self.conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
+        onboarding_count = self.conn.execute(
+            "SELECT COUNT(*) FROM user_onboarding WHERE user_id = 1"
+        ).fetchone()[0]
         session_revoked = self.conn.execute(
             "SELECT revoked FROM user_sessions WHERE user_id = 1"
         ).fetchone()[0]
@@ -108,13 +116,16 @@ class TestWorkspaceReset(unittest.TestCase):
             "SELECT email, display_name, status FROM users WHERE id = 1"
         ).fetchone()
 
+        # Content is wiped and onboarding restarts...
         self.assertEqual(profile_count, 0)
         self.assertEqual(cv_count, 0)
         self.assertEqual(app_count, 0)
-        self.assertEqual(session_revoked, 1)
-        self.assertIn("anonymized", user_row[0])
-        self.assertEqual(user_row[1], "[deleted]")
-        self.assertEqual(user_row[2], "suspended")
+        self.assertEqual(onboarding_count, 0)
+        # ...but the user stays logged in (not anonymized, session not revoked).
+        self.assertEqual(session_revoked, 0)
+        self.assertEqual(user_row[0], "alice@test.com")
+        self.assertEqual(user_row[1], "Alice")
+        self.assertEqual(user_row[2], "active")
 
 
 if __name__ == "__main__":
