@@ -327,16 +327,55 @@ def render_cv_pdf_bytes(document: CVDocumentRecord) -> bytes:
         _write_section(pdf, labels["languages"], style)
         _write_entries(pdf, content.get("languages"))
 
-    _write_section(pdf, labels["ats"], style)
-    _write_line(pdf, f"{labels['score']}: {document.ats_score:.1f}/100", style="B")
-    if ats_keywords:
-        _write_line(pdf, f"{labels['keywords']}: {', '.join(ats_keywords)}", size=_SMALL_SIZE)
-    if missing_keywords:
-        _write_line(pdf, f"{labels['missing']}: {', '.join(missing_keywords)}", size=_SMALL_SIZE)
-    if highlights:
-        _write_line(pdf, "Highlights: " + " | ".join(highlights), size=_SMALL_SIZE)
+    # The ATS section only makes sense for a document tailored to an opening.
+    # A reference CV (opening_id == 0) is not optimised for any offer, so a
+    # "Score ATS: 0.0/100" line would be misleading.
+    if document.opening_id:
+        _write_section(pdf, labels["ats"], style)
+        _write_line(pdf, f"{labels['score']}: {document.ats_score:.1f}/100", style="B")
+        if ats_keywords:
+            _write_line(pdf, f"{labels['keywords']}: {', '.join(ats_keywords)}", size=_SMALL_SIZE)
+        if missing_keywords:
+            _write_line(pdf, f"{labels['missing']}: {', '.join(missing_keywords)}", size=_SMALL_SIZE)
+        if highlights:
+            _write_line(pdf, "Highlights: " + " | ".join(highlights), size=_SMALL_SIZE)
 
     output = pdf.output()
     if isinstance(output, str):
         return output.encode("latin-1")
     return bytes(output)
+
+
+def build_reference_cv_document(
+    profile: dict[str, Any],
+    *,
+    template: str = "modern",
+    language: str = "fr",
+) -> CVDocumentRecord:
+    """Build an in-memory CV document from the reference profile, for PDF render.
+
+    This is the reference CV (no opening tailoring): it maps the stored profile
+    fields straight onto the render content schema. ``opening_id`` stays 0 so the
+    renderer skips the offer-specific ATS section.
+    """
+    target_roles = _list_of_text(profile.get("target_roles"))
+    content = {
+        "headline": _as_text(profile.get("headline")) or "Curriculum Vitae",
+        "target_role": " / ".join(target_roles),
+        "summary": _as_text(profile.get("summary")),
+        "skills": _list_of_text(profile.get("core_skills")),
+        "experiences": profile.get("experiences") or [],
+        "projects": profile.get("projects") or [],
+        "education_entries": profile.get("education_entries") or [],
+        "certifications": profile.get("certifications") or [],
+        "languages": profile.get("languages") or [],
+    }
+    return CVDocumentRecord(
+        id=0,
+        opening_id=0,
+        template=template or "modern",
+        language=language or "fr",
+        profile_snapshot=dict(profile),
+        content=content,
+        status="reference",
+    )

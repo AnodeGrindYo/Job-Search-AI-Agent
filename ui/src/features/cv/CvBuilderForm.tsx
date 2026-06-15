@@ -10,6 +10,7 @@ import { TagInput } from "../../components/ui/TagInput";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
+import { openBlob } from "../../lib/download";
 import { useToast } from "../../state/ToastContext";
 import { GithubDetectionBanner } from "../profile/GithubDetectionBanner";
 import { RecordListEditor, type RecordField } from "./RecordListEditor";
@@ -373,6 +374,11 @@ export function CvBuilderForm() {
     { onSuccess: () => notify("CV de référence enregistré", "success") },
   );
 
+  const downloadPdf = useAction(
+    async () => openBlob(await cvApi.referencePdf()),
+    { onError: (error) => notify(`PDF indisponible : ${error.message}`, "error") },
+  );
+
   const set = <K extends keyof CvFormState>(key: K, value: CvFormState[K]) =>
     setForm((current) => (current ? { ...current, [key]: value } : current));
 
@@ -389,9 +395,18 @@ export function CvBuilderForm() {
             <Card
               title="CV de référence"
               actions={
-                <Button busy={save.pending} onClick={() => void save.run(form)}>
-                  Enregistrer
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    busy={downloadPdf.pending}
+                    onClick={() => void downloadPdf.run()}
+                  >
+                    Télécharger en PDF
+                  </Button>
+                  <Button busy={save.pending} onClick={() => void save.run(form)}>
+                    Enregistrer
+                  </Button>
+                </>
               }
             >
               <div className="cv-reference-layout">

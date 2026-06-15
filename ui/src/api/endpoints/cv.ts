@@ -11,4 +11,8 @@ export const cvApi = {
     http.get<Loose>("/cv/documents", query),
   documentPdf: (cvDocumentId: number) =>
     requestBlob(`/api/v1/cv/documents/${cvDocumentId}/pdf`),
+  referencePdf: (template = "modern", language = "fr") =>
+    requestBlob(
+      `/api/v1/cv/reference/pdf?template=${encodeURIComponent(template)}&language=${encodeURIComponent(language)}`,
+    ),
 };

@@ -15,7 +15,11 @@ from app.cv_generation import (
     CVGenerationProfileMissing,
     generate_cv_for_opening,
 )
-from app.cv_pdf import cv_pdf_filename, render_cv_pdf_bytes
+from app.cv_pdf import (
+    build_reference_cv_document,
+    cv_pdf_filename,
+    render_cv_pdf_bytes,
+)
 from app.cv_profile import CVProfileRecord, get_cv_profile, upsert_cv_profile
 from app.db.persistence.cv_documents import (
     CVDocumentRecord,
@@ -161,6 +165,30 @@ def get_cv_documents(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/cv/reference/pdf")
+def get_reference_cv_pdf(
+    template: str = Query(default="modern"),
+    language: str = Query(default="fr"),
+    db=Depends(get_db),
+) -> Response:
+    profile = get_cv_profile(db)
+    if profile is None:
+        return _error_response(
+            409,
+            error="CV profile must be created before generating a reference CV",
+            code="CV_PROFILE_MISSING",
+        )
+    document = build_reference_cv_document(
+        asdict(profile), template=template, language=language
+    )
+    pdf_bytes = render_cv_pdf_bytes(document)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="cv-reference.pdf"'},
+    )
 
 
 @router.get("/cv/documents/{cv_document_id}/pdf")
