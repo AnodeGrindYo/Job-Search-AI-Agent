@@ -4,6 +4,7 @@ import { githubApi } from "../../api/endpoints/github";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useQuery } from "../../hooks/useQuery";
 import { asArray, asNumber, asRecord, asString } from "../../lib/format";
+import { useAuth } from "../../state/AuthContext";
 
 /** GitHub path segments that are never a username/org. */
 const RESERVED = new Set([
@@ -76,13 +77,15 @@ interface GithubDetectionBannerProps {
  * GitHub or the portfolio was already analysed.
  */
 export function GithubDetectionBanner({ profile }: GithubDetectionBannerProps) {
+  const { me } = useAuth();
   const username = useMemo(
     () => (profile ? detectGithubUsername(profile) : null),
     [profile],
   );
   const statusQuery = useQuery(() => githubApi.status(), []);
 
-  if (!username) {
+  // Never surface on a profile the user has not yet established (stale/dev data).
+  if (me?.onboarding_complete === false || !username) {
     return null;
   }
   const status = asRecord(statusQuery.data);

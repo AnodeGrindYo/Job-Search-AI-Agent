@@ -170,6 +170,13 @@ export function ChatHomePage() {
     if (detectionsAdded.current || pending || profile.loading || !profile.data) {
       return;
     }
+    // Only act on a profile the user has actually established. Without this,
+    // detections fire on stale/dev data left in the workspace before the user
+    // has provided anything — surfacing a GitHub or formations that are not
+    // theirs at first connection.
+    if (me == null || me.onboarding_complete === false) {
+      return;
+    }
     const record = asRecord(profile.data);
     const hasGithub = detectGithubUsername(record) !== null;
     const hasFormations = detectFormations(record).length > 0;
@@ -196,7 +203,7 @@ export function ChatHomePage() {
         ),
       },
     ]);
-  }, [pending, profile.loading, profile.data, profile.refetch]);
+  }, [me, pending, profile.loading, profile.data, profile.refetch]);
 
   const handleSend = (text: string) => {
     setMessages((current) => [

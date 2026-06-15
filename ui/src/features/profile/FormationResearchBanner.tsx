@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { asArray, asNumber, asRecord, asString, unwrap } from "../../lib/format";
+import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 
 /** Diploma/degree names declared in the profile's education entries. */
@@ -31,6 +32,7 @@ export function FormationResearchBanner({
   onResearched,
 }: FormationResearchBannerProps) {
   const { notify } = useToast();
+  const { me } = useAuth();
   const formations = useMemo(
     () => (profile ? detectFormations(profile) : []),
     [profile],
@@ -46,7 +48,8 @@ export function FormationResearchBanner({
     },
   );
 
-  if (formations.length === 0) {
+  // Never surface on a profile the user has not yet established (stale/dev data).
+  if (me?.onboarding_complete === false || formations.length === 0) {
     return null;
   }
 
