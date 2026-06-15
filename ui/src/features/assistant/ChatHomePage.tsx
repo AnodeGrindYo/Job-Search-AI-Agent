@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { cvApi } from "../../api/endpoints/cv";
 import { dashboardApi } from "../../api/endpoints/dashboard";
 import { profileApi } from "../../api/endpoints/profile";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
@@ -8,6 +9,14 @@ import { useQuery } from "../../hooks/useQuery";
 import { asNumber, asRecord, formatNumber, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
 import { DRAFT_KEY } from "../profile/CvImportPanel";
+import {
+  FormationResearchBanner,
+  detectFormations,
+} from "../profile/FormationResearchBanner";
+import {
+  GithubDetectionBanner,
+  detectGithubUsername,
+} from "../profile/GithubDetectionBanner";
 import { routeIntent } from "./intents";
 import { LinkWidget } from "./widgets/LinkWidget";
 import { ScaleWidget } from "./widgets/ScaleWidget";
@@ -33,11 +42,13 @@ export function ChatHomePage() {
   const { me } = useAuth();
   const navigate = useNavigate();
   const dashboard = useQuery(() => dashboardApi.get(), []);
+  const profile = useQuery(() => cvApi.getProfile(), []);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>(READY_SUGGESTIONS);
   const [pending, setPending] = useState(true);
   const seeded = useRef(false);
+  const detectionsAdded = useRef(false);
 
   const importCv = useAction(
     (file: File) =>
@@ -151,6 +162,41 @@ export function ChatHomePage() {
     ]);
     setSuggestions(READY_SUGGESTIONS);
   }, [me, dashboard.loading, dashboard.data]);
+
+  // Proactive capability detection: once the profile is loaded, if the agent
+  // can spot a GitHub or declared formations, it offers to mine them — right
+  // here in the chat, where the user actually is.
+  useEffect(() => {
+    if (detectionsAdded.current || pending || profile.loading || !profile.data) {
+      return;
+    }
+    const record = asRecord(profile.data);
+    const hasGithub = detectGithubUsername(record) !== null;
+    const hasFormations = detectFormations(record).length > 0;
+    if (!hasGithub && !hasFormations) {
+      return;
+    }
+    detectionsAdded.current = true;
+    setMessages((current) => [
+      ...current,
+      {
+        id: nextId(),
+        role: "agent",
+        widget: true,
+        content: (
+          <div className="stack">
+            {hasGithub && <GithubDetectionBanner profile={record} />}
+            {hasFormations && (
+              <FormationResearchBanner
+                profile={record}
+                onResearched={profile.refetch}
+              />
+            )}
+          </div>
+        ),
+      },
+    ]);
+  }, [pending, profile.loading, profile.data, profile.refetch]);
 
   const handleSend = (text: string) => {
     setMessages((current) => [

@@ -7,7 +7,7 @@ import { asArray, asNumber, asRecord, asString, unwrap } from "../../lib/format"
 import { useToast } from "../../state/ToastContext";
 
 /** Diploma/degree names declared in the profile's education entries. */
-function detectFormations(profile: Record<string, unknown>): string[] {
+export function detectFormations(profile: Record<string, unknown>): string[] {
   return asArray<Record<string, unknown>>(profile.education_entries)
     .map((entry) =>
       asString(entry.degree ?? entry.title ?? entry.name ?? entry.label).trim(),
