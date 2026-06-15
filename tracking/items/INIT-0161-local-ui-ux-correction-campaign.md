@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis), fbce251d (AD formation auto-research)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -271,9 +271,16 @@ nothing is sent without explicit consent.
   and reports done/failure (falls back to an "add access" prompt only when GitHub
   refuses private/rate-limited). UI build green; end-to-end completion needs a
   real profile + GitHub reachability (not exercisable in this env).
-- OPEN: formation research auto-run. POST /profile/research-diplomas is
-  SYNCHRONOUS (blocks for minutes), so it cannot be auto-fired safely like
-  GitHub. Needs the same background-job refactor as github_skills
-  (_job_store + threaded runner + 202/job_id start + status endpoint), then the
-  banner auto-fires + polls. Until then FormationResearchBanner keeps its
-  explicit (consent) trigger. This is the next slice.
+- INIT-0161-AD (DONE, commit fbce251d): agent auto-researches formations. The
+  sync POST /profile/research-diplomas blocked for minutes; added a background-job
+  version mirroring github_skills — POST /profile/research-diplomas/start (202 +
+  job_id, consent-gated) + GET /profile/research-diplomas/status. The
+  FormationResearchBanner now auto-fires on a real onboarded profile with declared
+  formations, polls, and reports completion — no button (matches the GitHub
+  auto-analysis pattern). Sync endpoint kept for back-compat. Tests:
+  tests/test_server_diploma_research (consent gate, empty status, background job
+  runs to succeeded with 0 processed when no education entries — network-free).
+  Both GitHub (AC) and formations (AD) now run automatically per the profile;
+  the only remaining manual input is a GitHub token for private/rate-limited
+  repos. Job stores are in-memory (per server lifetime), so an enrichment may
+  re-run once after a server restart (idempotent, read-only) — acceptable.
