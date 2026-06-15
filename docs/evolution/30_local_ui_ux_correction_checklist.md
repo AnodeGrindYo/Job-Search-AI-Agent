@@ -4,10 +4,14 @@ Date: 2026-06-14
 
 Source: `docs/evolution/29_local_ui_ux_user_journey_audit.md`
 
-Statut: corrections UI/UX largement faites (INIT-0161 slices A..T, commits sur
+Statut: corrections UI/UX largement faites (INIT-0161 slices A..AD, commits sur
 `feature/fastjob-frontend`). Le parcours par defaut est agent-first, les surfaces
 operateur sont en mode avance, l'import CV degrade ne bloque plus, un gate de
-workspace protege les donnees, et un journal de confiance liste les envois reels.
+workspace protege les donnees, un journal de confiance liste les envois reels, le
+CV de reference est lisible et exportable en PDF, et l'agent enrichit le profil
+automatiquement: il detecte un GitHub et lance l'analyse des depots, et recherche
+le programme des formations, sans clic (ces detections n'apparaissent que pour un
+profil reel deja onboarde, jamais sur des donnees residuelles).
 
 Reste a faire, hors perimetre de cette passe UI:
 
@@ -16,6 +20,9 @@ Reste a faire, hors perimetre de cette passe UI:
   ils supposent que le chemin `mission -> collecte -> tri -> preparation`
   fonctionne, ce que l'audit 29 a justement signale comme casse. C'est un
   chantier backend distinct (voir INIT-0161 "Out of scope").
+- Isolation des donnees demo/dev/utilisateur et marquage "demo" (section 6):
+  partiellement couvert par le gate de workspace; le reste demande un drapeau
+  backend pour distinguer les jeux de donnees.
 - Items de verification manuelle (section "Regles de verification manuelle"):
   ils exigent une session navigateur live avec un Ollama lance et de vrais CV.
   A faire dans une passe de recette dediee, non couverte par le build UI + tests.
@@ -58,12 +65,12 @@ Objectif: transformer l'audit UX en liste de modifications concretes pour tenir 
 ### 1. Corriger l'import de CV reel
 
 - [x] Remplacer l'input fichier natif par une grande zone drag and drop visible des la home et dans la page CV.
-- [ ] Mettre `Importer mon CV` comme action principale du premier ecran.
+- [x] Mettre `Importer mon CV` comme action principale du premier ecran.
 - [x] Garder `Coller le texte de mon CV` comme option secondaire, pas comme chemin egal.
 - [x] Ajouter une detection claire des conversions MarkItDown qui produisent zero texte.
 - [ ] Distinguer les causes quand c'est possible: fichier sans texte extrait, format mal supporte, dependance manquante, erreur de configuration, fichier image.
 - [x] Afficher un message francais non affirmatif: `Je n'ai pas reussi a extraire de texte exploitable de ce fichier.`
-- [ ] Proposer immediatement des alternatives: autre fichier, DOCX, LinkedIn, texte du CV, saisie guidee courte.
+- [x] Proposer immediatement des alternatives: autre fichier, DOCX, LinkedIn, texte du CV, saisie guidee courte.
 - [x] Sauvegarder le fichier ou l'evenement d'import comme brouillon recuperable, meme si l'extraction echoue.
 - [x] Supprimer les details techniques type `MarkItDown` du parcours principal.
 
@@ -102,7 +109,7 @@ Definition of done:
 - [x] Ajouter `Je ne sais pas`, `Passer`, `FastJob fera avec`.
 - [x] Decouper les demandes en micro-questions.
 - [x] Ne jamais demander toute la vie professionnelle en un seul message.
-- [ ] Afficher une synthese editable au lieu de demander un long recit.
+- [x] Afficher une synthese editable au lieu de demander un long recit.
 
 Comment modifier: transformer l'onboarding en machine d'etats progressive. Chaque etape doit produire un petit morceau de profil et pouvoir etre ignoree. Le chat peut accompagner, mais le chemin principal doit etre cliquable et rassurant.
 
