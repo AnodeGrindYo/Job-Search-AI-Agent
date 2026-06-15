@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -259,3 +259,21 @@ nothing is sent without explicit consent.
   that never surfaced them. W/Z/AA close that for these two; the same pattern
   (detect applicable capability -> offer it in the chat) is the template for
   future ones.
+- INIT-0161-AB (DONE, commit db68b278): detections only for a real onboarded
+  profile. Bug: W/Z/AA fired on stale/dev data left in the workspace, so a fresh
+  user who had not entered a CV saw a GitHub/formations that were not theirs at
+  first connection. Gate the chat-home detections AND both banners on
+  onboarding_complete. Verified live: onboarding incomplete -> no banner renders.
+- INIT-0161-AC (DONE, commit e1a764ad): agent auto-analyses GitHub (no click).
+  Per the promise, the agent does the work. /github/extract is a background job
+  (token-optional, public repos), so GithubDetectionBanner now starts it itself
+  when there is a real profile + detected GitHub + no prior job, polls progress,
+  and reports done/failure (falls back to an "add access" prompt only when GitHub
+  refuses private/rate-limited). UI build green; end-to-end completion needs a
+  real profile + GitHub reachability (not exercisable in this env).
+- OPEN: formation research auto-run. POST /profile/research-diplomas is
+  SYNCHRONOUS (blocks for minutes), so it cannot be auto-fired safely like
+  GitHub. Needs the same background-job refactor as github_skills
+  (_job_store + threaded runner + 202/job_id start + status endpoint), then the
+  banner auto-fires + polls. Until then FormationResearchBanner keeps its
+  explicit (consent) trigger. This is the next slice.
