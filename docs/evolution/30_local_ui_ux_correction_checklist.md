@@ -68,7 +68,7 @@ Objectif: transformer l'audit UX en liste de modifications concretes pour tenir 
 - [x] Mettre `Importer mon CV` comme action principale du premier ecran.
 - [x] Garder `Coller le texte de mon CV` comme option secondaire, pas comme chemin egal.
 - [x] Ajouter une detection claire des conversions MarkItDown qui produisent zero texte.
-- [ ] Distinguer les causes quand c'est possible: fichier sans texte extrait, format mal supporte, dependance manquante, erreur de configuration, fichier image.
+- [x] Distinguer les causes quand c'est possible: fichier sans texte extrait, format mal supporte, dependance manquante, erreur de configuration, fichier image.
 - [x] Afficher un message francais non affirmatif: `Je n'ai pas reussi a extraire de texte exploitable de ce fichier.`
 - [x] Proposer immediatement des alternatives: autre fichier, DOCX, LinkedIn, texte du CV, saisie guidee courte.
 - [x] Sauvegarder le fichier ou l'evenement d'import comme brouillon recuperable, meme si l'extraction echoue.

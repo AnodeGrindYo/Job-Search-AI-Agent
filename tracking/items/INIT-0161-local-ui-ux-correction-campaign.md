@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis), fbce251d (AD formation auto-research), 834c5dca (AE clean-slate reset)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis), fbce251d (AD formation auto-research), 834c5dca (AE clean-slate reset), 6fc1e84c (AF cv-conversion failure causes)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -296,3 +296,10 @@ nothing is sent without explicit consent.
   (content cleared, onboarding reset, user stays active). Does NOT yet implement
   demo/dev/user data LABELLING (checklist 163/171) - that needs a backend dataset
   flag and is separate. NOTE: needs a `dev.py serve` restart to take effect.
+
+- INIT-0161-AF (DONE, commit 6fc1e84c): CV file-conversion failure causes
+  (checklist section 1 line 64). The import-cv-file path had two generic
+  messages and leaked the raw exception. classify_cv_conversion_failure now
+  returns a plain-French cause + alternatives without leaking internals: image
+  file / scanned PDF with no text layer / missing reader component / generic
+  unreadable. Frontend FR_BY_CODE maps the new codes. tests/test_cv_conversion_failure.
