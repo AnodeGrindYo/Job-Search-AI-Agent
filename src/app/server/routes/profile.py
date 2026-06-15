@@ -33,6 +33,7 @@ from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecor
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
     build_import_preview,
+    classify_cv_conversion_failure,
     convert_cv_to_markdown,
     describe_extraction_error,
     extract_profile_fields,
@@ -492,25 +493,15 @@ def import_cv_file(
             temp_file.write(file.file.read())
         cv_text = convert_cv_to_markdown(temp_path)
     except Exception as exc:
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": f"CV file conversion failed: {exc}",
-                "code": "CV_FILE_CONVERSION_FAILED",
-            },
-        )
+        code, message = classify_cv_conversion_failure(filename, empty=False, error=exc)
+        return JSONResponse(status_code=422, content={"error": message, "code": code})
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
 
     if not cv_text.strip():
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "CV file conversion produced no text.",
-                "code": "CV_FILE_CONVERSION_EMPTY",
-            },
-        )
+        code, message = classify_cv_conversion_failure(filename, empty=True)
+        return JSONResponse(status_code=422, content={"error": message, "code": code})
 
     # Degraded path: no LLM, no token cost, so no consent gate required.
     if degraded:

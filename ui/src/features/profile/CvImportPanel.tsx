@@ -53,9 +53,15 @@ function clearDraft(): void {
  *  user never sees a raw "Erreur HTTP 500" or an English technical string. */
 const FR_BY_CODE: Record<string, string> = {
   CV_FILE_CONVERSION_EMPTY:
-    "Je n'ai pas réussi à extraire de texte de ce fichier. Il est peut-être scanné sous forme d'image.",
+    "Je n'ai pas réussi à extraire de texte de ce fichier. Essayez un autre fichier (PDF texte ou DOCX) ou collez le texte de votre CV.",
+  CV_FILE_IS_IMAGE:
+    "Ce fichier est une image : je ne peux pas en lire le texte. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+  CV_FILE_NO_TEXT_LAYER:
+    "Ce PDF ne contient pas de texte sélectionnable (souvent un scan). Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+  CV_FILE_DEPENDENCY_MISSING:
+    "Un composant nécessaire pour lire ce type de fichier n'est pas disponible. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
   CV_FILE_CONVERSION_FAILED:
-    "Je n'ai pas réussi à lire ce fichier.",
+    "Je n'ai pas réussi à lire ce fichier (format non pris en charge ou fichier abîmé). Essayez un autre fichier ou collez le texte.",
   LOCAL_MODEL_UNAVAILABLE:
     "Le modèle d'IA local n'est pas disponible sur cette machine.",
   LOCAL_MODEL_OFFLINE:
