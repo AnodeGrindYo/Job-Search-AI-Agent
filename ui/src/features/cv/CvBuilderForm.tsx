@@ -12,6 +12,7 @@ import { useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
 import { openBlob } from "../../lib/download";
 import { useToast } from "../../state/ToastContext";
+import { FormationResearchBanner } from "../profile/FormationResearchBanner";
 import { GithubDetectionBanner } from "../profile/GithubDetectionBanner";
 import { RecordListEditor, type RecordField } from "./RecordListEditor";
 
@@ -411,6 +412,10 @@ export function CvBuilderForm() {
             >
               <div className="cv-reference-layout">
                 <GithubDetectionBanner profile={query.data} />
+                <FormationResearchBanner
+                  profile={query.data}
+                  onResearched={query.refetch}
+                />
                 <div className="cv-reference-note">
                   Ce CV sert de base aux variantes générées pour chaque offre.
                 </div>
