@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -227,3 +227,35 @@ nothing is sent without explicit consent.
   section 11 nav/dashboard; section 12 microcopy/encoding) and recorded an
   explicit Statut note that the remaining items depend on the backend
   prospecting path (out of scope) or live manual recette.
+- INIT-0161-V (DONE, commit 8654a4f5): reference CV view no longer a wall of
+  garbage. CvBuilderForm treated "—" sentinels as content and rendered every
+  extracted skill (hundreds, incl. sentences). Now sentinels are dropped,
+  empty records skipped, skills capped at 36 chips (+N), records at 8, chips
+  ellipsis-clamped, descriptions line-clamped. Verified live: 0 em-dash metas,
+  "+133 autres" skills, clean experiences.
+- INIT-0161-W (DONE, commit 679a3fdc): proactive GitHub detection. GitHub
+  mining existed but was buried; GithubDetectionBanner reads the username from
+  the CV (project links/summary), hides once analysed, deep-links via
+  ProfilePage ?tab=github. Verified live: "@AnodeGrindYo" detected.
+- INIT-0161-X (DONE, commit d1a17074): skill-extraction quality. cv_importer
+  emitted full sentences as skills; _sanitize_skills now drops sentence-like /
+  over-long entries at the central assembly point (basic + model + record
+  paths), keeps .NET/C++/Node.js, dedupes and caps. tests/test_cv_importer_skills.
+- INIT-0161-Y (DONE, commit 2001e706): reference CV PDF. build_reference_cv_document
+  maps the profile onto the render content schema; renderer skips the ATS section
+  for opening_id 0; GET /cv/reference/pdf renders it; "Télécharger en PDF" button.
+  tests/test_cv_reference_pdf (builder + endpoint 200/%PDF). NOTE: needs a
+  `dev.py serve` restart to expose the new route on a running server.
+- INIT-0161-Z (DONE, commit 7f2c9858): surface formation/diploma research. The
+  POST /profile/research-diplomas capability existed but was never offered;
+  FormationResearchBanner detects declared formations and runs the consent-gated
+  (confirm=true) web+LLM curriculum lookup, reporting diplomas/skills processed.
+- INIT-0161-AA (DONE, commit efc1bccd): chat-home detections. Once the profile
+  loads, ChatHomePage injects GitHub + formation detections as contextual agent
+  widgets in the conversation (load-order-safe via the `pending` gate). Verified
+  live on "/": both banners render. detectFormations exported for reuse.
+- Recurring finding: the user's "missing" capabilities (GitHub mining, formation
+  research) already existed in the backend — the real gap was a passive agent
+  that never surfaced them. W/Z/AA close that for these two; the same pattern
+  (detect applicable capability -> offer it in the chat) is the template for
+  future ones.
