@@ -6,7 +6,7 @@
 - Phase: frontend UX correction (audit-driven)
 - Branch: feature/fastjob-frontend
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis), fbce251d (AD formation auto-research)
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, e11b3109, 85993b88, 5731f8e2 (backend H/I/K/M), 25d8ea77 (frontend H..R), 4216e8ec (S microcopy), cedabc0a (T trust journal), ef5828b6 (U preflight regression fix), 8654a4f5 (V reference CV display), 679a3fdc (W GitHub detection), d1a17074 (X skill quality), 2001e706 (Y reference PDF), 7f2c9858 (Z formation research), efc1bccd (AA chat-home detections), db68b278 (AB detection-gating), e1a764ad (AC github auto-analysis), fbce251d (AD formation auto-research), 834c5dca (AE clean-slate reset)
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -284,3 +284,15 @@ nothing is sent without explicit consent.
   the only remaining manual input is a GitHub token for private/rate-limited
   repos. Job stores are in-memory (per server lifetime), so an enrichment may
   re-run once after a server restart (idempotent, read-only) — acceptable.
+
+- INIT-0161-AE (DONE, commit 834c5dca): real clean-slate workspace reset
+  (checklist section 6 / the tester's stale-data pain). /workspace/reset only
+  soft-deleted user_id-scoped rows, so global content (job_openings, companies,
+  user_skills, github/diploma findings) survived and onboarding stayed complete.
+  New reset_workspace_content clears every content table child-first + restarts
+  onboarding while KEEPING the user logged in (no anonymize/revoke); source
+  catalogue + usage ledger + account preserved. "Reinitialiser mon espace" card
+  added in Controle & limites. GDPR delete_user_data left intact. Tests rewritten
+  (content cleared, onboarding reset, user stays active). Does NOT yet implement
+  demo/dev/user data LABELLING (checklist 163/171) - that needs a backend dataset
+  flag and is separate. NOTE: needs a `dev.py serve` restart to take effect.
