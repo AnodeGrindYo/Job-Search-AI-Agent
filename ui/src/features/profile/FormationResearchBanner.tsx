@@ -1,11 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { profileApi } from "../../api/endpoints/profile";
-import { Button } from "../../components/ui/Button";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
-import { asArray, asNumber, asRecord, asString, unwrap } from "../../lib/format";
+import { useQuery } from "../../hooks/useQuery";
+import { asArray, asNumber, asRecord, asString } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
-import { useToast } from "../../state/ToastContext";
 
 /** Diploma/degree names declared in the profile's education entries. */
 export function detectFormations(profile: Record<string, unknown>): string[] {
@@ -16,78 +15,106 @@ export function detectFormations(profile: Record<string, unknown>): string[] {
     .filter(Boolean);
 }
 
+const RUNNING_STATES = new Set(["queued", "running", "in_progress", "started"]);
+const FAILED_STATES = new Set(["failed", "error"]);
+
 interface FormationResearchBannerProps {
   profile: Record<string, unknown> | null | undefined;
   onResearched?: () => void;
 }
 
 /**
- * When the profile declares formations, FastJob can look up their official
- * curriculum online and extract the skills they teach — work the user would
- * otherwise have to do by hand. The action is a real web + local-model lookup,
- * so it runs only on an explicit click (consent).
+ * When the profile declares formations, FastJob looks up their official
+ * curriculum itself and extracts the skills they teach — the agent does the
+ * work, the user does not click. The lookup runs as a background job, so it
+ * never blocks; the banner reports progress and result.
  */
 export function FormationResearchBanner({
   profile,
   onResearched,
 }: FormationResearchBannerProps) {
-  const { notify } = useToast();
   const { me } = useAuth();
   const formations = useMemo(
     () => (profile ? detectFormations(profile) : []),
     [profile],
   );
+  const statusQuery = useQuery(() => profileApi.researchDiplomasStatus(), []);
+  const firedRef = useRef(false);
+  const notifiedRef = useRef(false);
 
-  const research = useAction(
-    () => profileApi.researchDiplomas({ dry_run: false, confirm: true }),
-    {
-      onSuccess: () => {
-        notify("Formations analysées.", "success");
-        onResearched?.();
-      },
-    },
+  const status = asRecord(statusQuery.data);
+  const job = asRecord(status.latest_job);
+  const jobStatus = asString(job.status, "");
+  const running = RUNNING_STATES.has(jobStatus);
+  const failed = FAILED_STATES.has(jobStatus);
+  const succeeded = jobStatus === "succeeded";
+  const skillsAdded = asNumber(job.skills_added) ?? 0;
+  const eligible = me?.onboarding_complete !== false && formations.length > 0;
+
+  const start = useAction(() =>
+    profileApi.researchDiplomasStart({ confirm: true }),
   );
 
-  // Never surface on a profile the user has not yet established (stale/dev data).
-  if (me?.onboarding_complete === false || formations.length === 0) {
+  // The agent starts the lookup on its own once there is a real profile with
+  // formations and no prior job. Fires exactly once per mount.
+  useEffect(() => {
+    if (firedRef.current || statusQuery.loading || !eligible) {
+      return;
+    }
+    if (jobStatus) {
+      return;
+    }
+    firedRef.current = true;
+    void start.run().then(() => statusQuery.refetch());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusQuery.loading, eligible, jobStatus]);
+
+  // Poll while the background job is in flight.
+  useEffect(() => {
+    if (!running && !(firedRef.current && !jobStatus)) {
+      return;
+    }
+    const timer = setInterval(() => statusQuery.refetch(), 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, jobStatus]);
+
+  // Refresh the surrounding profile view once enrichment finishes.
+  useEffect(() => {
+    if (succeeded && !notifiedRef.current) {
+      notifiedRef.current = true;
+      onResearched?.();
+    }
+  }, [succeeded, onResearched]);
+
+  if (!eligible || succeeded) {
     return null;
   }
 
-  const result = research.result ? asRecord(unwrap(research.result)) : null;
-  const done = result !== null;
-  const skillsAdded = asNumber(result?.skills_added) ?? 0;
-  const processed = asNumber(result?.diplomas_processed) ?? 0;
+  if (failed) {
+    return (
+      <RiskBanner kinds={[]} tone="warn">
+        <div className="stack-sm">
+          <strong>FastJob n'a pas pu analyser vos formations</strong>
+          <span className="small muted">
+            La recherche du programme n'a pas abouti (modèle local ou accès
+            réseau). FastJob réessaiera plus tard.
+          </span>
+        </div>
+      </RiskBanner>
+    );
+  }
 
   return (
     <RiskBanner kinds={[]} tone="info">
       <div className="stack-sm">
-        <strong>FastJob peut analyser vos formations</strong>
+        <strong>FastJob analyse vos formations</strong>
         <span className="small muted">
           FastJob a repéré {formations.length} formation
-          {formations.length > 1 ? "s" : ""}. Il peut chercher leur programme
-          officiel en ligne pour en extraire automatiquement les compétences
-          apprises, sans que vous ayez à les lister.
+          {formations.length > 1 ? "s" : ""} et cherche leur programme officiel
+          en ligne pour en extraire les compétences apprises. C'est en cours, en
+          arrière-plan{skillsAdded > 0 ? ` (${skillsAdded} déjà ajoutées)` : ""}.
         </span>
-        {research.error && (
-          <span className="small text-danger">{research.error.message}</span>
-        )}
-        {done && (
-          <span className="small">
-            {processed} formation{processed > 1 ? "s" : ""} analysée
-            {processed > 1 ? "s" : ""}, {skillsAdded} compétence
-            {skillsAdded > 1 ? "s" : ""} ajoutée{skillsAdded > 1 ? "s" : ""}.
-          </span>
-        )}
-        <div>
-          <Button
-            size="sm"
-            busy={research.pending}
-            disabled={done}
-            onClick={() => void research.run()}
-          >
-            {done ? "Formations analysées" : "Analyser mes formations"}
-          </Button>
-        </div>
       </div>
     </RiskBanner>
   );

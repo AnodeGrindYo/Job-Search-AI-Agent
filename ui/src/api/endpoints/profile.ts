@@ -30,5 +30,9 @@ export const profileApi = {
   },
   researchDiplomas: (payload: DiplomaResearchPayload) =>
     http.post<Loose>("/profile/research-diplomas", payload),
+  researchDiplomasStart: (payload: DiplomaResearchPayload) =>
+    http.post<Loose>("/profile/research-diplomas/start", payload),
+  researchDiplomasStatus: () =>
+    http.get<Loose>("/profile/research-diplomas/status"),
   skillGaps: () => http.get<Loose>("/profile/skill-gaps"),
 };

@@ -16,15 +16,19 @@ POST /api/v1/profile/research-diplomas -> web research on declared diplomas
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 from typing import Any
+import uuid
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.db import connect_database
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
@@ -38,7 +42,7 @@ from app.profile.diploma_researcher import research_all_diplomas
 from app.profile.skills_dialogue import analyse_profile_gaps
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.qualification.qualifier import qualify_openings
-from app.server.dependencies import get_db, get_runtime_config
+from app.server.dependencies import get_db, get_runtime_config, get_sqlite_path
 
 
 router = APIRouter(tags=["profile"])
@@ -624,3 +628,141 @@ def research_diplomas(
         },
         status_code=200,
     )
+
+
+# ---------------------------------------------------------------------------
+# Diploma research as a background job (so the agent can run it automatically
+# without blocking the request — mirrors the github_skills extraction job).
+# ---------------------------------------------------------------------------
+
+
+def _diploma_now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _diploma_jobs(
+    request: Request,
+) -> tuple[dict[str, dict[str, Any]], threading.Lock]:
+    if not hasattr(request.app.state, "diploma_research_jobs"):
+        request.app.state.diploma_research_jobs = {}
+        request.app.state.diploma_research_jobs_lock = threading.Lock()
+    return (
+        request.app.state.diploma_research_jobs,
+        request.app.state.diploma_research_jobs_lock,
+    )
+
+
+def _run_diploma_research_job(
+    *,
+    sqlite_path: Path,
+    jobs: dict[str, dict[str, Any]],
+    lock: threading.Lock,
+    job_id: str,
+    model_name: str,
+) -> None:
+    with lock:
+        jobs[job_id]["status"] = "running"
+        jobs[job_id]["started_at"] = _diploma_now_iso()
+
+    connection: sqlite3.Connection | None = None
+    try:
+        connection = connect_database(sqlite_path)
+
+        def llm_fn(prompt: str) -> str:
+            from app.llm.ollama_client import generate
+
+            return generate(prompt, model=model_name, temperature=0.3)
+
+        report = research_all_diplomas(connection, llm_fn)
+        connection.commit()
+        with lock:
+            jobs[job_id]["status"] = "succeeded"
+            jobs[job_id]["finished_at"] = _diploma_now_iso()
+            jobs[job_id]["diplomas_processed"] = report.diplomas_processed
+            jobs[job_id]["skills_added"] = report.skills_added
+            jobs[job_id]["warnings"] = report.warnings
+    except Exception as exc:  # pragma: no cover - defensive job bookkeeping.
+        with lock:
+            jobs[job_id]["status"] = "failed"
+            jobs[job_id]["finished_at"] = _diploma_now_iso()
+            jobs[job_id]["error"] = str(exc)
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@router.post("/profile/research-diplomas/start")
+def start_diploma_research(
+    request: Request,
+    payload: DiplomaResearchPayload,
+    config=Depends(get_runtime_config),
+    sqlite_path: Path = Depends(get_sqlite_path),
+):
+    """Start diploma research as a non-blocking background job.
+
+    The agent runs this for the user (no manual trigger needed). It only reads
+    public web pages and the local model to enrich the user's own profile, so
+    it is safe to run automatically; ``confirm=true`` is still required as a
+    consent marker.
+    """
+    if not payload.confirm:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "Diploma research requires explicit consent: set confirm=true.",
+                "code": "RESEARCH_CONSENT_REQUIRED",
+            },
+        )
+
+    model_name = payload.model or config.llm.primary_model
+    job_id = uuid.uuid4().hex
+    jobs, lock = _diploma_jobs(request)
+    with lock:
+        jobs[job_id] = {
+            "job_id": job_id,
+            "status": "queued",
+            "created_at": _diploma_now_iso(),
+            "started_at": None,
+            "finished_at": None,
+            "diplomas_processed": None,
+            "skills_added": None,
+        }
+
+    thread = threading.Thread(
+        target=_run_diploma_research_job,
+        kwargs={
+            "sqlite_path": sqlite_path,
+            "jobs": jobs,
+            "lock": lock,
+            "job_id": job_id,
+            "model_name": model_name,
+        },
+        name=f"diploma-research-{job_id[:8]}",
+        daemon=True,
+    )
+    thread.start()
+
+    return JSONResponse(
+        content={"job_id": job_id, "status": "queued"},
+        status_code=202,
+    )
+
+
+@router.get("/profile/research-diplomas/status")
+def diploma_research_status(
+    request: Request,
+    job_id: str | None = Query(default=None),
+):
+    jobs, lock = _diploma_jobs(request)
+    with lock:
+        if job_id is not None:
+            found = jobs.get(job_id)
+            latest = dict(found) if found else None
+        else:
+            latest = None
+            for job in jobs.values():
+                created = str(job.get("created_at") or "")
+                if latest is None or created > str(latest.get("created_at") or ""):
+                    latest = job
+            latest = dict(latest) if latest else None
+    return JSONResponse(content={"latest_job": latest}, status_code=200)
