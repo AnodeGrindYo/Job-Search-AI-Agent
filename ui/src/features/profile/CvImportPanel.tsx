@@ -271,6 +271,14 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
             vos preferences et votre CV.
           </RiskBanner>
 
+          {extract.pending && (
+            <RiskBanner kinds={["llm"]} tone="info">
+              Analyse en cours. FastJob relit le CV, extrait les champs
+              structures, puis remplit le profil et le CV de reference. Cette
+              etape peut prendre un moment sur modele local.
+            </RiskBanner>
+          )}
+
           {extract.error && (
             <RiskBanner kinds={[]} tone="warn">
               <div className="stack-sm">

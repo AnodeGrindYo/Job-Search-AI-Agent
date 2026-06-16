@@ -6,6 +6,7 @@ import { CvChatBuilder } from "./CvChatBuilder";
 import { CvImportPanel } from "../profile/CvImportPanel";
 import { CvBuilderForm } from "./CvBuilderForm";
 import { CvDocumentsPanel } from "./CvDocumentsPanel";
+import { CvNextStepsPanel } from "./CvNextStepsPanel";
 
 const TABS = [
   { id: "import", label: "Importer un CV" },
@@ -36,7 +37,12 @@ export function CvPage() {
           />
         )}
         {tab === "import" && <CvImportPanel onImported={() => setTab("manual")} />}
-        {tab === "manual" && <CvBuilderForm />}
+        {tab === "manual" && (
+          <>
+            <CvNextStepsPanel />
+            <CvBuilderForm />
+          </>
+        )}
         {tab === "documents" && <CvDocumentsPanel />}
       </div>
     </>
