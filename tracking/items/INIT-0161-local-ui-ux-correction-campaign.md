@@ -7,7 +7,7 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27
+  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -204,7 +204,7 @@ nothing is sent without explicit consent.
   instead of only a busy button. Validation run: UI build passed via repo-local
   Node (`.tmp/nodeenv/Scripts/npm.cmd run build`). No frontend automated test
   suite exists in the repo for this slice.
-- INIT-0161-N (DONE, commit PENDING): the post-import CV flow now produces a
+- INIT-0161-N (DONE, commit 2dacbf50): the post-import CV flow now produces a
   real immediate artifact and the live browser channel authenticates like the
   rest of the app. Added `GET /api/v1/cv/profile/pdf`, which renders an
   in-memory "CV de reference" PDF directly from the persisted `cv_profile`
