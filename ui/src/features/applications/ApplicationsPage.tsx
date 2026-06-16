@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { applicationsApi } from "../../api/endpoints/applications";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { AsyncView } from "../../components/ui/AsyncView";
@@ -16,7 +16,6 @@ import { LetterBatchModal } from "./LetterBatchModal";
 
 const PAGE_SIZE = 25;
 
-/** Application pipeline: every application, filterable by status. */
 export function ApplicationsPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
@@ -47,11 +46,16 @@ export function ApplicationsPage() {
     <>
       <PageHeader
         title="Candidatures"
-        subtitle="Votre pipeline complet : brouillons, envois, relances et réponses."
+        subtitle="Votre pipeline complet: brouillons, envois, relances et reponses."
         actions={
-          <Button variant="outline" onClick={() => setBatchOpen(true)}>
-            Générer les lettres en lot
-          </Button>
+          <>
+            <Link to="/" className="btn btn--outline">
+              Retour a l'assistant
+            </Link>
+            <Button variant="outline" onClick={() => setBatchOpen(true)}>
+              Generer les lettres en lot
+            </Button>
+          </>
         }
       />
       <div className="stack">
@@ -98,7 +102,7 @@ export function ApplicationsPage() {
                       <div className="stack-sm" style={{ gap: 2 }}>
                         <strong>
                           {asString(row.opening_title, "") ||
-                            `Spontanée — ${asString(row.company_name, "?")}`}
+                            `Spontanee - ${asString(row.company_name, "?")}`}
                         </strong>
                         <span className="small muted">
                           {asString(row.company_name, "")}
@@ -114,14 +118,12 @@ export function ApplicationsPage() {
                   {
                     key: "type",
                     header: "Canal",
-                    render: (row) =>
-                      asString(row.application_type ?? row.channel, "—"),
+                    render: (row) => asString(row.application_type ?? row.channel, "-"),
                   },
                   {
                     key: "letter",
                     header: "Lettre",
-                    render: (row) =>
-                      asString(row.cover_letter_body, "") ? "" : "—",
+                    render: (row) => (asString(row.cover_letter_body, "") ? "Oui" : "-"),
                   },
                   {
                     key: "followups",
@@ -130,17 +132,17 @@ export function ApplicationsPage() {
                   },
                   {
                     key: "applied",
-                    header: "Envoyée le",
+                    header: "Envoyee le",
                     render: (row) => formatDate(row.applied_at),
                   },
                   {
                     key: "result",
-                    header: "Résultat",
+                    header: "Resultat",
                     render: (row) =>
                       asString(row.result, "") ? (
                         <StatusBadge status={row.result} />
                       ) : (
-                        <span className="muted">—</span>
+                        <span className="muted">-</span>
                       ),
                   },
                 ]}

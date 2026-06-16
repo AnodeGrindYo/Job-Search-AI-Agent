@@ -13,7 +13,11 @@ interface MobileMenuProps {
 export function MobileMenu({ onClose }: MobileMenuProps) {
   const { me } = useAuth();
   const { advanced } = useViewMode();
-  const groups = visibleGroups(Boolean(me?.is_admin), advanced);
+  const groups = visibleGroups(
+    Boolean(me?.is_admin),
+    advanced,
+    Boolean(me?.onboarding_complete),
+  );
 
   return (
     <div className="mobile-menu" onClick={onClose}>

@@ -12,6 +12,7 @@ from app.qualification.profile import UserProfileRecord, get_profile
 
 AssistantWidgetKind = Literal[
     "links",
+    "journey",
     "overview",
     "openings",
     "applications",
@@ -32,6 +33,10 @@ class AssistantWidget:
     type: AssistantWidgetKind
     title: str | None = None
     icon: str | None = None
+    status: str | None = None
+    summary: str | None = None
+    note: str | None = None
+    facts: list[dict[str, str]] = field(default_factory=list)
     actions: list[AssistantLinkAction] = field(default_factory=list)
 
 
@@ -54,20 +59,6 @@ class AssistantSnapshot:
     missing_consents: list[str]
     applications_total: int
     generated_cv_total: int
-
-
-READY_SUGGESTIONS = [
-    "Mes offres compatibles",
-    "Ou en sont mes candidatures ?",
-    "Lance l'auto-pilote",
-    "Mes statistiques",
-]
-
-SETUP_SUGGESTIONS = [
-    "Importer mon CV",
-    "Construire mon CV",
-    "Mon profil",
-]
 
 
 def _normalize(text: str) -> str:
@@ -171,23 +162,68 @@ def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> Assista
     )
 
 
+def _setup_suggestions() -> list[str]:
+    return ["Importer mon CV", "Construire mon CV", "Mon profil"]
+
+
+def _blocked_suggestions() -> list[str]:
+    return ["Mon CV", "Mon profil", "Que manque-t-il ?"]
+
+
+def _ready_suggestions() -> list[str]:
+    return [
+        "Mes offres compatibles",
+        "Ou en sont mes candidatures ?",
+        "Lance l'auto-pilote",
+        "Mes statistiques",
+    ]
+
+
+def _suggestions_for_snapshot(snapshot: AssistantSnapshot) -> list[str]:
+    if not snapshot.has_cv_profile:
+        return _setup_suggestions()
+    if not snapshot.onboarding_complete or not snapshot.has_profile_preferences:
+        return _blocked_suggestions()
+    return _ready_suggestions()
+
+
+def _profile_actions() -> list[AssistantLinkAction]:
+    return [
+        AssistantLinkAction(
+            to="/cv?tab=import",
+            label="Importer mon CV",
+            description="Deposez un PDF ou DOCX, FastJob construit le profil a partir de votre fichier.",
+        ),
+        AssistantLinkAction(
+            to="/cv?tab=chat",
+            label="Construire mon CV avec l'IA",
+            description="Si vous n'avez pas encore de fichier, l'agent vous guide directement.",
+        ),
+        AssistantLinkAction(
+            to="/profile",
+            label="Verifier mon profil",
+            description="Preferences, contraintes, liens et cibles de recherche.",
+        ),
+    ]
+
+
 def _setup_widget() -> AssistantWidget:
     return AssistantWidget(
-        type="links",
-        title="Demarrer votre dossier",
+        type="journey",
+        title="Par ou commencer",
         icon="cv",
-        actions=[
-            AssistantLinkAction(
-                to="/cv?tab=import",
-                label="Importer mon CV",
-                description="Deposez un PDF ou DOCX, FastJob construit le profil a partir de votre fichier.",
-            ),
-            AssistantLinkAction(
-                to="/cv?tab=chat",
-                label="Construire mon CV avec l'IA",
-                description="Si vous n'avez pas encore de fichier, l'agent vous guide directement.",
-            ),
+        status="CV manquant",
+        summary=(
+            "FastJob ne peut pas encore prospecter pour vous. La prochaine vraie etape "
+            "est de me donner un CV ou de construire une base candidat exploitable."
+        ),
+        note="Une fois le CV importe, je reviens avec le profil a verifier puis la mission a deleguer.",
+        facts=[
+            {"label": "CV", "value": "A importer"},
+            {"label": "Profil", "value": "En attente"},
+            {"label": "Mission", "value": "Verrouillee"},
         ],
+        actions=_profile_actions()[:2],
     )
 
 
@@ -240,6 +276,90 @@ def _resume_widget(snapshot: AssistantSnapshot) -> AssistantWidget:
     )
 
 
+def _journey_widget(snapshot: AssistantSnapshot) -> AssistantWidget:
+    blockers = snapshot.missing_steps + snapshot.missing_consents
+    if not snapshot.has_cv_profile:
+        return _setup_widget()
+
+    if not snapshot.onboarding_complete or not snapshot.has_profile_preferences:
+        return AssistantWidget(
+            type="journey",
+            title="Progression du dossier",
+            icon="profile",
+            status="Profil a finaliser",
+            summary=(
+                "Votre CV de reference existe deja. Il faut maintenant confirmer le "
+                "ciblage, les contraintes et les autorisations avant de deleguer la recherche."
+            ),
+            note=(
+                "Blocages actuels: " + ", ".join(blockers[:3])
+                if blockers
+                else "Il manque encore des preferences ou validations explicites."
+            ),
+            facts=[
+                {"label": "CV", "value": "Pret"},
+                {
+                    "label": "Profil",
+                    "value": "A confirmer" if not snapshot.has_profile_preferences else "A completer",
+                },
+                {"label": "Auto-pilote", "value": "Bloque"},
+            ],
+            actions=[
+                AssistantLinkAction(
+                    to="/cv?tab=manual",
+                    label="Verifier mon CV de reference",
+                    description="Corriger la base avant les candidatures adaptees.",
+                ),
+                AssistantLinkAction(
+                    to="/profile",
+                    label="Completer mes preferences",
+                    description="Cibles, exclusions, remote, salaire, liens et preuves.",
+                ),
+                AssistantLinkAction(
+                    to="/autopilot",
+                    label="Voir les blocages de mission",
+                    description="Comprendre ce qui manque avant de lancer FastJob.",
+                ),
+            ],
+        )
+
+    return AssistantWidget(
+        type="journey",
+        title="Mission prete",
+        icon="assistant",
+        status="Pret a deleguer",
+        summary=(
+            "Votre dossier est exploitable. FastJob peut chercher, trier et preparer les "
+            "candidatures a partir de ce profil."
+        ),
+        note=(
+            f"{snapshot.generated_cv_total} CV genere(s) et {snapshot.applications_total} candidature(s) deja enregistree(s)."
+        ),
+        facts=[
+            {"label": "CV", "value": "Pret"},
+            {"label": "Profil", "value": "Valide"},
+            {"label": "Auto-pilote", "value": "Disponible"},
+        ],
+        actions=[
+            AssistantLinkAction(
+                to="/autopilot",
+                label="Confier ma recherche a FastJob",
+                description="Lancer ou reprendre la mission agent.",
+            ),
+            AssistantLinkAction(
+                to="/openings",
+                label="Voir mes offres compatibles",
+                description="Inspecter ce que FastJob a deja retenu.",
+            ),
+            AssistantLinkAction(
+                to="/applications",
+                label="Suivre mes candidatures",
+                description="Voir les brouillons, envois et relances.",
+            ),
+        ],
+    )
+
+
 def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     if not snapshot.has_existing_data:
         return AssistantReply(
@@ -249,8 +369,8 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                 "votre base avec moi. Ensuite je m'occupe du profil, du ciblage et des "
                 "candidatures."
             ),
-            suggestions=SETUP_SUGGESTIONS,
-            widgets=[_setup_widget()],
+            suggestions=_setup_suggestions(),
+            widgets=[_journey_widget(snapshot)],
         )
 
     blockers = snapshot.missing_steps + snapshot.missing_consents
@@ -276,8 +396,8 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             f"{cv_text}{applications_text}{blocker_text} Dites-moi ce que vous voulez "
             "reprendre et je vous montre directement le bon outil."
         ),
-        suggestions=READY_SUGGESTIONS if snapshot.has_cv_profile else SETUP_SUGGESTIONS,
-        widgets=[_resume_widget(snapshot)],
+        suggestions=_suggestions_for_snapshot(snapshot),
+        widgets=[_journey_widget(snapshot), _resume_widget(snapshot)],
     )
 
 
@@ -285,11 +405,12 @@ def _cv_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     if snapshot.has_cv_profile:
         return AssistantReply(
             reply=(
-                "Votre CV existe deja. Je vous envoie directement les points utiles : "
-                "reference, aperçu PDF et edition."
+                "Votre CV existe deja. Je vous envoie directement les points utiles: "
+                "reference, apercu PDF et edition."
             ),
             suggestions=["Mon profil", "Mes offres compatibles", "Lance l'auto-pilote"],
             widgets=[
+                _journey_widget(snapshot),
                 AssistantWidget(
                     type="links",
                     title="Votre CV",
@@ -311,13 +432,13 @@ def _cv_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                             description="Si vous voulez repartir d'un nouveau fichier.",
                         ),
                     ],
-                )
+                ),
             ],
         )
     return AssistantReply(
         reply="Je n'ai pas encore de CV exploitable pour vous. Voici les deux vraies options utiles.",
-        suggestions=SETUP_SUGGESTIONS,
-        widgets=[_setup_widget()],
+        suggestions=_setup_suggestions(),
+        widgets=[_journey_widget(snapshot)],
     )
 
 
@@ -327,8 +448,9 @@ def _profile_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             "Voici votre dossier candidat. C'est ici que FastJob reprend vos preferences, "
             "vos liens et les preuves de competences."
         ),
-        suggestions=["Mon CV", "Mes offres compatibles", "Lance l'auto-pilote"],
+        suggestions=_blocked_suggestions() if not snapshot.onboarding_complete else ["Mon CV", "Mes offres compatibles", "Lance l'auto-pilote"],
         widgets=[
+            _journey_widget(snapshot),
             AssistantWidget(
                 type="links",
                 title="Profil et preferences",
@@ -345,7 +467,7 @@ def _profile_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                         description="Le document de base sur lequel FastJob travaille.",
                     ),
                 ],
-            )
+            ),
         ],
     )
 
@@ -355,7 +477,7 @@ def _autopilot_reply(snapshot: AssistantSnapshot) -> AssistantReply:
         return AssistantReply(
             reply="Voici la mission agent. Vous pouvez lancer, suivre ou reprendre la recherche depuis cet espace.",
             suggestions=["Mes offres compatibles", "Ou en sont mes candidatures ?", "Mes statistiques"],
-            widgets=[AssistantWidget(type="autopilot")],
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="autopilot")],
         )
 
     blockers = snapshot.missing_steps + snapshot.missing_consents
@@ -365,8 +487,8 @@ def _autopilot_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             "Je ne peux pas lancer l'automatisation complete tout de suite. "
             f"Blocage actuel: {detail}. Je vous renvoie vers les bons ecrans."
         ),
-        suggestions=["Mon CV", "Mon profil", "Mes offres compatibles"],
-        widgets=[_resume_widget(snapshot)],
+        suggestions=_blocked_suggestions(),
+        widgets=[_journey_widget(snapshot), _resume_widget(snapshot)],
     )
 
 
@@ -384,18 +506,21 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
     if any(token in normalized for token in ["profil", "preference", "ciblage", "github", "competence"]):
         return _profile_reply(snapshot)
 
+    if any(token in normalized for token in ["manque", "bloque", "blocage", "pourquoi pas", "etapes"]):
+        return _autopilot_reply(snapshot)
+
     if any(token in normalized for token in ["offre", "offres", "job", "poste", "postes", "opportunit"]):
         return AssistantReply(
             reply="Voici les offres que FastJob a deja retenues comme compatibles.",
-            suggestions=["Ou en sont mes candidatures ?", "Lance l'auto-pilote", "Mes statistiques"],
-            widgets=[AssistantWidget(type="openings")],
+            suggestions=_ready_suggestions(),
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="openings")],
         )
 
     if any(token in normalized for token in ["candidatur", "postul", "relance", "pipeline", "envois"]):
         return AssistantReply(
             reply="Voici vos candidatures et leur etat courant.",
             suggestions=["Mes offres compatibles", "Mes statistiques", "Lance l'auto-pilote"],
-            widgets=[AssistantWidget(type="applications")],
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="applications")],
         )
 
     if any(token in normalized for token in ["auto-pilote", "autopilote", "automatis", "lance", "demarre", "scan", "go"]):
@@ -405,24 +530,25 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
         return AssistantReply(
             reply="Voici vos indicateurs de progression et de conversion.",
             suggestions=["Mes candidatures", "Mes offres compatibles", "Lance l'auto-pilote"],
-            widgets=[AssistantWidget(type="analytics")],
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="analytics")],
         )
 
     if any(token in normalized for token in ["resume", "recap", "vue d ensemble", "bilan", "dashboard"]):
         return AssistantReply(
             reply="Voici la vue d'ensemble de votre mission en cours.",
-            suggestions=READY_SUGGESTIONS,
-            widgets=[AssistantWidget(type="overview")],
+            suggestions=_suggestions_for_snapshot(snapshot),
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="overview")],
         )
 
     return AssistantReply(
         reply=(
-            "Je n'ai pas besoin d'un menu deguisé en chat. Dites-moi directement "
-            "ce que vous voulez voir: CV, profil, offres, candidatures, auto-pilote "
-            "ou statistiques."
+            "Je peux vous aider a avancer tout de suite. Dites-moi simplement si vous "
+            "voulez travailler le CV, le profil, les offres, les candidatures ou la mission."
         ),
-        suggestions=READY_SUGGESTIONS if snapshot.has_existing_data else SETUP_SUGGESTIONS,
-        widgets=[_resume_widget(snapshot)] if snapshot.has_existing_data else [_setup_widget()],
+        suggestions=_suggestions_for_snapshot(snapshot),
+        widgets=[_journey_widget(snapshot), _resume_widget(snapshot)]
+        if snapshot.has_existing_data
+        else [_journey_widget(snapshot)],
     )
 
 

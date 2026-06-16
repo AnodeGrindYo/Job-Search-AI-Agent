@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
+import { useAuth } from "../../state/AuthContext";
 import { Icon } from "../ui/Icon";
-import { BOTTOM_NAV } from "./navConfig";
+import { visibleBottomNav } from "./navConfig";
 
 interface BottomNavProps {
   onOpenMenu: () => void;
@@ -8,9 +9,12 @@ interface BottomNavProps {
 
 /** Mobile bottom navigation: primary destinations + full menu. */
 export function BottomNav({ onOpenMenu }: BottomNavProps) {
+  const { me } = useAuth();
+  const items = visibleBottomNav(Boolean(me?.onboarding_complete));
+
   return (
     <nav className="bottomnav" aria-label="Navigation mobile">
-      {BOTTOM_NAV.map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.path}
           to={item.path}

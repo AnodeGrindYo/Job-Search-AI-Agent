@@ -77,6 +77,11 @@ export function OpeningsPage() {
       <PageHeader
         title="Offres trouvees"
         subtitle="FastJob affiche ici les opportunites rattachees a votre profil et a votre mission."
+        actions={
+          <Link to="/" className="btn btn--outline">
+            Retour a l'assistant
+          </Link>
+        }
       />
       <div className="stack">
         <AsyncView

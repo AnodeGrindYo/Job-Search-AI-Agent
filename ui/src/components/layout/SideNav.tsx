@@ -9,7 +9,11 @@ import { ViewModeToggle } from "./ViewModeToggle";
 export function SideNav() {
   const { me } = useAuth();
   const { advanced } = useViewMode();
-  const groups = visibleGroups(Boolean(me?.is_admin), advanced);
+  const groups = visibleGroups(
+    Boolean(me?.is_admin),
+    advanced,
+    Boolean(me?.onboarding_complete),
+  );
 
   return (
     <nav className="sidenav" aria-label="Navigation principale">

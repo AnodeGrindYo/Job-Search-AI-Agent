@@ -250,3 +250,16 @@ nothing is sent without explicit consent.
   repo-local Node with the local nodeenv `PATH` injected; full
   `python dev.py validate` passed on the current repository state
   (3620 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-Q (IN PROGRESS): assistant-first journey persistence and
+  contextual chat widgets. The chat transcript is now persisted per user in
+  localStorage so returning to the Assistant no longer forces a cold bootstrap
+  and spinner just to redisplay the first screen. Backend assistant replies now
+  include a real `journey` widget describing the current stage
+  (CV manquant / profil a finaliser / mission prete), the immediate blockers,
+  and the only actions that make sense now; this appears directly inside the
+  chat before any deep-link navigation. Suggestions are now progression-aware
+  instead of always exposing autopilot/offers/candidatures too early. Core
+  pages (`CV`, `Profil`, `Auto-pilote`, `Offres`, `Candidatures`) now expose a
+  direct "Retour a l'assistant" action, and the sidebar/mobile navigation hide
+  mission surfaces until onboarding is actually complete instead of exposing
+  dead-end screens from the first second. Validation pending for this slice.

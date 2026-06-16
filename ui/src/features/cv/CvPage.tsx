@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Tabs } from "../../components/ui/Tabs";
 import { CvChatBuilder } from "./CvChatBuilder";
@@ -11,11 +11,10 @@ import { CvNextStepsPanel } from "./CvNextStepsPanel";
 const TABS = [
   { id: "import", label: "Importer un CV" },
   { id: "chat", label: "Construire avec l'IA" },
-  { id: "manual", label: "Mon CV de référence" },
-  { id: "documents", label: "CV générés" },
+  { id: "manual", label: "Mon CV de reference" },
+  { id: "documents", label: "CV generes" },
 ];
 
-/** CV hub: build (import / chat / manual) the reference CV, browse variants. */
 export function CvPage() {
   const [params] = useSearchParams();
   const requested = params.get("tab");
@@ -26,7 +25,12 @@ export function CvPage() {
     <>
       <PageHeader
         title="CV"
-        subtitle="Construisez votre CV en discutant avec l'IA, importez-le, ou éditez-le à la main. FastJob en génère ensuite une version optimisée par offre."
+        subtitle="Construisez votre CV en discutant avec l'IA, importez-le, ou editez-le a la main. FastJob en genere ensuite une version optimisee par offre."
+        actions={
+          <Link to="/" className="btn btn--outline">
+            Retour a l'assistant
+          </Link>
+        }
       />
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />

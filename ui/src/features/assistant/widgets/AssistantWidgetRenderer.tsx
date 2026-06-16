@@ -1,5 +1,6 @@
 import type { AssistantWidget } from "../../../api/types";
 import { LinkWidget } from "./LinkWidget";
+import { JourneyWidget } from "./JourneyWidget";
 import { OverviewWidget } from "./OverviewWidget";
 import { OpeningsWidget } from "./OpeningsWidget";
 import { ApplicationsWidget } from "./ApplicationsWidget";
@@ -21,6 +22,8 @@ export function AssistantWidgetRenderer({ widget }: { widget: AssistantWidget })
           }))}
         />
       );
+    case "journey":
+      return <JourneyWidget widget={widget} />;
     case "overview":
       return <OverviewWidget />;
     case "openings":

@@ -7,24 +7,28 @@ import { GithubPanel } from "./GithubPanel";
 import { SkillInsightsPanel } from "./SkillInsightsPanel";
 
 const TABS = [
-  { id: "preferences", label: "Préférences de recherche" },
+  { id: "preferences", label: "Preferences de recherche" },
   { id: "github", label: "GitHub" },
   { id: "insights", label: "Analyse du profil" },
 ];
 
-/** Candidate profile hub: search preferences, GitHub mining, skill gaps. */
 export function ProfilePage() {
   const [tab, setTab] = useState("preferences");
 
   return (
     <>
       <PageHeader
-        title="Profil & préférences"
-        subtitle="Plus votre profil est précis, plus vos candidatures sont pertinentes."
+        title="Profil & preferences"
+        subtitle="Plus votre profil est precis, plus vos candidatures sont pertinentes."
         actions={
-          <Link to="/cv" className="btn btn--outline">
-            Gérer mon CV
-          </Link>
+          <>
+            <Link to="/" className="btn btn--outline">
+              Retour a l'assistant
+            </Link>
+            <Link to="/cv" className="btn btn--outline">
+              Gerer mon CV
+            </Link>
+          </>
         }
       />
       <div className="stack">

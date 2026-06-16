@@ -267,6 +267,25 @@
   background: var(--brand-50);
 }
 
+.journey-widget__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.journey-widget__fact {
+  padding: var(--sp-3);
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--ink-50);
+}
+
+@media (max-width: 699px) {
+  .journey-widget__facts {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Live activity feed */
 .activity {
   display: flex;

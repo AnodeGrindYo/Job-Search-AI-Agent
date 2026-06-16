@@ -37,7 +37,8 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertEqual(payload["suggestions"][0], "Importer mon CV")
         self.assertEqual(len(payload["widgets"]), 1)
         widget = payload["widgets"][0]
-        self.assertEqual(widget["type"], "links")
+        self.assertEqual(widget["type"], "journey")
+        self.assertEqual(widget["status"], "CV manquant")
         labels = [action["label"] for action in widget["actions"]]
         self.assertEqual(labels, ["Importer mon CV", "Construire mon CV avec l'IA"])
 
@@ -63,7 +64,8 @@ class AssistantRoutesTests(unittest.TestCase):
         payload = response.json()
         self.assertIn("J'ai retrouve votre dossier", payload["reply"])
         self.assertNotIn("donnez-moi votre CV", payload["reply"])
-        widget = payload["widgets"][0]
+        self.assertEqual(payload["widgets"][0]["type"], "journey")
+        widget = payload["widgets"][1]
         labels = [action["label"] for action in widget["actions"]]
         self.assertIn("Revoir mon CV de reference", labels)
         self.assertIn("Verifier mon profil", labels)
@@ -76,7 +78,8 @@ class AssistantRoutesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["widgets"][0]["type"], "openings")
+        self.assertEqual(payload["widgets"][0]["type"], "journey")
+        self.assertEqual(payload["widgets"][1]["type"], "openings")
 
     def test_autopilot_message_returns_resume_links_when_blocked(self) -> None:
         upsert_cv_profile(
@@ -94,7 +97,8 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertIn("Blocage actuel", payload["reply"])
-        self.assertEqual(payload["widgets"][0]["type"], "links")
+        self.assertEqual(payload["widgets"][0]["type"], "journey")
+        self.assertEqual(payload["widgets"][1]["type"], "links")
 
 
 if __name__ == "__main__":

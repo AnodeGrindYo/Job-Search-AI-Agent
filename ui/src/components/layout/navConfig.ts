@@ -1,23 +1,15 @@
-/** Single source of truth for app navigation (desktop sidebar + mobile menu). */
 import type { IconName } from "../ui/Icon";
 
-/**
- * Navigation tier:
- * - "core": always visible — the agent-led path that delivers the product
- *   promise (delegate the job search, inspect what the agent prepared).
- * - "advanced": inspection / operator surfaces, hidden until the user opts in
- *   to "Mode avancé". These let a user take back fine-grained control; they
- *   must never be a mandatory step of the normal path.
- */
 export type NavTier = "core" | "advanced";
+export type NavUnlock = "always" | "mission";
 
 export interface NavItem {
   path: string;
   label: string;
   icon: IconName;
-  /** Defaults to "core" when omitted. */
   tier?: NavTier;
   adminOnly?: boolean;
+  unlock?: NavUnlock;
 }
 
 export interface NavGroup {
@@ -30,67 +22,77 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Mon agent",
     items: [
       { path: "/", label: "Assistant", icon: "assistant" },
-      { path: "/autopilot", label: "Auto-pilote", icon: "autopilot" },
-      { path: "/openings", label: "Offres trouvées", icon: "openings" },
-      { path: "/applications", label: "Candidatures", icon: "applications" },
+      { path: "/autopilot", label: "Auto-pilote", icon: "autopilot", unlock: "mission" },
+      { path: "/openings", label: "Offres trouvees", icon: "openings", unlock: "mission" },
+      { path: "/applications", label: "Candidatures", icon: "applications", unlock: "mission" },
     ],
   },
   {
     label: "Mon dossier",
     items: [
-      { path: "/profile", label: "Profil & préférences", icon: "profile" },
+      { path: "/profile", label: "Profil & preferences", icon: "profile" },
       { path: "/cv", label: "CV", icon: "cv" },
-      { path: "/settings", label: "Contrôle & limites", icon: "settings" },
+      { path: "/settings", label: "Controle & limites", icon: "settings" },
     ],
   },
   {
     label: "Suivi",
     items: [
-      { path: "/dashboard", label: "Tableau de bord", icon: "dashboard", tier: "advanced" },
-      { path: "/qualification", label: "Tri des offres", icon: "qualification", tier: "advanced" },
-      { path: "/companies", label: "Entreprises", icon: "companies", tier: "advanced" },
-      { path: "/interviews", label: "Entretiens", icon: "interviews", tier: "advanced" },
-      { path: "/learning", label: "Retours & apprentissage", icon: "learning", tier: "advanced" },
+      { path: "/dashboard", label: "Tableau de bord", icon: "dashboard", tier: "advanced", unlock: "mission" },
+      { path: "/qualification", label: "Tri des offres", icon: "qualification", tier: "advanced", unlock: "mission" },
+      { path: "/companies", label: "Entreprises", icon: "companies", tier: "advanced", unlock: "mission" },
+      { path: "/interviews", label: "Entretiens", icon: "interviews", tier: "advanced", unlock: "mission" },
+      { path: "/learning", label: "Retours & apprentissage", icon: "learning", tier: "advanced", unlock: "mission" },
     ],
   },
   {
-    label: "Données & outils",
+    label: "Donnees & outils",
     items: [
-      { path: "/sources", label: "Sources d'offres", icon: "sources", tier: "advanced" },
-      { path: "/discovery", label: "Découverte", icon: "discovery", tier: "advanced", adminOnly: true },
-      { path: "/forms", label: "Formulaires ATS", icon: "forms", tier: "advanced" },
-      { path: "/analytics", label: "Statistiques", icon: "analytics", tier: "advanced" },
-      { path: "/exports", label: "Exports & Sheets", icon: "exports", tier: "advanced", adminOnly: true },
+      { path: "/sources", label: "Sources d'offres", icon: "sources", tier: "advanced", unlock: "mission" },
+      { path: "/discovery", label: "Decouverte", icon: "discovery", tier: "advanced", adminOnly: true, unlock: "mission" },
+      { path: "/forms", label: "Formulaires ATS", icon: "forms", tier: "advanced", unlock: "mission" },
+      { path: "/analytics", label: "Statistiques", icon: "analytics", tier: "advanced", unlock: "mission" },
+      { path: "/exports", label: "Exports & Sheets", icon: "exports", tier: "advanced", adminOnly: true, unlock: "mission" },
     ],
   },
   {
     label: "Administration",
     items: [
-      { path: "/admin", label: "Console admin", icon: "admin", tier: "advanced", adminOnly: true },
+      { path: "/admin", label: "Console admin", icon: "admin", tier: "advanced", adminOnly: true, unlock: "mission" },
     ],
   },
 ];
 
-/** Bottom navigation (mobile): the four primary destinations + menu. */
 export const BOTTOM_NAV: NavItem[] = [
   { path: "/", label: "Assistant", icon: "assistant" },
-  { path: "/openings", label: "Offres", icon: "openings" },
-  { path: "/applications", label: "Candidatures", icon: "applications" },
-  { path: "/autopilot", label: "Pilote", icon: "autopilot" },
+  { path: "/openings", label: "Offres", icon: "openings", unlock: "mission" },
+  { path: "/applications", label: "Candidatures", icon: "applications", unlock: "mission" },
+  { path: "/autopilot", label: "Pilote", icon: "autopilot", unlock: "mission" },
 ];
 
-/**
- * Groups visible for the current role + view mode.
- *
- * - admin-only items are hidden unless {@link isAdmin}.
- * - "advanced" items are hidden unless {@link advanced} (Mode avancé).
- */
-export function visibleGroups(isAdmin: boolean, advanced: boolean): NavGroup[] {
+function isUnlocked(item: NavItem, onboardingComplete: boolean): boolean {
+  if (item.unlock === "mission") {
+    return onboardingComplete;
+  }
+  return true;
+}
+
+export function visibleGroups(
+  isAdmin: boolean,
+  advanced: boolean,
+  onboardingComplete: boolean,
+): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter(
       (item) =>
-        (!item.adminOnly || isAdmin) && (item.tier !== "advanced" || advanced),
+        (!item.adminOnly || isAdmin) &&
+        (item.tier !== "advanced" || advanced) &&
+        isUnlocked(item, onboardingComplete),
     ),
   })).filter((group) => group.items.length > 0);
+}
+
+export function visibleBottomNav(onboardingComplete: boolean): NavItem[] {
+  return BOTTOM_NAV.filter((item) => isUnlocked(item, onboardingComplete));
 }

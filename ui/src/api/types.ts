@@ -40,6 +40,7 @@ export interface AssistantLinkAction extends Loose {
 export interface AssistantWidget extends Loose {
   type:
     | "links"
+    | "journey"
     | "overview"
     | "openings"
     | "applications"
@@ -47,6 +48,10 @@ export interface AssistantWidget extends Loose {
     | "analytics";
   title?: string | null;
   icon?: string | null;
+  status?: string | null;
+  summary?: string | null;
+  note?: string | null;
+  facts?: Array<{ label: string; value: string }> | null;
   actions?: AssistantLinkAction[] | null;
 }
 
