@@ -328,6 +328,10 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
         "auth_level": "auth_required",
         "contract_status": "needs_idempotency",
     },
+    "workflow_clarifications.py": {
+        "auth_level": "auth_required",
+        "contract_status": "needs_response_model",
+    },
     "workflow_composite.py": {
         "auth_level": "auth_required",
         "contract_status": "needs_idempotency",

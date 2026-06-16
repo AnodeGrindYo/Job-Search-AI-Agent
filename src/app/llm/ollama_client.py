@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
+from collections.abc import Iterator
 from typing import Callable
 
 _DEFAULT_BASE_URL = "http://localhost:11434"
@@ -73,3 +74,47 @@ def generate(
 
     _emit_usage(model, body)
     return body.get("response", "")
+
+
+def stream_generate(
+    prompt: str,
+    *,
+    model: str = "qwen3:8b",
+    system: str | None = None,
+    base_url: str = _DEFAULT_BASE_URL,
+    timeout: int = _DEFAULT_TIMEOUT,
+    temperature: float = 0.1,
+) -> Iterator[str]:
+    """Stream generated text fragments from a local Ollama instance.
+
+    Yields only text emitted by the model through Ollama's ``response`` field.
+    Raises on network or API errors. Usage accounting is emitted when the final
+    ``done`` event carries token counters.
+    """
+    payload: dict = {
+        "model": model,
+        "prompt": prompt,
+        "stream": True,
+        "options": {"temperature": temperature},
+    }
+    if system:
+        payload["system"] = system
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base_url}/api/generate",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        for raw_line in resp:
+            line = raw_line.decode("utf-8").strip()
+            if not line:
+                continue
+            body = json.loads(line)
+            text = body.get("response")
+            if isinstance(text, str) and text:
+                yield text
+            if body.get("done"):
+                _emit_usage(model, body)

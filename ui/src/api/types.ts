@@ -43,6 +43,8 @@ export interface AssistantWidget extends Loose {
     | "journey"
     | "cv_import"
     | "profile_preferences"
+    | "onboarding_checklist"
+    | "clarification_tasks"
     | "overview"
     | "openings"
     | "applications"
@@ -98,6 +100,37 @@ export interface OnboardingStepResult extends Loose {
   completed_steps: number[];
   current_step: number;
   profile_complete: boolean;
+}
+
+export interface ClarificationTask extends Loose {
+  id: number;
+  user_id: number;
+  clarification_key: string;
+  question: string;
+  target_field: string;
+  reason: string;
+  application_ids: number[];
+  blocker_count: number;
+  reusable: boolean;
+  sensitive: boolean;
+  status: string;
+  answer_value?: string | null;
+  answer_source?: string | null;
+  evidence_json?: string | null;
+  created_at: string;
+  updated_at: string;
+  answered_at?: string | null;
+}
+
+export interface ClarificationTasksResponse extends Loose {
+  status: string;
+  count: number;
+  tasks: ClarificationTask[];
+}
+
+export interface ClarificationTaskAnswerResult extends Loose {
+  task: ClarificationTask;
+  profile_updates: Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------

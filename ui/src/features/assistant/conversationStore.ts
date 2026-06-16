@@ -6,6 +6,7 @@ export interface StoredTurn {
   id: string;
   role: "agent" | "user";
   text?: string;
+  thought?: string;
   widgets?: AssistantWidget[];
 }
 

@@ -15,6 +15,8 @@ AssistantWidgetKind = Literal[
     "journey",
     "cv_import",
     "profile_preferences",
+    "onboarding_checklist",
+    "clarification_tasks",
     "overview",
     "openings",
     "applications",
@@ -61,6 +63,7 @@ class AssistantSnapshot:
     missing_consents: list[str]
     applications_total: int
     generated_cv_total: int
+    open_clarification_tasks_total: int
 
 
 def _normalize(text: str) -> str:
@@ -126,6 +129,18 @@ def _count_generated_cvs(connection: sqlite3.Connection, *, user_id: int) -> int
     return int(row[0]) if row is not None else 0
 
 
+def _count_open_clarification_tasks(connection: sqlite3.Connection, *, user_id: int) -> int:
+    row = connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM application_clarification_tasks
+        WHERE user_id = ? AND status = 'open';
+        """,
+        (user_id,),
+    ).fetchone()
+    return int(row[0]) if row is not None else 0
+
+
 def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> AssistantSnapshot:
     onboarding = get_onboarding_state(connection, user.id)
     gate = check_automation_gate(onboarding)
@@ -141,12 +156,17 @@ def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> Assista
     has_profile_preferences = _has_profile_content(profile)
     applications_total = _count_user_applications(connection, user_id=user.id)
     generated_cv_total = _count_generated_cvs(connection, user_id=user.id)
+    open_clarification_tasks_total = _count_open_clarification_tasks(
+        connection,
+        user_id=user.id,
+    )
     has_existing_data = any(
         [
             has_cv_profile,
             has_profile_preferences,
             applications_total > 0,
             generated_cv_total > 0,
+            open_clarification_tasks_total > 0,
         ]
     )
 
@@ -161,6 +181,7 @@ def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> Assista
         missing_consents=list(gate.missing_consents),
         applications_total=applications_total,
         generated_cv_total=generated_cv_total,
+        open_clarification_tasks_total=open_clarification_tasks_total,
     )
 
 
@@ -185,8 +206,21 @@ def _suggestions_for_snapshot(snapshot: AssistantSnapshot) -> list[str]:
     if not snapshot.has_cv_profile:
         return _setup_suggestions()
     if not snapshot.onboarding_complete or not snapshot.has_profile_preferences:
-        return _blocked_suggestions()
+        suggestions = _blocked_suggestions()
+        if snapshot.open_clarification_tasks_total > 0:
+            suggestions.insert(0, "Questions en attente")
+        return suggestions
     return _ready_suggestions()
+
+
+def _blocked_widgets(snapshot: AssistantSnapshot) -> list[AssistantWidget]:
+    widgets = [_journey_widget(snapshot)]
+    if not snapshot.onboarding_complete or not snapshot.has_profile_preferences:
+        widgets.append(AssistantWidget(type="onboarding_checklist"))
+        widgets.append(AssistantWidget(type="profile_preferences"))
+    if snapshot.open_clarification_tasks_total > 0:
+        widgets.append(AssistantWidget(type="clarification_tasks"))
+    return widgets
 
 
 def _profile_actions() -> list[AssistantLinkAction]:
@@ -392,9 +426,7 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             f" Votre dossier contient deja {snapshot.applications_total} candidature(s)."
         )
 
-    widgets = [_journey_widget(snapshot)]
-    if not snapshot.has_profile_preferences or not snapshot.onboarding_complete:
-        widgets.append(AssistantWidget(type="profile_preferences"))
+    widgets = _blocked_widgets(snapshot)
     widgets.append(_resume_widget(snapshot))
 
     return AssistantReply(
@@ -457,8 +489,7 @@ def _profile_reply(snapshot: AssistantSnapshot) -> AssistantReply:
         ),
         suggestions=_blocked_suggestions() if not snapshot.onboarding_complete else ["Mon CV", "Mes offres compatibles", "Lance l'auto-pilote"],
         widgets=[
-            _journey_widget(snapshot),
-            AssistantWidget(type="profile_preferences"),
+            *_blocked_widgets(snapshot),
             AssistantWidget(
                 type="links",
                 title="Profil et preferences",
@@ -496,7 +527,7 @@ def _autopilot_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             f"Blocage actuel: {detail}. Je vous renvoie vers les bons ecrans."
         ),
         suggestions=_blocked_suggestions(),
-        widgets=[_journey_widget(snapshot), AssistantWidget(type="profile_preferences"), _resume_widget(snapshot)],
+        widgets=[*_blocked_widgets(snapshot), _resume_widget(snapshot)],
     )
 
 
@@ -513,6 +544,19 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
 
     if any(token in normalized for token in ["profil", "preference", "ciblage", "github", "competence"]):
         return _profile_reply(snapshot)
+
+    if any(token in normalized for token in ["question", "questions", "clarification", "attente", "reponse"]):
+        return AssistantReply(
+            reply=(
+                "Voici les questions qui bloquent encore certaines preuves ou candidatures. "
+                "Repondez ici et je mets le dossier a jour."
+            ),
+            suggestions=_suggestions_for_snapshot(snapshot),
+            widgets=[
+                *_blocked_widgets(snapshot),
+                _resume_widget(snapshot),
+            ],
+        )
 
     if any(token in normalized for token in ["manque", "bloque", "blocage", "pourquoi pas", "etapes"]):
         return _autopilot_reply(snapshot)
@@ -562,3 +606,39 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
 
 def reply_to_dict(reply: AssistantReply) -> dict[str, object]:
     return asdict(reply)
+
+
+def build_streaming_prompt(
+    *,
+    message: str,
+    snapshot: AssistantSnapshot,
+    routed_reply: AssistantReply,
+) -> str:
+    """Build the prompt used by the real streamed local-model assistant path."""
+    state = {
+        "has_cv_profile": snapshot.has_cv_profile,
+        "has_profile_preferences": snapshot.has_profile_preferences,
+        "has_existing_data": snapshot.has_existing_data,
+        "automation_allowed": snapshot.automation_allowed,
+        "onboarding_complete": snapshot.onboarding_complete,
+        "missing_steps": snapshot.missing_steps,
+        "missing_consents": snapshot.missing_consents,
+        "applications_total": snapshot.applications_total,
+        "generated_cv_total": snapshot.generated_cv_total,
+        "open_clarification_tasks_total": snapshot.open_clarification_tasks_total,
+        "suggestions": routed_reply.suggestions,
+        "widget_types": [widget.type for widget in routed_reply.widgets],
+    }
+    return (
+        "Tu es l'assistant produit FastJob, un agent local de prospection et de candidature.\n"
+        "Reponds en francais, de facon concise, concrete et rassurante.\n"
+        "Ne pretends jamais avoir lance une action qui n'est pas dans l'etat fourni.\n"
+        "Ne promets aucun envoi sans consentement explicite.\n"
+        "N'invente pas d'offres, de candidatures, de resultats, de sources ou de donnees personnelles.\n"
+        "Si le modele emet des balises <think>...</think>, elles seront affichees comme raisonnement du modele; "
+        "sinon seule la reponse sera affichee.\n\n"
+        f"Message utilisateur:\n{message.strip()}\n\n"
+        f"Etat reel FastJob:\n{state}\n\n"
+        f"Reponse backend deterministe de reference:\n{routed_reply.reply}\n\n"
+        "Formule la reponse finale pour l'utilisateur. Garde les memes contraintes et la meme prochaine action utile."
+    )

@@ -8,7 +8,7 @@
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
-  fd217e06, 2b963af5, a7e8aacc
+  fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -263,7 +263,7 @@ nothing is sent without explicit consent.
   direct "Retour a l'assistant" action, and the sidebar/mobile navigation hide
   mission surfaces until onboarding is actually complete instead of exposing
   dead-end screens from the first second.
-- INIT-0161-R (DONE, commit pending): the assistant now emits and renders real
+- INIT-0161-R (DONE, commit 62c95c6a): the assistant now emits and renders real
   inline action widgets instead of bouncing the user out of the chat for the
   next obvious step. New widget kinds `cv_import` and `profile_preferences`
   embed the actual `CvImportPanel` and `PreferencesForm` inside the
@@ -280,3 +280,39 @@ nothing is sent without explicit consent.
   `tests.test_server_auth` passed (15 tests); tracking governance passed; UI
   build passed via repo-local Node; full `python dev.py validate` passed on the
   current repository state (3622 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-S (DONE, commit pending): the assistant now surfaces the next real
+  blockers inline instead of only telling the user to "complete the profile".
+  Added authenticated workflow clarification-task API routes
+  (`GET /api/v1/workflow/clarification-tasks`,
+  `POST /api/v1/workflow/clarification-tasks/{clarification_key}/answer`) over
+  the existing persisted clarification store, with owner scoping and reusable
+  profile updates preserved. The assistant contract gained two new widget kinds:
+  `onboarding_checklist`, which embeds the current onboarding step, progress,
+  local analysis preview, and save/finish actions directly inside the chat; and
+  `clarification_tasks`, which lists open reusable questions and lets the user
+  answer them inline so FastJob updates the dossier without forcing a trip
+  through other screens. Assistant bootstrap/blocker replies now emit these
+  widgets contextually whenever onboarding or clarification debt exists.
+  Validation run: targeted `unittest` suites
+  `tests.test_server_assistant` and
+  `tests.test_server_workflow_clarification_tasks` passed (9 tests); API
+  contract regression suite `tests.test_server_api_contract` passed (23 tests
+  total with the assistant/clarification suites); UI build passed via
+  repo-local Node; full `python dev.py validate` passed on the current
+  repository state (3626 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-T (DONE, commit pending): real local-model streaming for the assistant chat.
+  Replaced the prior perceived-wait UI affordance with a real streamed path:
+  `app.llm.ollama_client.stream_generate()` calls Ollama `/api/generate` with
+  `stream: true`; `POST /api/v1/assistant/respond-stream` emits SSE
+  `thought_delta` only when the model actually outputs `<think>...</think>`,
+  `answer_delta` for real model text fragments, and `final` for the existing
+  backend widgets/suggestions. The Assistant UI now consumes the POST stream
+  with `ReadableStream.getReader()` and updates the transcript as network
+  chunks arrive. No fake work steps, fake typewriter timer, or synthetic
+  chain-of-thought remain in this slice. Validation run: targeted `unittest`
+  suites `tests.test_server_assistant`,
+  `tests.test_server_workflow_clarification_tasks`, and
+  `tests.test_server_api_contract` passed (23 tests total); tracking governance
+  passed; UI build passed via repo-local Node with the local nodeenv `PATH`
+  injected; full `python dev.py validate` passed on the current repository
+  state (3626 tests OK, skipped=9, UI build OK, smoke OK).

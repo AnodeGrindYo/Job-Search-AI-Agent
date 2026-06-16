@@ -280,10 +280,46 @@
   background: var(--ink-50);
 }
 
+.clarification-task {
+  padding: var(--sp-3);
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--ink-50);
+}
+
 @media (max-width: 699px) {
   .journey-widget__facts {
     grid-template-columns: 1fr;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat__typing span {
+    animation: none;
+  }
+}
+
+.chat__streamed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.chat__thought {
+  border-left: 2px solid var(--ink-300);
+  padding-left: var(--sp-2);
+  color: var(--ink-600);
+  font-size: var(--fs-xs);
+}
+
+.chat__thought summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.chat__thought-body {
+  margin-top: var(--sp-2);
+  white-space: pre-wrap;
 }
 
 /* Live activity feed */

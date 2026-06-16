@@ -3,6 +3,8 @@ import { LinkWidget } from "./LinkWidget";
 import { JourneyWidget } from "./JourneyWidget";
 import { CvImportWidget } from "./CvImportWidget";
 import { ProfilePreferencesWidget } from "./ProfilePreferencesWidget";
+import { OnboardingChecklistWidget } from "./OnboardingChecklistWidget";
+import { ClarificationTasksWidget } from "./ClarificationTasksWidget";
 import { OverviewWidget } from "./OverviewWidget";
 import { OpeningsWidget } from "./OpeningsWidget";
 import { ApplicationsWidget } from "./ApplicationsWidget";
@@ -36,6 +38,10 @@ export function AssistantWidgetRenderer({
       return <CvImportWidget onRefreshContext={onRefreshContext} />;
     case "profile_preferences":
       return <ProfilePreferencesWidget onRefreshContext={onRefreshContext} />;
+    case "onboarding_checklist":
+      return <OnboardingChecklistWidget onRefreshContext={onRefreshContext} />;
+    case "clarification_tasks":
+      return <ClarificationTasksWidget onRefreshContext={onRefreshContext} />;
     case "overview":
       return <OverviewWidget />;
     case "openings":

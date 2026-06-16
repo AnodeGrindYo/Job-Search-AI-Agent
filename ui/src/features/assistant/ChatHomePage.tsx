@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { assistantApi } from "../../api/endpoints/assistant";
+import { assistantApi, type AssistantStreamEvent } from "../../api/endpoints/assistant";
 import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
-import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 import {
@@ -22,11 +21,16 @@ function turnsToMessages(
 ): ChatMessage[] {
   return turns.flatMap((turn) => {
     const items: ChatMessage[] = [];
-    if (turn.text) {
+    if (turn.text || turn.thought) {
       items.push({
         id: turn.id,
         role: turn.role,
-        content: turn.text,
+        content:
+          turn.role === "agent" ? (
+            <StreamedAgentMessage text={turn.text || ""} thought={turn.thought || ""} />
+          ) : (
+            turn.text
+          ),
       });
     }
     if (turn.role === "agent" && Array.isArray(turn.widgets)) {
@@ -45,6 +49,26 @@ function turnsToMessages(
   });
 }
 
+function StreamedAgentMessage({
+  text,
+  thought,
+}: {
+  text: string;
+  thought: string;
+}) {
+  return (
+    <div className="chat__streamed">
+      {thought ? (
+        <details className="chat__thought" open>
+          <summary>Raisonnement emis par le modele</summary>
+          <div className="chat__thought-body">{thought}</div>
+        </details>
+      ) : null}
+      {text ? <div>{text}</div> : null}
+    </div>
+  );
+}
+
 function replyToTurn(reply: AssistantReply): StoredTurn {
   return {
     id: nextId(),
@@ -60,10 +84,12 @@ export function ChatHomePage() {
   const [turns, setTurns] = useState<StoredTurn[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [bootstrapping, setBootstrapping] = useState(false);
+  const [streaming, setStreaming] = useState(false);
   const userId = me?.user_id ?? null;
 
   const appendReply = useCallback((reply: AssistantReply) => {
-    setTurns((current) => [...current, replyToTurn(reply)]);
+    const turn = replyToTurn(reply);
+    setTurns((current) => [...current, turn]);
     setSuggestions(reply.suggestions || []);
   }, []);
 
@@ -75,30 +101,47 @@ export function ChatHomePage() {
     appendReply(reply);
   }, [appendReply, status, userId]);
 
-  const respond = useAction(
-    (message: string) => assistantApi.respond(message),
-    {
-      onSuccess: appendReply,
-      onError: (error) => {
-        notify(error.message, "error");
-        setTurns((current) => [
-          ...current,
-          {
-            id: nextId(),
-            role: "agent",
-            text:
-              "Je n'ai pas pu traiter votre demande tout de suite. Le serveur a renvoye une erreur exploitable dans les diagnostics.",
-          },
-        ]);
-      },
-    },
-  );
+  const applyStreamEvent = useCallback((agentTurnId: string, event: AssistantStreamEvent) => {
+    if (event.type === "thought_delta" || event.type === "answer_delta") {
+      setTurns((current) =>
+        current.map((turn) => {
+          if (turn.id !== agentTurnId) {
+            return turn;
+          }
+          if (event.type === "thought_delta") {
+            return { ...turn, thought: `${turn.thought || ""}${event.text}` };
+          }
+          return { ...turn, text: `${turn.text || ""}${event.text}` };
+        }),
+      );
+      return;
+    }
+    if (event.type === "final") {
+      setSuggestions(event.reply.suggestions || []);
+      setTurns((current) =>
+        current.map((turn) =>
+          turn.id === agentTurnId
+            ? {
+                ...turn,
+                text: event.reply.reply || turn.text || "",
+                widgets: event.reply.widgets || [],
+              }
+            : turn,
+        ),
+      );
+      return;
+    }
+    if (event.type === "error") {
+      throw new Error(event.message);
+    }
+  }, []);
 
   useEffect(() => {
     if (status !== "authenticated" || userId == null) {
       setTurns([]);
       setSuggestions([]);
       setBootstrapping(false);
+      setStreaming(false);
       return;
     }
     const cached = loadAssistantConversation(userId);
@@ -116,7 +159,8 @@ export function ChatHomePage() {
         if (!active) {
           return;
         }
-        setTurns([replyToTurn(reply)]);
+        const turn = replyToTurn(reply);
+        setTurns([turn]);
         setSuggestions(reply.suggestions || []);
       })
       .catch((error: { message?: string }) => {
@@ -155,10 +199,13 @@ export function ChatHomePage() {
       void assistantApi
         .bootstrap()
         .then((reply) => {
-          setTurns([replyToTurn(reply)]);
+          const turn = replyToTurn(reply);
+          setTurns([turn]);
           setSuggestions(reply.suggestions || []);
         })
-        .finally(() => setBootstrapping(false));
+        .finally(() => {
+          setBootstrapping(false);
+        });
     };
     window.addEventListener("fastjob:workspace-reset", handleWorkspaceReset);
     return () => {
@@ -172,13 +219,44 @@ export function ChatHomePage() {
   );
 
   const handleSend = (text: string) => {
+    if (streaming) {
+      return;
+    }
     const userTurn: StoredTurn = {
       id: nextId(),
       role: "user",
       text,
     };
-    setTurns((current) => [...current, userTurn]);
-    void respond.run(text);
+    const agentTurnId = nextId();
+    setTurns((current) => [
+      ...current,
+      userTurn,
+      { id: agentTurnId, role: "agent", text: "" },
+    ]);
+    setSuggestions([]);
+    setStreaming(true);
+    void assistantApi
+      .respondStream(text, {
+        onEvent: (event) => applyStreamEvent(agentTurnId, event),
+      })
+      .catch((error: { message?: string }) => {
+        const message =
+          error.message ||
+          "Le streaming du modele local est indisponible. Aucune reponse simulee n'a ete generee.";
+        notify(message, "error");
+        setTurns((current) =>
+          current.map((turn) =>
+            turn.id === agentTurnId
+              ? {
+                  ...turn,
+                  text: `${message} Verifiez Ollama et le modele configure, puis relancez.`,
+                  widgets: [],
+                }
+              : turn,
+          ),
+        );
+      })
+      .finally(() => setStreaming(false));
   };
 
   return (
@@ -186,7 +264,7 @@ export function ChatHomePage() {
       variant="page"
       messages={messages}
       onSend={handleSend}
-      pending={bootstrapping || respond.pending}
+      pending={bootstrapping || streaming}
       suggestions={suggestions}
       placeholder="Dites-moi ce que vous voulez reprendre ou deleguer..."
       hint="Parlez a FastJob comme a votre agent: CV, profil, offres, candidatures, auto-pilote, statistiques."

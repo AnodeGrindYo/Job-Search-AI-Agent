@@ -1,5 +1,7 @@
 import { http, type QueryParams } from "../http";
 import type {
+  ClarificationTaskAnswerResult,
+  ClarificationTasksResponse,
   CompanyToSheetPayload,
   GenerateLettersPayload,
   Loose,
@@ -27,6 +29,20 @@ export const workflowApi = {
       workflow_name: workflowName,
     }),
   run: (runId: number) => http.get<WorkflowRun>(`/workflow/runs/${runId}`),
+  clarificationTasks: (status = "open") =>
+    http.get<ClarificationTasksResponse>("/workflow/clarification-tasks", { status }),
+  answerClarificationTask: (
+    clarificationKey: string,
+    payload: {
+      answer_value: string;
+      answer_source?: string;
+      apply_to_profile?: boolean;
+    },
+  ) =>
+    http.post<ClarificationTaskAnswerResult>(
+      `/workflow/clarification-tasks/${encodeURIComponent(clarificationKey)}/answer`,
+      payload,
+    ),
   generateLetters: (payload: GenerateLettersPayload) =>
     http.post<Loose>("/workflow/artifacts/generate-letters", payload),
   convertLettersPdf: () =>
