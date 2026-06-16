@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { gameApi } from "../../api/endpoints/game";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { StatusBadge } from "../../components/ui/Badge";
@@ -36,6 +37,7 @@ export function CommandCenterPanel() {
         const sources = asRecord(state.sources);
         const notifications = asRecord(state.notifications);
         const completeness = asNumber(player.completeness) ?? 0;
+        const hasUsableProfile = Boolean(player.has_skills) || completeness >= 0.5;
 
         return (
           <div className="stack">
@@ -52,37 +54,86 @@ export function CommandCenterPanel() {
                   </div>
                   <ProgressBar ratio={completeness} />
                   <p className="small muted">
-                    {completeness >= 0.8
+                    {hasUsableProfile && completeness >= 0.8
                       ? "FastJob peut preparer des candidatures massives et personnalisees."
-                      : "Donnez un CV ou quelques criteres pour que l'agent prepare mieux les candidatures."}
+                      : "Importez un CV ou donnez vos criteres pour que l'agent parte d'un vrai profil."}
                   </p>
                 </div>
               </Card>
-              <CommandButtons onDone={query.refresh} />
+              {hasUsableProfile ? (
+                <CommandButtons onDone={query.refresh} />
+              ) : (
+                <Card title="Confier une mission a FastJob">
+                  <div className="stack-sm">
+                    <p className="muted">
+                      FastJob a besoin de votre CV, de vos criteres ou de vos
+                      limites avant de chercher et trier en volume. Sans cela,
+                      les compteurs globaux restent caches pour ne pas simuler
+                      une recherche personnalisee.
+                    </p>
+                    <div className="row-wrap">
+                      <Link className="btn" to="/cv?tab=import">
+                        Importer mon CV
+                      </Link>
+                      <Link className="btn btn--outline" to="/profile">
+                        Completer mes preferences
+                      </Link>
+                    </div>
+                  </div>
+                </Card>
+              )}
             </div>
 
             <div className="grid-cards">
               <StatCard
                 label="Opportunites candidates"
-                value={formatNumber(asNumber(opportunities.quest_board_count) ?? 0)}
-                hint={`${formatNumber(asNumber(opportunities.total_openings) ?? 0)} offres au total`}
+                value={
+                  hasUsableProfile
+                    ? formatNumber(asNumber(opportunities.quest_board_count) ?? 0)
+                    : "0"
+                }
+                hint={
+                  hasUsableProfile
+                    ? `${formatNumber(asNumber(opportunities.total_openings) ?? 0)} offres au total`
+                    : "En attente du profil"
+                }
               />
               <StatCard
                 label="Candidatures preparees"
-                value={formatNumber(asNumber(applications.forge_drafts) ?? 0)}
+                value={
+                  hasUsableProfile
+                    ? formatNumber(asNumber(applications.forge_drafts) ?? 0)
+                    : "0"
+                }
               />
               <StatCard
                 label="Envois reels effectues"
-                value={formatNumber(asNumber(applications.campaigns_sent) ?? 0)}
+                value={
+                  hasUsableProfile
+                    ? formatNumber(asNumber(applications.campaigns_sent) ?? 0)
+                    : "0"
+                }
               />
               <StatCard
                 label="Couverture active"
-                value={formatNumber(asNumber(sources.radar_sources_active) ?? 0)}
-                hint={`${formatNumber(asNumber(sources.scanner_pending_candidates) ?? 0)} pistes a examiner`}
+                value={
+                  hasUsableProfile
+                    ? formatNumber(asNumber(sources.radar_sources_active) ?? 0)
+                    : "0"
+                }
+                hint={
+                  hasUsableProfile
+                    ? `${formatNumber(asNumber(sources.scanner_pending_candidates) ?? 0)} pistes a examiner`
+                    : "En attente du profil"
+                }
               />
               <StatCard
                 label="Relances dues"
-                value={formatNumber(asNumber(notifications.due_followups) ?? 0)}
+                value={
+                  hasUsableProfile
+                    ? formatNumber(asNumber(notifications.due_followups) ?? 0)
+                    : "0"
+                }
               />
             </div>
 

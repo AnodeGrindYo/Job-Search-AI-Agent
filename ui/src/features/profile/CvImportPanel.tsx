@@ -14,21 +14,16 @@ type Phase = "source" | "review" | "done";
 
 const ACCEPTED = ".pdf,.docx,.doc,.odt,.txt,.md,.rtf";
 
-/** Plain-French explanations keyed by the backend's typed error codes, so the
- *  user never sees a raw "Erreur HTTP 500" or an English technical string. */
 const FR_BY_CODE: Record<string, string> = {
   CV_FILE_CONVERSION_EMPTY:
-    "Je n'ai pas réussi à extraire de texte de ce fichier. Il est peut-être scanné sous forme d'image.",
-  CV_FILE_CONVERSION_FAILED:
-    "Je n'ai pas réussi à lire ce fichier.",
-  LOCAL_MODEL_UNAVAILABLE:
-    "Le modèle d'IA local n'est pas disponible sur cette machine.",
+    "Je n'ai pas reussi a extraire de texte de ce fichier. Il est peut-etre scanne comme une image.",
+  CV_FILE_CONVERSION_FAILED: "Je n'ai pas reussi a lire ce fichier.",
+  LOCAL_MODEL_UNAVAILABLE: "Le modele d'IA local n'est pas disponible sur cette machine.",
   LOCAL_MODEL_OFFLINE:
-    "Le service d'IA local ne répond pas. Il n'est probablement pas démarré.",
-  LOCAL_MODEL_TIMEOUT:
-    "Le modèle d'IA local a mis trop de temps à répondre.",
-  LOCAL_MODEL_ERROR: "Le service d'IA local a renvoyé une erreur.",
-  CV_EXTRACTION_FAILED: "FastJob n'a pas réussi à analyser ce CV automatiquement.",
+    "Le service d'IA local ne repond pas. Il n'est probablement pas demarre.",
+  LOCAL_MODEL_TIMEOUT: "Le modele d'IA local a mis trop de temps a repondre.",
+  LOCAL_MODEL_ERROR: "Le service d'IA local a renvoye une erreur.",
+  CV_EXTRACTION_FAILED: "FastJob n'a pas reussi a analyser ce CV automatiquement.",
 };
 
 function errorCode(error: ApiError | null): string | null {
@@ -43,23 +38,20 @@ function frenchError(error: ApiError | null): string {
   return error?.message ?? "Une erreur est survenue.";
 }
 
-/** True when the failure is a local-model issue the user can step past without AI. */
 function isModelIssue(error: ApiError | null): boolean {
   const code = errorCode(error);
   return Boolean(code && code.startsWith("LOCAL_MODEL"));
 }
 
 interface CvImportPanelProps {
-  /** Refresh the profile/CV tabs once extraction has enriched the profile. */
   onImported?: () => void;
 }
 
 /**
  * CV import that keeps the user moving:
- *   1. Drop a file (primary) or paste text (secondary) → editable preview.
- *   2. Extract with the local model → enriched profile.
- * If the local model is down or missing, the user is never blocked: the CV
- * text is preserved and a degraded, model-free extraction is offered.
+ *   1. Drop a file or paste text.
+ *   2. Review the extracted text.
+ *   3. Build the profile through the local model, or fall back without AI.
  */
 export function CvImportPanel({ onImported }: CvImportPanelProps) {
   const { notify } = useToast();
@@ -80,7 +72,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
         const text = asString(asRecord(result).cv_text, "");
         setReviewText(text);
         setPhase("review");
-        notify("Fichier lu — relisez le texte avant l'analyse.", "success");
+        notify("Fichier lu. Relisez le texte avant l'analyse.", "success");
       },
     },
   );
@@ -110,7 +102,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
-        notify("Profil minimal créé sans IA.", "success");
+        notify("Profil exploitable cree sans IA.", "success");
         onImported?.();
       },
     },
@@ -140,7 +132,6 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
     degraded.reset();
   };
 
-  // ---- Phase 1: choose a source -------------------------------------------
   if (phase === "source") {
     return (
       <div className="stack">
@@ -171,13 +162,14 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 onChange={(event) => handleFiles(event.target.files)}
               />
               {convertFile.pending ? (
-                <p className="dropzone__title">Lecture de {fileName}…</p>
+                <p className="dropzone__title">Lecture de {fileName}...</p>
               ) : (
                 <>
-                  <p className="dropzone__title">Déposez votre CV ici</p>
+                  <p className="dropzone__title">Deposez votre CV ici</p>
                   <p className="dropzone__hint">
-                    ou cliquez pour choisir un fichier — PDF, DOCX, ODT, TXT.
-                    Lu localement puis supprimé, sans modifier votre profil.
+                    ou cliquez pour choisir un fichier: PDF, DOCX, ODT, TXT.
+                    Le fichier est lu localement puis supprime, sans modifier
+                    votre profil avant validation.
                   </p>
                 </>
               )}
@@ -188,8 +180,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <div className="stack-sm">
                   <strong>{frenchError(convertFile.error)}</strong>
                   <span className="small muted">
-                    Essayez un autre fichier, ou collez le texte de votre CV
-                    ci-dessous.
+                    L'import n'est pas bloque: collez le texte de votre CV
+                    ci-dessous et FastJob continuera a construire votre profil.
                   </span>
                 </div>
               </RiskBanner>
@@ -197,13 +189,13 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
           </div>
         </Card>
 
-        <details className="disclosure">
-          <summary>Je n'ai pas de fichier — coller le texte de mon CV</summary>
+        <details className="disclosure" open={Boolean(convertFile.error)}>
+          <summary>Je n'ai pas de fichier - coller le texte de mon CV</summary>
           <div className="stack" style={{ marginTop: 12 }}>
             <TextAreaField
               label="Texte du CV"
               rows={10}
-              placeholder="Collez ici le contenu complet de votre CV…"
+              placeholder="Collez ici le contenu complet de votre CV..."
               value={pasted}
               onChange={(event) => setPasted(event.target.value)}
             />
@@ -224,7 +216,6 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
     );
   }
 
-  // ---- Phase 2: review the converted text ---------------------------------
   if (phase === "review") {
     const modelDown = isModelIssue(extract.error);
     return (
@@ -238,8 +229,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       >
         <div className="stack">
           <p className="small muted">
-            Corrigez le texte si besoin. À l'étape suivante, FastJob en extrait
-            votre profil.
+            Corrigez le texte si besoin. A l'etape suivante, FastJob extrait
+            votre profil pour pouvoir prospecter et preparer les candidatures.
           </p>
           <TextAreaField
             label="Texte du CV"
@@ -253,8 +244,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
             onChange={setOverwrite}
           />
           <RiskBanner kinds={["llm"]} tone="info">
-            L'analyse utilise le modèle local. Vérifiez ensuite le résultat dans
-            vos préférences et votre CV.
+            L'analyse utilise le modele local. Verifiez ensuite le resultat dans
+            vos preferences et votre CV.
           </RiskBanner>
 
           {extract.error && (
@@ -263,13 +254,13 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <strong>{frenchError(extract.error)}</strong>
                 {modelDown ? (
                   <span className="small muted">
-                    Votre texte est conservé. FastJob peut créer un profil
-                    minimal sans IA (nom, email, téléphone, compétences), que
-                    vous pourrez compléter ou ré-analyser plus tard.
+                    Votre texte est conserve. FastJob peut creer un profil
+                    exploitable sans IA, que vous pourrez completer ou
+                    re-analyser plus tard.
                   </span>
                 ) : (
                   <span className="small muted">
-                    Votre texte est conservé. Vous pouvez réessayer.
+                    Votre texte est conserve. Vous pouvez reessayer.
                   </span>
                 )}
               </div>
@@ -282,7 +273,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
               disabled={!reviewText.trim() || degraded.pending}
               onClick={() => void extract.run()}
             >
-              {extract.error ? "Réessayer l'analyse" : "Analyser et enrichir mon profil"}
+              {extract.error ? "Reessayer l'analyse" : "Analyser et enrichir mon profil"}
             </Button>
             {(modelDown || degraded.error) && (
               <Button
@@ -300,7 +291,6 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
     );
   }
 
-  // ---- Phase 3: recap ------------------------------------------------------
   const recapRecord = asRecord(recap);
   const fieldsUpdated = asArray<string>(recapRecord.fields_updated);
   const skillsFound = asNumber(recapRecord.skills_found) ?? 0;
@@ -309,7 +299,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
 
   return (
     <Card
-      title={wasDegraded ? "Profil minimal créé" : "Import terminé"}
+      title={wasDegraded ? "Profil exploitable cree" : "Import termine"}
       actions={
         <Button variant="outline" size="sm" onClick={reset}>
           Importer un autre CV
@@ -319,14 +309,14 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       <div className="stack">
         {wasDegraded && (
           <RiskBanner kinds={[]} tone="info">
-            Créé sans IA à partir de ce que FastJob a pu lire. Complétez-le dans
-            vos préférences, ou relancez l'analyse IA quand le modèle local sera
+            Cree sans IA a partir de ce que FastJob a pu lire. Completez-le dans
+            vos preferences, ou relancez l'analyse IA quand le modele local sera
             disponible.
           </RiskBanner>
         )}
         <div className="row-wrap">
-          <Badge tone="ok">{fieldsUpdated.length} champ(s) mis à jour</Badge>
-          <Badge tone="brand">{skillsFound} compétence(s) trouvée(s)</Badge>
+          <Badge tone="ok">{fieldsUpdated.length} champ(s) mis a jour</Badge>
+          <Badge tone="brand">{skillsFound} competence(s) trouvee(s)</Badge>
           {warnings.length > 0 && (
             <Badge tone="warn">{warnings.length} avertissement(s)</Badge>
           )}
@@ -354,7 +344,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
           </div>
         )}
         <p className="small muted">
-          Vérifiez le résultat dans l'onglet « Mon CV de référence ».
+          Verifiez le resultat dans l'onglet Mon CV de reference.
         </p>
       </div>
     </Card>
