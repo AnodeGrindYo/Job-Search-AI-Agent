@@ -161,6 +161,7 @@ def create_beta_session(
         raise HTTPException(status_code=403, detail=f"User account is not active: {email}")
 
     raw_token, session = create_session(connection, user.id, label=label)
+    connection.commit()
 
     return {
         "token": raw_token,  # shown ONCE — client must store it
@@ -201,6 +202,7 @@ def revoke_current_session(
     session = get_session_by_token(connection, raw_token)
     if session:
         revoke_session(connection, session.id)
+        connection.commit()
         return {"revoked": True, "session_id": session.id}
     return {"revoked": False, "reason": "Session not found"}
 
@@ -236,6 +238,7 @@ def create_beta_user(
         user = create_user(connection, email, display_name)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    connection.commit()
 
     return {
         "user_id": user.id,

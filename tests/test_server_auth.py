@@ -129,6 +129,40 @@ class ServerAuthRoutesTests(unittest.TestCase):
         self.assertEqual(payload["label"], "cli")
         self.assertIn("token", payload)
 
+    def test_created_beta_user_can_receive_persisted_session_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            admin_token = self._create_local_admin_token(app)
+
+            with TestClient(app) as client:
+                create_response = client.post(
+                    "/api/v1/auth/users",
+                    headers={"Authorization": f"Bearer {admin_token}"},
+                    json={
+                        "email": "created-user@example.com",
+                        "display_name": "Created User",
+                    },
+                )
+                session_response = client.post(
+                    "/api/v1/auth/sessions",
+                    headers={"Authorization": f"Bearer {admin_token}"},
+                    json={
+                        "email": "created-user@example.com",
+                        "label": "created-user-token",
+                    },
+                )
+
+                self.assertEqual(create_response.status_code, 201)
+                self.assertEqual(session_response.status_code, 201)
+                token = session_response.json()["token"]
+                me_response = client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        self.assertEqual(me_response.status_code, 200)
+        self.assertEqual(me_response.json()["email"], "created-user@example.com")
+
 
 if __name__ == "__main__":
     unittest.main()

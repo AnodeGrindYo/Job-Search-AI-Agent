@@ -369,9 +369,15 @@ def _persist_cv_text(
     model_name: str,
     overwrite: bool,
     db,
+    user_id: int,
 ) -> dict[str, object]:
     fields = extract_profile_fields(cv_text, _build_cv_llm_fn(model_name))
-    result = apply_extracted_profile_fields(db, fields, overwrite=overwrite)
+    result = apply_extracted_profile_fields(
+        db,
+        fields,
+        overwrite=overwrite,
+        user_id=user_id,
+    )
     return {
         "fields_updated": result.fields_updated,
         "skills_found": result.skills_found,
@@ -384,10 +390,16 @@ def _persist_cv_text_degraded(
     cv_text: str,
     overwrite: bool,
     db,
+    user_id: int,
 ) -> dict[str, object]:
     """Model-free extraction + persist, for the degraded path."""
     fields = extract_profile_fields_basic(cv_text)
-    result = apply_extracted_profile_fields(db, fields, overwrite=overwrite)
+    result = apply_extracted_profile_fields(
+        db,
+        fields,
+        overwrite=overwrite,
+        user_id=user_id,
+    )
     return {
         "degraded": True,
         "message": (
@@ -425,6 +437,7 @@ def import_cv(
     payload: CVImportPayload,
     db=Depends(get_db),
     config=Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ):
     """Extract profile fields from CV markdown text and persist them.
 
@@ -440,6 +453,7 @@ def import_cv(
                 cv_text=payload.cv_text,
                 overwrite=payload.overwrite,
                 db=db,
+                user_id=current_user.id,
             ),
             status_code=200,
         )
@@ -475,6 +489,7 @@ def import_cv(
             model_name=model_name,
             overwrite=payload.overwrite,
             db=db,
+            user_id=current_user.id,
         )
     except Exception as exc:  # noqa: BLE001 — classify into a typed user error
         return _model_unavailable_response(cv_text=payload.cv_text, exc=exc)
@@ -492,6 +507,7 @@ def import_cv_file(
     degraded: bool = Form(default=False),
     db=Depends(get_db),
     config=Depends(get_runtime_config),
+    current_user: AuthUser = Depends(get_current_user),
 ):
     """Convert an uploaded CV file, then optionally extract profile fields.
 
@@ -545,6 +561,7 @@ def import_cv_file(
             cv_text=cv_text,
             overwrite=overwrite,
             db=db,
+            user_id=current_user.id,
         )
         result.update({"filename": filename, "characters": len(cv_text)})
         return JSONResponse(content=result, status_code=200)
@@ -571,6 +588,7 @@ def import_cv_file(
             model_name=model_name,
             overwrite=overwrite,
             db=db,
+            user_id=current_user.id,
         )
     except Exception as exc:  # noqa: BLE001 — classify into a typed user error
         return _model_unavailable_response(cv_text=cv_text, exc=exc)

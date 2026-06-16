@@ -212,6 +212,7 @@ def import_cv_to_profile(
     *,
     overwrite: bool = False,
     converter_fn: ConverterFn | None = None,
+    user_id: int = 1,
 ) -> ImportResult:
     """Convert, extract, and persist CV fields into the local profile tables."""
     converter = converter_fn or convert_cv_to_markdown
@@ -236,6 +237,7 @@ def import_cv_to_profile(
         connection,
         fields,
         overwrite=overwrite,
+        user_id=user_id,
     )
     return ImportResult(
         fields_updated=result.fields_updated,
@@ -249,11 +251,12 @@ def apply_extracted_profile_fields(
     extracted_fields: dict[str, Any],
     *,
     overwrite: bool = False,
+    user_id: int = 1,
 ) -> ImportResult:
     """Persist normalized extracted fields while protecting existing profile values."""
     fields = _normalize_extracted_fields(extracted_fields)
-    current_profile = get_profile(connection)
-    current_cv = get_cv_profile(connection)
+    current_profile = get_profile(connection, user_id=user_id)
+    current_cv = get_cv_profile(connection, user_id=user_id)
 
     user_updates: dict[str, Any] = {}
     for field_name in ("first_name", "last_name", "email", "phone", "address"):
@@ -308,10 +311,10 @@ def apply_extracted_profile_fields(
 
     updated: list[str] = []
     if user_updates:
-        upsert_profile(connection, **user_updates)
+        upsert_profile(connection, **user_updates, user_id=user_id)
         updated.extend(f"user_profile.{name}" for name in sorted(user_updates))
     if cv_updates:
-        upsert_cv_profile(connection, **cv_updates)
+        upsert_cv_profile(connection, **cv_updates, user_id=user_id)
         updated.extend(f"cv_profile.{name}" for name in sorted(cv_updates))
 
     return ImportResult(fields_updated=sorted(updated), skills_found=len(skills), warnings=[])

@@ -18,7 +18,8 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, create_user
+from app.qualification.profile import get_profile
 from app.server.app import create_app
 
 
@@ -197,6 +198,47 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         self.assertFalse(data["dry_run"])
         self.assertEqual(data["skills_found"], 1)
         mock_apply.assert_called_once()
+
+    def test_degraded_import_cv_is_scoped_to_authenticated_user(self) -> None:
+        user = create_user(
+            self.connection,
+            "second-profile@example.com",
+            "Second Profile",
+        )
+        second_token, _session = create_session(
+            self.connection,
+            user.id,
+            label="second-profile-token",
+        )
+        self.connection.commit()
+
+        first_response = self.client.post(
+            "/api/v1/profile/import-cv",
+            json={
+                "cv_text": "Alice Martin\nalice@example.com\nCompétences: Python",
+                "degraded": True,
+            },
+            headers=self.auth_headers,
+        )
+        second_response = self.client.post(
+            "/api/v1/profile/import-cv",
+            json={
+                "cv_text": "Bruno Leroy\nbruno@example.com\nCompétences: Java",
+                "degraded": True,
+            },
+            headers={"Authorization": f"Bearer {second_token}"},
+        )
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(second_response.status_code, 200)
+        first_profile = get_profile(self.connection, user_id=1)
+        second_profile = get_profile(self.connection, user_id=user.id)
+        self.assertIsNotNone(first_profile)
+        self.assertIsNotNone(second_profile)
+        assert first_profile is not None
+        assert second_profile is not None
+        self.assertEqual(first_profile.email, "alice@example.com")
+        self.assertEqual(second_profile.email, "bruno@example.com")
 
 
 # ---------------------------------------------------------------------------

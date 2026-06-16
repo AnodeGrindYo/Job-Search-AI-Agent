@@ -10,6 +10,8 @@
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
+  - `docs/evolution/31_manual_human_ui_profile_audit.md`
+  - `docs/evolution/32_mvp_financing_correction_prompt_checklist.md`
 
 ## Context
 
@@ -115,3 +117,16 @@ nothing is sent without explicit consent.
   inside an advanced details panel. UI copy now frames the surface as agent
   delegation and prepared applications, not a scanner/operator cockpit. UI
   build green.
+- INIT-0161-H (DONE, commit pending): manual multi-profile audit P0 backend
+  fix. Beta account and session creation now commit before the request-scoped
+  SQLite connection closes, so an admin-created account can immediately receive
+  a token and authenticate. CV text/file import now passes the authenticated
+  `user_id` into profile/CV persistence instead of falling back to legacy
+  `user_id=1`, preventing one user's CV from overwriting or appearing in
+  another user's profile. Added regression tests for account -> token -> `/me`
+  and two-user degraded CV import isolation. Imported docs 31/32 to keep the
+  browser-style audit and MVP financing correction checklist in the dev track.
+  Validation: targeted `unittest` suite `tests.test_server_auth`
+  `tests.test_profile_enrichment_api` `tests.test_profile_cv_importer` passed
+  (28 tests); `python dev.py validate` passed (3605 tests, skipped=9, UI build
+  OK, smoke OK).
