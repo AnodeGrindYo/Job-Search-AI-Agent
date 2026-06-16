@@ -1,545 +1,515 @@
-# Checklist MVP financable - corrections FastJob
+# Checklist produit commercialisable - FastJob sans bullshit
 
 Date: 2026-06-16
 
 Sources:
 
+- `AGENTS.md`
 - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
 - `docs/evolution/30_local_ui_ux_correction_checklist.md`
 - `docs/evolution/31_manual_human_ui_profile_audit.md`
 - `tracking/items/EVO-MASTER.md`
 
-Objectif: arriver vite a un MVP credible pour financement. Le MVP n'a pas besoin
-de tout faire parfaitement, mais il doit prouver une chose sans tricher:
+## Position non negociable
 
-`un utilisateur donne un CV -> FastJob comprend un profil separe -> propose une
-strategie -> cherche sans demander d'URL -> prepare des candidatures en
-simulation -> l'utilisateur voit un resultat et garde le controle des envois`.
+FastJob doit devenir tres vite un produit commercialisable, pas une maquette,
+pas une simulation, pas un jeu, pas une interface de demonstration remplie de
+fixtures, pas un cockpit technique de recherche d'emploi manuelle.
 
-Tout ce qui ne sert pas ce chemin est secondaire.
+La promesse produit est reelle:
 
-## Definition stricte du MVP financable
+`CV reel -> profil utilisateur isole -> mission confiee a l'agent -> prospection
+reelle -> tri reel -> candidatures preparees reellement -> envois reels
+uniquement si l'utilisateur les autorise explicitement`.
 
-- Un beta testeur peut creer/recevoir un compte et se connecter sans intervention
-  manuelle en base.
-- Les donnees d'un utilisateur ne sont jamais visibles par un autre utilisateur.
-- Un CV texte ou PDF texte produit un profil minimal editable.
-- Si l'IA locale ou la conversion CV echoue, l'utilisateur peut continuer sans
-  erreur brute ni perte de donnees.
-- L'utilisateur exprime metiers, lieux, remote, exclusions et volume en langage
-  humain.
-- FastJob genere une strategie de prospection sans demander d'URL.
-- Une mission en simulation cree un run persistant avec resultat lisible.
-- Le resultat montre soit des offres/candidatures preparees, soit une raison
-  claire et une prochaine action automatique.
-- Aucun envoi reel n'est possible sans consentement explicite et preuve visible.
+Il est interdit de remplacer une capacite produit par:
 
-## P0.0 - Remettre la branche et le tracker en etat executable
+- une "simulation" presentee comme resultat;
+- des fixtures presentees comme fonctionnement commercial;
+- un succes vide;
+- des compteurs inventes;
+- une UI decorative qui masque une absence de backend;
+- un parcours qui demande a l'utilisateur de chercher, filtrer, copier, scanner
+  ou postuler a la main;
+- une micro-slice qui repousse encore le chemin commercial critique sans livrer
+  de valeur executable.
 
-Pourquoi c'est urgent: le tracker autorise `dev`, mais la recette a ete faite sur
-`feature/fastjob-frontend` avec beaucoup de fichiers non suivis. Sans hygiene,
-chaque correction risque de se perdre ou de se melanger a des travaux fantomes.
+Les tests, fixtures et modes dev peuvent exister pour valider le code. Ils ne
+sont jamais une preuve produit et ne doivent jamais etre le chemin utilisateur.
+
+## Definition du produit finançable
+
+FastJob est finançable uniquement si un utilisateur non technique peut, sans
+terminal, sans SQL, sans configuration de sources et sans comprendre les outils
+internes:
+
+1. creer ou recevoir un compte;
+2. se connecter;
+3. fournir un CV reel;
+4. obtenir un profil propre, isole et editable;
+5. donner ses criteres et ses vrais refus en langage humain;
+6. confier la mission a FastJob;
+7. voir l'agent chercher sur de vraies sources ou expliquer le blocage reel;
+8. voir des offres trouvees, triees et justifiees quand des sources reelles
+   repondent;
+9. voir des candidatures preparees avec contenu inspectable;
+10. autoriser ou refuser les envois reels avec quotas, preview et audit log.
+
+Rien ne doit etre envoye sans consentement explicite. Mais "controle" ne veut
+pas dire "parcours factice": le produit doit pouvoir executer pour de vrai quand
+les gates sont verts.
+
+## Standard UI commercial
+
+Le visuel n'est pas un detail secondaire. L'interface doit inspirer confiance
+immediatement parce que le produit manipule CV, identite, candidatures et
+autorisations d'envoi.
+
+Exigences:
+
+- pas d'emojis decoratifs;
+- pas de textes marketing creux;
+- pas d'AI slop;
+- pas de cockpit operateur par defaut;
+- pas de tables techniques dans le parcours principal;
+- pas de layout casse mobile ou desktop;
+- pas de donnees residuelles visibles;
+- pas de "success" si rien d'utile n'a ete produit;
+- pas de bouton ambigu entre preparation et envoi reel;
+- chaque ecran doit avoir une action principale claire et utile.
+
+Le standard de qualite visuelle est "montrable a un financeur et a un
+premier client beta payant", pas "suffisant pour une demo interne".
+
+## P0.0 - Gouvernance executable et branche propre
+
+Pourquoi c'est urgent: on ne peut pas continuer a produire des corrections dans
+des worktrees divergents ou des fichiers non suivis. Un produit commercialisable
+demande une branche executable, committee, poussee, validable.
 
 Comment corriger:
 
-- Revenir sur la branche autorisee par le tracker, ou mettre explicitement le
-  tracker a jour si `feature/fastjob-frontend` devient la branche de correction.
-- Integrer ou ignorer clairement les fichiers non suivis preexistants.
-- Creer un item de tracking dedie au plan MVP, par exemple
-  `INIT-0161-MVP-financing-critical-path`, ou rattacher chaque slice aux items
-  existants `INIT-0152` a `INIT-0160`.
-- Ne pas commencer les grosses corrections tant que l'item courant et la branche
-  autorisee sont coherents.
+- Travailler sur la branche autorisee par le tracker, ou mettre explicitement le
+  tracker a jour avant de changer de branche.
+- Ne pas laisser de changements produits non suivis.
+- Chaque correction qui compte doit etre committee, poussee et rattachee a un
+  item.
+- Les documents d'audit et de plan doivent vivre dans la branche qui sert a la
+  suite, pas seulement dans un worktree local.
 
 Definition of done:
 
-- `git status --short --branch` est compris et reporte.
-- Le tracker indique clairement l'item et la branche utilises.
-- Aucun fichier de recette `.tmp/` n'est versionne.
-- Les prochains prompts ci-dessous peuvent etre executes un par un.
+- `git status --short --branch` est propre apres commit.
+- Le tracker indique item, branche, commits et validation.
+- `python dev.py validate` passe avant de declarer une correction prete.
 
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Remettre la gouvernance d'execution en etat pour les corrections MVP FastJob.
+Remettre la suite FastJob sur une branche executable, committee et poussee.
 
 INSPECTION
 Lire AGENTS.md, docs/development.md, docs/git_workflow.md,
 tracking/items/EVO-MASTER.md, docs/evolution/31_manual_human_ui_profile_audit.md
-et ce fichier.
+et docs/evolution/32_mvp_financing_correction_prompt_checklist.md.
 
 CHANGE PLAN
-Verifier branche courante, tracker, fichiers non suivis et item autorise.
-Proposer le plus petit ajustement de tracking necessaire pour executer les
-corrections MVP sans ghost work.
-
-CONSTRAINTS
-Ne pas modifier le code produit dans cette passe.
-Ne pas supprimer les fichiers non suivis sans instruction explicite.
-Ne pas utiliser pytest.
+Verifier branche, tracker, worktree, fichiers non suivis et remote.
+Corriger uniquement la gouvernance necessaire pour executer la suite sans ghost
+work.
 
 VALIDATION
 git diff --check -- tracking docs
-python scripts/validate_tracking_governance.py si disponible.
+python scripts/validate_tracking_governance.py
 ```
 
-## P0.1 - Corriger la persistence des mutations critiques
+## P0.1 - Comptes, sessions et isolation utilisateur sans faille
 
-Pourquoi c'est urgent: l'UI admin retourne `201` a la creation de compte, mais le
-compte n'est pas retrouve ensuite. Un MVP financeur ne peut pas dependre de
-seed manuel en base.
+Pourquoi c'est urgent: si un compte cree n'existe pas au reload, ou si un
+utilisateur voit le profil d'un autre, le produit est mort commercialement.
 
 Comment corriger:
 
-- Auditer toutes les routes de mutation qui utilisent `get_db` et verifier si
-  elles commitent explicitement ou passent par une transaction geree.
-- Corriger au minimum:
-  - `POST /auth/users`
-  - `POST /auth/sessions`
-  - `PUT /profile`
-  - `POST /profile/import-cv`
-  - `POST /profile/import-cv-file`
-  - routes game/session/consent/commands utiles au parcours MVP.
-- Ajouter un helper de transaction si le pattern existe deja, sinon faire des
-  commits explicites bornes dans les routes concernees.
-- Ajouter des tests `unittest` qui prouvent qu'une creation de compte puis une
-  generation de cle fonctionnent dans deux requetes separees.
+- Auditer toutes les routes qui ecrivent avec une connexion request-scoped.
+- Committer explicitement toutes les mutations critiques.
+- Scoper toutes les donnees personnelles au `current_user.id`.
+- Interdire tout fallback implicite vers `user_id=1` pour un profil, un CV, une
+  mission, une candidature, un consentement, un workspace ou un journal.
+- Ajouter des regressions multi-utilisateurs qui echoueraient si deux profils se
+  melangent.
 
 Definition of done:
 
-- Depuis l'UI admin, un compte cree apparait dans la liste apres reload.
-- La generation de cle pour ce compte fonctionne.
-- Le compte peut se connecter avec cette cle.
-- Les tests serveur couvrent la persistence inter-requetes.
+- Un admin cree un compte depuis l'UI, reload, le compte existe toujours.
+- Un token cree pour ce compte permet `/auth/me`.
+- Nadia, Marc et Lina ne voient jamais les CV/profils/candidatures des autres.
+- Les tests couvrent l'isolation inter-requetes et inter-utilisateurs.
 
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Corriger la persistence inter-requetes des mutations critiques auth/profile/game
-pour que l'UI beta fonctionne sans seed manuel.
+Rendre comptes, sessions, profil, CV, workspace et onboarding persistants et
+strictement scopes au current_user.id.
 
 INSPECTION
 Lire src/app/server/dependencies.py, src/app/server/routes/auth.py,
-src/app/server/routes/profile.py, src/app/server/routes/game.py,
-src/app/db/persistence/users.py, tests/test_server_auth.py et les tests serveur
-existants autour profile/game.
+src/app/server/routes/profile.py, src/app/server/routes/workspace.py,
+src/app/server/routes/cv.py, src/app/qualification/profile.py,
+src/app/cv_profile.py, src/app/profile/cv_importer.py, tests serveur existants.
 
 CHANGE PLAN
-Identifier les routes qui ecrivent sans commit.
-Corriger uniquement les mutations necessaires au parcours MVP.
-Ajouter des tests unittest prouvant creation utilisateur -> liste -> session
-dans des requetes separees.
+Ajouter les commits DB manquants.
+Propager current_user.id partout ou une donnee personnelle est lue/ecrite.
+Ajouter au moins une regression deux utilisateurs.
 
 VALIDATION
-python -m unittest tests.test_server_auth -v
-python dev.py test si la passe touche des helpers partages.
+python -m unittest tests.test_server_auth tests.test_profile_enrichment_api tests.test_server_profile -v
+python dev.py validate
 ```
 
-## P0.2 - Scoper profil, CV, onboarding et workspace au user courant
+## P0.2 - CV reel vers profil exploitable, sans blocage IA
 
-Pourquoi c'est urgent: la recette prouve que Marc et Lina voient les donnees de
-Nadia, et que les imports des trois CV s'accumulent dans `user_id=1`. C'est le
-bloqueur confiance, privacy et beta numero un.
+Pourquoi c'est urgent: le CV est le point d'entree. Si l'utilisateur donne un
+CV reel et que FastJob ne produit pas un profil exploitable, la promesse produit
+n'existe pas.
 
 Comment corriger:
 
-- Faire passer `current_user.id` dans toutes les routes de profil/CV/onboarding:
-  - `GET /profile`
-  - `PUT /profile`
-  - `POST /profile/import-cv`
-  - `POST /profile/import-cv-file`
-  - `GET /auth/me` onboarding state
-  - `GET /auth/onboarding`
-  - workspace probe/reset
-  - CV profile endpoints.
-- Modifier les persistence helpers pour lire/ecrire par `user_id`, sans fallback
-  implicite vers `1`.
-- Interdire l'affichage d'un record dont le `user_id` ne correspond pas au
-  token courant.
-- Garder les catalogues globaux explicitement globaux, mais jamais les donnees
-  personnelles.
+- L'import fichier et texte doit creer une trace recuperable.
+- La conversion doit produire soit du texte exploitable, soit une erreur claire
+  avec action suivante.
+- L'analyse IA enrichit, mais ne doit jamais etre le seul chemin.
+- L'extraction deterministe doit recuperer au minimum identite, contact,
+  competences detectables, experiences brutes, formation brute, langues quand
+  presentes.
+- Apres import, l'utilisateur voit une synthese propre et editable, pas un JSON,
+  pas une table technique, pas une promesse vague.
+- Les champs incertains doivent etre marques comme "a verifier", jamais inventes.
 
 Definition of done:
 
-- Nadia importe son CV; Marc se connecte et voit un workspace vide.
-- Marc importe son CV; Lina ne voit ni Nadia ni Marc.
-- Une regression `unittest` couvre au moins deux utilisateurs et deux profils.
-- Le gate workspace ne detecte que les donnees de l'utilisateur courant.
+- Un CV texte reel produit un profil exploitable.
+- Un PDF texte reel produit un profil exploitable.
+- Un CV mal converti conserve une trace et propose une continuation.
+- Le profil reste associe au bon utilisateur apres reload.
 
-Prompt prochaine iteration:
-
-```text
-TARGET
-Fermer le singleton profile: toutes les routes profile/CV/onboarding/workspace
-doivent etre scopees au current_user.id.
-
-INSPECTION
-Lire src/app/server/routes/profile.py, src/app/server/routes/cv.py,
-src/app/server/routes/auth.py, src/app/server/routes/workspace.py,
-src/app/qualification/profile.py, src/app/cv_profile.py,
-src/app/profile/cv_importer.py, tests/test_server_profile.py,
-tests/test_server_cv_profile.py, tests/test_ownership_isolation.py.
-
-CHANGE PLAN
-Ajouter user_id aux appels de lecture/ecriture existants au lieu de creer une
-nouvelle architecture.
-Supprimer tout fallback implicite vers user_id=1 pour les donnees personnelles.
-Ajouter une regression multi-utilisateur Nadia/Marc minimale.
-
-VALIDATION
-python -m unittest tests.test_server_profile tests.test_server_cv_profile tests.test_ownership_isolation -v
-python dev.py test si des helpers partages changent.
-```
-
-## P0.3 - Corriger le chemin CV -> profil minimal utilisable
-
-Pourquoi c'est urgent: c'est la premiere valeur percue. Si l'utilisateur donne
-son CV et reste bloque en relecture, le produit est mort commercialement.
-
-Comment corriger:
-
-- Verifier pourquoi le bouton `Analyser et enrichir mon profil` ne declenche pas
-  toujours `POST /profile/import-cv`.
-- Separarer clairement trois etapes:
-  1. `upload/paste`: convertir et sauvegarder un brouillon;
-  2. `review`: texte editable;
-  3. `persist`: creer un profil minimal, avec ou sans IA.
-- Mettre `Continuer sans IA` visible des le preflight si le modele local est
-  absent ou incertain.
-- Ne jamais bloquer le profil minimal sur Ollama.
-- Apres persistence, rediriger ou afficher une synthese: nom, role cible,
-  competences, preferences detectees, champs manquants.
-
-Definition of done:
-
-- Un `.txt` CV produit un profil minimal sans IA.
-- Un PDF texte produit une synthese editable.
-- Un fichier illisible produit un message francais et garde une issue de secours.
-- Apres reload, le profil reste associe au bon utilisateur.
-
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Rendre le chemin CV -> profil minimal robuste et actionnable depuis l'UI.
+Rendre le chemin CV reel -> profil exploitable robuste, persistant et
+commercialisable.
 
 INSPECTION
 Lire ui/src/features/profile/CvImportPanel.tsx, ui/src/features/cv/CvPage.tsx,
 ui/src/api/endpoints/profile.ts, src/app/server/routes/profile.py,
 src/app/profile/cv_importer.py, tests/test_profile_cv_importer.py,
-tests/test_profile_cv_importer_skills.py, tests/test_server_profile.py.
+tests/test_profile_enrichment_api.py.
 
 CHANGE PLAN
-Corriger le declenchement du bouton d'analyse.
-Rendre le chemin degrade sans IA disponible et persistant.
-Afficher une synthese de profil apres import.
-Ajouter une regression serveur pour import texte degrade par utilisateur.
+Corriger le declenchement UI de l'analyse.
+Garantir un chemin sans IA qui persiste un profil exploitable.
+Afficher une synthese propre des informations comprises et des champs a verifier.
 
 VALIDATION
-python -m unittest tests.test_profile_cv_importer tests.test_server_profile -v
-python dev.py validate avant de declarer pret.
+python -m unittest tests.test_profile_cv_importer tests.test_profile_enrichment_api -v
+python dev.py validate
+Recette navigateur avec au moins un CV texte et un PDF texte.
 ```
 
-## P0.4 - Faire produire une mission agent observable, meme sans collecte live
+## P0.3 - Mission agent reelle, pas succes vide
 
-Pourquoi c'est urgent: le MVP financeur doit montrer que FastJob est un agent,
-pas une facade. Une mission qui finit a 0 partout avec un toast de succes tue la
-credibilite.
+Pourquoi c'est urgent: FastJob doit etre un agent de prospection, pas une page
+avec un bouton. Une mission qui finit avec 0 partout et un toast de succes est
+un mensonge produit.
 
 Comment corriger:
 
-- Quand l'utilisateur clique `Confier ma recherche a FastJob`, creer toujours un
-  `workflow_run` persistant.
-- Generer un plan de prospection a partir du profil:
-  - roles cibles;
-  - lieux et remote;
-  - exclusions;
-  - familles de sources;
-  - mots-cles et variantes;
-  - volume cible;
-  - actions suivantes.
-- Si le backend de collecte live n'est pas disponible, retourner un etat
-  `blocked` ou `simulation_plan_ready`, pas `success empty`.
-- Afficher les compteurs: sources planifiees, sources testees, offres trouvees,
-  rejetees, dedoublonnees, importees, brouillons preparables.
-- Persister le resultat apres reload.
+- `Confier ma recherche a FastJob` doit creer une mission persistante.
+- La mission doit construire une strategie depuis le profil: metiers, variantes
+  de titres, lieux, remote, exclusions, volume cible, priorites, sources.
+- La mission doit executer les collectes reelles disponibles dans le backend.
+- Si une dependance manque, l'etat doit etre `blocked` avec cause precise et
+  action corrective, jamais `success`.
+- Le resultat doit distinguer clairement:
+  - sources planifiees;
+  - sources tentees;
+  - sources echouees;
+  - offres trouvees;
+  - offres rejetees;
+  - offres dedoublonnees;
+  - offres retenues;
+  - candidatures preparables.
+- Aucun utilisateur ne doit saisir d'URL de job board dans le parcours normal.
 
 Definition of done:
 
-- Une mission sur profil minimal produit un plan visible.
-- Une mission sans source disponible explique le blocage et propose l'action
-  suivante.
-- Une mission avec fixtures/offres de test produit au moins quelques
-  opportunites candidates et brouillons simulables.
-- L'utilisateur ne saisit jamais une URL de job board dans le parcours normal.
+- Une mission produit un run persistant visible apres reload.
+- Le run montre ce que l'agent a vraiment fait.
+- Si rien n'est trouve, le produit explique la vraie cause et propose la
+  prochaine action automatique.
+- Le bouton ne peut pas afficher "termine" si aucune action utile n'a ete faite.
 
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Remplacer le succes vide de l'auto-pilote par un vrai run agent persistant:
-strategie, etat, compteurs, resultat ou blocage actionnable.
+Brancher l'entree mission UI sur un vrai workflow agent persistant:
+strategie profile-driven, collecte reelle disponible, resultats reels ou blocage
+actionnable.
 
 INSPECTION
-Lire ui/src/features/autopilot/CommandCenterPanel.tsx,
-ui/src/features/autopilot/CommandButtons.tsx,
-ui/src/features/autopilot/RunsHistoryPanel.tsx,
-src/app/server/routes/game.py, src/app/server/routes/workflow_composite.py,
+Lire ui/src/features/autopilot, ui/src/features/assistant,
+src/app/server/routes/workflow_composite.py, src/app/server/routes/game.py,
 src/app/db/persistence/workflow_runs.py, src/app/sources/profile_query_builder.py,
-src/app/sources/source_packs.py, tests/test_workflow_composite_api.py,
-tests/test_server_game_commands.py.
+src/app/sources/source_packs.py, src/app/workflow, tests workflow/game.
 
 CHANGE PLAN
-Creer ou reutiliser un run persistant pour la mission.
-Retourner un plan et des compteurs meme en simulation.
-Ne jamais afficher succes si aucune action utile n'a ete produite.
-Ajouter tests unittest pour run visible et etat bloque/actionnable.
+Remplacer tout succes vide par un etat persistant verifiable.
+Executer les capacites backend reelles deja disponibles.
+Afficher plan, progression, resultats et blocages en langage utilisateur.
 
 VALIDATION
-python -m unittest tests.test_server_game_commands tests.test_workflow_composite_api -v
-python dev.py validate avant de declarer pret.
+python -m unittest tests.test_server_game_commands tests.test_workflow_composite_api tests.test_workflow_persistent_runner -v
+python dev.py validate
+Recette navigateur: lancer une mission depuis un compte neuf avec profil importe.
 ```
 
-## P0.5 - Preparer des candidatures simulables a partir d'offres fixtures
+## P0.4 - Offres reelles vers candidatures preparees reelles
 
-Pourquoi c'est urgent: pour financer, il faut une demo qui montre le resultat
-economique concret: des candidatures preparees, pas seulement une promesse de
-collecte.
+Pourquoi c'est urgent: la valeur economique vient des candidatures preparees et
+envoyables sous controle. Une liste d'offres n'est pas le produit.
 
 Comment corriger:
 
-- Ajouter un mode simulation avec fixtures d'offres realistes, clairement marque
-  comme simulation.
-- Pour chaque profil test (operations, accountant, data), fournir au moins 5 a
-  10 offres candidates plausibles.
-- Faire passer ces offres par le scoring/profile matching existant.
-- Generer des brouillons de candidatures sans envoi reel:
-  - CV cible ou resume d'adaptation;
-  - lettre/message;
+- Les offres retenues par la mission doivent alimenter la generation de
+  candidatures.
+- Chaque candidature preparee doit contenir:
+  - offre source;
   - raison du match;
-  - risques ou champs manquants;
-  - statut `pret a verifier`, pas `sent`.
-- Garder l'envoi reel hors scope tant que les consentements P0.6 ne sont pas
-  verrouilles.
+  - points forts utilises;
+  - risques ou manques;
+  - message ou lettre;
+  - statut clair;
+  - blocages avant envoi si incomplet.
+- Les placeholders doivent bloquer le statut "pret".
+- Les candidatures doivent etre rattachees au bon utilisateur.
+- Les fixtures ne peuvent servir qu'aux tests automatises, jamais comme resultat
+  commercial.
 
 Definition of done:
 
-- Apres une mission, l'utilisateur voit des candidatures preparees.
-- Les brouillons sont lies au profil courant et disparaissent pour les autres
-  utilisateurs.
-- Les placeholders sont detectes et bloquent le statut `pret`.
-- Une demo financeur peut montrer la chaine sans reseau live.
+- Une mission avec offres reelles cree des candidatures preparees inspectables.
+- Les candidatures survivent au reload.
+- Les documents incomplets sont bloques.
+- Un autre utilisateur ne voit rien.
 
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Ajouter un chemin simulation MVP qui transforme des offres fixtures en
-candidatures preparees inspectables par profil.
+Transformer les offres retenues par une mission reelle en candidatures preparees
+inspectables, rattachees au bon utilisateur.
 
 INSPECTION
-Lire src/app/applier/queue.py, src/app/applier/letter_engine.py,
-src/app/applier/candidate_generation_step.py si present,
-src/app/db/persistence/applications.py, src/app/scoring/scorer.py,
-ui/src/features/applications, tests/test_applier_candidate_generation_step.py,
-tests/test_applications_create_from_opening.py, tests/test_server_applications.py.
+Lire src/app/applier, src/app/application_materials,
+src/app/db/persistence/applications.py, src/app/scoring, src/app/server/routes/applications.py,
+ui/src/features/applications, tests applications/applier/materials.
 
 CHANGE PLAN
-Utiliser des fixtures d'offres marquees simulation.
-Creer des brouillons par utilisateur, jamais d'envoi reel.
-Afficher raison du match et controles manquants.
-Ajouter tests multi-profils.
+Brancher mission -> offres retenues -> generation documents -> brouillons
+persistes.
+Bloquer placeholders et donnees insuffisantes.
+Afficher les raisons de match et les blocages.
 
 VALIDATION
-python -m unittest tests.test_server_applications tests.test_applier_candidate_generation_step -v
-python dev.py validate avant de declarer pret.
+python -m unittest tests.test_server_applications tests.test_applications_create_from_opening tests.test_application_materials_engine -v
+python dev.py validate
 ```
 
-## P0.6 - Verrouiller consentement, quotas et preuve avant envoi reel
+## P0.5 - Envoi reel: consentement, quotas, preview, audit
 
-Pourquoi c'est urgent: le produit promet volume et controle. Il faut pouvoir
-dire a un financeur: "on peut monter en volume, mais rien ne part sans preuve et
-consentement".
+Pourquoi c'est urgent: FastJob doit pouvoir travailler en volume, mais jamais
+envoyer sans autorisation explicite. Le produit commercial doit prouver les
+deux: capacite d'execution et controle strict.
 
 Comment corriger:
 
-- Garder la simulation active par defaut.
-- Avant envoi reel, exiger:
+- L'envoi reel est disponible uniquement si tous les gates sont verts:
+  - utilisateur authentifie;
   - profil confirme;
-  - documents sans placeholders;
-  - consentement `send_permission`;
-  - quota de volume;
-  - preview des messages;
-  - journal d'audit local.
-- Le bouton d'envoi reel doit etre absent ou desactive tant que ces gates ne
-  sont pas verts.
-- Ajouter un journal `ce qui a vraiment ete envoye`.
+  - offre source connue;
+  - candidature complete;
+  - aucun placeholder;
+  - preview affichee;
+  - quota choisi;
+  - consentement explicite;
+  - canal configure;
+  - audit log pret.
+- L'UI doit distinguer "prepare", "pret a envoyer", "envoye reel", "bloque".
+- Chaque tentative doit creer un journal local lisible.
+- Les volumes doivent etre parametrables sans valider chaque candidature une par
+  une quand l'utilisateur a donne une autorisation de lot.
 
 Definition of done:
 
-- Impossible d'envoyer un brouillon incomplet.
 - Impossible d'envoyer sans consentement explicite.
-- Chaque tentative d'envoi est journalisee.
-- L'UI distingue simulation, brouillon, pret, envoye reel.
+- Impossible d'envoyer un contenu incomplet.
+- Un envoi reel autorise est journalise.
+- Une autorisation de lot permet du volume sous quota, pas une validation
+  micro-etape par micro-etape.
 
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Verrouiller les gates d'envoi reel: consentement, quotas, placeholders,
-preview et audit log.
+Verrouiller puis exposer l'envoi reel controle: consentement, quotas, preview,
+audit log et execution par lot autorisee.
 
 INSPECTION
-Lire src/app/server/routes/applications.py,
-src/app/server/routes/followup.py, src/app/applier/dispatcher.py,
-src/app/applier/sendability.py, src/app/db/persistence/applications.py,
-ui/src/features/applications, ui/src/features/settings,
-tests/test_server_applications_send.py, tests/test_gdpr_and_launch_gates.py.
+Lire src/app/server/routes/applications.py, src/app/server/routes/followup.py,
+src/app/applier/dispatcher.py, src/app/applier/sendability.py,
+src/app/db/persistence/applications.py, ui/src/features/applications,
+ui/src/features/settings, tests/test_server_applications_send.py,
+tests/test_gdpr_and_launch_gates.py.
 
 CHANGE PLAN
-Centraliser les gates avant toute action externe.
-Afficher les raisons de blocage en UI.
-Ajouter tests pour refus sans consentement, placeholders et quota.
+Centraliser les gates d'envoi reel.
+Afficher les raisons de blocage et les previews.
+Permettre l'execution par lot sous quota quand les gates sont verts.
 
 VALIDATION
 python -m unittest tests.test_server_applications_send tests.test_gdpr_and_launch_gates -v
-python dev.py validate avant de declarer pret.
+python dev.py validate
+Recette navigateur: tentative bloquee sans consentement, puis envoi autorise sur
+un canal de test controle.
 ```
 
-## P1 - Corriger la generisation stricte du produit
+## P0.6 - UI commerciale impeccable sur le chemin critique
 
-Pourquoi c'est important: FastJob ne doit pas redevenir un produit code pour un
-profil data/Toulouse. Les trois profils de recette doivent rester dans la matrice
-commerciale.
+Pourquoi c'est urgent: un produit qui gere une recherche d'emploi vitale ne peut
+pas avoir l'air d'un prototype confus. Le frontend doit respecter la gravite du
+cas d'usage.
 
 Comment corriger:
 
-- Construire une matrice de regression avec:
-  - operations manager;
-  - accountant / finance admin;
-  - data engineer;
-  - profil junior fragile;
-  - profil reconversion.
-- Verifier que source strategy, scoring, messages et UI viennent du profil, pas
-  de valeurs codees en dur.
-- Ajouter des fixtures anonymes et reutilisables.
+- Revoir chaque ecran du chemin critique:
+  - accueil;
+  - import CV;
+  - profil;
+  - mission agent;
+  - resultats;
+  - candidatures preparees;
+  - consentement/envoi;
+  - journal.
+- Supprimer tout texte fake, decoratif, emoji, marketing creux ou technique.
+- Corriger responsive desktop/mobile.
+- Garantir un seul CTA principal par etat.
+- Cacher admin/sources/debug par defaut.
+- Montrer les etats vides, bloques et erreurs sans mensonge.
 
 Definition of done:
 
-- Les trois profils obtiennent des strategies differentes.
-- Aucun profil ne recupere les mots-cles d'un autre.
-- Aucun fallback Toulouse/AI/Data n'apparait si le profil ne le demande pas.
+- Le parcours est montrable sans excuses a un financeur.
+- Aucun ecran critique ne ressemble a une demo interne.
+- Les etats vides ne mentent pas.
+- Les actions dangereuses sont explicites et bloquees par defaut.
 
-Prompt prochaine iteration:
-
-```text
-TARGET
-Ajouter une matrice regression commerciale multi-profils sans fallback cache
-Toulouse/AI/Data.
-
-INSPECTION
-Lire docs/evolution/31_manual_human_ui_profile_audit.md,
-src/app/profile/target_profile.py, src/app/scoring/scorer.py,
-src/app/sources/profile_query_builder.py, src/app/sources/source_packs.py,
-tests/test_scorer_profile_driven.py, tests/test_source_selection.py.
-
-CHANGE PLAN
-Ajouter fixtures anonymes operations/accountant/data.
-Tester strategie et scoring profile-driven.
-Corriger les hardcodings trouves dans le scope.
-
-VALIDATION
-python -m unittest tests.test_scorer_profile_driven tests.test_source_selection -v
-python dev.py validate avant de declarer pret.
-```
-
-## P1 - Demo financeur honnete
-
-Pourquoi c'est important: il faut pouvoir montrer vite quelque chose qui cree de
-la confiance, sans mentir sur le live scraping ni l'envoi reel.
-
-Comment corriger:
-
-- Ajouter un mode demo financeur explicitement marque.
-- Scenario recommande:
-  1. creation/connexion compte demo;
-  2. import CV Lina ou Nadia;
-  3. profil minimal;
-  4. mission simulation;
-  5. plan de prospection;
-  6. offres candidates fixtures;
-  7. candidatures preparees;
-  8. preview avant envoi;
-  9. journal "rien envoye".
-- Ne jamais afficher de donnees personnelles prechargees sans bannieres demo.
-
-Definition of done:
-
-- Une demo de 5 minutes peut etre faite sans terminal.
-- Le demo mode est marque partout.
-- Le parcours ne necessite pas d'URL source, d'admin, de SQL ou de CLI.
-
-Prompt prochaine iteration:
+Prompt:
 
 ```text
 TARGET
-Construire une demo financeur honnete de 5 minutes couvrant CV -> profil ->
-mission -> candidatures preparees en simulation.
+Faire une passe UI commerciale sur le chemin critique FastJob, sans emojis,
+sans AI slop, sans cockpit technique, sans succes vide.
 
 INSPECTION
-Lire demo/index.html, ui/src/app/routes.tsx, ui/src/features/assistant,
-ui/src/features/autopilot, ui/src/features/applications,
-docs/evolution/31_manual_human_ui_profile_audit.md.
+Lire ui/src/app/routes.tsx, ui/src/features/assistant, ui/src/features/profile,
+ui/src/features/cv, ui/src/features/autopilot, ui/src/features/applications,
+ui/src/features/settings, docs/evolution/31_manual_human_ui_profile_audit.md.
 
 CHANGE PLAN
-Marquer clairement le mode demo.
-Brancher le scenario sur les endpoints reels ou fixtures explicites.
-Eviter toute donnee personnelle prechargee non marquee.
+Corriger les ecrans critiques en gardant les endpoints reels.
+Verifier mobile et desktop.
+Remplacer toute ambiguite preparation/envoi par des statuts explicites.
 
 VALIDATION
 python dev.py validate
-Recette navigateur manuelle sur workspace neuf.
+Recette navigateur manuelle avec captures: compte neuf -> CV -> profil -> mission
+-> resultats -> candidatures -> gates d'envoi.
 ```
 
-## P2 - Nettoyage UX et surfaces avancees
+## P1 - Matrice commerciale multi-profils
 
-Pourquoi c'est moins urgent: utile pour la qualite, mais inutile si le parcours
-MVP ne produit pas de resultats.
+Pourquoi c'est important: le produit ne doit pas etre implicitement code pour
+un seul profil tech/Toulouse. La promesse doit tenir pour plusieurs situations.
 
-Comment corriger:
+Profils de regression:
 
-- Garder admin, sources, decouverte, exports, ATS HTML en mode avance/admin.
-- Remplacer toute obligation de copier HTML par une analyse depuis URL ou un
-  message "intervention manuelle requise".
-- Continuer la passe microcopy anti-stress.
-- Ajouter un editeur long pour les reponses chat.
-- Nettoyer les textes restants sans reduire l'ambition de volume.
+- operations manager;
+- accountant / finance admin;
+- data engineer;
+- junior en urgence;
+- reconversion;
+- profil non-cadre;
+- profil remote international.
 
 Definition of done:
 
-- Le chemin normal ne montre aucune console technique.
-- Le mode avance reste disponible pour inspection.
-- L'utilisateur ne doit jamais faire le travail de prospection a la main.
+- Les strategies different selon le profil.
+- Les offres et messages ne melangent pas les vocabulaires.
+- Aucun fallback AI/Data/Toulouse n'apparait si le profil ne le demande pas.
+- Les tests prouvent que la logique vient du profil actif.
 
-## Ordre d'execution recommande
+## P1 - Recette commerciale reelle
 
-1. P0.0 gouvernance et branche.
-2. P0.1 persistence mutations.
-3. P0.2 isolation user_id.
-4. P0.3 CV -> profil minimal.
-5. P0.4 mission agent observable.
-6. P0.5 candidatures preparees en simulation.
-7. P0.6 consentement/envoi reel.
+Il faut une recette financeur sans terminal, sans fixtures comme preuve produit,
+et sans mensonge.
+
+Scenario:
+
+1. creer/ouvrir un compte beta;
+2. importer un CV reel anonymise;
+3. verifier le profil;
+4. confier une mission;
+5. executer la prospection reelle disponible;
+6. afficher resultats ou blocage reel;
+7. preparer des candidatures sur offres reelles;
+8. montrer preview, quota, consentement et audit;
+9. si un canal de test est configure, faire un envoi reel controle;
+10. sinon afficher exactement pourquoi l'envoi reel est bloque.
+
+Definition of done:
+
+- La recette tient en moins de 10 minutes.
+- Aucun resultat n'est fake.
+- Aucun envoi ne part sans autorisation.
+- Le produit montre clairement la valeur economique: candidatures preparees et
+  chemin vers envoi reel.
+
+## Ordre d'execution
+
+1. P0.0 gouvernance executable.
+2. P0.1 comptes, sessions, isolation.
+3. P0.2 CV reel -> profil exploitable.
+4. P0.3 mission agent reelle.
+5. P0.4 offres reelles -> candidatures preparees.
+6. P0.5 envoi reel controle.
+7. P0.6 UI commerciale impeccable.
 8. P1 matrice multi-profils.
-9. P1 demo financeur.
-10. P2 nettoyage UX.
+9. P1 recette commerciale reelle.
 
-## Regle de decision
+## Regle finale
 
-Si une correction ne rapproche pas directement le produit du chemin
-`CV -> profil -> mission -> resultats -> candidatures preparees`, elle attend.
+Une correction est prioritaire seulement si elle rapproche directement FastJob
+du chemin:
 
-Le produit peut etre imparfait visuellement. Il ne peut pas etre faux sur la
-confiance, l'isolation, la persistence ou la production d'un resultat utile.
+`CV reel -> profil isole -> mission reelle -> offres reelles -> candidatures
+preparees -> envoi reel controle`.
+
+Toute autre chose attend.
+
+Pas de simulation comme objectif produit. Pas de fixtures comme preuve. Pas de
+succes vide. Pas de donnees inventees. Pas de parcours manuel de job board. Pas
+de UI slop. Pas de micro-slice qui repousse encore la valeur commerciale.
