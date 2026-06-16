@@ -7,7 +7,7 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475
+  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -189,3 +189,18 @@ nothing is sent without explicit consent.
   `unittest` suites `tests.test_profile_cv_importer`,
   `tests.test_profile_enrichment_api`, and
   `tests.test_profile_cv_markitdown_fixtures` passed (27 tests).
+- INIT-0161-M (DONE, commit 21846b27): the CV import path no longer dumps the
+  user into a silent reference-CV editor with no next step. After import, the
+  "Mon CV de reference" tab now shows a guided actions panel wired to existing
+  API endpoints documented in
+  `docs/fastjobcrawler_api_uiux_endpoints_expliques_20260609_125448 (2).md`:
+  `GET /auth/onboarding`, `GET /profile/skill-gaps`, `GET/PUT/POST /github/*`,
+  `POST /profile/research-diplomas`, and `GET /cv/documents/{id}/pdf`.
+  The panel explains why no PDF exists yet, opens the latest generated PDF when
+  one exists, surfaces onboarding/automation blockers, prompts technical
+  profiles to connect and mine GitHub directly from the CV flow, and lets the
+  user launch diploma-based enrichment without hunting through other tabs.
+  The CV analysis screen now displays an explicit "analyse en cours" state
+  instead of only a busy button. Validation run: UI build passed via repo-local
+  Node (`.tmp/nodeenv/Scripts/npm.cmd run build`). No frontend automated test
+  suite exists in the repo for this slice.
