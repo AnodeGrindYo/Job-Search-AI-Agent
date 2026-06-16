@@ -316,3 +316,10 @@ nothing is sent without explicit consent.
   passed; UI build passed via repo-local Node with the local nodeenv `PATH`
   injected; full `python dev.py validate` passed on the current repository
   state (3626 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-U (IN PROGRESS): CI websocket contract hardening. The red CI run
+  on Linux exposed a brittle route-introspection check: FastAPI may register
+  `/ws` as `APIWebSocketRoute`, which still protects and serves the websocket
+  endpoint but is not always detected by a Starlette-only `WebSocketRoute`
+  type check across dependency versions. The correction keeps the contract
+  strict (`/ws` must exist and reject unauthenticated connections) while
+  recognizing both FastAPI and Starlette websocket route types.

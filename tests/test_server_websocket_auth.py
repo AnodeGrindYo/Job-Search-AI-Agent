@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from fastapi.routing import APIWebSocketRoute
 from fastapi.testclient import TestClient
 from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocketDisconnect
@@ -43,7 +44,7 @@ class ServerWebSocketAuthTests(unittest.TestCase):
         websocket_paths = sorted(
             route.path
             for route in self.app.routes
-            if isinstance(route, WebSocketRoute)
+            if isinstance(route, (APIWebSocketRoute, WebSocketRoute))
         )
 
         self.assertEqual(websocket_paths, ["/ws"])
