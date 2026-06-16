@@ -6,7 +6,8 @@
 - Phase: commercial product correction (audit-driven)
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
-- Commits: pending
+- Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
+  35bfeee6, 546215d0, a561c654
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -143,3 +144,21 @@ nothing is sent without explicit consent.
   produced, it displays an explicit blocked message and tells the user to inspect
   the journal/sources before relaunching. The optional safe path is now labelled
   "Preparation locale: aucune action externe", not simulation.
+- INIT-0161-J (DONE, commit a561c654): first-run UI no longer leaks global
+  product data into an empty account, and CV import no longer leaves the user at
+  a collapsed fallback after file extraction failure. `/openings` now blocks the
+  global catalog until the authenticated account has an exploitable profile and
+  routes the user back to CV/preferences instead of manual filtering.
+  Auto-pilote hides global counters and mission controls until `has_skills` or
+  sufficient profile completeness is present. The CV import fallback text area
+  opens automatically after conversion failure and the degraded path is framed
+  as an exploitable profile, not a fake/minimal success. Validation run:
+  tracking governance passed; UI build passed via repo-local Node
+  (`.tmp/nodeenv/Scripts/npm.cmd run build`); targeted `unittest` suites
+  `tests.test_server_game_state`, `tests.test_server_game_owner_scope`,
+  `tests.test_game_bridge_contract`, `tests.test_cv_import_degraded`,
+  `tests.test_profile_cv_importer`, `tests.test_profile_cv_markitdown_fixtures`,
+  and `tests.test_profile_enrichment_api` passed (68 tests total). Full
+  `python dev.py validate` and full `unittest discover` were attempted but did
+  not complete within 15-minute tool timeouts, so this slice is not claimed as
+  full-repo validated.
