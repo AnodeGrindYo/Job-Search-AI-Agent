@@ -134,7 +134,7 @@ nothing is sent without explicit consent.
   `tests.test_profile_enrichment_api` `tests.test_profile_cv_importer` passed
   (28 tests); `python dev.py validate` passed (3605 tests, skipped=9, UI build
   OK, smoke OK).
-- INIT-0161-I (DONE, commit pending): no fake mission success. The primary
+- INIT-0161-I (DONE, commit 35bfeee6): no fake mission success. The primary
   "Confier ma recherche a FastJob" UI action no longer defaults to a simulated
   success path and no longer shows a success toast merely because the three
   commands returned. It snapshots `/game/state` before and after the mission and
