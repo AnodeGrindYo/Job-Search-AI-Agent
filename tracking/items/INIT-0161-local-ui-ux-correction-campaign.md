@@ -7,7 +7,7 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654, b72d2e42
+  35bfeee6, 546215d0, a561c654, f0a0388f
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -162,7 +162,7 @@ nothing is sent without explicit consent.
   `python dev.py validate` and full `unittest discover` were attempted but did
   not complete within 15-minute tool timeouts, so this slice is not claimed as
   full-repo validated.
-- INIT-0161-K (DONE, commit b72d2e42): robust file-first CV import. The file upload path still
+- INIT-0161-K (DONE, commit f0a0388f): robust file-first CV import. The file upload path still
   uses MarkItDown as the primary converter, matching the CLI, but no longer
   blocks immediately when MarkItDown returns empty text for a PDF. It now falls
   back to local PDF text extractors (`pdfplumber`, then PyMuPDF) before
