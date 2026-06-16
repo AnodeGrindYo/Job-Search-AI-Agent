@@ -7,7 +7,7 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654, f0a0388f
+  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -176,3 +176,16 @@ nothing is sent without explicit consent.
   `unittest` suites `tests.test_profile_cv_importer`,
   `tests.test_profile_enrichment_api`, and
   `tests.test_profile_cv_markitdown_fixtures` passed (26 tests).
+- INIT-0161-L (DONE, commit fb079475): image/scanned CV PDFs are now handled
+  in the file import pipeline. MarkItDown remains the first converter. If it
+  returns empty text and PDF text-layer extraction also returns empty, FastJob
+  now performs local OCR with RapidOCR/ONNXRuntime on rendered PDF pages. This
+  was verified against
+  `data/cv_dataset/raw_external/hadikp_resume_data_pdf/0a8456cc6e815891.pdf`:
+  MarkItDown, pdfplumber, and PyMuPDF text extraction all returned 0
+  characters because the PDF contains one image and no text layer; the new OCR
+  step extracted 1961 characters. Validation run: UI build passed via
+  repo-local Node (`.tmp/nodeenv/Scripts/npm.cmd run build`); targeted
+  `unittest` suites `tests.test_profile_cv_importer`,
+  `tests.test_profile_enrichment_api`, and
+  `tests.test_profile_cv_markitdown_fixtures` passed (27 tests).
