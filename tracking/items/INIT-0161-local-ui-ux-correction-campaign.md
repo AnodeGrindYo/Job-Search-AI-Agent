@@ -262,4 +262,21 @@ nothing is sent without explicit consent.
   pages (`CV`, `Profil`, `Auto-pilote`, `Offres`, `Candidatures`) now expose a
   direct "Retour a l'assistant" action, and the sidebar/mobile navigation hide
   mission surfaces until onboarding is actually complete instead of exposing
-  dead-end screens from the first second. Validation pending for this slice.
+  dead-end screens from the first second.
+- INIT-0161-R (DONE, commit pending): the assistant now emits and renders real
+  inline action widgets instead of bouncing the user out of the chat for the
+  next obvious step. New widget kinds `cv_import` and `profile_preferences`
+  embed the actual `CvImportPanel` and `PreferencesForm` inside the
+  conversation; after a successful import or profile save, the assistant
+  re-bootstrap logic appends a fresh context-aware reply so the thread reflects
+  the new dossier state instead of staying stale. The chat transcript store was
+  extracted into a shared module so Settings can clear it during account reset.
+  Added authenticated `POST /api/v1/settings/reset-workspace`, which deletes
+  current-user workspace rows from every user-owned table while preserving
+  `users` and `user_sessions`, then exposes a "Reinitialiser mon dossier"
+  action in Settings that clears the assistant transcript and keeps the access
+  token valid. Validation run: targeted `unittest` suites
+  `tests.test_server_assistant`, `tests.test_server_settings`, and
+  `tests.test_server_auth` passed (15 tests); tracking governance passed; UI
+  build passed via repo-local Node; full `python dev.py validate` passed on the
+  current repository state (3622 tests OK, skipped=9, UI build OK, smoke OK).

@@ -7,13 +7,17 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from fastapi import APIRouter, Depends
+import sqlite3
 
-from app.auth.session import get_current_user
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict
+
+from app.auth.session import AuthUser, get_current_user
 from app.cli._google_sheets_auth import (
     _default_oauth_credentials_path,
     resolve_credentials_path,
 )
+from app.server.dependencies import get_db
 from app.server.dependencies import get_runtime_config, get_server_config
 from app.server.config import ServerConfig
 from app.workers.continuous import WorkerConfig
@@ -30,6 +34,14 @@ DOC_PATHS = {
     "evolution_readme": "docs/evolution/README.md",
     "tracking_readme": "tracking/README.md",
 }
+
+RESET_EXCLUDED_TABLES = {"users", "user_sessions"}
+
+
+class ResetWorkspacePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirm: bool = False
 
 
 def _package_version() -> str:
@@ -185,6 +197,26 @@ def _serialize_server_config(server_config: ServerConfig) -> dict[str, Any]:
     }
 
 
+def _user_owned_tables(connection: sqlite3.Connection) -> list[str]:
+    tables = connection.execute(
+        """
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'table'
+          AND name NOT LIKE 'sqlite_%'
+        ORDER BY name ASC;
+        """
+    ).fetchall()
+    owned: list[str] = []
+    for (table_name,) in tables:
+        if table_name in RESET_EXCLUDED_TABLES:
+            continue
+        columns = connection.execute(f"PRAGMA table_info({table_name});").fetchall()
+        if any(str(column[1]) == "user_id" for column in columns):
+            owned.append(str(table_name))
+    return owned
+
+
 @router.get("/settings")
 def get_settings(
     runtime_config: Any = Depends(get_runtime_config),
@@ -207,4 +239,37 @@ def get_settings(
             "ollama": _collect_ollama_status(runtime_config),
             "docs": DOC_PATHS,
         }
+    }
+
+
+@router.post("/settings/reset-workspace")
+def reset_workspace(
+    payload: ResetWorkspacePayload,
+    connection: sqlite3.Connection = Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    if not payload.confirm:
+        raise HTTPException(status_code=422, detail="confirm is required")
+
+    deleted_rows: dict[str, int] = {}
+    tables = _user_owned_tables(connection)
+    connection.execute("PRAGMA foreign_keys = OFF;")
+    try:
+        for table_name in tables:
+            cursor = connection.execute(
+                f"DELETE FROM {table_name} WHERE user_id = ?;",
+                (current_user.id,),
+            )
+            deleted_rows[table_name] = int(cursor.rowcount or 0)
+        connection.commit()
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON;")
+
+    return {
+        "reset": True,
+        "user_id": current_user.id,
+        "tables": deleted_rows,
+        "preserved": ["users", "user_sessions"],
     }

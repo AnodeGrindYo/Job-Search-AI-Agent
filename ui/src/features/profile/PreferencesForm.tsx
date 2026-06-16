@@ -28,6 +28,10 @@ interface FormState {
   linkedin_url: string;
 }
 
+interface PreferencesFormProps {
+  onSaved?: () => void;
+}
+
 function toFormState(profile: Record<string, unknown>): FormState {
   return {
     first_name: asString(profile.first_name, ""),
@@ -66,8 +70,7 @@ function toPayload(form: FormState): ProfilePayload {
   };
 }
 
-/** Search targeting form: identity, geography, salary, skills, exclusions. */
-export function PreferencesForm() {
+export function PreferencesForm({ onSaved }: PreferencesFormProps) {
   const { notify } = useToast();
   const query = useQuery(() => profileApi.get(), []);
   const [form, setForm] = useState<FormState | null>(null);
@@ -79,7 +82,10 @@ export function PreferencesForm() {
   }, [query.data, form]);
 
   const save = useAction((payload: ProfilePayload) => profileApi.update(payload), {
-    onSuccess: () => notify("Préférences enregistrées ", "success"),
+    onSuccess: () => {
+      notify("Preferences enregistrees ", "success");
+      onSaved?.();
+    },
   });
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -104,7 +110,7 @@ export function PreferencesForm() {
           >
             <div className="form-grid">
               <TextField
-                label="Prénom"
+                label="Prenom"
                 value={form.first_name}
                 onChange={(event) => set("first_name", event.target.value)}
               />
@@ -114,17 +120,17 @@ export function PreferencesForm() {
                 onChange={(event) => set("last_name", event.target.value)}
               />
               <SelectField
-                label="Télétravail"
+                label="Teletravail"
                 value={form.remote_level}
                 onChange={(event) => set("remote_level", event.target.value)}
               >
-                <option value="">Indifférent</option>
+                <option value="">Indifferent</option>
                 <option value="onsite">Sur site uniquement</option>
                 <option value="hybrid">Hybride</option>
                 <option value="full_remote">Full remote</option>
               </SelectField>
               <TagInput
-                label="Zones acceptées sur site"
+                label="Zones acceptees sur site"
                 values={form.onsite_zones}
                 onChange={(values) => set("onsite_zones", values)}
                 placeholder="Ex. : Toulouse"
@@ -136,7 +142,7 @@ export function PreferencesForm() {
                 onChange={(event) => set("min_salary", event.target.value)}
               />
               <TextField
-                label="Salaire souhaité (brut annuel)"
+                label="Salaire souhaite (brut annuel)"
                 type="number"
                 value={form.max_salary}
                 onChange={(event) => set("max_salary", event.target.value)}
@@ -160,30 +166,30 @@ export function PreferencesForm() {
               />
               <TagInput
                 full
-                label="Compétences clés (obligatoires dans les offres)"
+                label="Competences cles (obligatoires dans les offres)"
                 values={form.skills_required}
                 onChange={(values) => set("skills_required", values)}
               />
               <TagInput
                 full
-                label="Compétences appréciées"
+                label="Competences appreciees"
                 values={form.skills_nice_to_have}
                 onChange={(values) => set("skills_nice_to_have", values)}
               />
               <TagInput
-                label="Entreprises à éviter"
+                label="Entreprises a eviter"
                 values={form.blacklisted_companies}
                 onChange={(values) => set("blacklisted_companies", values)}
               />
               <TagInput
-                label="Secteurs à éviter"
+                label="Secteurs a eviter"
                 values={form.blacklisted_sectors}
                 onChange={(values) => set("blacklisted_sectors", values)}
               />
               <TagInput
                 full
-                label="Mots-clés disqualifiants"
-                hint="Une offre contenant l'un de ces mots sera écartée automatiquement."
+                label="Mots-cles disqualifiants"
+                hint="Une offre contenant l'un de ces mots sera ecartee automatiquement."
                 values={form.blacklisted_keywords}
                 onChange={(values) => set("blacklisted_keywords", values)}
               />

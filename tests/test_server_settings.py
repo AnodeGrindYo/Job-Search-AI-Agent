@@ -9,6 +9,8 @@ from urllib.error import URLError
 from fastapi.testclient import TestClient
 
 from app.db import connect_database
+from app.cv_profile import upsert_cv_profile
+from app.qualification.profile import upsert_profile
 from app.db.persistence.users import create_session
 from app.server import create_app
 
@@ -105,6 +107,51 @@ class ServerSettingsTests(unittest.TestCase):
             self.assertEqual(payload["ollama"]["available_model_count"], 0)
             self.assertEqual(payload["ollama"]["running_model_count"], 0)
             self.assertIn("connection refused", payload["ollama"]["error"])
+
+    def test_reset_workspace_deletes_user_data_but_keeps_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            headers = _auth_headers(app)
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                upsert_profile(connection, user_id=1, first_name="Amina", skills_required=["Python"])
+                upsert_cv_profile(connection, user_id=1, headline="Engineer", core_skills=["Python"])
+                connection.execute(
+                    """
+                    INSERT INTO workflow_runs (user_id, workspace_id, workflow_name, status, mode, triggered_by)
+                    VALUES (1, 'default', 'assistant-test', 'queued', 'once', 'test');
+                    """
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            with TestClient(app) as client:
+                reset_response = client.post("/api/v1/settings/reset-workspace", headers=headers, json={"confirm": True})
+                me_response = client.get("/api/v1/auth/me", headers=headers)
+
+            self.assertEqual(reset_response.status_code, 200)
+            payload = reset_response.json()
+            self.assertTrue(payload["reset"])
+            self.assertIn("user_profile", payload["tables"])
+            self.assertIn("cv_profile", payload["tables"])
+            self.assertIn("workflow_runs", payload["tables"])
+            self.assertEqual(payload["preserved"], ["users", "user_sessions"])
+            self.assertEqual(me_response.status_code, 200)
+
+            check = connect_database(app.state.sqlite_path)
+            try:
+                profile_count = check.execute("SELECT COUNT(*) FROM user_profile WHERE user_id = 1;").fetchone()[0]
+                cv_count = check.execute("SELECT COUNT(*) FROM cv_profile WHERE user_id = 1;").fetchone()[0]
+                run_count = check.execute("SELECT COUNT(*) FROM workflow_runs WHERE user_id = 1;").fetchone()[0]
+                session_count = check.execute("SELECT COUNT(*) FROM user_sessions WHERE user_id = 1;").fetchone()[0]
+            finally:
+                check.close()
+
+            self.assertEqual(profile_count, 0)
+            self.assertEqual(cv_count, 0)
+            self.assertEqual(run_count, 0)
+            self.assertGreaterEqual(session_count, 1)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,8 @@ from app.qualification.profile import UserProfileRecord, get_profile
 AssistantWidgetKind = Literal[
     "links",
     "journey",
+    "cv_import",
+    "profile_preferences",
     "overview",
     "openings",
     "applications",
@@ -370,7 +372,7 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                 "candidatures."
             ),
             suggestions=_setup_suggestions(),
-            widgets=[_journey_widget(snapshot)],
+            widgets=[_journey_widget(snapshot), AssistantWidget(type="cv_import")],
         )
 
     blockers = snapshot.missing_steps + snapshot.missing_consents
@@ -390,6 +392,11 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             f" Votre dossier contient deja {snapshot.applications_total} candidature(s)."
         )
 
+    widgets = [_journey_widget(snapshot)]
+    if not snapshot.has_profile_preferences or not snapshot.onboarding_complete:
+        widgets.append(AssistantWidget(type="profile_preferences"))
+    widgets.append(_resume_widget(snapshot))
+
     return AssistantReply(
         reply=(
             f"Bonjour {snapshot.greeting_name}. J'ai retrouve votre dossier."
@@ -397,7 +404,7 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             "reprendre et je vous montre directement le bon outil."
         ),
         suggestions=_suggestions_for_snapshot(snapshot),
-        widgets=[_journey_widget(snapshot), _resume_widget(snapshot)],
+        widgets=widgets,
     )
 
 
@@ -438,7 +445,7 @@ def _cv_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     return AssistantReply(
         reply="Je n'ai pas encore de CV exploitable pour vous. Voici les deux vraies options utiles.",
         suggestions=_setup_suggestions(),
-        widgets=[_journey_widget(snapshot)],
+        widgets=[_journey_widget(snapshot), AssistantWidget(type="cv_import")],
     )
 
 
@@ -451,6 +458,7 @@ def _profile_reply(snapshot: AssistantSnapshot) -> AssistantReply:
         suggestions=_blocked_suggestions() if not snapshot.onboarding_complete else ["Mon CV", "Mes offres compatibles", "Lance l'auto-pilote"],
         widgets=[
             _journey_widget(snapshot),
+            AssistantWidget(type="profile_preferences"),
             AssistantWidget(
                 type="links",
                 title="Profil et preferences",
@@ -488,7 +496,7 @@ def _autopilot_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             f"Blocage actuel: {detail}. Je vous renvoie vers les bons ecrans."
         ),
         suggestions=_blocked_suggestions(),
-        widgets=[_journey_widget(snapshot), _resume_widget(snapshot)],
+        widgets=[_journey_widget(snapshot), AssistantWidget(type="profile_preferences"), _resume_widget(snapshot)],
     )
 
 
@@ -548,7 +556,7 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
         suggestions=_suggestions_for_snapshot(snapshot),
         widgets=[_journey_widget(snapshot), _resume_widget(snapshot)]
         if snapshot.has_existing_data
-        else [_journey_widget(snapshot)],
+        else [_journey_widget(snapshot), AssistantWidget(type="cv_import")],
     )
 
 

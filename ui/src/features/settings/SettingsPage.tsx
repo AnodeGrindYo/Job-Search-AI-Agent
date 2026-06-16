@@ -5,21 +5,36 @@ import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { KeyValueList } from "../../components/ui/KeyValueList";
+import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asRecord, asString, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
+import { useToast } from "../../state/ToastContext";
+import { clearAssistantConversation } from "../assistant/conversationStore";
 
-/** Product configuration view + account info + API health. */
 export function SettingsPage() {
-  const { me, logout } = useAuth();
+  const { me, logout, refreshMe } = useAuth();
+  const { notify } = useToast();
   const settingsQuery = useQuery(() => systemApi.settings(), []);
   const healthQuery = useQuery(() => systemApi.health(), []);
+
+  const resetWorkspace = useAction(() => systemApi.resetWorkspace(), {
+    onSuccess: async () => {
+      if (me?.user_id) {
+        clearAssistantConversation(me.user_id);
+      }
+      await refreshMe();
+      window.dispatchEvent(new Event("fastjob:workspace-reset"));
+      notify("Dossier reinitialise. Le token d'acces a ete conserve.", "success");
+    },
+    onError: (error) => notify(error.message, "error"),
+  });
 
   return (
     <>
       <PageHeader
-        title="Réglages"
-        subtitle="Configuration visible du produit et état de votre compte."
+        title="Reglages"
+        subtitle="Configuration visible du produit et etat de votre compte."
       />
       <div className="stack">
         <div className="grid-2">
@@ -33,34 +48,44 @@ export function SettingsPage() {
                     label: "Connexion",
                     value:
                       me?.auth_mode === "local_dev"
-                        ? "Mode local (développement)"
-                        : "Clé d'accès beta",
+                        ? "Mode local (developpement)"
+                        : "Cle d'acces beta",
                   },
                   { label: "Administrateur", value: me?.is_admin ? "Oui" : "Non" },
                   {
                     label: "Onboarding",
-                    value: me?.onboarding_complete ? "Terminé " : "À compléter",
+                    value: me?.onboarding_complete ? "Termine" : "A completer",
                   },
                   {
                     label: "Automatisation",
                     value: me?.automation_allowed
-                      ? "Autorisée "
-                      : "Bloquée (profil ou consentements incomplets)",
+                      ? "Autorisee"
+                      : "Bloquee (profil ou consentements incomplets)",
                   },
                 ]}
               />
-              {!me?.is_local_dev && (
-                <div>
+              <div className="row-wrap">
+                {!me?.is_local_dev && (
                   <Button variant="outline" onClick={() => void logout()}>
-                    Se déconnecter
+                    Se deconnecter
                   </Button>
-                </div>
-              )}
+                )}
+                <Button
+                  variant="danger"
+                  busy={resetWorkspace.pending}
+                  onClick={() => void resetWorkspace.run()}
+                >
+                  Reinitialiser mon dossier
+                </Button>
+              </div>
+              <p className="small muted">
+                Cette action supprime vos donnees de travail et conserve votre acces au compte.
+              </p>
             </div>
           </Card>
 
           <Card
-            title="État de l'API"
+            title="Etat de l'API"
             actions={
               <StatusBadge
                 status={healthQuery.error ? "error" : asRecord(healthQuery.data).status ?? "ok"}
@@ -77,7 +102,7 @@ export function SettingsPage() {
                 <KeyValueList
                   items={Object.entries(asRecord(payload)).map(([key, value]) => ({
                     label: key.split("_").join(" "),
-                    value: String(value ?? "—"),
+                    value: String(value ?? "-"),
                   }))}
                 />
               )}
@@ -102,7 +127,7 @@ export function SettingsPage() {
                       <dd className="prewrap">
                         {typeof value === "object" && value !== null
                           ? JSON.stringify(value, null, 1)
-                          : String(value ?? "—")}
+                          : String(value ?? "-")}
                       </dd>
                     </div>
                   ))}

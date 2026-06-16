@@ -41,6 +41,8 @@ export interface AssistantWidget extends Loose {
   type:
     | "links"
     | "journey"
+    | "cv_import"
+    | "profile_preferences"
     | "overview"
     | "openings"
     | "applications"

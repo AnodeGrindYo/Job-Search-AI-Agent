@@ -35,12 +35,13 @@ class AssistantRoutesTests(unittest.TestCase):
         payload = response.json()
         self.assertIn("donnez-moi votre CV", payload["reply"])
         self.assertEqual(payload["suggestions"][0], "Importer mon CV")
-        self.assertEqual(len(payload["widgets"]), 1)
+        self.assertEqual(len(payload["widgets"]), 2)
         widget = payload["widgets"][0]
         self.assertEqual(widget["type"], "journey")
         self.assertEqual(widget["status"], "CV manquant")
         labels = [action["label"] for action in widget["actions"]]
         self.assertEqual(labels, ["Importer mon CV", "Construire mon CV avec l'IA"])
+        self.assertEqual(payload["widgets"][1]["type"], "cv_import")
 
     def test_bootstrap_existing_profile_does_not_reset_user_to_first_run(self) -> None:
         upsert_profile(
@@ -65,7 +66,8 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertIn("J'ai retrouve votre dossier", payload["reply"])
         self.assertNotIn("donnez-moi votre CV", payload["reply"])
         self.assertEqual(payload["widgets"][0]["type"], "journey")
-        widget = payload["widgets"][1]
+        self.assertIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
+        widget = next(widget for widget in payload["widgets"] if widget["type"] == "links")
         labels = [action["label"] for action in widget["actions"]]
         self.assertIn("Revoir mon CV de reference", labels)
         self.assertIn("Verifier mon profil", labels)
@@ -80,6 +82,24 @@ class AssistantRoutesTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["widgets"][0]["type"], "journey")
         self.assertEqual(payload["widgets"][1]["type"], "openings")
+
+    def test_profile_message_surfaces_preferences_widget(self) -> None:
+        upsert_cv_profile(
+            self.connection,
+            user_id=1,
+            headline="Backend Engineer",
+            core_skills=["Python"],
+        )
+
+        response = self.client.post(
+            "/api/v1/assistant/respond",
+            json={"message": "montre mon profil"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        widget_types = [widget["type"] for widget in payload["widgets"]]
+        self.assertIn("profile_preferences", widget_types)
 
     def test_autopilot_message_returns_resume_links_when_blocked(self) -> None:
         upsert_cv_profile(
@@ -98,7 +118,8 @@ class AssistantRoutesTests(unittest.TestCase):
         payload = response.json()
         self.assertIn("Blocage actuel", payload["reply"])
         self.assertEqual(payload["widgets"][0]["type"], "journey")
-        self.assertEqual(payload["widgets"][1]["type"], "links")
+        self.assertEqual(payload["widgets"][1]["type"], "profile_preferences")
+        self.assertEqual(payload["widgets"][2]["type"], "links")
 
 
 if __name__ == "__main__":

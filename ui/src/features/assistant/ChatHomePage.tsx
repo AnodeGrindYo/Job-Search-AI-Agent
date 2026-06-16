@@ -1,35 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { assistantApi } from "../../api/endpoints/assistant";
-import type { AssistantReply, AssistantWidget } from "../../api/types";
+import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
 import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
+import {
+  clearAssistantConversation,
+  loadAssistantConversation,
+  saveAssistantConversation,
+  type StoredTurn,
+} from "./conversationStore";
 import { AssistantWidgetRenderer } from "./widgets/AssistantWidgetRenderer";
 
 let seq = 0;
 const nextId = () => `assistant-${++seq}`;
-const STORAGE_VERSION = 1;
 
-interface StoredTurn {
-  id: string;
-  role: "agent" | "user";
-  text?: string;
-  widgets?: AssistantWidget[];
-}
-
-interface StoredConversation {
-  version: number;
-  userId: number;
-  suggestions: string[];
-  turns: StoredTurn[];
-}
-
-function storageKey(userId: number): string {
-  return `fastjob.assistant.transcript.v${STORAGE_VERSION}.${userId}`;
-}
-
-function turnsToMessages(turns: StoredTurn[]): ChatMessage[] {
+function turnsToMessages(
+  turns: StoredTurn[],
+  onRefreshContext: () => void,
+): ChatMessage[] {
   return turns.flatMap((turn) => {
     const items: ChatMessage[] = [];
     if (turn.text) {
@@ -45,7 +35,9 @@ function turnsToMessages(turns: StoredTurn[]): ChatMessage[] {
           id: nextId(),
           role: "agent",
           widget: true,
-          content: <AssistantWidgetRenderer widget={widget} />,
+          content: (
+            <AssistantWidgetRenderer widget={widget} onRefreshContext={onRefreshContext} />
+          ),
         });
       }
     }
@@ -62,43 +54,6 @@ function replyToTurn(reply: AssistantReply): StoredTurn {
   };
 }
 
-function loadConversation(userId: number): StoredConversation | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  try {
-    const raw = window.localStorage.getItem(storageKey(userId));
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as StoredConversation;
-    if (
-      parsed.version !== STORAGE_VERSION ||
-      parsed.userId !== userId ||
-      !Array.isArray(parsed.turns) ||
-      !Array.isArray(parsed.suggestions)
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveConversation(userId: number, turns: StoredTurn[], suggestions: string[]): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  const payload: StoredConversation = {
-    version: STORAGE_VERSION,
-    userId,
-    turns,
-    suggestions,
-  };
-  window.localStorage.setItem(storageKey(userId), JSON.stringify(payload));
-}
-
 export function ChatHomePage() {
   const { me, status } = useAuth();
   const { notify } = useToast();
@@ -107,13 +62,23 @@ export function ChatHomePage() {
   const [bootstrapping, setBootstrapping] = useState(false);
   const userId = me?.user_id ?? null;
 
+  const appendReply = useCallback((reply: AssistantReply) => {
+    setTurns((current) => [...current, replyToTurn(reply)]);
+    setSuggestions(reply.suggestions || []);
+  }, []);
+
+  const refreshContext = useCallback(async () => {
+    if (status !== "authenticated" || userId == null) {
+      return;
+    }
+    const reply = await assistantApi.bootstrap();
+    appendReply(reply);
+  }, [appendReply, status, userId]);
+
   const respond = useAction(
     (message: string) => assistantApi.respond(message),
     {
-      onSuccess: (reply) => {
-        setTurns((current) => [...current, replyToTurn(reply)]);
-        setSuggestions(reply.suggestions || []);
-      },
+      onSuccess: appendReply,
       onError: (error) => {
         notify(error.message, "error");
         setTurns((current) => [
@@ -136,7 +101,7 @@ export function ChatHomePage() {
       setBootstrapping(false);
       return;
     }
-    const cached = loadConversation(userId);
+    const cached = loadAssistantConversation(userId);
     if (cached) {
       setTurns(cached.turns);
       setSuggestions(cached.suggestions);
@@ -175,10 +140,36 @@ export function ChatHomePage() {
     if (userId == null || turns.length === 0) {
       return;
     }
-    saveConversation(userId, turns, suggestions);
+    saveAssistantConversation(userId, turns, suggestions);
   }, [suggestions, turns, userId]);
 
-  const messages = useMemo(() => turnsToMessages(turns), [turns]);
+  useEffect(() => {
+    if (userId == null) {
+      return;
+    }
+    const handleWorkspaceReset = () => {
+      clearAssistantConversation(userId);
+      setTurns([]);
+      setSuggestions([]);
+      setBootstrapping(true);
+      void assistantApi
+        .bootstrap()
+        .then((reply) => {
+          setTurns([replyToTurn(reply)]);
+          setSuggestions(reply.suggestions || []);
+        })
+        .finally(() => setBootstrapping(false));
+    };
+    window.addEventListener("fastjob:workspace-reset", handleWorkspaceReset);
+    return () => {
+      window.removeEventListener("fastjob:workspace-reset", handleWorkspaceReset);
+    };
+  }, [userId]);
+
+  const messages = useMemo(
+    () => turnsToMessages(turns, () => void refreshContext()),
+    [refreshContext, turns],
+  );
 
   const handleSend = (text: string) => {
     const userTurn: StoredTurn = {
