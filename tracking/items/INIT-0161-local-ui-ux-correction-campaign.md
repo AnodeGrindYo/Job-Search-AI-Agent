@@ -8,7 +8,7 @@
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
-  fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a
+  fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -280,7 +280,7 @@ nothing is sent without explicit consent.
   `tests.test_server_auth` passed (15 tests); tracking governance passed; UI
   build passed via repo-local Node; full `python dev.py validate` passed on the
   current repository state (3622 tests OK, skipped=9, UI build OK, smoke OK).
-- INIT-0161-S (DONE, commit pending): the assistant now surfaces the next real
+- INIT-0161-S (DONE, commit 6f5f81eb): the assistant now surfaces the next real
   blockers inline instead of only telling the user to "complete the profile".
   Added authenticated workflow clarification-task API routes
   (`GET /api/v1/workflow/clarification-tasks`,
@@ -300,7 +300,7 @@ nothing is sent without explicit consent.
   total with the assistant/clarification suites); UI build passed via
   repo-local Node; full `python dev.py validate` passed on the current
   repository state (3626 tests OK, skipped=9, UI build OK, smoke OK).
-- INIT-0161-T (DONE, commit pending): real local-model streaming for the assistant chat.
+- INIT-0161-T (DONE, commit 6f5f81eb): real local-model streaming for the assistant chat.
   Replaced the prior perceived-wait UI affordance with a real streamed path:
   `app.llm.ollama_client.stream_generate()` calls Ollama `/api/generate` with
   `stream: true`; `POST /api/v1/assistant/respond-stream` emits SSE
