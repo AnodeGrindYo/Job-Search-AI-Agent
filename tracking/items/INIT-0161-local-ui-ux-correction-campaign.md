@@ -1,10 +1,10 @@
-# INIT-0161 - Local UI/UX correction campaign (agent-led, anti-cockpit)
+# INIT-0161 - Commercial UI/UX correction campaign (agent-led, no fake success)
 
 ## Metadata
 
 - Status: IN-PROGRESS
-- Phase: frontend UX correction (audit-driven)
-- Branch: feature/fastjob-frontend
+- Phase: commercial product correction (audit-driven)
+- Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: pending
 - Related docs:
@@ -15,30 +15,32 @@
 
 ## Context
 
-A real-user UX audit (doc 29) found the local UI contradicts the product
+Real-user UX audits (docs 29 and 31) found the local UI contradicts the product
 promise: the default experience looks like a beta/operator cockpit, exposes
 another user's personal data and massive counters before the workspace is
 confirmed, breaks the core `CV -> profile -> offers` path (CV import "no text",
 extraction HTTP 500 on Ollama 404, scans producing nothing), and repeatedly
 hands manual prospecting work back to the user (add source URLs, copy HTML,
-read operator tables). Doc 30 turns the audit into a prioritized checklist with
-per-item Definition of Done.
+read operator tables). Docs 30 and 32 turn the audit into a prioritized
+commercial checklist with per-item Definition of Done.
 
 FastJob is an AI prospecting/application agent. Every correction is judged
 against one question: does it take work OFF the user, or hand work BACK?
 
 ## Scope
 
-Implement the doc 30 checklist in bounded, committed, validated slices,
-following its recommended order:
+Implement the commercial checklist in bounded, committed, validated slices,
+following the product-critical path. No slice may treat fixtures, simulation,
+empty success, invented counters, or manual job-board work as the product.
 
 1. Role/navigation separation: simple-by-default, advanced/operator/admin
    surfaces opt-in only.
 2. Robust CV import (drag-and-drop, typed errors, recoverable draft, no raw 500).
 3. Local-model preflight + degraded extraction.
 4. Home oriented around "Importer mon CV".
-5. Gentle onboarding / minimal profile.
-6. "Confier ma recherche a FastJob" mission (no manual source setup).
+5. Gentle onboarding / exploitable profile.
+6. "Confier ma recherche a FastJob" mission (real execution when gates allow,
+   no manual source setup).
 7. Persistent, observable mission runs.
 8. Auto-pilote with plan, blocking states, prepared applications, journal.
 9. Simple vs advanced navigation.
@@ -49,15 +51,17 @@ following its recommended order:
 
 - The dev<->feature backend reconciliation (separate task).
 - Changing EVO-MASTER execution authority for the `dev` track.
+- Fake/demo success paths; tests may use fixtures, but user-facing product
+  results must come from real persisted state.
 - New live-send shortcuts; all live actions keep existing consent/audit gates.
 
 ## Acceptance criteria
 
-Global exit criterion (doc 30): a non-technical user with an imperfect real CV
+Global exit criterion (docs 30/32): a non-technical user with a real CV
 can open the app without seeing data that is not theirs, provide their CV
-without a technical dead-end, get an editable minimal profile, state what they
-want/refuse, delegate prospecting in simulation, let the agent search/sort/
-prepare, understand the result even when no offer is found, and stay certain
+without a technical dead-end, get an exploitable editable profile, state what
+they want/refuse, delegate prospecting to a real agent workflow, let the agent
+search/sort/prepare, understand real results or real blockers, and stay certain
 nothing is sent without explicit consent.
 
 ## Verification notes
@@ -130,3 +134,12 @@ nothing is sent without explicit consent.
   `tests.test_profile_enrichment_api` `tests.test_profile_cv_importer` passed
   (28 tests); `python dev.py validate` passed (3605 tests, skipped=9, UI build
   OK, smoke OK).
+- INIT-0161-I (DONE, commit pending): no fake mission success. The primary
+  "Confier ma recherche a FastJob" UI action no longer defaults to a simulated
+  success path and no longer shows a success toast merely because the three
+  commands returned. It snapshots `/game/state` before and after the mission and
+  reports success only when real persisted counters move (runs, openings,
+  qualified opportunities, applications/drafts/sends). If nothing useful is
+  produced, it displays an explicit blocked message and tells the user to inspect
+  the journal/sources before relaunching. The optional safe path is now labelled
+  "Preparation locale: aucune action externe", not simulation.

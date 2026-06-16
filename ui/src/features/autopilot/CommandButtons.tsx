@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { CheckboxField } from "../../components/ui/Field";
 import { useAction } from "../../hooks/useAction";
+import { asNumber, asRecord } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 const COMMANDS: { id: GameCommand; label: string; description: string }[] = [
@@ -22,39 +23,91 @@ interface CommandButtonsProps {
   onDone: () => void;
 }
 
+interface MissionOutcome {
+  changed: boolean;
+  message: string;
+}
+
+function missionCounters(statePayload: unknown) {
+  const state = asRecord(statePayload);
+  const workflow = asRecord(state.workflow);
+  const opportunities = asRecord(state.opportunities);
+  const applications = asRecord(state.applications);
+  return {
+    runs: asNumber(workflow.total_runs) ?? 0,
+    qualified: asNumber(opportunities.quest_board_count) ?? 0,
+    openings: asNumber(opportunities.total_openings) ?? 0,
+    drafts: asNumber(applications.forge_drafts) ?? 0,
+    queued: asNumber(applications.forge_queued) ?? 0,
+    sent: asNumber(applications.campaigns_sent) ?? 0,
+    applications: asNumber(applications.total) ?? 0,
+  };
+}
+
+function summarizeMission(beforePayload: unknown, afterPayload: unknown): MissionOutcome {
+  const before = missionCounters(beforePayload);
+  const after = missionCounters(afterPayload);
+  const changed =
+    after.runs > before.runs ||
+    after.qualified > before.qualified ||
+    after.openings > before.openings ||
+    after.drafts > before.drafts ||
+    after.queued > before.queued ||
+    after.sent > before.sent ||
+    after.applications > before.applications;
+
+  if (changed) {
+    return {
+      changed,
+      message:
+        "Mission executee: FastJob a mis a jour les resultats. Consultez les offres, les candidatures preparees et le journal avant tout envoi.",
+    };
+  }
+
+  return {
+    changed,
+    message:
+      "Mission bloquee: FastJob n'a produit ni nouvelle offre ni candidature preparee. Consultez le journal et les sources actives avant de relancer.",
+  };
+}
+
 /** Primary mission action; separate commands remain available for inspection. */
 export function CommandButtons({ onDone }: CommandButtonsProps) {
   const { notify } = useToast();
-  const [dryRun, setDryRun] = useState(true);
+  const [prepareOnly, setPrepareOnly] = useState(false);
   const [pendingCommand, setPendingCommand] = useState<GameCommand | null>(null);
+  const [missionMessage, setMissionMessage] = useState<string | null>(null);
+  const [missionBlocked, setMissionBlocked] = useState(false);
 
   const mission = useAction(
-    async () => {
-      await gameApi.command("scan", dryRun);
-      await gameApi.command("qualify", dryRun);
-      await gameApi.command("build-drafts", dryRun);
+    async (): Promise<MissionOutcome> => {
+      setMissionMessage(null);
+      setMissionBlocked(false);
+      const before = await gameApi.state();
+      await gameApi.command("scan", prepareOnly);
+      await gameApi.command("qualify", prepareOnly);
+      await gameApi.command("build-drafts", prepareOnly);
+      const after = await gameApi.state();
+      return summarizeMission(before, after);
     },
     {
-      onSuccess: () => {
-        notify(
-          dryRun
-            ? "Mission simulee: FastJob a lance collecte, tri et preparation sans envoi reel."
-            : "Mission lancee: suivez la collecte, le tri et la preparation en direct.",
-          "success",
-        );
+      onSuccess: (result) => {
+        setMissionMessage(result.message);
+        setMissionBlocked(!result.changed);
+        notify(result.message, result.changed ? "success" : "info");
         onDone();
       },
     },
   );
 
   const run = useAction(
-    (command: GameCommand) => gameApi.command(command, dryRun),
+    (command: GameCommand) => gameApi.command(command, prepareOnly),
     {
       onSuccess: () => {
         notify(
-          dryRun
-            ? "Action simulee: aucun envoi reel."
-            : "Action lancee. Suivez l'avancement en direct.",
+          prepareOnly
+            ? "Action executee en preparation locale: aucune action externe."
+            : "Action executee. Consultez les resultats et les blocages eventuels.",
           "success",
         );
         setPendingCommand(null);
@@ -68,18 +121,24 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
     <Card title="Confier une mission a FastJob">
       <div className="stack">
         <CheckboxField
-          label="Simulation: rien ne sera envoye"
-          checked={dryRun}
-          onChange={setDryRun}
+          label="Preparation locale: aucune action externe"
+          checked={prepareOnly}
+          onChange={setPrepareOnly}
         />
         <p className="small muted">
-          L'action principale lance la chaine utile: collecter largement, trier,
-          puis preparer les candidatures. Les commandes separees restent
-          disponibles pour inspecter ou reprendre la main.
+          L'action principale execute la chaine utile: collecter largement,
+          trier, puis preparer les candidatures. Si un consentement ou une
+          configuration manque, FastJob doit afficher le blocage au lieu de
+          pretendre que la mission a reussi.
         </p>
         <Button busy={mission.pending} onClick={() => void mission.run()}>
           Confier ma recherche a FastJob
         </Button>
+        {missionMessage && (
+          <p className={`small ${missionBlocked ? "text-danger" : "muted"}`}>
+            {missionMessage}
+          </p>
+        )}
         <details>
           <summary className="small">Actions separees pour controle avance</summary>
           <div className="stack-sm" style={{ marginTop: 12 }}>
