@@ -117,7 +117,7 @@ nothing is sent without explicit consent.
   inside an advanced details panel. UI copy now frames the surface as agent
   delegation and prepared applications, not a scanner/operator cockpit. UI
   build green.
-- INIT-0161-H (DONE, commit pending): manual multi-profile audit P0 backend
+- INIT-0161-H (DONE, commit db8540fe): manual multi-profile audit P0 backend
   fix. Beta account and session creation now commit before the request-scoped
   SQLite connection closes, so an admin-created account can immediately receive
   a token and authenticate. CV text/file import now passes the authenticated
