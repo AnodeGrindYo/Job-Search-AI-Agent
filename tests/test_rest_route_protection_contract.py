@@ -41,6 +41,7 @@ CLASSIFIED_PREFIXES = (
     "/api/v1/admin/",
     "/api/v1/analytics/",
     "/api/v1/applications",
+    "/api/v1/assistant/",
     "/api/v1/auth/",
     "/api/v1/candidates",
     "/api/v1/companies",

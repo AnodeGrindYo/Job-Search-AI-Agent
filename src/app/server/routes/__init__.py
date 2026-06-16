@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.server.routes.admin_reporting import router as admin_reporting_router
 from app.server.routes.admin_sources import router as admin_sources_router
 from app.server.routes.applications import router as applications_router
+from app.server.routes.assistant import router as assistant_router
 from app.server.routes.companies import router as companies_router
 from app.server.routes.cv import router as cv_router
 from app.server.routes.dashboard import router as dashboard_router
@@ -30,6 +31,7 @@ from app.server.routes.infra import router as infra_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
+api_router.include_router(assistant_router)
 api_router.include_router(admin_reporting_router)
 api_router.include_router(admin_sources_router)
 api_router.include_router(applications_router)

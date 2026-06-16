@@ -232,6 +232,10 @@ STANDARD_ERROR_RESPONSES = {
 
 
 ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
+    "assistant.py": {
+        "auth_level": "auth_required",
+        "contract_status": "needs_response_model",
+    },
     "admin_console.py": {
         "auth_level": "admin_required",
         "contract_status": "deferred",

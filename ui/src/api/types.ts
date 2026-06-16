@@ -31,6 +31,31 @@ export interface Me extends Loose {
   consent_automation_send: boolean | null;
 }
 
+export interface AssistantLinkAction extends Loose {
+  to: string;
+  label: string;
+  description?: string | null;
+}
+
+export interface AssistantWidget extends Loose {
+  type:
+    | "links"
+    | "overview"
+    | "openings"
+    | "applications"
+    | "autopilot"
+    | "analytics";
+  title?: string | null;
+  icon?: string | null;
+  actions?: AssistantLinkAction[] | null;
+}
+
+export interface AssistantReply extends Loose {
+  reply: string;
+  suggestions: string[];
+  widgets: AssistantWidget[];
+}
+
 export interface AutomationGate extends Loose {
   allowed: boolean;
   reason: string | null;

@@ -8,7 +8,7 @@
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
-  fd217e06
+  fd217e06, 2b963af5
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -222,7 +222,7 @@ nothing is sent without explicit consent.
   `tests.test_server_cv_generation`, `tests.test_server_websocket_auth`, and
   `tests.test_cv_pdf` passed (21 tests); UI build passed via repo-local Node
   with the local nodeenv `PATH` injected.
-- INIT-0161-O (DONE, pending commit): local diagnostics are now inspectable
+- INIT-0161-O (DONE, commit 2b963af5): local diagnostics are now inspectable
   without digging through browser devtools. FastJob mirrors structured
   diagnostics events into `.tmp/logs/diagnostics.jsonl`, adds request
   middleware that stamps correlation IDs and logs API request/error events with
@@ -234,3 +234,19 @@ nothing is sent without explicit consent.
   `tests.test_server_diagnostics_middleware`, and
   `tests.test_admin_console` passed (66 tests); UI build passed via repo-local
   Node with the local nodeenv `PATH` injected.
+- INIT-0161-P (DONE, pending commit): the Assistant surface is no longer a
+  browser-only fake chat. Added backend-first assistant endpoints
+  `GET /api/v1/assistant/bootstrap` and `POST /api/v1/assistant/respond`,
+  backed by `app.assistant.concierge`, which inspect the authenticated user's
+  real CV/profile/onboarding/application state and return a structured reply
+  plus widget descriptors. The Assistant home page now calls that contract,
+  renders server-selected widgets, and stops pretending that a local keyword
+  router is an agent. First-run users are guided to two useful actions only
+  (import CV or build CV with IA); returning users with existing data are no
+  longer thrown back into a bogus "first connection" path and instead get
+  resume actions based on their persisted dossier. Validation run: targeted
+  `unittest` suites `tests.test_server_assistant`, `tests.test_server_auth`,
+  and `tests.test_server_cv_generation` passed (22 tests); UI build passed via
+  repo-local Node with the local nodeenv `PATH` injected; full
+  `python dev.py validate` passed on the current repository state
+  (3620 tests OK, skipped=9, UI build OK, smoke OK).

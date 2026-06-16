@@ -1,140 +1,96 @@
 import { useEffect, useRef, useState } from "react";
-import { dashboardApi } from "../../api/endpoints/dashboard";
+import { assistantApi } from "../../api/endpoints/assistant";
+import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
+import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
-import { asNumber, asRecord, formatNumber, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
-import { routeIntent } from "./intents";
-import { LinkWidget } from "./widgets/LinkWidget";
-import { ScaleWidget } from "./widgets/ScaleWidget";
+import { useToast } from "../../state/ToastContext";
+import { AssistantWidgetRenderer } from "./widgets/AssistantWidgetRenderer";
 
 let seq = 0;
-const nextId = () => `home-${++seq}`;
+const nextId = () => `assistant-${++seq}`;
 
-const READY_SUGGESTIONS = [
-  "Lance l'auto-pilote",
-  "Mes offres compatibles",
-  "Où en sont mes candidatures ?",
-  "Mes statistiques",
-];
+function replyToMessages(reply: AssistantReply): ChatMessage[] {
+  const messages: ChatMessage[] = [
+    {
+      id: nextId(),
+      role: "agent",
+      content: reply.reply,
+    },
+  ];
+  for (const widget of reply.widgets || []) {
+    messages.push({
+      id: nextId(),
+      role: "agent",
+      widget: true,
+      content: <AssistantWidgetRenderer widget={widget} />,
+    });
+  }
+  return messages;
+}
 
-const ONBOARDING_SUGGESTIONS = [
-  "Importer mon CV",
-  "Construire mon CV",
-  "Mon profil",
-];
-
-/**
- * Conversational home: the agent leads the journey, proposes the next best
- * action, and renders contextual widgets inline.
- */
 export function ChatHomePage() {
-  const { me } = useAuth();
-  const dashboard = useQuery(() => dashboardApi.get(), []);
+  const { status } = useAuth();
+  const { notify } = useToast();
+  const bootstrap = useQuery(
+    () => assistantApi.bootstrap(),
+    [status === "authenticated" ? "authenticated" : "anonymous"],
+  );
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>(READY_SUGGESTIONS);
-  const [pending, setPending] = useState(true);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const seeded = useRef(false);
 
-  // Proactive opening: assess state, then lead with the next best step.
+  const respond = useAction(
+    (message: string) => assistantApi.respond(message),
+    {
+      onSuccess: (reply) => {
+        setMessages((current) => [...current, ...replyToMessages(reply)]);
+        setSuggestions(reply.suggestions || []);
+      },
+      onError: (error) => {
+        notify(error.message, "error");
+        setMessages((current) => [
+          ...current,
+          {
+            id: nextId(),
+            role: "agent",
+            content:
+              "Je n'ai pas pu traiter votre demande tout de suite. Le serveur a renvoye une erreur exploitable dans les diagnostics.",
+          },
+        ]);
+      },
+    },
+  );
+
   useEffect(() => {
-    if (seeded.current || me == null || dashboard.loading) {
+    if (seeded.current || bootstrap.loading || bootstrap.data == null) {
       return;
     }
     seeded.current = true;
-    setPending(false);
-
-    const profileName = me.profile_display_name?.trim();
-    const firstName = profileName ? ` ${profileName.split(" ")[0]}` : "";
-    const counts = asRecord(unwrap(dashboard.data ?? {}).counts);
-    const openings = asNumber(counts.openings) ?? 0;
-    const qualified = asNumber(counts.qualified) ?? 0;
-
-    if (me.onboarding_complete === false) {
-      setMessages([
-        {
-          id: nextId(),
-          role: "agent",
-          content:
-            `Bonjour${firstName}. Je m'occupe de votre recherche d'emploi : je ` +
-            "comprends votre profil, je cherche largement et je prépare vos " +
-            "candidatures. Rien n'est envoyé sans votre accord. Pour démarrer, " +
-            "donnez-moi votre CV.",
-        },
-        {
-          id: nextId(),
-          role: "agent",
-          widget: true,
-          content: (
-            <LinkWidget
-              title="Par où commencer"
-              icon="agent"
-              actions={[
-                { to: "/cv?tab=import", label: "Importer mon CV", description: "Déposez un PDF ou DOCX, l'agent s'occupe du reste" },
-                { to: "/cv?tab=chat", label: "Construire mon CV avec l'IA", description: "En discutant, si vous n'avez pas de fichier" },
-                { to: "/onboarding", label: "Répondre à quelques questions", description: "Préférences et ciblage, en 2 minutes" },
-              ]}
-            />
-          ),
-        },
-      ]);
-      setSuggestions(ONBOARDING_SUGGESTIONS);
-      return;
-    }
-
-    setMessages([
-      {
-        id: nextId(),
-        role: "agent",
-        content:
-          `Bonjour${firstName}. Votre profil est prêt. J'ai déjà analysé ` +
-          `${formatNumber(openings)} offres et retenu ${formatNumber(qualified)} postes ` +
-          "compatibles avec vous. Je peux préparer et envoyer les candidatures en " +
-          "continu, à un volume qu'aucune démarche manuelle ne peut suivre — " +
-          "et chacune reste rédigée pour l'offre. Quand vous voulez, je lance.",
-      },
-      { id: nextId(), role: "agent", widget: true, content: <ScaleWidget /> },
-    ]);
-    setSuggestions(READY_SUGGESTIONS);
-  }, [me, dashboard.loading, dashboard.data]);
+    setMessages(replyToMessages(bootstrap.data));
+    setSuggestions(bootstrap.data.suggestions || []);
+  }, [bootstrap.loading, bootstrap.data]);
 
   const handleSend = (text: string) => {
     setMessages((current) => [
       ...current,
       { id: nextId(), role: "user", content: text },
     ]);
-
-    const result = routeIntent(text);
-
-    setMessages((current) => {
-      const next: ChatMessage[] = [
-        ...current,
-        { id: nextId(), role: "agent", content: result.reply },
-      ];
-      if (result.widget) {
-        next.push({ id: nextId(), role: "agent", widget: true, content: result.widget });
-      }
-      return next;
-    });
-
-    setSuggestions(result.suggestions ?? READY_SUGGESTIONS);
+    void respond.run(text);
   };
-
-  const onboardingComplete = me?.onboarding_complete !== false;
-  const hint = onboardingComplete
-    ? "Par exemple : « lance l'auto-pilote », « mes offres », « où en sont mes candidatures ? »."
-    : "Par exemple : « importer mon CV », « construis mon CV », « mon profil ».";
 
   return (
     <ChatConversation
       variant="page"
       messages={messages}
       onSend={handleSend}
-      pending={pending}
+      pending={bootstrap.loading || respond.pending}
       suggestions={suggestions}
-      placeholder="Demandez quelque chose à votre assistant…"
-      hint={hint}
+      placeholder="Dites-moi ce que vous voulez reprendre ou deleguer..."
+      hint="Parlez a FastJob comme a votre agent: CV, profil, offres, candidatures, auto-pilote, statistiques."
+      disabled={status !== "authenticated"}
     />
   );
 }
