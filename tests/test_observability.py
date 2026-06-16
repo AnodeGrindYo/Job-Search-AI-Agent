@@ -8,7 +8,9 @@ Covers:
 """
 
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 from app.observability.correlation import (
     correlation_context,
@@ -24,7 +26,9 @@ from app.observability.redaction import (
 )
 from app.observability.diagnostics import (
     DiagEvent,
+    configure_diagnostics_file_sink,
     ensure_diagnostics_table,
+    get_diagnostics_file_sink,
     list_recent_events,
     log_event,
 )
@@ -231,6 +235,7 @@ class TestDiagnosticsLog(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
+        configure_diagnostics_file_sink(None)
 
     def test_log_event_returns_row_id(self):
         event = DiagEvent(
@@ -325,6 +330,29 @@ class TestDiagnosticsLog(unittest.TestCase):
         events = list_recent_events(self.conn, event_type="auth_event")
         detail_str = str(events[0]["detail"])
         self.assertNotIn(token, detail_str)
+
+    def test_log_event_can_mirror_to_jsonl_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sink = Path(tmpdir) / "diagnostics.jsonl"
+            configure_diagnostics_file_sink(sink)
+
+            row_id = log_event(
+                self.conn,
+                DiagEvent(
+                    event_type="api_request",
+                    status="ok",
+                    route="/api/v1/test",
+                    detail={"email": "secret@example.test", "count": 2},
+                ),
+                auto_create_table=False,
+            )
+
+            self.assertEqual(get_diagnostics_file_sink(), sink.resolve())
+            self.assertIsNotNone(row_id)
+            self.assertTrue(sink.exists())
+            payload = sink.read_text(encoding="utf-8").strip()
+            self.assertIn('"route": "/api/v1/test"', payload)
+            self.assertNotIn("secret@example.test", payload)
 
 
 if __name__ == "__main__":

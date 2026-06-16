@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.observability.diagnostics import configure_diagnostics_file_sink
 from app.server.config import ServerConfig
 from app.server.services import EventBus, WebSocketManager, WorkflowController
 from app.server.websocket.events import EventChannel
@@ -31,6 +32,10 @@ def bootstrap_app_state(app: FastAPI, server_config: ServerConfig) -> None:
     app.state.server_config = server_config
     app.state.runtime_config = runtime_config
     app.state.sqlite_path = sqlite_path
+    app.state.diagnostics_log_path = (
+        runtime_config.paths.root_dir / ".tmp" / "logs" / "diagnostics.jsonl"
+    )
+    configure_diagnostics_file_sink(app.state.diagnostics_log_path)
     app.state.event_bus = EventBus()
     app.state.websocket_manager = WebSocketManager()
     app.state.workflow_controller = WorkflowController(

@@ -11,6 +11,7 @@ from app.server.api_contract import (
 )
 from app.server.config import ServerConfig, build_server_config
 from app.server.dependencies import bootstrap_app_state
+from app.server.middleware_diagnostics import install_diagnostics_middleware
 from app.server.routes import api_router
 from app.server.ui import configure_ui_routes
 from app.server.websocket.router import router as websocket_router
@@ -30,6 +31,7 @@ def create_app(
     )
     app.add_exception_handler(HTTPException, target_profile_required_exception_handler)
     bootstrap_app_state(app, config)
+    install_diagnostics_middleware(app)
     app.include_router(api_router, prefix=config.api_prefix)
     app.include_router(websocket_router)
     configure_ui_routes(app, config)

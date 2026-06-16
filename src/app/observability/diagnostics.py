@@ -25,10 +25,11 @@ import json
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from app.observability.correlation import get_correlation_id
-from app.observability.redaction import redact_dict
+from app.observability.redaction import redact, redact_dict
 
 
 # ---------------------------------------------------------------------------
@@ -49,6 +50,8 @@ DIAG_EVENT_TYPES = frozenset({
     "send_attempt",
     "system",
 })
+
+_FILE_SINK_PATH: Path | None = None
 
 
 @dataclass
@@ -105,6 +108,29 @@ def ensure_diagnostics_table(connection: sqlite3.Connection) -> None:
     connection.executescript(_CREATE_TABLE)
 
 
+def configure_diagnostics_file_sink(path: Path | None) -> None:
+    """Configure the optional JSONL mirror path for diagnostic events."""
+    global _FILE_SINK_PATH
+    _FILE_SINK_PATH = path.resolve() if path is not None else None
+
+
+def get_diagnostics_file_sink() -> Path | None:
+    """Return the currently configured diagnostic JSONL path, if any."""
+    return _FILE_SINK_PATH
+
+
+def _append_file_event(payload: dict[str, Any]) -> None:
+    path = _FILE_SINK_PATH
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+    except Exception:
+        return
+
+
 # ---------------------------------------------------------------------------
 # Write
 # ---------------------------------------------------------------------------
@@ -128,6 +154,8 @@ def log_event(
     now = datetime.now(timezone.utc).isoformat()
     safe_detail = redact_dict(event.detail) if event.detail else None
     detail_json = json.dumps(safe_detail, ensure_ascii=False) if safe_detail else None
+    safe_error_summary = redact(event.error_summary) if event.error_summary else None
+    row_id: int | None = None
 
     try:
         cursor = connection.execute(
@@ -146,14 +174,32 @@ def log_event(
                 event.status,
                 event.duration_ms,
                 event.error_class,
-                event.error_summary,
+                safe_error_summary,
                 detail_json,
                 now,
             ),
         )
-        return cursor.lastrowid
+        row_id = cursor.lastrowid
     except Exception:
-        return None
+        row_id = None
+
+    _append_file_event(
+        {
+            "id": row_id,
+            "correlation_id": event.correlation_id or get_correlation_id(),
+            "event_type": event.event_type,
+            "level": event.level,
+            "user_id": event.user_id,
+            "route": event.route,
+            "status": event.status,
+            "duration_ms": event.duration_ms,
+            "error_class": event.error_class,
+            "error_summary": safe_error_summary,
+            "detail": safe_detail,
+            "created_at": now,
+        }
+    )
+    return row_id
 
 
 # ---------------------------------------------------------------------------

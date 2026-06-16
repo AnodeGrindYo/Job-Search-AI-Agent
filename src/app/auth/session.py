@@ -206,7 +206,12 @@ def get_current_user(
 
     try:
         raw_token = credentials.credentials if credentials is not None else None
-        return _resolve_auth_user(connection, raw_token)
+        auth_user = _resolve_auth_user(connection, raw_token)
+        try:
+            request.state.auth_user = auth_user
+        except Exception:
+            pass
+        return auth_user
     finally:
         if connection is not None:
             connection.close()

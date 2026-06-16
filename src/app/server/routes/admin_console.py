@@ -94,6 +94,7 @@ def admin_health(
     import sys
 
     recent_errors: list[dict] = []
+    diagnostics_log_path = getattr(request.app.state, "diagnostics_log_path", None)
     if connection is not None:
         ensure_diagnostics_table(connection)
         recent_errors = list_recent_events(
@@ -106,6 +107,7 @@ def admin_health(
         "schema_version": SCHEMA_VERSION,
         "python_version": sys.version.split()[0],
         "admin_user": admin.email,
+        "diagnostics_log_path": str(diagnostics_log_path) if diagnostics_log_path else None,
         "recent_errors_count": len(recent_errors),
         "recent_errors": [
             {
@@ -361,6 +363,7 @@ def admin_export_diagnostics(
     events = list_recent_events(connection, limit=200)
     bug_reports = list_bug_reports(connection, limit=50)
     metrics = query_funnel_metrics(connection)
+    diagnostics_log_path = getattr(request.app.state, "diagnostics_log_path", None)
 
     _audit(connection, admin, "export_diagnostics", {"events_count": len(events)})
 
@@ -378,6 +381,7 @@ def admin_export_diagnostics(
                 "sends_attempted": metrics.sends_attempted,
             },
         },
+        "diagnostics_log_path": str(diagnostics_log_path) if diagnostics_log_path else None,
         "recent_events": events[:100],
         "open_bug_reports": [
             {"id": r.id, "title": r.title, "severity": r.severity,

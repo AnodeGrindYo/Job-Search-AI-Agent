@@ -7,7 +7,8 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50
+  35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
+  fd217e06
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -221,3 +222,15 @@ nothing is sent without explicit consent.
   `tests.test_server_cv_generation`, `tests.test_server_websocket_auth`, and
   `tests.test_cv_pdf` passed (21 tests); UI build passed via repo-local Node
   with the local nodeenv `PATH` injected.
+- INIT-0161-O (DONE, pending commit): local diagnostics are now inspectable
+  without digging through browser devtools. FastJob mirrors structured
+  diagnostics events into `.tmp/logs/diagnostics.jsonl`, adds request
+  middleware that stamps correlation IDs and logs API request/error events with
+  route + HTTP status, stores the authenticated user on `request.state` for
+  attribution, exposes the JSONL path through the admin health/export
+  endpoints, and upgrades the admin diagnostics panel to show route, status,
+  correlation id, and structured detail payloads. Validation run: targeted
+  `unittest` suites `tests.test_observability`,
+  `tests.test_server_diagnostics_middleware`, and
+  `tests.test_admin_console` passed (66 tests); UI build passed via repo-local
+  Node with the local nodeenv `PATH` injected.
