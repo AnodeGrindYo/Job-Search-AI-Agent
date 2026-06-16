@@ -38,6 +38,17 @@ class _FakeMarkItDown:
         return _FakeConversion()
 
 
+class _FakeEmptyConversion:
+    text_content = ""
+
+
+class _FakeEmptyMarkItDown:
+    def convert(self, path: str) -> _FakeEmptyConversion:
+        if not path:
+            raise AssertionError("path is required")
+        return _FakeEmptyConversion()
+
+
 class TestProfileCVImporter(unittest.TestCase):
     def setUp(self):
         self._saved_db_path = os.environ.pop("FASTJOBCRAWLER_DB_PATH", None)
@@ -61,6 +72,22 @@ class TestProfileCVImporter(unittest.TestCase):
             markdown = convert_cv_to_markdown(cv_file)
 
         self.assertEqual(markdown, "# CV\n\nPython engineer")
+
+    def test_convert_cv_to_markdown_uses_pdf_fallback_when_markitdown_is_empty(self):
+        cv_file = self.root_dir / "cv.pdf"
+        cv_file.write_bytes(b"%PDF-1.4 fake")
+
+        with patch(
+            "app.profile.cv_importer._load_markitdown_class",
+            return_value=_FakeEmptyMarkItDown,
+        ), patch(
+            "app.profile.cv_importer._convert_pdf_text_fallback",
+            return_value="Fallback PDF text",
+        ) as fallback:
+            markdown = convert_cv_to_markdown(cv_file)
+
+        self.assertEqual(markdown, "Fallback PDF text")
+        fallback.assert_called_once_with(cv_file.resolve())
 
     def test_extract_profile_fields_normalizes_llm_json(self):
         def llm_fn(prompt: str) -> str:

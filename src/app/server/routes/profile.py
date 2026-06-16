@@ -529,10 +529,11 @@ def import_cv_file(
     filename = file.filename or "cv"
     suffix = Path(filename).suffix or ".bin"
     temp_path: Path | None = None
+    file_bytes = file.file.read()
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
             temp_path = Path(temp_file.name)
-            temp_file.write(file.file.read())
+            temp_file.write(file_bytes)
         cv_text = convert_cv_to_markdown(temp_path)
     except Exception as exc:
         return JSONResponse(
@@ -550,8 +551,15 @@ def import_cv_file(
         return JSONResponse(
             status_code=422,
             content={
-                "error": "CV file conversion produced no text.",
+                "error": (
+                    "CV file conversion produced no text after MarkItDown and "
+                    "local PDF text fallbacks."
+                ),
                 "code": "CV_FILE_CONVERSION_EMPTY",
+                "filename": filename,
+                "content_type": file.content_type,
+                "suffix": suffix,
+                "bytes_received": len(file_bytes),
             },
         )
 

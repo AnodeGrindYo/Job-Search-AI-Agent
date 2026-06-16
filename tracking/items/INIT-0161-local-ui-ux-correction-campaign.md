@@ -7,7 +7,7 @@
 - Branch: dev
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
-  35bfeee6, 546215d0, a561c654
+  35bfeee6, 546215d0, a561c654, b72d2e42
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -162,3 +162,17 @@ nothing is sent without explicit consent.
   `python dev.py validate` and full `unittest discover` were attempted but did
   not complete within 15-minute tool timeouts, so this slice is not claimed as
   full-repo validated.
+- INIT-0161-K (DONE, commit b72d2e42): robust file-first CV import. The file upload path still
+  uses MarkItDown as the primary converter, matching the CLI, but no longer
+  blocks immediately when MarkItDown returns empty text for a PDF. It now falls
+  back to local PDF text extractors (`pdfplumber`, then PyMuPDF) before
+  returning `CV_FILE_CONVERSION_EMPTY`. Empty-conversion API responses include
+  filename, content type, suffix, and bytes received, so the browser can
+  distinguish a real scanned/image PDF from an upload/converter failure. The UI
+  no longer opens or presents text paste as the normal recovery path after a
+  file failure; it keeps the user on the file import path and explains the
+  likely need for a text-layer PDF/DOCX or OCR. Validation run: UI build passed
+  via repo-local Node (`.tmp/nodeenv/Scripts/npm.cmd run build`); targeted
+  `unittest` suites `tests.test_profile_cv_importer`,
+  `tests.test_profile_enrichment_api`, and
+  `tests.test_profile_cv_markitdown_fixtures` passed (26 tests).

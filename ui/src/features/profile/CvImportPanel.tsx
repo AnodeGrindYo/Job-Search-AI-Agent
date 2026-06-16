@@ -43,6 +43,22 @@ function isModelIssue(error: ApiError | null): boolean {
   return Boolean(code && code.startsWith("LOCAL_MODEL"));
 }
 
+function uploadDiagnostics(error: ApiError | null): string | null {
+  if (errorCode(error) !== "CV_FILE_CONVERSION_EMPTY") {
+    return null;
+  }
+  const body = asRecord(error?.body);
+  const filename = asString(body.filename, "");
+  const contentType = asString(body.content_type, "");
+  const bytes = asNumber(body.bytes_received);
+  const parts = [
+    filename ? `fichier: ${filename}` : "",
+    contentType ? `type: ${contentType}` : "",
+    bytes !== null ? `taille recue: ${bytes} octets` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" - ") : null;
+}
+
 interface CvImportPanelProps {
   onImported?: () => void;
 }
@@ -180,17 +196,24 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <div className="stack-sm">
                   <strong>{frenchError(convertFile.error)}</strong>
                   <span className="small muted">
-                    L'import n'est pas bloque: collez le texte de votre CV
-                    ci-dessous et FastJob continuera a construire votre profil.
+                    FastJob a essaye MarkItDown puis les extracteurs PDF locaux.
+                    Reessayez avec le fichier CV original, un PDF exporte avec
+                    couche texte, ou un DOCX. Si le PDF est scanne comme une
+                    image, il faut une etape OCR.
                   </span>
+                  {uploadDiagnostics(convertFile.error) && (
+                    <span className="small muted">
+                      Diagnostic: {uploadDiagnostics(convertFile.error)}
+                    </span>
+                  )}
                 </div>
               </RiskBanner>
             )}
           </div>
         </Card>
 
-        <details className="disclosure" open={Boolean(convertFile.error)}>
-          <summary>Je n'ai pas de fichier - coller le texte de mon CV</summary>
+        <details className="disclosure">
+          <summary>Option technique: importer depuis texte brut</summary>
           <div className="stack" style={{ marginTop: 12 }}>
             <TextAreaField
               label="Texte du CV"

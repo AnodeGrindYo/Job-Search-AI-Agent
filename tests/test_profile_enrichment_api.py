@@ -159,6 +159,26 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         self.assertEqual(data["cv_text"], "# CV\nPython engineer")
         mock_convert.assert_called_once()
 
+    def test_import_cv_file_empty_conversion_returns_upload_diagnostics(self) -> None:
+        with patch(
+            "app.server.routes.profile.convert_cv_to_markdown",
+            return_value="",
+        ):
+            response = self.client.post(
+                "/api/v1/profile/import-cv-file",
+                files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
+                data={"skip_llm": "true"},
+                headers=self.auth_headers,
+            )
+
+        self.assertEqual(response.status_code, 422)
+        data = response.json()
+        self.assertEqual(data["code"], "CV_FILE_CONVERSION_EMPTY")
+        self.assertEqual(data["filename"], "cv.pdf")
+        self.assertEqual(data["content_type"], "application/pdf")
+        self.assertEqual(data["suffix"], ".pdf")
+        self.assertGreater(data["bytes_received"], 0)
+
     def test_import_cv_file_requires_confirm_for_llm(self) -> None:
         response = self.client.post(
             "/api/v1/profile/import-cv-file",

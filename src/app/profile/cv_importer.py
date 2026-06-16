@@ -31,7 +31,12 @@ class ImportResult:
 
 
 def convert_cv_to_markdown(file_path: Path) -> str:
-    """Convert a local CV file to Markdown using MarkItDown."""
+    """Convert a local CV file to Markdown using MarkItDown.
+
+    MarkItDown is the primary converter, but some PDF files with a valid text
+    layer can still come back empty depending on their producer. In that case
+    use PDF-specific text extractors before declaring the file unreadable.
+    """
     path = Path(file_path).expanduser().resolve()
     if not path.exists() or not path.is_file():
         raise FileNotFoundError(f"CV file not found: {path}")
@@ -39,7 +44,12 @@ def convert_cv_to_markdown(file_path: Path) -> str:
     MarkItDown = _load_markitdown_class()
     result = MarkItDown().convert(str(path))
     markdown = getattr(result, "text_content", "")
-    return str(markdown or "").strip()
+    text = str(markdown or "").strip()
+    if text:
+        return text
+    if path.suffix.casefold() == ".pdf":
+        return _convert_pdf_text_fallback(path)
+    return ""
 
 
 def _load_markitdown_class() -> type[Any]:
@@ -48,6 +58,46 @@ def _load_markitdown_class() -> type[Any]:
     except ImportError as exc:
         raise RuntimeError("MarkItDown is not installed. Run `python dev.py install`.") from exc
     return MarkItDown
+
+
+def _convert_pdf_text_fallback(path: Path) -> str:
+    """Best-effort text extraction for PDF files when MarkItDown returns empty."""
+    extractors: list[Callable[[Path], str]] = [
+        _convert_pdf_with_pdfplumber,
+        _convert_pdf_with_pymupdf,
+    ]
+    for extractor in extractors:
+        try:
+            text = extractor(path).strip()
+        except Exception:  # noqa: BLE001 - try the next local extractor
+            continue
+        if text:
+            return text
+    return ""
+
+
+def _convert_pdf_with_pdfplumber(path: Path) -> str:
+    import pdfplumber
+
+    chunks: list[str] = []
+    with pdfplumber.open(path) as pdf:
+        for page in pdf.pages:
+            text = page.extract_text() or ""
+            if text.strip():
+                chunks.append(text.strip())
+    return "\n\n".join(chunks)
+
+
+def _convert_pdf_with_pymupdf(path: Path) -> str:
+    import fitz
+
+    chunks: list[str] = []
+    with fitz.open(path) as document:
+        for page in document:
+            text = page.get_text("text") or ""
+            if text.strip():
+                chunks.append(text.strip())
+    return "\n\n".join(chunks)
 
 
 def extract_profile_fields(markdown_text: str, llm_fn: LLMFn) -> dict[str, Any]:
