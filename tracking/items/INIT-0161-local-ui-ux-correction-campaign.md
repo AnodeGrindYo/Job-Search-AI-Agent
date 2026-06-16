@@ -8,7 +8,7 @@
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
-  fd217e06, 2b963af5
+  fd217e06, 2b963af5, a7e8aacc
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -234,7 +234,7 @@ nothing is sent without explicit consent.
   `tests.test_server_diagnostics_middleware`, and
   `tests.test_admin_console` passed (66 tests); UI build passed via repo-local
   Node with the local nodeenv `PATH` injected.
-- INIT-0161-P (DONE, pending commit): the Assistant surface is no longer a
+- INIT-0161-P (DONE, commit a7e8aacc): the Assistant surface is no longer a
   browser-only fake chat. Added backend-first assistant endpoints
   `GET /api/v1/assistant/bootstrap` and `POST /api/v1/assistant/respond`,
   backed by `app.assistant.concierge`, which inspect the authenticated user's
