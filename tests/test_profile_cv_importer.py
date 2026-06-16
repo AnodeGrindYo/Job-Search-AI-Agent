@@ -18,6 +18,7 @@ from app.cv_profile import get_cv_profile, upsert_cv_profile
 from app.db import bootstrap_from_config, connect_database
 from app.profile.cv_importer import (
     ImportResult,
+    _rapidocr_lines,
     apply_extracted_profile_fields,
     build_import_preview,
     convert_cv_to_markdown,
@@ -88,6 +89,16 @@ class TestProfileCVImporter(unittest.TestCase):
 
         self.assertEqual(markdown, "Fallback PDF text")
         fallback.assert_called_once_with(cv_file.resolve())
+
+    def test_rapidocr_lines_sort_reading_order(self):
+        result = [
+            [[[30, 20], [50, 20], [50, 30], [30, 30]], "second", "0.9"],
+            [[[10, 10], [20, 10], [20, 20], [10, 20]], "first", "0.9"],
+            [[[10, 40], [20, 40], [20, 50], [10, 50]], "", "0.9"],
+            ["invalid"],
+        ]
+
+        self.assertEqual(_rapidocr_lines(result), ["first", "second"])
 
     def test_extract_profile_fields_normalizes_llm_json(self):
         def llm_fn(prompt: str) -> str:

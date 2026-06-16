@@ -196,10 +196,10 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <div className="stack-sm">
                   <strong>{frenchError(convertFile.error)}</strong>
                   <span className="small muted">
-                    FastJob a essaye MarkItDown puis les extracteurs PDF locaux.
+                    FastJob a essaye MarkItDown puis les extracteurs PDF/OCR locaux.
                     Reessayez avec le fichier CV original, un PDF exporte avec
-                    couche texte, ou un DOCX. Si le PDF est scanne comme une
-                    image, il faut une etape OCR.
+                    couche texte, ou un DOCX. Si ce message persiste, le
+                    fichier est probablement illisible ou corrompu.
                   </span>
                   {uploadDiagnostics(convertFile.error) && (
                     <span className="small muted">

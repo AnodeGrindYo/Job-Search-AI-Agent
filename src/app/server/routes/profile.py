@@ -553,7 +553,7 @@ def import_cv_file(
             content={
                 "error": (
                     "CV file conversion produced no text after MarkItDown and "
-                    "local PDF text fallbacks."
+                    "local PDF text/OCR fallbacks."
                 ),
                 "code": "CV_FILE_CONVERSION_EMPTY",
                 "filename": filename,

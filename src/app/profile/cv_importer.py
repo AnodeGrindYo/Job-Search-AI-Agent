@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -65,6 +66,7 @@ def _convert_pdf_text_fallback(path: Path) -> str:
     extractors: list[Callable[[Path], str]] = [
         _convert_pdf_with_pdfplumber,
         _convert_pdf_with_pymupdf,
+        _convert_pdf_with_rapidocr,
     ]
     for extractor in extractors:
         try:
@@ -98,6 +100,53 @@ def _convert_pdf_with_pymupdf(path: Path) -> str:
             if text.strip():
                 chunks.append(text.strip())
     return "\n\n".join(chunks)
+
+
+def _convert_pdf_with_rapidocr(path: Path) -> str:
+    """OCR image-only PDFs locally with RapidOCR.
+
+    This runs only after MarkItDown and text-layer PDF extractors returned
+    nothing. It avoids external services and recovers scanned/image CVs.
+    """
+    import fitz
+    from rapidocr_onnxruntime import RapidOCR
+
+    engine = RapidOCR()
+    chunks: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="fastjob_ocr_") as temp_dir:
+        temp_root = Path(temp_dir)
+        with fitz.open(path) as document:
+            for page_number, page in enumerate(document, start=1):
+                pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                image_path = temp_root / f"page_{page_number}.png"
+                pixmap.save(image_path)
+                result, _ = engine(str(image_path))
+                lines = _rapidocr_lines(result)
+                if lines:
+                    chunks.append("\n".join(lines))
+    return "\n\n".join(chunks)
+
+
+def _rapidocr_lines(result: Any) -> list[str]:
+    if not isinstance(result, list):
+        return []
+    rows: list[tuple[float, float, str]] = []
+    for item in result:
+        if not isinstance(item, list) or len(item) < 2:
+            continue
+        box = item[0]
+        text = _clean_string(item[1])
+        if not text:
+            continue
+        try:
+            y = float(min(point[1] for point in box))
+            x = float(min(point[0] for point in box))
+        except Exception:  # noqa: BLE001 - keep OCR robust to shape changes
+            y = float(len(rows))
+            x = 0.0
+        rows.append((y, x, text))
+    rows.sort(key=lambda row: (row[0], row[1]))
+    return [text for _, _, text in rows]
 
 
 def extract_profile_fields(markdown_text: str, llm_fn: LLMFn) -> dict[str, Any]:
