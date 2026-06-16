@@ -325,4 +325,6 @@ nothing is sent without explicit consent.
   `/ws` was reachable and protected. The correction keeps the contract strict
   (`/ws` must exist and reject unauthenticated connections) while recognizing
   FastAPI/Starlette websocket route types, websocket-named route classes, and
-  the canonical `/ws` route path.
+  the canonical `/ws` route path. The route scan uses safe `getattr` access
+  because the Linux CI app route list can also contain router placeholder
+  objects without a `path` attribute.

@@ -42,12 +42,13 @@ class ServerWebSocketAuthTests(unittest.TestCase):
 
     def test_all_websocket_routes_are_known_and_protected(self) -> None:
         websocket_paths = sorted(
-            route.path
+            path
             for route in self.app.routes
+            for path in [getattr(route, "path", "")]
             if (
                 isinstance(route, (APIWebSocketRoute, WebSocketRoute))
                 or "websocket" in type(route).__name__.lower()
-                or route.path == "/ws"
+                or path == "/ws"
             )
         )
 
