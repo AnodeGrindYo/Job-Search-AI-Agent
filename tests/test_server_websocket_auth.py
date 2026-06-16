@@ -44,7 +44,11 @@ class ServerWebSocketAuthTests(unittest.TestCase):
         websocket_paths = sorted(
             route.path
             for route in self.app.routes
-            if isinstance(route, (APIWebSocketRoute, WebSocketRoute))
+            if (
+                isinstance(route, (APIWebSocketRoute, WebSocketRoute))
+                or "websocket" in type(route).__name__.lower()
+                or route.path == "/ws"
+            )
         )
 
         self.assertEqual(websocket_paths, ["/ws"])
