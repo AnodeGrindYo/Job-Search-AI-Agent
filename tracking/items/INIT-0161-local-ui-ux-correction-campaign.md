@@ -204,3 +204,20 @@ nothing is sent without explicit consent.
   instead of only a busy button. Validation run: UI build passed via repo-local
   Node (`.tmp/nodeenv/Scripts/npm.cmd run build`). No frontend automated test
   suite exists in the repo for this slice.
+- INIT-0161-N (DONE, commit PENDING): the post-import CV flow now produces a
+  real immediate artifact and the live browser channel authenticates like the
+  rest of the app. Added `GET /api/v1/cv/profile/pdf`, which renders an
+  in-memory "CV de reference" PDF directly from the persisted `cv_profile`
+  without inventing an opening or waiting for offer-specific generation. The
+  PDF renderer now recognizes this reference-preview mode and skips the ATS
+  optimization block instead of showing a misleading score on a non-tailored
+  document. The CV next-steps panel exposes this PDF immediately with
+  "Ouvrir l'apercu PDF", reframes the copy around user-facing outcomes, and no
+  longer tells the user that something "exists coté API". The browser
+  WebSocket client now sends the stored session token on `/ws`, and the server
+  accepts that token from the query string, which removes the `WebSocket /ws`
+  403 loop in beta-token mode and lets background/live status continue when
+  the user navigates. Validation run: targeted `unittest` suites
+  `tests.test_server_cv_generation`, `tests.test_server_websocket_auth`, and
+  `tests.test_cv_pdf` passed (21 tests); UI build passed via repo-local Node
+  with the local nodeenv `PATH` injected.

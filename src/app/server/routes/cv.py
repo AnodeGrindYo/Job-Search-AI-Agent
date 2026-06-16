@@ -13,6 +13,7 @@ from app.cv_generation import (
     CVGenerationInvalidOption,
     CVGenerationOpeningMissing,
     CVGenerationProfileMissing,
+    build_reference_cv_preview,
     generate_cv_for_opening,
 )
 from app.cv_pdf import cv_pdf_filename, render_cv_pdf_bytes
@@ -151,6 +152,41 @@ def post_generate_cv(
         return _error_response(400, error=str(exc), code="CV_GENERATION_INVALID_OPTION")
 
     return {"data": _serialize_cv_document(document)}
+
+
+@router.get("/cv/profile/pdf")
+def get_current_cv_profile_pdf(
+    template: str = Query(default="modern"),
+    language: str = Query(default="fr"),
+    db=Depends(get_db),
+    current_user: AuthUser = Depends(get_current_user),
+) -> Response:
+    profile = get_cv_profile(db, user_id=current_user.id)
+    if profile is None:
+        return _error_response(
+            409,
+            error="CV profile must be created before generating a preview PDF",
+            code="CV_PROFILE_MISSING",
+        )
+
+    try:
+        document = build_reference_cv_preview(
+            profile,
+            template=template,
+            language=language,
+        )
+    except CVGenerationInvalidOption as exc:
+        return _error_response(400, error=str(exc), code="CV_GENERATION_INVALID_OPTION")
+
+    pdf_bytes = render_cv_pdf_bytes(document)
+    filename = (
+        f"cv-reference-{document.template}-{document.language}.pdf"
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
 
 
 @router.get(

@@ -106,9 +106,11 @@ class TestCVGenerationEndpoints(unittest.TestCase):
         with TestClient(self.app) as client:
             list_response = client.get("/api/v1/cv/documents")
             pdf_response = client.get("/api/v1/cv/documents/1/pdf")
+            preview_response = client.get("/api/v1/cv/profile/pdf")
 
         self.assertEqual(list_response.status_code, 401)
         self.assertEqual(pdf_response.status_code, 401)
+        self.assertEqual(preview_response.status_code, 401)
 
     def test_post_generate_cv_requires_existing_profile(self) -> None:
         opening_id = self._create_opening()
@@ -305,6 +307,23 @@ class TestCVGenerationEndpoints(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"]["code"], "CV_DOCUMENT_NOT_FOUND")
+
+    def test_get_cv_profile_pdf_requires_existing_profile(self) -> None:
+        response = self.client.get("/api/v1/cv/profile/pdf")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"]["code"], "CV_PROFILE_MISSING")
+
+    def test_get_cv_profile_pdf_returns_preview_pdf(self) -> None:
+        self._store_profile()
+
+        response = self.client.get("/api/v1/cv/profile/pdf")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "application/pdf")
+        self.assertIn("cv-reference-modern-fr.pdf", response.headers["content-disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+        self.assertGreater(len(response.content), 900)
 
 
 if __name__ == "__main__":

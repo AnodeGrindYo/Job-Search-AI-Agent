@@ -96,6 +96,33 @@ class CVPdfRenderingTests(unittest.TestCase):
         self.assertNotIn("/", filename)
         self.assertIn("cv-42-modern-fr", filename)
 
+    def test_reference_preview_skips_ats_section(self) -> None:
+        base = _document()
+        content = dict(base.content)
+        content.pop("ats", None)
+        document = CVDocumentRecord(
+            id=0,
+            opening_id=0,
+            template=base.template,
+            language=base.language,
+            profile_snapshot=base.profile_snapshot,
+            opening_snapshot={},
+            content=content,
+            ats_score=0.0,
+            ats_keywords=[],
+            ats_missing_keywords=[],
+            generation_notes={"preview_kind": "reference_profile", "llm_used": False},
+            status="preview",
+            created_at=base.created_at,
+            updated_at=base.updated_at,
+            user_id=base.user_id,
+        )
+
+        pdf_bytes = render_cv_pdf_bytes(document)
+
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf_bytes), 700)
+
 
 if __name__ == "__main__":
     unittest.main()

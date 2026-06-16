@@ -253,18 +253,22 @@ def execute_web_searches(
 
 
 def _default_ddgs_search(query: str) -> list[SearchResult]:
-    """Default search using the ``duckduckgo_search`` library.
+    """Default search using the maintained DDGS client.
 
-    Falls back to the raw HTML fetch path if the library is missing.
+    Falls back to the legacy package name and then to raw HTML fetch if the
+    client library is unavailable.
     """
     try:
-        from duckduckgo_search import DDGS
+        from ddgs import DDGS
     except ImportError:
-        # Fallback: build URL, fetch HTML, parse
-        html = _default_fetch(build_duckduckgo_url(query))
-        if html is None:
-            return []
-        return parse_duckduckgo_html(html)
+        try:
+            from duckduckgo_search import DDGS
+        except ImportError:
+            # Fallback: build URL, fetch HTML, parse
+            html = _default_fetch(build_duckduckgo_url(query))
+            if html is None:
+                return []
+            return parse_duckduckgo_html(html)
 
     results: list[SearchResult] = []
     try:

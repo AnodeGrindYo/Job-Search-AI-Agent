@@ -5,6 +5,8 @@ export const cvApi = {
   getProfile: () => http.get<Loose>("/cv/profile"),
   saveProfile: (payload: CVProfilePayload) =>
     http.put<Loose>("/cv/profile", payload),
+  profilePdf: (query?: QueryParams) =>
+    requestBlob("/api/v1/cv/profile/pdf", query),
   generate: (payload: CVGeneratePayload) =>
     http.post<Loose>("/cv/generate", payload),
   listDocuments: (query?: QueryParams) =>

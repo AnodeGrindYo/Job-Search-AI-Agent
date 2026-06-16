@@ -1,5 +1,6 @@
 /** Realtime client for /ws: subscribes to all event channels, auto-reconnects. */
 
+import { getStoredToken } from "./http";
 import { WS_CHANNELS, type WsEvent } from "./types";
 
 export type WsStatus = "connecting" | "open" | "closed";
@@ -45,10 +46,14 @@ export class RealtimeClient {
 
   private connect(): void {
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    const url = `${protocol}://${window.location.host}/ws`;
+    const url = new URL(`${protocol}://${window.location.host}/ws`);
+    const token = getStoredToken();
+    if (token) {
+      url.searchParams.set("token", token);
+    }
     this.notifyStatus("connecting");
 
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(url.toString());
     this.socket = socket;
 
     socket.onopen = () => {

@@ -244,6 +244,66 @@ def _build_cv_content(
     }
 
 
+def build_reference_cv_preview(
+    profile: CVProfileRecord,
+    *,
+    template: str = "modern",
+    language: str = "fr",
+) -> CVDocumentRecord:
+    """Build an in-memory reference CV document from the persisted profile.
+
+    Unlike offer-specific CV generation, this preview is not tailored to a job
+    opening and is never persisted. It exists only so the UI can immediately
+    show the user what FastJob currently understands about their CV.
+    """
+    template, language = _validate_generation_options(template, language)
+    headline = profile.headline or (profile.target_roles[0] if profile.target_roles else "")
+    headline = headline or "Curriculum Vitae"
+    target_role = profile.target_roles[0] if profile.target_roles else ""
+    highlights = []
+    if profile.target_roles:
+        highlights.append(f"Postes vises: {', '.join(profile.target_roles[:3])}")
+    if profile.core_skills:
+        highlights.append(
+            f"Competences cles: {', '.join(profile.core_skills[:8])}"
+        )
+    return CVDocumentRecord(
+        id=0,
+        user_id=profile.user_id,
+        opening_id=0,
+        template=template,
+        language=language,
+        profile_snapshot=_profile_snapshot(profile),
+        opening_snapshot={
+            "normalized_title": target_role or headline,
+            "raw_title": target_role or headline,
+        },
+        content={
+            "template": template,
+            "language": language,
+            "headline": headline,
+            "summary": profile.summary or "",
+            "target_role": target_role,
+            "skills": list(profile.core_skills),
+            "experiences": list(profile.experiences),
+            "education_entries": list(profile.education_entries),
+            "languages": list(profile.languages),
+            "certifications": list(profile.certifications),
+            "projects": list(profile.projects),
+            "highlights": highlights,
+        },
+        ats_score=0.0,
+        ats_keywords=[],
+        ats_missing_keywords=[],
+        generation_notes={
+            "generator": "reference_cv_preview_v1",
+            "llm_used": False,
+            "preview_kind": "reference_profile",
+        },
+        status="preview",
+    )
+
+
 def generate_cv_for_opening(
     connection: sqlite3.Connection,
     *,

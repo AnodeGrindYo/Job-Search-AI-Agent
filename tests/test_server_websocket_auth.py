@@ -24,6 +24,10 @@ def _auth_headers(app: Any) -> dict[str, str]:
         connection.close()
 
 
+def _auth_token(app: Any) -> str:
+    return _auth_headers(app)["Authorization"].split(" ", 1)[1]
+
+
 class ServerWebSocketAuthTests(unittest.TestCase):
     def setUp(self) -> None:
         self._temp_dir = tempfile.TemporaryDirectory()
@@ -62,6 +66,13 @@ class ServerWebSocketAuthTests(unittest.TestCase):
 
     def test_websocket_accepts_valid_session_token(self) -> None:
         with self.client.websocket_connect("/ws", headers=_auth_headers(self.app)) as websocket:
+            payload = websocket.receive_json()
+
+        self.assertEqual(payload["type"], "connection.ready")
+        self.assertEqual(payload["data"], {"channels": []})
+
+    def test_websocket_accepts_valid_query_token(self) -> None:
+        with self.client.websocket_connect(f"/ws?token={_auth_token(self.app)}") as websocket:
             payload = websocket.receive_json()
 
         self.assertEqual(payload["type"], "connection.ready")

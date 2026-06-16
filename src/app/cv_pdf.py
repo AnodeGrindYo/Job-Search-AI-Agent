@@ -272,6 +272,9 @@ def render_cv_pdf_bytes(document: CVDocumentRecord) -> bytes:
         _list_of_text(content_ats.get("missing_keywords"))
         or document.ats_missing_keywords
     )
+    is_reference_preview = (
+        document.generation_notes.get("preview_kind") == "reference_profile"
+    )
 
     pdf, font = _create_pdf(document)
     pdf._font_family = font
@@ -327,12 +330,21 @@ def render_cv_pdf_bytes(document: CVDocumentRecord) -> bytes:
         _write_section(pdf, labels["languages"], style)
         _write_entries(pdf, content.get("languages"))
 
-    _write_section(pdf, labels["ats"], style)
-    _write_line(pdf, f"{labels['score']}: {document.ats_score:.1f}/100", style="B")
-    if ats_keywords:
-        _write_line(pdf, f"{labels['keywords']}: {', '.join(ats_keywords)}", size=_SMALL_SIZE)
-    if missing_keywords:
-        _write_line(pdf, f"{labels['missing']}: {', '.join(missing_keywords)}", size=_SMALL_SIZE)
+    if not is_reference_preview:
+        _write_section(pdf, labels["ats"], style)
+        _write_line(pdf, f"{labels['score']}: {document.ats_score:.1f}/100", style="B")
+        if ats_keywords:
+            _write_line(
+                pdf,
+                f"{labels['keywords']}: {', '.join(ats_keywords)}",
+                size=_SMALL_SIZE,
+            )
+        if missing_keywords:
+            _write_line(
+                pdf,
+                f"{labels['missing']}: {', '.join(missing_keywords)}",
+                size=_SMALL_SIZE,
+            )
     if highlights:
         _write_line(pdf, "Highlights: " + " | ".join(highlights), size=_SMALL_SIZE)
 

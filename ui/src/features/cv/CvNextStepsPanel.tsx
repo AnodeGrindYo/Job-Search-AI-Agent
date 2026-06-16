@@ -158,6 +158,13 @@ export function CvNextStepsPanel() {
       onError: (error) => notify(`PDF indisponible : ${error.message}`, "error"),
     },
   );
+  const openReferencePdf = useAction(
+    async () => openBlob(await cvApi.profilePdf({ template: "modern", language: "fr" })),
+    {
+      onError: (error) =>
+        notify(`Apercu PDF indisponible : ${error.message}`, "error"),
+    },
+  );
 
   const loading =
     profileQuery.loading ||
@@ -209,6 +216,11 @@ export function CvNextStepsPanel() {
         const documentsTotal = asNumber(asRecord(data.docs).total) ?? 0;
         const educationEntries = asArray<Record<string, unknown>>(cvProfile.education_entries);
         const technicalProfile = inferTechnicalProfile(profile, cvProfile);
+        const hasReferenceCv =
+          Boolean(asString(cvProfile.headline, "").trim()) ||
+          Boolean(asString(cvProfile.summary, "").trim()) ||
+          asArray<string>(cvProfile.core_skills).length > 0 ||
+          asArray<Record<string, unknown>>(cvProfile.experiences).length > 0;
 
         return (
           <div className="grid-2">
@@ -224,9 +236,10 @@ export function CvNextStepsPanel() {
             >
               <div className="stack">
                 <p className="small muted">
-                  Le CV de reference sert de base. Les PDF ne sont generes que
-                  quand FastJob adapte ce CV a une offre ou prepare une
-                  candidature.
+                  Votre CV de reference est la base de travail de FastJob. Un
+                  apercu PDF est disponible tout de suite pour verifier le
+                  rendu, puis des versions ciblees seront generees pour chaque
+                  offre utile.
                 </p>
                 <div className="row-wrap">
                   <Badge tone="brand">{documentsTotal} CV genere(s)</Badge>
@@ -243,17 +256,25 @@ export function CvNextStepsPanel() {
                     {asString(automationGate.reason, "certaines etapes manquent")}.
                   </p>
                 )}
-                {!latestDocument && (
+                {!latestDocument && hasReferenceCv && (
                   <p className="small muted">
-                    Aucun PDF pour l'instant. Les PDF apparaissent ici apres
-                    adaptation du CV a une offre ou preparation d'une
-                    candidature.
+                    L'apercu PDF ci-dessous montre votre CV de reference actuel.
+                    Les CV generes s'ajouteront ensuite quand FastJob adaptera
+                    ce profil a des offres concretes.
                   </p>
                 )}
                 <div className="row-wrap">
                   <Link className="btn" to="/autopilot">
                     Confier ma recherche a FastJob
                   </Link>
+                  <Button
+                    variant="outline"
+                    busy={openReferencePdf.pending}
+                    disabled={!hasReferenceCv}
+                    onClick={() => void openReferencePdf.run()}
+                  >
+                    Ouvrir l'apercu PDF
+                  </Button>
                   <Link className="btn btn--outline" to="/profile">
                     Corriger mon profil
                   </Link>
@@ -288,8 +309,8 @@ export function CvNextStepsPanel() {
             >
               <div className="stack">
                 <p className="small muted">
-                  Pour un profil technique, FastJob doit prouver les competences
-                  issues du code. Cette analyse existe deja cote API.
+                  Si vous avez du code public utile, FastJob peut verifier vos
+                  competences a partir de vos depots et enrichir votre profil.
                 </p>
                 {!technicalProfile && (
                   <p className="small muted">
@@ -351,9 +372,9 @@ export function CvNextStepsPanel() {
             <Card title="Formations et competences implicites">
               <div className="stack">
                 <p className="small muted">
-                  Vos formations peuvent cacher des mots-cles utiles. L'API sait
-                  deja enrichir le profil depuis les diplomes et montrer les
-                  zones manquantes.
+                  Vos formations peuvent cacher des mots-cles utiles. FastJob
+                  peut relire les programmes et recuperer des competences
+                  implicites pour mieux cibler les offres.
                 </p>
                 <div className="row-wrap">
                   <Badge tone={educationEntries.length > 0 ? "brand" : "neutral"}>

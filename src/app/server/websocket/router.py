@@ -25,9 +25,12 @@ def _protocol_error(code: str, message: str) -> dict[str, Any]:
 def _bearer_token_from_websocket(websocket: WebSocket) -> str | None:
     authorization = websocket.headers.get("authorization", "").strip()
     scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
-        return None
-    return token.strip()
+    if scheme.lower() == "bearer" and token.strip():
+        return token.strip()
+    query_token = (websocket.query_params.get("token") or "").strip()
+    if query_token:
+        return query_token
+    return None
 
 
 async def _reject_unauthenticated_websocket(websocket: WebSocket) -> None:
