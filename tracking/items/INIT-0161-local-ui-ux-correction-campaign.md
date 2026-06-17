@@ -10,7 +10,7 @@
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
   fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb,
   320ccbd0, 6f5ad518, 292f45ed, 51f7a904, 13b50ee9, d887a006,
-  ddfe3bd8
+  ddfe3bd8, 6a7a5c94
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -347,7 +347,7 @@ nothing is sent without explicit consent.
   `tests.test_cv_import_degraded`, `tests.test_profile_cv_importer`, and
   `tests.test_profile_enrichment_api` passed (43 tests); UI build passed via
   repo-local Node with the local nodeenv `PATH` injected.
-- INIT-0161-X (DONE, commit pending): CV-import skill cleanup. Extracted skills
+- INIT-0161-X (DONE, commit 6a7a5c94): CV-import skill cleanup. Extracted skills
   now go through a central sanitizer during field normalization, so model
   extraction, degraded extraction, previews, `user_profile.skills_required`, and
   `cv_profile.core_skills` all reject sentence-like CV bullets before they can
