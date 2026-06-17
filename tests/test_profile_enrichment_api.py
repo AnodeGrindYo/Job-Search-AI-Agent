@@ -173,7 +173,8 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
 
         self.assertEqual(response.status_code, 422)
         data = response.json()
-        self.assertEqual(data["code"], "CV_FILE_CONVERSION_EMPTY")
+        self.assertEqual(data["code"], "CV_FILE_NO_TEXT_LAYER")
+        self.assertIn("PDF", data["error"])
         self.assertEqual(data["filename"], "cv.pdf")
         self.assertEqual(data["content_type"], "application/pdf")
         self.assertEqual(data["suffix"], ".pdf")

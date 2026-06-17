@@ -344,6 +344,6 @@ nothing is sent without explicit consent.
   without leaking exception text. The CV import UI maps the new codes and shows
   the upload diagnostic for all CV file-read failures. Validation run: targeted
   `unittest` suites `tests.test_cv_conversion_failure`,
-  `tests.test_cv_import_degraded`, and `tests.test_profile_cv_importer` passed
-  (28 tests); UI build passed via repo-local Node with the local nodeenv `PATH`
-  injected.
+  `tests.test_cv_import_degraded`, `tests.test_profile_cv_importer`, and
+  `tests.test_profile_enrichment_api` passed (43 tests); UI build passed via
+  repo-local Node with the local nodeenv `PATH` injected.
