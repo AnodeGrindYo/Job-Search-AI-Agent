@@ -61,6 +61,63 @@ def _load_markitdown_class() -> type[Any]:
     return MarkItDown
 
 
+_CV_IMAGE_SUFFIXES = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    ".heic",
+}
+_CV_TRY_ALTERNATIVE = (
+    " Essayez un autre fichier (PDF texte ou DOCX) ou collez le texte de votre CV."
+)
+
+
+def classify_cv_conversion_failure(
+    filename: str,
+    *,
+    empty: bool,
+    error: BaseException | None = None,
+) -> tuple[str, str]:
+    """Return a stable user-facing code/message for CV file read failures."""
+    suffix = Path(filename or "").suffix.casefold()
+    if empty:
+        if suffix in _CV_IMAGE_SUFFIXES:
+            return (
+                "CV_FILE_IS_IMAGE",
+                "Ce fichier est une image : FastJob ne peut pas en lire le texte."
+                + _CV_TRY_ALTERNATIVE,
+            )
+        if suffix == ".pdf":
+            return (
+                "CV_FILE_NO_TEXT_LAYER",
+                "Ce PDF ne contient pas de texte selectionnable, souvent parce "
+                "que c'est un scan ou une image." + _CV_TRY_ALTERNATIVE,
+            )
+        return (
+            "CV_FILE_CONVERSION_EMPTY",
+            "Je n'ai pas reussi a extraire de texte exploitable de ce fichier."
+            + _CV_TRY_ALTERNATIVE,
+        )
+
+    message = str(error or "")
+    if isinstance(error, ImportError) or "not installed" in message:
+        return (
+            "CV_FILE_DEPENDENCY_MISSING",
+            "Un composant necessaire pour lire ce type de fichier n'est pas "
+            "disponible sur cette machine." + _CV_TRY_ALTERNATIVE,
+        )
+    return (
+        "CV_FILE_CONVERSION_FAILED",
+        "Je n'ai pas reussi a lire ce fichier, probablement parce que le format "
+        "n'est pas pris en charge ou que le fichier est abime." + _CV_TRY_ALTERNATIVE,
+    )
+
+
 def _convert_pdf_text_fallback(path: Path) -> str:
     """Best-effort text extraction for PDF files when MarkItDown returns empty."""
     extractors: list[Callable[[Path], str]] = [

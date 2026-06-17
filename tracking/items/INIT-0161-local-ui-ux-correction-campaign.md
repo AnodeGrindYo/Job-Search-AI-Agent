@@ -334,3 +334,15 @@ nothing is sent without explicit consent.
   https://github.com/AnodeGrindYo/Job-Search-AI-Agent/actions/runs/27657142123.
   This keeps the live channel protected without letting framework route
   metadata instability make CI red.
+- INIT-0161-AF (DONE, commit pending): CV file conversion failures now return a
+  precise, stable user-facing cause instead of a raw conversion exception or a
+  generic dead end. The backend classifies image files, PDFs without selectable
+  text, missing reader dependencies, generic empty conversions, and unreadable
+  files with distinct `CV_FILE_*` codes and plain French recovery messages. The
+  upload route keeps useful metadata (`filename`, `content_type`, suffix, bytes)
+  without leaking exception text. The CV import UI maps the new codes and shows
+  the upload diagnostic for all CV file-read failures. Validation run: targeted
+  `unittest` suites `tests.test_cv_conversion_failure`,
+  `tests.test_cv_import_degraded`, and `tests.test_profile_cv_importer` passed
+  (28 tests); UI build passed via repo-local Node with the local nodeenv `PATH`
+  injected.

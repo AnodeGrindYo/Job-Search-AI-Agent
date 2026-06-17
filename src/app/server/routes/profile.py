@@ -30,6 +30,7 @@ from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecor
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
     build_import_preview,
+    classify_cv_conversion_failure,
     convert_cv_to_markdown,
     describe_extraction_error,
     extract_profile_fields,
@@ -536,11 +537,16 @@ def import_cv_file(
             temp_file.write(file_bytes)
         cv_text = convert_cv_to_markdown(temp_path)
     except Exception as exc:
+        code, message = classify_cv_conversion_failure(filename, empty=False, error=exc)
         return JSONResponse(
             status_code=422,
             content={
-                "error": f"CV file conversion failed: {exc}",
-                "code": "CV_FILE_CONVERSION_FAILED",
+                "error": message,
+                "code": code,
+                "filename": filename,
+                "content_type": file.content_type,
+                "suffix": suffix,
+                "bytes_received": len(file_bytes),
             },
         )
     finally:
@@ -548,14 +554,12 @@ def import_cv_file(
             temp_path.unlink(missing_ok=True)
 
     if not cv_text.strip():
+        code, message = classify_cv_conversion_failure(filename, empty=True)
         return JSONResponse(
             status_code=422,
             content={
-                "error": (
-                    "CV file conversion produced no text after MarkItDown and "
-                    "local PDF text/OCR fallbacks."
-                ),
-                "code": "CV_FILE_CONVERSION_EMPTY",
+                "error": message,
+                "code": code,
                 "filename": filename,
                 "content_type": file.content_type,
                 "suffix": suffix,

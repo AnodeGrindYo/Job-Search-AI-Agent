@@ -16,8 +16,15 @@ const ACCEPTED = ".pdf,.docx,.doc,.odt,.txt,.md,.rtf";
 
 const FR_BY_CODE: Record<string, string> = {
   CV_FILE_CONVERSION_EMPTY:
-    "Je n'ai pas reussi a extraire de texte de ce fichier. Il est peut-etre scanne comme une image.",
-  CV_FILE_CONVERSION_FAILED: "Je n'ai pas reussi a lire ce fichier.",
+    "Je n'ai pas reussi a extraire de texte de ce fichier. Essayez un autre fichier (PDF texte ou DOCX) ou collez le texte de votre CV.",
+  CV_FILE_IS_IMAGE:
+    "Ce fichier est une image : FastJob ne peut pas en lire le texte. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+  CV_FILE_NO_TEXT_LAYER:
+    "Ce PDF ne contient pas de texte selectionnable, souvent parce que c'est un scan. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+  CV_FILE_DEPENDENCY_MISSING:
+    "Un composant necessaire pour lire ce type de fichier n'est pas disponible sur cette machine. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+  CV_FILE_CONVERSION_FAILED:
+    "Je n'ai pas reussi a lire ce fichier. Essayez un autre fichier ou collez le texte de votre CV.",
   LOCAL_MODEL_UNAVAILABLE: "Le modele d'IA local n'est pas disponible sur cette machine.",
   LOCAL_MODEL_OFFLINE:
     "Le service d'IA local ne repond pas. Il n'est probablement pas demarre.",
@@ -44,7 +51,8 @@ function isModelIssue(error: ApiError | null): boolean {
 }
 
 function uploadDiagnostics(error: ApiError | null): string | null {
-  if (errorCode(error) !== "CV_FILE_CONVERSION_EMPTY") {
+  const code = errorCode(error);
+  if (!code || !code.startsWith("CV_FILE_")) {
     return null;
   }
   const body = asRecord(error?.body);
@@ -198,8 +206,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                   <span className="small muted">
                     FastJob a essaye MarkItDown puis les extracteurs PDF/OCR locaux.
                     Reessayez avec le fichier CV original, un PDF exporte avec
-                    couche texte, ou un DOCX. Si ce message persiste, le
-                    fichier est probablement illisible ou corrompu.
+                    couche texte, un DOCX, ou collez le texte du CV.
                   </span>
                   {uploadDiagnostics(convertFile.error) && (
                     <span className="small muted">
