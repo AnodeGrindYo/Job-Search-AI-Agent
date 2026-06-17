@@ -10,7 +10,7 @@
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
   fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb,
   320ccbd0, 6f5ad518, 292f45ed, 51f7a904, 13b50ee9, d887a006,
-  ddfe3bd8, 6a7a5c94
+  ddfe3bd8, 6a7a5c94, 3127ac0d
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -357,7 +357,7 @@ nothing is sent without explicit consent.
   `tests.test_cv_importer_skills`, `tests.test_profile_cv_importer`,
   `tests.test_cv_import_degraded`, and `tests.test_profile_enrichment_api`
   passed (44 tests); tracking governance passed.
-- INIT-0161-W (DONE, commit pending): proactive GitHub detection in the CV
+- INIT-0161-W (DONE, commit 3127ac0d): proactive GitHub detection in the CV
   journey. When the reference CV already contains a GitHub URL in its summary,
   project links, experience descriptions, portfolio URL, or link fields, the UI
   now surfaces a calm agent suggestion directly in the CV editor: FastJob can
