@@ -71,7 +71,7 @@ def configure_mcp_routes(app: FastAPI) -> None:
     """Mount the controlled MCP facade used by the product agent."""
     from fastapi_mcp import FastApiMCP
 
-    operation_ids = build_mcp_operation_ids(app)
+    operation_ids = tuple(build_mcp_operation_ids(app))
     with warnings.catch_warnings():
         warnings.filterwarnings(
             "ignore",
@@ -88,10 +88,10 @@ def configure_mcp_routes(app: FastAPI) -> None:
                 "application, follow-up, and analytics actions without exposing "
                 "admin/operator internals."
             ),
-            include_operations=operation_ids,
+            include_operations=list(operation_ids),
             headers=MCP_FORWARDED_HEADERS,
         )
         mcp.mount_http(mount_path=MCP_MOUNT_PATH)
 
     app.state.mcp_mount_path = MCP_MOUNT_PATH
-    app.state.mcp_operation_ids = tuple(operation_ids)
+    app.state.mcp_operation_ids = operation_ids
