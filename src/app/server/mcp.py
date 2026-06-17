@@ -1,13 +1,9 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
 
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
 from pydantic.warnings import PydanticDeprecatedSince211
-
-from app.auth.session import require_admin
 
 
 MCP_MOUNT_PATH = "/mcp"
@@ -17,21 +13,33 @@ MCP_EXCLUDED_PATH_PREFIXES = (
     "/api/v1/game",
     "/api/v1/infra",
 )
+MCP_EXCLUDED_ROUTE_KEYS = frozenset(
+    {
+        ("GET", "/api/v1/auth/users"),
+        ("POST", "/api/v1/auth/sessions"),
+        ("POST", "/api/v1/auth/users"),
+        ("PUT", "/api/v1/companies/{company_id}"),
+        ("POST", "/api/v1/companies/{company_id}/recrawl"),
+        ("POST", "/api/v1/companies/import"),
+        ("POST", "/api/v1/companies/sync-from-openings"),
+        ("POST", "/api/v1/companies/batch/build-intelligence"),
+        ("POST", "/api/v1/companies/batch/harvest-intelligence"),
+        ("POST", "/api/v1/sources"),
+        ("PUT", "/api/v1/sources/{source_id}"),
+        ("PATCH", "/api/v1/sources/{source_id}/status"),
+        ("POST", "/api/v1/sources/{source_id}/crawl"),
+        ("PUT", "/api/v1/sources/{source_id}/planning"),
+        ("DELETE", "/api/v1/sources/{source_id}/planning"),
+        ("PATCH", "/api/v1/candidates/{candidate_id}/review"),
+        ("POST", "/api/v1/candidates/{candidate_id}/promote"),
+        ("POST", "/api/v1/candidates/bulk-promote"),
+    }
+)
 MCP_FORWARDED_HEADERS = [
     "authorization",
     "idempotency-key",
     "x-request-id",
 ]
-
-
-def _route_uses_dependency(route: APIRoute, dependency: Callable[..., object]) -> bool:
-    stack = list(route.dependant.dependencies)
-    while stack:
-        candidate = stack.pop()
-        if candidate.call is dependency:
-            return True
-        stack.extend(candidate.dependencies)
-    return False
 
 
 def _openapi_operation_ids(app: FastAPI) -> dict[tuple[str, str], str]:
@@ -46,23 +54,16 @@ def _openapi_operation_ids(app: FastAPI) -> dict[tuple[str, str], str]:
 
 def build_mcp_operation_ids(app: FastAPI) -> list[str]:
     """Return the FastAPI operation IDs exposed to the standard user agent."""
-    operation_ids_by_route = _openapi_operation_ids(app)
     allowed_operation_ids: set[str] = set()
 
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
+    for (path, method), operation_id in _openapi_operation_ids(app).items():
+        if not path.startswith("/api/v1/"):
             continue
-        if not route.path.startswith("/api/v1/"):
+        if path.startswith(MCP_EXCLUDED_PATH_PREFIXES):
             continue
-        if route.path.startswith(MCP_EXCLUDED_PATH_PREFIXES):
+        if (method, path) in MCP_EXCLUDED_ROUTE_KEYS:
             continue
-        if _route_uses_dependency(route, require_admin):
-            continue
-
-        for method in sorted(set(route.methods or ()) - {"HEAD", "OPTIONS"}):
-            operation_id = operation_ids_by_route.get((route.path, method))
-            if operation_id:
-                allowed_operation_ids.add(operation_id)
+        allowed_operation_ids.add(operation_id)
 
     return sorted(allowed_operation_ids)
 
