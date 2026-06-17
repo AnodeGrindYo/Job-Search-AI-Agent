@@ -367,3 +367,12 @@ nothing is sent without explicit consent.
   `/profile?tab=github`; `ProfilePage` now honors that query parameter.
   Validation run: UI build passed via repo-local Node with the local nodeenv
   `PATH` injected.
+- INIT-0161-MCP-A (IN-PROGRESS): agent-facing MCP facade. FastJob now mounts a
+  controlled FastAPI-MCP endpoint at `/mcp` so the AI agent can call the existing
+  authenticated API as tools instead of forcing the user through manual
+  job-board/operator screens. The exposed operation surface is built from
+  FastAPI `operationId`s, excludes routes using `require_admin`, and excludes
+  `/api/v1/admin`, `/api/v1/infra`, and `/api/v1/game` from the standard user
+  agent. Forwarded headers are limited to `Authorization`, `Idempotency-Key`,
+  and `X-Request-ID`. Targeted validation currently passed:
+  `python -m unittest tests.test_server_mcp -v` (4 tests).
