@@ -317,7 +317,7 @@ nothing is sent without explicit consent.
   passed; UI build passed via repo-local Node with the local nodeenv `PATH`
   injected; full `python dev.py validate` passed on the current repository
   state (3626 tests OK, skipped=9, UI build OK, smoke OK).
-- INIT-0161-U (IN PROGRESS, commits 320ccbd0, 6f5ad518, 292f45ed,
+- INIT-0161-U (DONE, commits 320ccbd0, 6f5ad518, 292f45ed,
   51f7a904): CI websocket contract hardening. The red CI run on Linux exposed a
   brittle route-introspection check: FastAPI may protect and serve `/ws`
   correctly while exposing an app route list that does not surface a stable
@@ -329,5 +329,8 @@ nothing is sent without explicit consent.
   session/query-token acceptance. Local validation: targeted websocket auth
   `unittest` passed (4 tests), tracking governance passed, and full
   `python dev.py validate` passed on the current repository state (3628 tests
-  OK, skipped=9, UI build OK, smoke OK). This keeps the live channel protected
-  without letting framework route metadata instability make CI red.
+  OK, skipped=9, UI build OK, smoke OK). GitHub Actions CI passed on `dev` for
+  head `13b50ee9`:
+  https://github.com/AnodeGrindYo/Job-Search-AI-Agent/actions/runs/27657142123.
+  This keeps the live channel protected without letting framework route
+  metadata instability make CI red.
