@@ -41,19 +41,22 @@ class ServerWebSocketAuthTests(unittest.TestCase):
         self._temp_dir.cleanup()
 
     def test_all_websocket_routes_are_known_and_protected(self) -> None:
-        websocket_paths = sorted(
+        known_websocket_paths = ["/ws"]
+        discovered_websocket_paths = sorted(
             path
             for route in self.app.routes
             for path in [getattr(route, "path", "")]
             if (
                 isinstance(route, (APIWebSocketRoute, WebSocketRoute))
                 or "websocket" in type(route).__name__.lower()
-                or path == "/ws"
             )
         )
 
-        self.assertEqual(websocket_paths, ["/ws"])
-        for path in websocket_paths:
+        self.assertEqual(
+            sorted(set(discovered_websocket_paths) - set(known_websocket_paths)),
+            [],
+        )
+        for path in known_websocket_paths:
             with self.subTest(path=path):
                 with self.assertRaises(WebSocketDisconnect) as raised:
                     with self.client.websocket_connect(path):

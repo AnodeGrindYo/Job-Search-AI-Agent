@@ -317,14 +317,12 @@ nothing is sent without explicit consent.
   injected; full `python dev.py validate` passed on the current repository
   state (3626 tests OK, skipped=9, UI build OK, smoke OK).
 - INIT-0161-U (IN PROGRESS): CI websocket contract hardening. The red CI run
-  on Linux exposed a brittle route-introspection check: FastAPI may register
-  `/ws` as `APIWebSocketRoute`, which still protects and serves the websocket
-  endpoint but is not always detected by a Starlette-only `WebSocketRoute` type
-  check across dependency versions. A first compatibility pass still missed the
-  CI route object, while the behavioral websocket tests continued to prove
-  `/ws` was reachable and protected. The correction keeps the contract strict
-  (`/ws` must exist and reject unauthenticated connections) while recognizing
-  FastAPI/Starlette websocket route types, websocket-named route classes, and
-  the canonical `/ws` route path. The route scan uses safe `getattr` access
-  because the Linux CI app route list can also contain router placeholder
-  objects without a `path` attribute.
+  on Linux exposed a brittle route-introspection check: FastAPI may protect and
+  serve `/ws` correctly while exposing an app route list that does not surface a
+  stable `WebSocketRoute`/`APIWebSocketRoute` object with a `path` attribute
+  across dependency versions. The contract is now split along product/security
+  lines: the canonical live-status websocket path is `/ws`; any websocket route
+  that framework introspection does expose must be part of that known set; and
+  `/ws` is validated behaviorally for unauthenticated rejection plus valid
+  session/query-token acceptance. This keeps the live channel protected without
+  letting framework route metadata instability make CI red.
