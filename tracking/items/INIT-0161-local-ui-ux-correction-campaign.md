@@ -347,3 +347,13 @@ nothing is sent without explicit consent.
   `tests.test_cv_import_degraded`, `tests.test_profile_cv_importer`, and
   `tests.test_profile_enrichment_api` passed (43 tests); UI build passed via
   repo-local Node with the local nodeenv `PATH` injected.
+- INIT-0161-X (DONE, commit pending): CV-import skill cleanup. Extracted skills
+  now go through a central sanitizer during field normalization, so model
+  extraction, degraded extraction, previews, `user_profile.skills_required`, and
+  `cv_profile.core_skills` all reject sentence-like CV bullets before they can
+  become user cleanup work. The sanitizer keeps short real skills including
+  dotted/symbol names (`.NET`, `C++`, `Node.js`), strips bullet punctuation,
+  deduplicates, and caps the list. Validation run: targeted `unittest` suites
+  `tests.test_cv_importer_skills`, `tests.test_profile_cv_importer`,
+  `tests.test_cv_import_degraded`, and `tests.test_profile_enrichment_api`
+  passed (44 tests); tracking governance passed.

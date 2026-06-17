@@ -152,6 +152,29 @@ class TestProfileCVImporter(unittest.TestCase):
         self.assertEqual(cv_profile.headline, "Backend Engineer")
         self.assertEqual(cv_profile.education_entries[0]["school"], "University of London")
 
+    def test_import_cv_to_profile_rejects_sentence_like_skills(self):
+        sentence = (
+            "Reduction de scripts pour utiliser le modele pre-entraine sur le "
+            "cloud pour realiser des predictions a partir de donnees installees"
+        )
+        result = import_cv_to_profile(
+            self.root_dir / "cv.docx",
+            self.conn,
+            lambda _prompt: json.dumps(
+                {
+                    "first_name": "Ada",
+                    "skills": ["Python", sentence, "SQL."],
+                }
+            ),
+            converter_fn=lambda _path: "# CV",
+        )
+
+        self.assertEqual(result.skills_found, 2)
+        profile = get_profile(self.conn)
+        cv_profile = get_cv_profile(self.conn)
+        self.assertEqual(profile.skills_required, ["Python", "SQL"])
+        self.assertEqual(cv_profile.core_skills, ["Python", "SQL"])
+
     def test_import_preserves_existing_values_unless_overwrite(self):
         upsert_profile(self.conn, first_name="Existing", email="old@example.test", skills_required=["SQLite"])
         upsert_cv_profile(self.conn, headline="Existing headline", core_skills=["SQLite"])

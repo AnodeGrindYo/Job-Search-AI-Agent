@@ -361,6 +361,36 @@ def _guess_skills(text: str) -> list[str]:
     return _dedupe_strings(skills)
 
 
+_MAX_SKILL_CHARS = 48
+_MAX_SKILL_WORDS = 7
+_MAX_SKILLS = 80
+
+
+def _is_plausible_skill(text: str) -> bool:
+    """Return whether text looks like a skill, not a sentence or CV bullet."""
+    if len(text) < 2 or len(text) > _MAX_SKILL_CHARS:
+        return False
+    if len(text.split()) > _MAX_SKILL_WORDS:
+        return False
+    if ". " in text or "; " in text:
+        return False
+    return True
+
+
+def _sanitize_skills(values: Any) -> list[str]:
+    """Keep only plausible, deduplicated skills, capped to a sane number."""
+    if not isinstance(values, (list, tuple)):
+        return []
+    cleaned: list[str] = []
+    for value in values:
+        text = str(value).strip().lstrip("-*•·").strip()
+        if text and text[-1] in ".,;:":
+            text = text[:-1].strip()
+        if _is_plausible_skill(text):
+            cleaned.append(text)
+    return _dedupe_strings(cleaned)[:_MAX_SKILLS]
+
+
 def import_cv_to_profile(
     file_path: Path,
     connection: sqlite3.Connection,
@@ -541,8 +571,8 @@ def _normalize_extracted_fields(fields: dict[str, Any]) -> dict[str, Any]:
         if value:
             normalized[key] = value
 
-    for key in ("target_roles", "skills"):
-        normalized[key] = _dedupe_strings(fields.get(key, []))
+    normalized["target_roles"] = _dedupe_strings(fields.get("target_roles", []))
+    normalized["skills"] = _sanitize_skills(fields.get("skills", []))
 
     for key in ("work_history", "education", "languages", "certifications", "projects"):
         normalized[key] = _normalize_object_list(fields.get(key, []))
