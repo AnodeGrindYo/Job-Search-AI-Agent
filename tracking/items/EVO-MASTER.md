@@ -537,7 +537,7 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0142 | Security, privacy, GDPR and abuse-readiness baseline | commercialization / safety and compliance baseline | DONE | dev | 2026-05-31 |
 | INIT-0143 | Beta launch readiness, feedback loop and quality gates | beta launch / quality gates | DONE | dev | 2026-05-31 |
 | INIT-0144 | LLM-powered interview simulation and coaching (Ollama local) | interview preparation / commercial quality | DONE | dev | 2026-05-31 |
-| INIT-0145 | Elite cover letter and CV prompt rewrite | commercial quality / candidature excellence | DONE | dev | pending |
+| INIT-0145 | Elite cover letter and CV prompt rewrite | commercial quality / candidature excellence | DONE | dev | 28793c51 |
 | INIT-0146 | CV generation LLM-driven per opening | commercial quality / candidature excellence | PLANNED | dev | pending |
 | INIT-0147 | Mass application pipeline — 100+ candidatures en une session | commercial quality / mass automation | PLANNED | dev | pending |
 | INIT-0148 | Demo.html API mapping complet + fix crawl asynchrone | demo UX / intégration API | DONE | dev | pending |

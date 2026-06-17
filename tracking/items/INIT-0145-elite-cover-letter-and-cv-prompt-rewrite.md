@@ -4,7 +4,7 @@
 - Status: DONE
 - Phase: commercial quality / candidature excellence
 - Branch: dev
-- Commits: pending
+- Commits: 28793c51
 
 ## Context
 Les prompts actuels generent des lettres generiques qui ne decrochent pas d'entretiens.
@@ -22,7 +22,7 @@ d'un expert RH senior qui a passe 1h sur chaque dossier.
 ## Corrective follow-up - skill-pack wiring
 - Date: 2026-06-17
 - Status: DONE
-- Commit: pending
+- Commit: 28793c51
 - Reason: tester feedback showed that product CV/letter generation still used legacy generation paths instead of the audited application-materials skill packs.
 - Result: product CV generation, DB-backed application letter generation, continuous-worker candidate generation, legacy Markdown export, API artifact export, and CLI export now route through `application_materials` with `combined_v1` and DB-collected evidence.
 - Evidence used: `cv_profile` headline, summary, target roles, core skills, experiences, education-extracted skills, certifications, projects, `user_profile` identity/preferences/skills, GitHub skills/repos when present, job-opening title/description/relevance fields, company fields, and `company_intelligence`.
