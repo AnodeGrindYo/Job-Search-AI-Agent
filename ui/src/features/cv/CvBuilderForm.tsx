@@ -10,6 +10,7 @@ import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
+import { GithubDetectionBanner } from "../profile/GithubDetectionBanner";
 import { RecordListEditor } from "./RecordListEditor";
 
 type RecordList = Record<string, unknown>[];
@@ -77,6 +78,7 @@ export function CvBuilderForm() {
               </Button>
             }
           >
+            <GithubDetectionBanner profile={query.data} />
             <div className="form-grid">
               <TextField
                 full

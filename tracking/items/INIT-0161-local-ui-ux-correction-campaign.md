@@ -357,3 +357,13 @@ nothing is sent without explicit consent.
   `tests.test_cv_importer_skills`, `tests.test_profile_cv_importer`,
   `tests.test_cv_import_degraded`, and `tests.test_profile_enrichment_api`
   passed (44 tests); tracking governance passed.
+- INIT-0161-W (DONE, commit pending): proactive GitHub detection in the CV
+  journey. When the reference CV already contains a GitHub URL in its summary,
+  project links, experience descriptions, portfolio URL, or link fields, the UI
+  now surfaces a calm agent suggestion directly in the CV editor: FastJob can
+  mine those repositories to prove skills, instead of making the user discover
+  the GitHub tab and re-enter information manually. The banner hides itself once
+  GitHub repositories have already been analysed, and its action deep-links to
+  `/profile?tab=github`; `ProfilePage` now honors that query parameter.
+  Validation run: UI build passed via repo-local Node with the local nodeenv
+  `PATH` injected.
