@@ -8,7 +8,8 @@
 - Depends on: INIT-0149 (demo/UI surface), INIT-0154 (generic profile-required), INIT-0155/INIT-0158 (user/admin/operator separation)
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
-  fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb
+  fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb,
+  320ccbd0, 6f5ad518, 292f45ed, 51f7a904
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -316,13 +317,17 @@ nothing is sent without explicit consent.
   passed; UI build passed via repo-local Node with the local nodeenv `PATH`
   injected; full `python dev.py validate` passed on the current repository
   state (3626 tests OK, skipped=9, UI build OK, smoke OK).
-- INIT-0161-U (IN PROGRESS): CI websocket contract hardening. The red CI run
-  on Linux exposed a brittle route-introspection check: FastAPI may protect and
-  serve `/ws` correctly while exposing an app route list that does not surface a
-  stable `WebSocketRoute`/`APIWebSocketRoute` object with a `path` attribute
-  across dependency versions. The contract is now split along product/security
-  lines: the canonical live-status websocket path is `/ws`; any websocket route
-  that framework introspection does expose must be part of that known set; and
-  `/ws` is validated behaviorally for unauthenticated rejection plus valid
-  session/query-token acceptance. This keeps the live channel protected without
-  letting framework route metadata instability make CI red.
+- INIT-0161-U (IN PROGRESS, commits 320ccbd0, 6f5ad518, 292f45ed,
+  51f7a904): CI websocket contract hardening. The red CI run on Linux exposed a
+  brittle route-introspection check: FastAPI may protect and serve `/ws`
+  correctly while exposing an app route list that does not surface a stable
+  `WebSocketRoute`/`APIWebSocketRoute` object with a `path` attribute across
+  dependency versions. The contract is now split along product/security lines:
+  the canonical live-status websocket path is `/ws`; any websocket route that
+  framework introspection does expose must be part of that known set; and `/ws`
+  is validated behaviorally for unauthenticated rejection plus valid
+  session/query-token acceptance. Local validation: targeted websocket auth
+  `unittest` passed (4 tests), tracking governance passed, and full
+  `python dev.py validate` passed on the current repository state (3628 tests
+  OK, skipped=9, UI build OK, smoke OK). This keeps the live channel protected
+  without letting framework route metadata instability make CI red.
