@@ -9,7 +9,8 @@
 - Commits: f1aca321, 9a533849, 8bdbc65d, 36261bb2, 68f34528, db8540fe,
   35bfeee6, 546215d0, a561c654, f0a0388f, fb079475, 21846b27, 2dacbf50,
   fd217e06, 2b963af5, a7e8aacc, b328d5c7, 62c95c6a, 6f5f81eb,
-  320ccbd0, 6f5ad518, 292f45ed, 51f7a904
+  320ccbd0, 6f5ad518, 292f45ed, 51f7a904, 13b50ee9, d887a006,
+  ddfe3bd8
 - Related docs:
   - `docs/evolution/29_local_ui_ux_user_journey_audit.md`
   - `docs/evolution/30_local_ui_ux_correction_checklist.md`
@@ -334,7 +335,7 @@ nothing is sent without explicit consent.
   https://github.com/AnodeGrindYo/Job-Search-AI-Agent/actions/runs/27657142123.
   This keeps the live channel protected without letting framework route
   metadata instability make CI red.
-- INIT-0161-AF (DONE, commit pending): CV file conversion failures now return a
+- INIT-0161-AF (DONE, commit ddfe3bd8): CV file conversion failures now return a
   precise, stable user-facing cause instead of a raw conversion exception or a
   generic dead end. The backend classifies image files, PDFs without selectable
   text, missing reader dependencies, generic empty conversions, and unreadable
