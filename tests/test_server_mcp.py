@@ -48,20 +48,30 @@ class ServerMCPContractTests(unittest.TestCase):
 
     def test_mcp_exposes_agent_product_operations(self) -> None:
         operation_ids = set(self.app.state.mcp_operation_ids)
+        openapi = self.app.openapi()
 
-        expected_operations = {
-            "get_user_profile_api_v1_profile_get",
-            "put_current_cv_profile_api_v1_cv_profile_put",
-            "list_openings_api_v1_openings_get",
-            "list_applications_api_v1_applications_get",
-            "create_application_api_v1_applications_post",
-            "send_application_email_api_v1_applications__application_id__send_post",
-            "start_workflow_api_v1_workflow_start_post",
-            "get_workflow_status_api_v1_workflow_status_get",
-            "get_onboarding_progress_api_v1_onboarding_progress_get",
-        }
+        expected_routes = [
+            ("/api/v1/profile", "get"),
+            ("/api/v1/cv/profile", "put"),
+            ("/api/v1/openings", "get"),
+            ("/api/v1/applications", "get"),
+            ("/api/v1/applications", "post"),
+            ("/api/v1/applications/{application_id}/send", "post"),
+            ("/api/v1/workflow/start", "post"),
+            ("/api/v1/workflow/status", "get"),
+            ("/api/v1/onboarding/progress", "get"),
+        ]
+        missing: list[str] = []
+        for path, method in expected_routes:
+            with self.subTest(path=path, method=method):
+                operation = openapi["paths"].get(path, {}).get(method)
+                self.assertIsNotNone(operation)
+                assert operation is not None
+                operation_id = operation.get("operationId")
+                if operation_id not in operation_ids:
+                    missing.append(f"{method.upper()} {path} -> {operation_id}")
 
-        self.assertTrue(expected_operations.issubset(operation_ids))
+        self.assertEqual(missing, [])
 
     def test_mcp_operation_allowlist_excludes_admin_and_operator_routes(self) -> None:
         operation_ids = set(self.app.state.mcp_operation_ids)
