@@ -62,12 +62,17 @@ def _add_signal(
         signals[key] = SkillSignal(skill=name, weight=max(weight, 0.0), source=source)
 
 
-def collect_user_skill_signals(connection: sqlite3.Connection) -> tuple[SkillSignal, ...]:
+def collect_user_skill_signals(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int = 1,
+) -> tuple[SkillSignal, ...]:
     """Collect available local skill signals from all implemented profile paths."""
     signals: dict[str, SkillSignal] = {}
 
     profile = connection.execute(
-        "SELECT skills_required, skills_nice_to_have FROM user_profile WHERE id = 1;"
+        "SELECT skills_required, skills_nice_to_have FROM user_profile WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     if profile is not None:
         for skill in _json_list(profile[0]):
@@ -76,7 +81,8 @@ def collect_user_skill_signals(connection: sqlite3.Connection) -> tuple[SkillSig
             _add_signal(signals, skill=skill, weight=0.7, source="user_profile.nice_to_have")
 
     cv = connection.execute(
-        "SELECT core_skills, target_roles FROM cv_profile WHERE id = 1;"
+        "SELECT core_skills, target_roles FROM cv_profile WHERE user_id = ?;",
+        (user_id,),
     ).fetchone()
     if cv is not None:
         for skill in _json_list(cv[0]):
@@ -85,7 +91,8 @@ def collect_user_skill_signals(connection: sqlite3.Connection) -> tuple[SkillSig
             _add_signal(signals, skill=role, weight=0.4, source="cv_profile.target_roles")
 
     for row in connection.execute(
-        "SELECT skill, score FROM github_skills ORDER BY score DESC;"
+        "SELECT skill, score FROM github_skills WHERE user_id = ? ORDER BY score DESC;",
+        (user_id,),
     ).fetchall():
         _add_signal(
             signals,
@@ -163,6 +170,7 @@ def get_opening_skill_priority(
     opening_id: int | None,
     *,
     skill_signals: tuple[SkillSignal, ...] | None = None,
+    user_id: int = 1,
 ) -> SkillPriority:
     """Score one opening for ordering; missing openings get a non-blocking reason."""
     if opening_id is None:
@@ -194,6 +202,9 @@ def get_opening_skill_priority(
             matched_skills=(),
         )
 
-    signals = skill_signals if skill_signals is not None else collect_user_skill_signals(connection)
+    signals = (
+        skill_signals
+        if skill_signals is not None
+        else collect_user_skill_signals(connection, user_id=user_id)
+    )
     return score_opening_skill_priority(_opening_text(row), signals)
-

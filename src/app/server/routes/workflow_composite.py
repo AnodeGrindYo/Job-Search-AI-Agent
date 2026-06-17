@@ -408,6 +408,7 @@ def artifact_generate_letters(
         model=model_name,
         dry_run=payload.dry_run,
         limit=payload.limit,
+        user_id=current_user.id,
     )
 
     return {"data": {"status": "ok", **result}}

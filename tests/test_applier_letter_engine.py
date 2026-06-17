@@ -20,7 +20,6 @@ from unittest.mock import patch
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
 from app.applier.letter_engine import (
-    _FASTJOBCRAWLER_EVIDENCE,
     build_user_context_from_db,
     generate_and_persist_letter,
     query_openings_pending_letters,
@@ -72,16 +71,45 @@ class _LetterEngineTestBase(unittest.TestCase):
         self.connection.commit()
 
 
+    def _seed_cv_profile(self) -> None:
+        from app.cv_profile import upsert_cv_profile
+
+        upsert_cv_profile(
+            self.connection,
+            headline="Assistant polyvalent",
+            summary="Profil orienté organisation et relation client.",
+            target_roles=["Assistant polyvalent"],
+            core_skills=["organisation", "relation client", "accueil"],
+            experiences=[
+                {
+                    "title": "Assistant",
+                    "company": "Structure Test",
+                    "description": "Organisation de dossiers et accueil de clients.",
+                    "skills": ["organisation", "accueil"],
+                }
+            ],
+            education_entries=[
+                {
+                    "degree": "Formation gestion administrative",
+                    "institution": "Centre Test",
+                    "description": "Classement, saisie de données et accueil téléphonique.",
+                    "skills": ["gestion administrative", "saisie de données"],
+                }
+            ],
+        )
+
+
 # ---------------------------------------------------------------------------
 # build_user_context_from_db
 # ---------------------------------------------------------------------------
 
 class TestBuildUserContextFromDb(_LetterEngineTestBase):
 
-    def test_fastjobcrawler_evidence_always_present(self):
-        """FastJobCrawler evidence must appear even with empty profile."""
+    def test_legacy_context_no_longer_injects_fastjobcrawler_evidence(self):
+        """FastJobCrawler must not be injected unless it is real user evidence."""
         ctx = build_user_context_from_db(self.connection)
-        self.assertIn(_FASTJOBCRAWLER_EVIDENCE, ctx)
+        self.assertEqual(ctx, "(profil non configuré)")
+        self.assertNotIn("FastJobCrawler", ctx)
 
     def test_identity_fields_included_when_set(self):
         """first_name, last_name, email appear in context after upsert."""
@@ -297,14 +325,15 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
         """Targeted: generates letter, creates applications row, persists body."""
         self._seed_company()
         self._seed_opening()
+        self._seed_cv_profile()
 
-        with patch(
-            "app.llm.ollama_client.generate",
-            return_value=self._MOCK_LETTER,
-        ):
+        with patch("app.llm.ollama_client.generate") as mock_generate:
             result = generate_and_persist_letter(self.connection, opening_id=1)
 
-        self.assertEqual(result["cover_letter_body"], self._MOCK_LETTER)
+        mock_generate.assert_not_called()
+        self.assertEqual(result["skill_pack_id"], "combined_v1")
+        self.assertIn("Madame, Monsieur", result["cover_letter_body"])
+        self.assertIn("organisation", result["cover_letter_body"].lower())
         self.assertIsInstance(result["application_id"], int)
 
         row = self.connection.execute(
@@ -313,19 +342,16 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
             (result["application_id"],),
         ).fetchone()
         self.assertIsNotNone(row)
-        self.assertEqual(row[0], self._MOCK_LETTER)
+        self.assertEqual(row[0], result["cover_letter_body"])
         self.assertEqual(row[1], "targeted")
         self.assertEqual(row[2], 1)
 
     def test_spontaneous_application_creates_row(self):
         """Spontaneous: uses company_id, sets application_type='spontaneous'."""
         self._seed_company()
+        self._seed_cv_profile()
 
-        with patch(
-            "app.llm.ollama_client.generate",
-            return_value=self._MOCK_LETTER,
-        ):
-            result = generate_and_persist_letter(self.connection, company_id=1)
+        result = generate_and_persist_letter(self.connection, company_id=1)
 
         self.assertIsNotNone(result["application_id"])
         row = self.connection.execute(
@@ -333,7 +359,7 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
             " FROM applications WHERE id = ?;",
             (result["application_id"],),
         ).fetchone()
-        self.assertEqual(row[0], self._MOCK_LETTER)
+        self.assertIn("Madame, Monsieur", row[0])
         self.assertEqual(row[1], "spontaneous")
         self.assertIsNone(row[2])
 
@@ -341,25 +367,17 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
         """Calling twice for the same opening updates the same row."""
         self._seed_company()
         self._seed_opening()
+        self._seed_cv_profile()
 
-        with patch(
-            "app.llm.ollama_client.generate",
-            return_value="First version.",
-        ):
-            result1 = generate_and_persist_letter(self.connection, opening_id=1)
-
-        with patch(
-            "app.llm.ollama_client.generate",
-            return_value="Updated version.",
-        ):
-            result2 = generate_and_persist_letter(self.connection, opening_id=1)
+        result1 = generate_and_persist_letter(self.connection, opening_id=1)
+        result2 = generate_and_persist_letter(self.connection, opening_id=1)
 
         self.assertEqual(result1["application_id"], result2["application_id"])
         row = self.connection.execute(
             "SELECT cover_letter_body FROM applications WHERE id = ?;",
             (result1["application_id"],),
         ).fetchone()
-        self.assertEqual(row[0], "Updated version.")
+        self.assertEqual(row[0], result2["cover_letter_body"])
 
     def test_missing_opening_raises_value_error(self):
         with self.assertRaises(ValueError, msg="Opening 999 not found"):
@@ -377,9 +395,9 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
         """Newly created application rows default to status='draft'."""
         self._seed_company()
         self._seed_opening()
+        self._seed_cv_profile()
 
-        with patch("app.llm.ollama_client.generate", return_value="Letter."):
-            result = generate_and_persist_letter(self.connection, opening_id=1)
+        result = generate_and_persist_letter(self.connection, opening_id=1)
 
         row = self.connection.execute(
             "SELECT status FROM applications WHERE id = ?;",

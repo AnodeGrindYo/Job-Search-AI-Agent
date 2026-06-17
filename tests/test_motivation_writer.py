@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.config import load_config
+from app.cv_profile import upsert_cv_profile
 from app.db import bootstrap_from_config, connect_database
 from app.llm.motivation_writer import (
     build_company_context,
@@ -24,6 +25,7 @@ from app.llm.motivation_writer import (
     _sanitize_dirname,
     _strip_thinking,
 )
+from app.qualification.profile import upsert_profile
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +75,49 @@ class _MotivationTestBase(unittest.TestCase):
             json.dumps(_SAMPLE_USER_DATA, ensure_ascii=False), encoding="utf-8",
         )
         self.output_dir = self.root_dir / "var" / "letters"
+        upsert_profile(
+            self.connection,
+            first_name="Alice",
+            last_name="Test",
+            email="alice@example.test",
+            onsite_zones=["Toulouse"],
+            remote_level="partial",
+            skills_required=["Python", "React"],
+            skills_nice_to_have=["Docker"],
+            github_username="alice-test",
+            user_id=1,
+        )
+        upsert_cv_profile(
+            self.connection,
+            headline="DÃ©veloppeuse full-stack Python/React",
+            summary="Profil orientÃ© automatisation, applications web et intÃ©gration API.",
+            target_roles=["DÃ©veloppeuse full-stack", "Backend Python"],
+            core_skills=["Python", "React", "API", "Docker"],
+            experiences=[
+                {
+                    "role": "DÃ©veloppeuse full-stack",
+                    "company": "Acme",
+                    "description": "Conception d'API Python et interfaces React pour automatiser des workflows mÃ©tier.",
+                    "skills": ["Python", "React", "API"],
+                },
+            ],
+            education_entries=[
+                {
+                    "degree": "Master informatique",
+                    "institution": "INSA",
+                    "description": "Formation en architecture logicielle, bases de donnÃ©es et cloud.",
+                    "skills": ["architecture logicielle", "bases de donnÃ©es", "cloud"],
+                },
+            ],
+            projects=[
+                {
+                    "name": "Chatbot",
+                    "description": "Assistant LLM connectÃ© Ã  des APIs internes.",
+                    "skills": ["LLM", "API"],
+                },
+            ],
+            user_id=1,
+        )
 
     def tearDown(self):
         self.connection.close()
@@ -273,7 +318,7 @@ class TestQueryTargets(_MotivationTestBase):
 
 
 # ---------------------------------------------------------------------------
-# Pipeline tests (mocked LLM)
+# Pipeline tests (skill-pack generation)
 # ---------------------------------------------------------------------------
 
 def _fake_generate(prompt, *, model="", system="", base_url="", temperature=0.1):
@@ -304,10 +349,11 @@ class TestRunMotivationPipeline(_MotivationTestBase):
         content = files[0].read_text(encoding="utf-8")
         self.assertIn("Lettre de motivation", content)
         self.assertIn("Email de candidature", content)
+        self.assertIn("combined_v1", content)
+        mock_letter.assert_not_called()
+        mock_email.assert_not_called()
 
-    @patch("app.llm.motivation_writer.generate_cover_letter", return_value="Letter")
-    @patch("app.llm.motivation_writer.generate_application_email", return_value="Email")
-    def test_idempotent(self, mock_email, mock_letter):
+    def test_idempotent(self):
         cid = self._insert_company("IdempCo", careers_url="https://idemp.co/j")
         self._insert_opening(cid, "Dev", relevance_score=3)
 
@@ -330,9 +376,7 @@ class TestRunMotivationPipeline(_MotivationTestBase):
         self.assertEqual(result["pending"], 1)
         self.assertFalse(self.output_dir.exists())
 
-    @patch("app.llm.motivation_writer.generate_cover_letter", return_value="L")
-    @patch("app.llm.motivation_writer.generate_application_email", return_value="E")
-    def test_limit(self, mock_email, mock_letter):
+    def test_limit(self):
         cid = self._insert_company("LimitCo", careers_url="https://lim.co/j")
         self._insert_opening(cid, "Dev A", relevance_score=5)
         self._insert_opening(cid, "Dev B", relevance_score=4)
@@ -345,19 +389,20 @@ class TestRunMotivationPipeline(_MotivationTestBase):
         )
         self.assertEqual(result["generated"], 1)
 
-    def test_no_user_data(self):
+    def test_missing_user_data_no_longer_skips_db_backed_generation(self):
         empty = self.root_dir / "no_user_data"
         empty.mkdir()
+        cid = self._insert_company("NoJsonCo", careers_url="https://nojson.co/j")
+        self._insert_opening(cid, "Dev Python", relevance_score=4)
         result = run_motivation_pipeline(
             self.connection,
             user_data_dir=empty,
             output_dir=self.output_dir,
         )
-        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["generated"], 1)
 
-    @patch("app.llm.motivation_writer.generate_cover_letter", return_value="L")
-    @patch("app.llm.motivation_writer.generate_application_email", return_value="E")
-    def test_spontaneous_file(self, mock_email, mock_letter):
+    def test_spontaneous_file(self):
         self._insert_company("SpontPipe", careers_url="https://spont.co/j")
         result = run_motivation_pipeline(
             self.connection, self.user_data_dir, self.output_dir,
@@ -368,9 +413,7 @@ class TestRunMotivationPipeline(_MotivationTestBase):
         self.assertIn("candidature_spontanee", files[0].name)
 
 
-    @patch("app.llm.motivation_writer.generate_cover_letter", return_value="L")
-    @patch("app.llm.motivation_writer.generate_application_email", return_value="E")
-    def test_generates_english_for_foreign_company(self, mock_email, mock_letter):
+    def test_generates_english_for_foreign_company(self):
         cid = self._insert_company("USCorp", careers_url="https://us.co/j", headquarters_city="San Francisco")
         self._insert_opening(cid, "ML Engineer", relevance_score=8)
 

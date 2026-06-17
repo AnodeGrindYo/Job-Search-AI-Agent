@@ -39,6 +39,7 @@ def handle_workflow_generate_letters(args: argparse.Namespace) -> int:
     kwargs: dict = {
         "limit": getattr(args, "limit", None),
         "dry_run": getattr(args, "dry_run", False),
+        "user_id": getattr(args, "user_id", 1),
     }
     model = getattr(args, "model", None)
     if model:

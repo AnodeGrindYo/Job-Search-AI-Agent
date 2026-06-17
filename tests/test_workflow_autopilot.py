@@ -1003,6 +1003,7 @@ class TestCVGenerationStep(_BaseAutopilotTest):
                 limit=2,
                 dry_run=True,
                 status_filter="qualified",
+                user_id=1,
             )
 
 

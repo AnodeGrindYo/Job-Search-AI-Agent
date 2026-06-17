@@ -462,8 +462,14 @@ def run_motivation_pipeline(
     limit: int | None = None,
     dry_run: bool = False,
     on_progress: ProgressCallback = None,
+    user_id: int = 1,
 ) -> dict[str, Any]:
     """Generate motivation letters for all pending targets.
+
+    The legacy file-export pipeline now delegates actual letter generation to
+    the DB-backed ``application_materials`` skill-pack engine. The old prompt
+    helpers remain importable for compatibility tests, but this product path
+    no longer sends cover-letter prompts to Ollama.
 
     Skips targets that already have an output file (idempotent).
 
@@ -472,12 +478,6 @@ def run_motivation_pipeline(
     target is processed (status is ``"ok"`` or ``"error"``) and once at
     the start with ``on_progress(0, total, "", "start")``.
     """
-    try:
-        user_data = load_user_data(user_data_dir)
-    except FileNotFoundError:
-        return {"status": "skipped", "reason": "no user data found"}
-
-    user_context = build_user_context(user_data)
     targets = query_targets(connection)
 
     # Filter out already-generated
@@ -506,25 +506,31 @@ def run_motivation_pipeline(
 
     for idx, (target, out_path) in enumerate(pending, 1):
         company_name = target["company"]["name"]
-        company_ctx = build_company_context(
-            target["company"], target.get("intelligence"),
-        )
-        opening_ctx = (
-            build_opening_context(target["opening"])
-            if target["opening"]
-            else None
-        )
-
         lang = detect_language(target["company"], target.get("opening"))
-
         try:
-            letter = generate_cover_letter(
-                user_context, company_ctx, opening_ctx,
-                lang=lang, model=model, base_url=base_url,
-            )
-            email = generate_application_email(
-                user_context, company_ctx, opening_ctx,
-                lang=lang, model=model, base_url=base_url,
+            from app.applier.letter_engine import generate_and_persist_letter
+
+            if target["opening"]:
+                generation = generate_and_persist_letter(
+                    connection,
+                    opening_id=int(target["opening"]["id"]),
+                    model=model,
+                    base_url=base_url,
+                    user_id=user_id,
+                )
+            else:
+                generation = generate_and_persist_letter(
+                    connection,
+                    company_id=int(target["company"]["id"]),
+                    model=model,
+                    base_url=base_url,
+                    user_id=user_id,
+                )
+            letter = str(generation["cover_letter_body"])
+            email = _render_application_email_from_letter(
+                target,
+                lang=lang,
+                skill_pack_id=str(generation.get("skill_pack_id") or "combined_v1"),
             )
 
             if lang == "fr":
@@ -576,3 +582,38 @@ def run_motivation_pipeline(
         "generated": generated,
         "errors": errors,
     }
+
+
+def _render_application_email_from_letter(
+    target: dict[str, Any],
+    *,
+    lang: str,
+    skill_pack_id: str,
+) -> str:
+    company = target["company"].get("name") or "votre entreprise"
+    opening = target.get("opening")
+    if lang == "en":
+        subject = (
+            f"Subject: Application - {opening.get('raw_title')}"
+            if opening
+            else f"Subject: Spontaneous application - {company}"
+        )
+        body = (
+            f"Dear Hiring Manager,\n\n"
+            f"Please find my application for {opening.get('raw_title') if opening else company}. "
+            f"The attached cover letter was prepared with FastJob's {skill_pack_id} evidence-matching workflow.\n\n"
+            "I would be glad to discuss the fit in an interview."
+        )
+        return f"{subject}\n\n{body}"
+    subject = (
+        f"Objet: Candidature - {opening.get('raw_title')}"
+        if opening
+        else f"Objet: Candidature spontanée - {company}"
+    )
+    body = (
+        "Madame, Monsieur,\n\n"
+        f"Je vous transmets ma candidature pour {opening.get('raw_title') if opening else company}. "
+        f"La lettre jointe a été préparée avec le workflow d'analyse de preuves {skill_pack_id} de FastJob.\n\n"
+        "Je serais disponible pour échanger sur l'adéquation avec vos besoins."
+    )
+    return f"{subject}\n\n{body}"

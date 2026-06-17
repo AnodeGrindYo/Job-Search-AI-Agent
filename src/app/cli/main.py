@@ -1276,6 +1276,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_generate_letters.add_argument("--limit", type=int, default=None, help="Max number of letters to generate.")
     workflow_generate_letters.add_argument("--dry-run", action="store_true", default=False, help="Preview targets without generating.")
     workflow_generate_letters.add_argument("--model", default=None, help="Ollama model name (default: from config).")
+    workflow_generate_letters.add_argument("--user-id", type=int, default=1, help="Owner user id for profile/CV/GitHub evidence.")
     from app.cli.workflow_generate_letters import handle_workflow_generate_letters
     workflow_generate_letters.set_defaults(handler=handle_workflow_generate_letters)
 

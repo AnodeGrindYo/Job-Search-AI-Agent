@@ -486,6 +486,7 @@ class TestGenerateLettersConsentGates(WorkflowCompositeAPIBase):
         _, kwargs = mock_pipeline.call_args
         self.assertTrue(kwargs.get("dry_run"))
         self.assertEqual(kwargs.get("limit"), 5)
+        self.assertEqual(kwargs.get("user_id"), 1)
 
     @patch("app.server.routes.workflow_composite.run_motivation_pipeline")
     def test_generate_letters_uses_authenticated_user_artifact_dir(self, mock_pipeline: MagicMock) -> None:
@@ -500,8 +501,10 @@ class TestGenerateLettersConsentGates(WorkflowCompositeAPIBase):
 
         self.assertEqual(response.status_code, 200)
         _connection, _user_data_dir, output_dir = mock_pipeline.call_args.args[:3]
+        _, kwargs = mock_pipeline.call_args
         self.assertEqual(output_dir, self.root_dir / "var" / "letters" / f"user_{user_id}")
         self.assertNotEqual(output_dir, self.root_dir / "var" / "letters" / "user_1")
+        self.assertEqual(kwargs.get("user_id"), user_id)
 
     @patch("app.server.routes.workflow_composite.run_motivation_pipeline")
     def test_custom_model_is_passed_through(self, mock_pipeline: MagicMock) -> None:

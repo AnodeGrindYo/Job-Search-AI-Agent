@@ -332,6 +332,7 @@ def _run_step_cv_generation(connection, budget: CycleBudget, dry_run: bool):
         limit=budget.max_cv_generations,
         dry_run=dry_run,
         status_filter="qualified",
+        user_id=_resolve_cycle_user_id(),
     )
 
 
@@ -381,10 +382,15 @@ def _run_step_candidate_generation(connection, budget: CycleBudget, dry_run: boo
     t0 = time.monotonic()
 
     # Total eligible (no cooldown, no budget) — used for metrics reporting
-    offers_eligible = count_openings_eligible(connection)
+    user_id = _resolve_cycle_user_id()
+    offers_eligible = count_openings_eligible(connection, user_id=user_id)
 
     # Candidates after 24h cooldown filter
-    after_cooldown = query_openings_pending_letters(connection, cooldown_hours=24)
+    after_cooldown = query_openings_pending_letters(
+        connection,
+        cooldown_hours=24,
+        user_id=user_id,
+    )
     letters_skipped_cooldown = offers_eligible - len(after_cooldown)
 
     # Apply budget cap
@@ -428,7 +434,7 @@ def _run_step_candidate_generation(connection, budget: CycleBudget, dry_run: boo
 
     for opening_id in to_process:
         try:
-            generate_and_persist_letter(connection, opening_id=opening_id)
+            generate_and_persist_letter(connection, opening_id=opening_id, user_id=user_id)
             letters_generated += 1
             if reporter and reporter._enabled:
                 reporter.detail(f"[green]OK[/] opening #{opening_id}")
@@ -481,6 +487,7 @@ def _run_step_motivation_letters(connection, budget: CycleBudget, dry_run: bool)
         limit=budget.max_motivation_letters,
         dry_run=dry_run,
         on_progress=on_progress,
+        user_id=_resolve_cycle_user_id(),
     )
 
 

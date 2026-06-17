@@ -1,9 +1,9 @@
-"""Deterministic CV generation and ATS scoring.
+"""Skill-pack based CV generation and ATS scoring.
 
 This module creates structured CV content from the persisted CV profile and
-the evidence already stored on a job opening. It is intentionally local and
-deterministic so the pipeline remains inspectable and testable without network
-or model availability.
+the evidence already stored about the user, the job opening, and the target
+company. It is intentionally local and deterministic so the pipeline remains
+inspectable and testable without network or model availability.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ import sqlite3
 from dataclasses import asdict
 from typing import Any
 
+from app.application_materials.db_context import generate_skill_pack_materials_for_opening
+from app.application_materials.job_analysis import analyze_job_offer
 from app.cv_profile import CVProfileRecord, get_cv_profile
 from app.db.persistence.cv_documents import (
     CVDocumentRecord,
@@ -26,37 +28,6 @@ SUPPORTED_CV_TEMPLATES = frozenset({"modern", "classic", "minimal"})
 SUPPORTED_CV_LANGUAGES = frozenset({"fr", "en", "es"})
 
 _WORD_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+#.-]{1,}")
-_KNOWN_ATS_TERMS = (
-    "python",
-    "fastapi",
-    "django",
-    "sql",
-    "sqlite",
-    "postgresql",
-    "react",
-    "typescript",
-    "javascript",
-    "docker",
-    "kubernetes",
-    "aws",
-    "azure",
-    "gcp",
-    "linux",
-    "api",
-    "backend",
-    "frontend",
-    "data",
-    "etl",
-    "llm",
-    "ai",
-    "machine learning",
-    "architecture",
-    "security",
-    "devops",
-    "automation",
-)
-
-
 class CVGenerationError(ValueError):
     """Base exception for expected CV generation failures."""
 
@@ -130,14 +101,23 @@ def _opening_text(opening: JobOpeningRecord) -> str:
 
 
 def extract_ats_keywords(opening: JobOpeningRecord, *, limit: int = 12) -> list[str]:
-    text = _opening_text(opening).lower()
-    terms = [term for term in _KNOWN_ATS_TERMS if term in text]
-    words = [
-        word.lower()
-        for word in _WORD_RE.findall(text)
-        if len(word) >= 4 and word.lower() not in {"with", "from", "role", "team"}
-    ]
-    return _unique([*terms, *words])[:limit]
+    analysis = analyze_job_offer(
+        {
+            "title": opening.normalized_title or opening.raw_title,
+            "description": _opening_text(opening),
+            "requirements": [
+                value
+                for value in (
+                    opening.raw_title,
+                    opening.normalized_title,
+                    opening.seniority_hint,
+                    opening.relevance_reasons,
+                )
+                if value
+            ],
+        }
+    )
+    return list(analysis.ats_keywords[:limit])
 
 
 def _skill_matches_keywords(skill: str, keywords: list[str]) -> bool:
@@ -196,12 +176,55 @@ def _tailored_summary(
     opening: JobOpeningRecord,
     keywords: list[str],
 ) -> str:
-    base = profile.summary or profile.headline or "Experienced software professional."
+    base = profile.summary or profile.headline or "Profil professionnel expérimenté."
     target = opening.normalized_title or opening.raw_title
     keyword_part = ", ".join(keywords[:5])
     if keyword_part:
-        return f"{base} Tailored for {target} with emphasis on {keyword_part}."
-    return f"{base} Tailored for {target}."
+        return f"{base} Adapté pour {target} avec un accent sur {keyword_part}."
+    return f"{base} Adapté pour {target}."
+
+
+def _fetch_company_context(
+    connection: sqlite3.Connection,
+    company_id: int,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    row = connection.execute(
+        """
+        SELECT
+            c.id, c.name, c.sector, c.company_type, c.headquarters_city,
+            c.careers_url, c.best_positioning_angle,
+            ci.summary_short, ci.summary_long, ci.products_or_services,
+            ci.technical_signals, ci.ai_signals, ci.why_relevant_for_user
+        FROM companies c
+        LEFT JOIN company_intelligence ci ON ci.company_id = c.id
+        WHERE c.id = ?;
+        """,
+        (company_id,),
+    ).fetchone()
+    if row is None:
+        return ({"id": company_id}, None)
+    company = {
+        "id": row[0],
+        "name": row[1],
+        "sector": row[2],
+        "company_type": row[3],
+        "headquarters_city": row[4],
+        "careers_url": row[5],
+        "best_positioning_angle": row[6],
+    }
+    intelligence = (
+        {
+            "summary_short": row[7],
+            "summary_long": row[8],
+            "products_or_services": row[9],
+            "technical_signals": row[10],
+            "ai_signals": row[11],
+            "why_relevant_for_user": row[12],
+        }
+        if row[7] is not None
+        else None
+    )
+    return company, intelligence
 
 
 def _build_cv_content(
@@ -214,21 +237,32 @@ def _build_cv_content(
     ats_score: float,
     matched_keywords: list[str],
     missing_keywords: list[str],
+    materials_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     ordered_skills = _ordered_skills(profile, keywords)
+    resume_plan = (materials_result or {}).get("resume_plan", {})
+    source_payload = (materials_result or {}).get("source_payload", {})
+    candidate_profile = source_payload.get("candidate_profile", {})
+    if candidate_profile.get("skills"):
+        ordered_skills = _unique([*ordered_skills, *candidate_profile["skills"]])
     headline = profile.headline or opening.normalized_title or opening.raw_title
+    summary = resume_plan.get("summary") or _tailored_summary(profile, opening, keywords)
+    bullets = resume_plan.get("bullets", [])
     highlights = [
         f"Target opening: {opening.normalized_title or opening.raw_title}",
         f"ATS matched keywords: {', '.join(matched_keywords[:6]) or 'none'}",
         f"Template: {template}",
     ]
+    if materials_result:
+        highlights.append(f"Skill pack: {materials_result.get('skill_pack_id')}")
     return {
         "template": template,
         "language": language,
-        "headline": headline,
-        "summary": _tailored_summary(profile, opening, keywords),
+        "headline": resume_plan.get("headline") or headline,
+        "summary": summary,
         "target_role": opening.normalized_title or opening.raw_title,
         "skills": ordered_skills,
+        "tailored_bullets": bullets,
         "experiences": profile.experiences,
         "education_entries": profile.education_entries,
         "languages": profile.languages,
@@ -240,6 +274,14 @@ def _build_cv_content(
             "keywords": keywords,
             "matched_keywords": matched_keywords,
             "missing_keywords": missing_keywords,
+        },
+        "application_materials": {
+            "mode": (materials_result or {}).get("mode"),
+            "skill_pack_id": (materials_result or {}).get("skill_pack_id"),
+            "claim_audit": (materials_result or {}).get("claim_audit", []),
+            "quality_scores": (materials_result or {}).get("quality_scores", {}),
+            "blocked_claims": (materials_result or {}).get("blocked_claims", []),
+            "warnings": (materials_result or {}).get("warnings", []),
         },
     }
 
@@ -322,11 +364,41 @@ def generate_cv_for_opening(
     if profile is None:
         raise CVGenerationProfileMissing("CV profile is missing")
 
-    keywords = extract_ats_keywords(opening)
+    company, intelligence = _fetch_company_context(connection, opening.company_id)
+    materials_result = generate_skill_pack_materials_for_opening(
+        connection,
+        opening,
+        company=company,
+        intelligence=intelligence,
+        user_id=user_id,
+    )
+    keywords = list(
+        materials_result.get("resume_plan", {}).get("ats_keywords")
+        or extract_ats_keywords(opening)
+    )
     ats_score, matched_keywords, missing_keywords = _score_profile_against_keywords(
         profile,
         keywords,
     )
+    quality_scores = materials_result.get("quality_scores", {})
+    if quality_scores:
+        ats_score = round(
+            60.0 + float(quality_scores.get("ats_keyword_coverage", 0.0)) * 40.0,
+            1,
+        )
+        corpus = " ".join(
+            [
+                materials_result.get("resume_plan", {}).get("summary", ""),
+                *[
+                    str(bullet.get("text", ""))
+                    for bullet in materials_result.get("resume_plan", {}).get("bullets", [])
+                ],
+                materials_result.get("cover_letter_plan", {}).get("opening", ""),
+                *materials_result.get("cover_letter_plan", {}).get("body_paragraphs", []),
+            ]
+        ).lower()
+        matched_keywords = [keyword for keyword in keywords if keyword.lower() in corpus]
+        missing_keywords = [keyword for keyword in keywords if keyword not in matched_keywords]
     content = _build_cv_content(
         profile,
         opening,
@@ -336,6 +408,7 @@ def generate_cv_for_opening(
         ats_score=ats_score,
         matched_keywords=matched_keywords,
         missing_keywords=missing_keywords,
+        materials_result=materials_result,
     )
     document = create_cv_document(
         connection,
@@ -350,9 +423,11 @@ def generate_cv_for_opening(
         ats_keywords=keywords,
         ats_missing_keywords=missing_keywords,
         generation_notes={
-            "generator": "deterministic_cv_generation_v1",
+            "generator": "application_materials_combined_v1",
             "opening_evidence": opening.description_source or "stored_opening_fields",
             "llm_used": False,
+            "mode": materials_result.get("mode"),
+            "skill_pack_id": materials_result.get("skill_pack_id"),
         },
     )
     connection.commit()

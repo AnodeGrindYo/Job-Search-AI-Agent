@@ -136,8 +136,9 @@ class TestRunStepCandidateGenerationErrors(unittest.TestCase):
 
         call_count = [0]
 
-        def _gen_side_effect(connection, *, opening_id):
+        def _gen_side_effect(connection, *, opening_id, user_id=1):
             call_count[0] += 1
+            self.assertEqual(user_id, 1)
             if opening_id == 2:
                 raise RuntimeError("LLM timeout")
             return {"application_id": opening_id * 10, "cover_letter_body": "ok"}

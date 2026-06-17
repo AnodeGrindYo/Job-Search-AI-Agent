@@ -26,6 +26,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from app.application_materials.db_context import generate_skill_pack_materials_for_opening
+from app.db.persistence.job_openings import JobOpeningRecord, get_job_opening_by_id
+
 # ---------------------------------------------------------------------------
 # Portfolio evidence — always injected in user context
 # ---------------------------------------------------------------------------
@@ -139,6 +142,8 @@ def _opening_target_text(opening: dict[str, Any] | None) -> str | None:
 def build_user_context_from_db(
     connection: sqlite3.Connection,
     target_text: str | None = None,
+    *,
+    user_id: int = 1,
 ) -> str:
     """Build an LLM-ready user profile text block from DB.
 
@@ -149,8 +154,8 @@ def build_user_context_from_db(
     from app.qualification.profile import get_profile
     from app.cv_profile import get_cv_profile
 
-    profile = get_profile(connection)
-    cv = get_cv_profile(connection)
+    profile = get_profile(connection, user_id=user_id)
+    cv = get_cv_profile(connection, user_id=user_id)
 
     parts: list[str] = []
 
@@ -195,11 +200,8 @@ def build_user_context_from_db(
 
     parts.extend(_github_repo_context_lines(connection, target_text))
 
-    # Portfolio evidence is always injected
-    parts.append(_FASTJOBCRAWLER_EVIDENCE)
-
-    if not parts or parts == [_FASTJOBCRAWLER_EVIDENCE]:
-        return f"(profil non configuré)\n{_FASTJOBCRAWLER_EVIDENCE}"
+    if not parts:
+        return "(profil non configuré)"
     return "\n".join(parts)
 
 
@@ -302,10 +304,12 @@ def _fetch_company_data(
 def _upsert_application_letter(
     connection: sqlite3.Connection,
     *,
+    user_id: int,
     company_id: int,
     job_opening_id: int | None,
     cover_letter_body: str,
     application_type: str,
+    message_version: str = "application_materials_combined_v1",
 ) -> int:
     """Create or update an application row with the generated letter body.
 
@@ -320,32 +324,40 @@ def _upsert_application_letter(
     if job_opening_id is not None:
         row = connection.execute(
             "SELECT id FROM applications"
-            " WHERE company_id = ? AND job_opening_id = ? LIMIT 1;",
-            (company_id, job_opening_id),
+            " WHERE user_id = ? AND company_id = ? AND job_opening_id = ? LIMIT 1;",
+            (user_id, company_id, job_opening_id),
         ).fetchone()
     else:
         row = connection.execute(
             "SELECT id FROM applications"
-            " WHERE company_id = ? AND job_opening_id IS NULL"
+            " WHERE user_id = ? AND company_id = ? AND job_opening_id IS NULL"
             " AND application_type = ? LIMIT 1;",
-            (company_id, application_type),
+            (user_id, company_id, application_type),
         ).fetchone()
 
     if row:
         app_id = row[0]
         connection.execute(
-            "UPDATE applications SET cover_letter_body = ? WHERE id = ?;",
-            (cover_letter_body, app_id),
+            "UPDATE applications SET cover_letter_body = ?, message_version = ? WHERE id = ?;",
+            (cover_letter_body, message_version, app_id),
         )
     else:
         cursor = connection.execute(
             """
             INSERT INTO applications
-                (company_id, job_opening_id, application_type, status,
-                 applied_at, cover_letter_body)
-            VALUES (?, ?, ?, 'draft', ?, ?);
+                (user_id, company_id, job_opening_id, application_type, status,
+                 applied_at, cover_letter_body, message_version)
+            VALUES (?, ?, ?, ?, 'draft', ?, ?, ?);
             """,
-            (company_id, job_opening_id, application_type, now, cover_letter_body),
+            (
+                user_id,
+                company_id,
+                job_opening_id,
+                application_type,
+                now,
+                cover_letter_body,
+                message_version,
+            ),
         )
         app_id = cursor.lastrowid
 
@@ -357,7 +369,7 @@ def _upsert_application_letter(
 # Pipeline query helper
 # ---------------------------------------------------------------------------
 
-def count_openings_eligible(connection: sqlite3.Connection) -> int:
+def count_openings_eligible(connection: sqlite3.Connection, *, user_id: int = 1) -> int:
     """Return the count of openings eligible for letter generation.
 
     Criteria (same as :func:`query_openings_pending_letters` without cooldown):
@@ -371,10 +383,13 @@ def count_openings_eligible(connection: sqlite3.Connection) -> int:
           AND NOT EXISTS (
             SELECT 1 FROM applications a
             WHERE a.job_opening_id = jo.id
+              AND a.user_id = ?
               AND a.cover_letter_body IS NOT NULL
               AND a.cover_letter_body != ''
           )
         """
+        ,
+        (user_id,),
     ).fetchone()
     return int(row[0]) if row else 0
 
@@ -383,6 +398,8 @@ def query_openings_pending_letters(
     connection: sqlite3.Connection,
     limit: int | None = None,
     cooldown_hours: int | None = None,
+    *,
+    user_id: int = 1,
 ) -> list[int]:
     """Return opening IDs that need a letter generated.
 
@@ -424,14 +441,15 @@ def query_openings_pending_letters(
           AND NOT EXISTS (
             SELECT 1 FROM applications a
             WHERE a.job_opening_id = jo.id
+              AND a.user_id = ?
               AND a.cover_letter_body IS NOT NULL
               AND a.cover_letter_body != ''
           )
         {cooldown_clause}
         ORDER BY jo.relevance_score DESC, jo.id
     """
-    rows = connection.execute(sql).fetchall()
-    skill_signals = collect_user_skill_signals(connection)
+    rows = connection.execute(sql, (user_id,)).fetchall()
+    skill_signals = collect_user_skill_signals(connection, user_id=user_id)
     ordered = sorted(
         rows,
         key=lambda row: (
@@ -453,6 +471,85 @@ def query_openings_pending_letters(
 # Public API
 # ---------------------------------------------------------------------------
 
+def _job_opening_from_company_context(
+    *,
+    company_id: int,
+    company_name: str,
+    company_context: str,
+) -> JobOpeningRecord:
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return JobOpeningRecord(
+        id=0,
+        company_id=company_id,
+        source_id=None,
+        raw_title="Candidature spontanée",
+        normalized_title="candidature spontanée",
+        raw_location=None,
+        normalized_location=None,
+        remote_type=None,
+        contract_type=None,
+        salary_raw=None,
+        salary_min=None,
+        salary_max=None,
+        posting_url=None,
+        canonical_url=None,
+        published_at=None,
+        last_seen_at=None,
+        description_text=f"Candidature spontanée auprès de {company_name}.\n{company_context}",
+        description_source="company_context",
+        relevance_score=1.0,
+        seniority_hint=None,
+        relevance_reasons=company_context,
+        rejection_reasons=None,
+        status="qualified",
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def _render_skill_pack_cover_letter(materials_result: dict[str, Any]) -> str:
+    plan = materials_result.get("cover_letter_plan", {})
+    payload = materials_result.get("source_payload", {})
+    job_offer = payload.get("job_offer", {})
+    company_context = str(payload.get("company_context") or "").strip()
+    company = job_offer.get("company") or "votre entreprise"
+    title = job_offer.get("title") or "ce poste"
+
+    paragraphs: list[str] = ["Madame, Monsieur,", ""]
+    opening = str(plan.get("opening") or "").strip()
+    if opening:
+        paragraphs.append(opening)
+    else:
+        paragraphs.append(f"Je vous adresse ma candidature pour {title} chez {company}.")
+
+    for paragraph in plan.get("body_paragraphs", []):
+        text = str(paragraph).strip()
+        if text:
+            paragraphs.extend(["", text])
+
+    if company_context:
+        first_company_fact = company_context.splitlines()[0].strip()
+        paragraphs.extend(
+            [
+                "",
+                (
+                    f"Ce qui motive cette candidature est le lien concret avec {company}: "
+                    f"{first_company_fact}."
+                ),
+            ]
+        )
+
+    special_notes = plan.get("special_case_notes", [])
+    if special_notes:
+        guidance = str(special_notes[0].get("guidance") or "").strip()
+        if guidance:
+            paragraphs.extend(["", guidance])
+
+    closing = str(plan.get("closing") or "Disponible pour échanger à votre convenance.").strip()
+    paragraphs.extend(["", closing])
+    return "\n".join(paragraphs).strip()
+
+
 def generate_and_persist_letter(
     connection: sqlite3.Connection,
     *,
@@ -460,8 +557,9 @@ def generate_and_persist_letter(
     company_id: int | None = None,
     model: str = "qwen3:8b",
     base_url: str = "http://localhost:11434",
+    user_id: int = 1,
 ) -> dict[str, Any]:
-    """Generate a cover letter via local LLM and persist it to the DB.
+    """Generate a cover letter via ``combined_v1`` skill-pack and persist it.
 
     Provide either *opening_id* (targeted application) or *company_id*
     (spontaneous application). Both together defaults to the opening path.
@@ -477,47 +575,54 @@ def generate_and_persist_letter(
         data = _fetch_opening_data(connection, opening_id)
         if data is None:
             raise ValueError(f"Opening {opening_id!r} not found.")
+        opening_record = get_job_opening_by_id(connection, opening_id)
+        if opening_record is None:
+            raise ValueError(f"Opening {opening_id!r} not found.")
         app_type = "targeted"
     else:
         data = _fetch_company_data(connection, company_id)
         if data is None:
             raise ValueError(f"Company {company_id!r} not found.")
+        company_context = "\n".join(
+            str(value)
+            for value in (data.get("intelligence") or {}).values()
+            if value
+        )
+        opening_record = _job_opening_from_company_context(
+            company_id=int(company_id),
+            company_name=str(data["company"].get("name") or "entreprise"),
+            company_context=company_context,
+        )
         app_type = "spontaneous"
 
-    from app.llm.motivation_writer import (
-        build_company_context,
-        build_opening_context,
-        detect_language,
-        generate_cover_letter,
-    )
-
     company = data["company"]
-    opening = data["opening"]
     intelligence = data["intelligence"]
 
-    user_context = build_user_context_from_db(
+    materials_result = generate_skill_pack_materials_for_opening(
         connection,
-        target_text=_opening_target_text(opening),
+        opening_record,
+        company=company,
+        intelligence=intelligence,
+        user_id=user_id,
     )
-    company_context = build_company_context(company, intelligence)
-    opening_context = build_opening_context(opening) if opening else None
-    lang = detect_language(company, opening)
-
-    cover_letter_body = generate_cover_letter(
-        user_context,
-        company_context,
-        opening_context,
-        lang=lang,
-        model=model,
-        base_url=base_url,
-    )
+    cover_letter_body = _render_skill_pack_cover_letter(materials_result)
 
     app_id = _upsert_application_letter(
         connection,
+        user_id=user_id,
         company_id=company["id"],
-        job_opening_id=opening["id"] if opening else None,
+        job_opening_id=opening_record.id if opening_record.id else None,
         cover_letter_body=cover_letter_body,
         application_type=app_type,
+        message_version=str(materials_result.get("skill_pack_id") or "combined_v1"),
     )
 
-    return {"application_id": app_id, "cover_letter_body": cover_letter_body}
+    return {
+        "application_id": app_id,
+        "cover_letter_body": cover_letter_body,
+        "mode": materials_result.get("mode"),
+        "skill_pack_id": materials_result.get("skill_pack_id"),
+        "quality_scores": materials_result.get("quality_scores", {}),
+        "claim_audit": materials_result.get("claim_audit", []),
+        "blocked_claims": materials_result.get("blocked_claims", []),
+    }

@@ -88,6 +88,14 @@ class CVDocumentTests(unittest.TestCase):
                     "raw_notes": "Delivered API automation with Python and React.",
                 }
             ],
+            education_entries=[
+                {
+                    "degree": "Cloud architecture training",
+                    "institution": "Example Academy",
+                    "description": "Training extracted skills: Azure, Docker and API design.",
+                    "skills": ["Azure", "Docker", "API design"],
+                }
+            ],
             projects=[{"name": "FastJobCrawler", "raw_notes": "Local-first LLM workflow"}],
         )
 
@@ -228,6 +236,42 @@ class CVDocumentTests(unittest.TestCase):
         self.assertLess(
             react_doc.content["skills"].index("React"),
             react_doc.content["skills"].index("Python"),
+        )
+
+    def test_generate_cv_persists_combined_skill_pack_and_collected_evidence(self) -> None:
+        from app.github_skills.persistence import upsert_github_repos, upsert_github_skills
+
+        self._store_profile()
+        upsert_github_skills(
+            self.conn,
+            [{"skill": "Docker", "score": 0.8, "repo_count": 1, "category": "devops"}],
+        )
+        upsert_github_repos(
+            self.conn,
+            [
+                {
+                    "repo_name": "deployment-tooling",
+                    "description": "Docker automation for API deployment.",
+                    "skills_json": '["Docker", "API"]',
+                    "topics_json": '["deployment"]',
+                    "languages_json": '{"Python": 1000}',
+                }
+            ],
+        )
+        opening = self._create_opening(
+            title="API Platform Engineer",
+            description="API platform role requiring Docker automation and Azure deployment.",
+        )
+
+        document = generate_cv_for_opening(self.conn, opening_id=opening.id)
+
+        self.assertEqual(document.generation_notes["generator"], "application_materials_combined_v1")
+        self.assertEqual(document.generation_notes["skill_pack_id"], "combined_v1")
+        self.assertEqual(document.content["application_materials"]["skill_pack_id"], "combined_v1")
+        self.assertIn("tailored_bullets", document.content)
+        self.assertIn("Docker", document.content["skills"])
+        self.assertTrue(
+            any("Azure" in str(entry) for entry in document.content["education_entries"])
         )
 
     def test_run_cv_generation_skips_existing_documents(self) -> None:
