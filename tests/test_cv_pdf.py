@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from app.cv_pdf import cv_pdf_filename, render_cv_pdf_bytes
+from app.cv_pdf import _visible_highlights, cv_pdf_filename, render_cv_pdf_bytes
 from app.db.persistence.cv_documents import CVDocumentRecord
 
 
@@ -122,6 +122,18 @@ class CVPdfRenderingTests(unittest.TestCase):
 
         self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
         self.assertGreater(len(pdf_bytes), 700)
+
+    def test_internal_highlights_are_not_candidate_visible(self) -> None:
+        highlights = _visible_highlights(
+            [
+                "ATS matched keywords: Python, FastAPI",
+                "Template: modern",
+                "Skill pack: combined_v1",
+                "Impact produit et automatisation",
+            ]
+        )
+
+        self.assertEqual(highlights, ["Impact produit et automatisation"])
 
 
 if __name__ == "__main__":

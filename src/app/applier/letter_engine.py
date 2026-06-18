@@ -507,7 +507,7 @@ def _job_opening_from_company_context(
     )
 
 
-def _render_skill_pack_cover_letter(materials_result: dict[str, Any]) -> str:
+def _render_skill_pack_cover_letter_legacy(materials_result: dict[str, Any]) -> str:
     plan = materials_result.get("cover_letter_plan", {})
     payload = materials_result.get("source_payload", {})
     job_offer = payload.get("job_offer", {})
@@ -547,6 +547,202 @@ def _render_skill_pack_cover_letter(materials_result: dict[str, Any]) -> str:
 
     closing = str(plan.get("closing") or "Disponible pour échanger à votre convenance.").strip()
     paragraphs.extend(["", closing])
+    return "\n".join(paragraphs).strip()
+
+
+_AUDIT_RENDER_MARKERS = (
+    "competence declaree",
+    "competence d",
+    "compÃ©tence d",
+    "en lien avec",
+    "directly relevant to this requirement",
+    "claim_status",
+    "skill pack",
+    "score ats",
+    "ats matched",
+)
+
+
+def _plain_render_text(value: Any) -> str:
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    return text.rstrip(" .")
+
+
+def _looks_like_internal_audit_text(value: Any) -> bool:
+    lowered = _plain_render_text(value).lower()
+    return any(marker in lowered for marker in _AUDIT_RENDER_MARKERS)
+
+
+def _is_candidate_evidence_item(item: dict[str, Any]) -> bool:
+    source = _plain_render_text(item.get("source")).lower()
+    statement = _plain_render_text(item.get("statement")).lower()
+    if source == "profile_and_extracted_skills":
+        return False
+    if statement.startswith("competence ") or statement.startswith("compÃ©tence "):
+        return False
+    if _looks_like_internal_audit_text(statement):
+        return False
+    return bool(statement)
+
+
+def _candidate_display_name(candidate_profile: dict[str, Any]) -> str:
+    return _plain_render_text(candidate_profile.get("display_name")) or "Le candidat"
+
+
+def _candidate_headline(candidate_profile: dict[str, Any]) -> str:
+    return _plain_render_text(candidate_profile.get("headline")) or "profil technique polyvalent"
+
+
+def _top_candidate_skills(candidate_profile: dict[str, Any], job_offer: dict[str, Any]) -> list[str]:
+    raw_skills = candidate_profile.get("skills") if isinstance(candidate_profile, dict) else []
+    skills = [str(skill).strip() for skill in raw_skills if str(skill).strip()]
+    job_text = " ".join(str(value or "") for value in job_offer.values()).lower()
+    seen: set[str] = set()
+    ordered: list[str] = []
+
+    for skill in skills:
+        key = skill.lower()
+        if key in job_text and key not in seen:
+            ordered.append(skill)
+            seen.add(key)
+    for skill in skills:
+        key = skill.lower()
+        if key not in seen:
+            ordered.append(skill)
+            seen.add(key)
+    return ordered[:6]
+
+
+def _selected_evidence_sentences(materials_result: dict[str, Any], *, limit: int = 3) -> list[str]:
+    payload = materials_result.get("source_payload", {})
+    evidence_items = payload.get("evidence_items", []) if isinstance(payload, dict) else []
+    evidence_by_id: dict[str, dict[str, Any]] = {}
+    if isinstance(evidence_items, list):
+        for item in evidence_items:
+            if isinstance(item, dict):
+                evidence_id = str(item.get("id") or "")
+                if evidence_id:
+                    evidence_by_id[evidence_id] = item
+
+    selected_ids: list[str] = []
+    resume_plan = materials_result.get("resume_plan", {})
+    bullets = resume_plan.get("bullets", []) if isinstance(resume_plan, dict) else []
+    for bullet in bullets:
+        if not isinstance(bullet, dict):
+            continue
+        for evidence_id in bullet.get("evidence_ids", []):
+            evidence_id = str(evidence_id or "")
+            if evidence_id and evidence_id not in selected_ids:
+                selected_ids.append(evidence_id)
+
+    selected: list[str] = []
+    for evidence_id in selected_ids:
+        item = evidence_by_id.get(evidence_id)
+        if not item:
+            continue
+        if not _is_candidate_evidence_item(item):
+            continue
+        text = _plain_render_text(item.get("statement"))
+        selected.append(text[:260])
+        if len(selected) >= limit:
+            return selected
+
+    for item in evidence_by_id.values():
+        if not _is_candidate_evidence_item(item):
+            continue
+        text = _plain_render_text(item.get("statement"))
+        selected.append(text[:260])
+        if len(selected) >= limit:
+            break
+    return selected
+
+
+def _company_fact(company_context: str, company: str) -> str:
+    for line in company_context.splitlines():
+        fact = _plain_render_text(line)
+        if not fact:
+            continue
+        lowered = fact.lower()
+        if lowered in {f"entreprise: {company}".lower(), company.lower()}:
+            continue
+        return fact
+    return ""
+
+
+def _render_skill_pack_cover_letter(materials_result: dict[str, Any]) -> str:
+    payload = materials_result.get("source_payload", {})
+    job_offer = payload.get("job_offer", {}) if isinstance(payload, dict) else {}
+    candidate_profile = payload.get("candidate_profile", {}) if isinstance(payload, dict) else {}
+    company_context = str(payload.get("company_context") or "").strip()
+    company = _plain_render_text(job_offer.get("company")) or "votre entreprise"
+    title = _plain_render_text(job_offer.get("title")) or "ce poste"
+    name = _candidate_display_name(candidate_profile)
+    headline = _candidate_headline(candidate_profile)
+    skills = _top_candidate_skills(candidate_profile, job_offer)
+    evidence_sentences = _selected_evidence_sentences(materials_result)
+    company_fact = _company_fact(company_context, company)
+
+    paragraphs: list[str] = [
+        "Madame, Monsieur,",
+        "",
+        (
+            f"Je vous adresse ma candidature pour le poste de {title} chez {company}. "
+            f"Mon parcours de {headline} correspond a votre besoin d'un profil capable "
+            "de transformer des sujets techniques en livrables fiables, utiles et maintenables."
+        ),
+    ]
+
+    if skills:
+        paragraphs.extend(
+            [
+                "",
+                (
+                    "Les competences les plus directement mobilisables pour ce poste sont "
+                    f"{', '.join(skills[:5])}. Je les ai pratiquees sur des projets concrets, "
+                    "avec une attention particuliere portee a la qualite, a l'automatisation "
+                    "et a la clarte des interfaces entre produit, donnees et execution."
+                ),
+            ]
+        )
+
+    if evidence_sentences:
+        if len(evidence_sentences) == 1:
+            evidence_text = evidence_sentences[0]
+        else:
+            evidence_text = "; ".join(evidence_sentences[:-1]) + f"; et {evidence_sentences[-1]}"
+        paragraphs.extend(
+            [
+                "",
+                (
+                    f"Mes experiences appuient cette candidature: {evidence_text}. "
+                    "Je peux ainsi contribuer rapidement tout en restant honnete sur le perimetre "
+                    "de mes acquis et sur les points a approfondir."
+                ),
+            ]
+        )
+
+    if company_fact:
+        motivation = (
+            f"Votre contexte retient aussi mon attention: {company_fact}. "
+            "Je souhaite rejoindre une equipe ou mon autonomie, ma rigueur et ma capacite "
+            "a apprendre vite peuvent produire un impact concret."
+        )
+    else:
+        motivation = (
+            f"Ce qui me motive chez {company}, c'est la possibilite de contribuer a une mission "
+            "concrete avec un niveau d'exigence technique clair et des resultats mesurables."
+        )
+    paragraphs.extend(["", motivation])
+
+    paragraphs.extend(
+        [
+            "",
+            "Je serais ravi d'echanger avec vous afin de preciser ce que je peux apporter a ce poste.",
+            "",
+            "Cordialement,",
+            name,
+        ]
+    )
     return "\n".join(paragraphs).strip()
 
 

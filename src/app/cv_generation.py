@@ -249,12 +249,8 @@ def _build_cv_content(
     summary = resume_plan.get("summary") or _tailored_summary(profile, opening, keywords)
     bullets = resume_plan.get("bullets", [])
     highlights = [
-        f"Target opening: {opening.normalized_title or opening.raw_title}",
-        f"ATS matched keywords: {', '.join(matched_keywords[:6]) or 'none'}",
-        f"Template: {template}",
+        f"Candidature ciblee: {opening.normalized_title or opening.raw_title}",
     ]
-    if materials_result:
-        highlights.append(f"Skill pack: {materials_result.get('skill_pack_id')}")
     return {
         "template": template,
         "language": language,

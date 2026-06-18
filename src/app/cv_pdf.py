@@ -82,6 +82,14 @@ _LABELS = {
 }
 
 _FILENAME_RE = re.compile(r"[^a-zA-Z0-9_.-]+")
+_INTERNAL_HIGHLIGHT_MARKERS = (
+    "ats matched",
+    "ats score",
+    "score ats",
+    "target opening:",
+    "template:",
+    "skill pack:",
+)
 
 
 def _labels(language: str) -> dict[str, str]:
@@ -104,6 +112,17 @@ def _list_of_text(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
     return [_as_text(item) for item in value if _as_text(item)]
+
+
+def _visible_highlights(value: Any) -> list[str]:
+    highlights = _list_of_text(value)
+    visible: list[str] = []
+    for highlight in highlights:
+        lowered = highlight.lower()
+        if any(marker in lowered for marker in _INTERNAL_HIGHLIGHT_MARKERS):
+            continue
+        visible.append(highlight)
+    return visible
 
 
 def _first_text(mapping: dict[str, Any], keys: tuple[str, ...]) -> str:
@@ -265,16 +284,7 @@ def render_cv_pdf_bytes(document: CVDocumentRecord) -> bytes:
     target_role = _as_text(content.get("target_role"))
     summary = _as_text(content.get("summary"))
     skills = _list_of_text(content.get("skills"))
-    highlights = _list_of_text(content.get("highlights"))
-    content_ats = content.get("ats") if isinstance(content.get("ats"), dict) else {}
-    ats_keywords = _list_of_text(content_ats.get("keywords")) or document.ats_keywords
-    missing_keywords = (
-        _list_of_text(content_ats.get("missing_keywords"))
-        or document.ats_missing_keywords
-    )
-    is_reference_preview = (
-        document.generation_notes.get("preview_kind") == "reference_profile"
-    )
+    highlights = _visible_highlights(content.get("highlights"))
 
     pdf, font = _create_pdf(document)
     pdf._font_family = font
@@ -330,21 +340,6 @@ def render_cv_pdf_bytes(document: CVDocumentRecord) -> bytes:
         _write_section(pdf, labels["languages"], style)
         _write_entries(pdf, content.get("languages"))
 
-    if not is_reference_preview:
-        _write_section(pdf, labels["ats"], style)
-        _write_line(pdf, f"{labels['score']}: {document.ats_score:.1f}/100", style="B")
-        if ats_keywords:
-            _write_line(
-                pdf,
-                f"{labels['keywords']}: {', '.join(ats_keywords)}",
-                size=_SMALL_SIZE,
-            )
-        if missing_keywords:
-            _write_line(
-                pdf,
-                f"{labels['missing']}: {', '.join(missing_keywords)}",
-                size=_SMALL_SIZE,
-            )
     if highlights:
         _write_line(pdf, "Highlights: " + " | ".join(highlights), size=_SMALL_SIZE)
 

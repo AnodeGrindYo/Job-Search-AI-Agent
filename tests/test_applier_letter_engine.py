@@ -334,6 +334,16 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
         self.assertEqual(result["skill_pack_id"], "combined_v1")
         self.assertIn("Madame, Monsieur", result["cover_letter_body"])
         self.assertIn("organisation", result["cover_letter_body"].lower())
+        forbidden = (
+            "En lien avec",
+            "competence declaree",
+            "compÃ©tence dÃ©clarÃ©e",
+            "directly relevant to this requirement",
+            "Score ATS",
+            "Skill pack",
+        )
+        for marker in forbidden:
+            self.assertNotIn(marker.lower(), result["cover_letter_body"].lower())
         self.assertIsInstance(result["application_id"], int)
 
         row = self.connection.execute(

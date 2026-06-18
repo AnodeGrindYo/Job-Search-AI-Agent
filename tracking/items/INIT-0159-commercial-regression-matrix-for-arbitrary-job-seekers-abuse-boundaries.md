@@ -65,6 +65,7 @@ The matrix must cover positive flows, blocked unsafe flows, tenant isolation, no
   - redaction of tokens, email, phone and private cover-letter content.
 - Updated `docs/fastjobcrawler_checklist_implementation_complete.md` to close the MCP gap after verifying `src/app/server/mcp.py` and `tests/test_server_mcp.py`.
 - Reconciled `tracking/items/EVO-MASTER.md` with the already completed INIT-0158 tracker and set INIT-0159 as the active item.
+- Follow-up renderer correction: skill-pack CV/letter plans are no longer rendered as candidate-visible audit text. Cover letters now use `combined_v1` to select skills/evidence but render a human letter, pure declared-skill evidence is excluded from body proof paragraphs, and CV PDFs no longer expose ATS score/keywords/template/skill-pack metadata.
 
 ## Validation results
 
@@ -75,6 +76,11 @@ The matrix must cover positive flows, blocked unsafe flows, tenant isolation, no
   - `python dev.py validate`
   - First run failed because the official `C:\Python313\python.exe` environment did not yet have the already-declared `fastapi-mcp==0.4.0` dependency installed, causing `ModuleNotFoundError: No module named 'fastapi_mcp'` during app creation.
   - After running `C:\Python313\python.exe dev.py install`, the final rerun passed: `Ran 3652 tests in 2474.779s` => `OK (skipped=9)`, frontend production build succeeded, validation smoke check completed.
+- Follow-up renderer validation:
+  - `python -m unittest tests.test_applier_letter_engine tests.test_cv_pdf tests.test_cv_documents`
+  - Result: `Ran 31 tests` => `OK`
+  - `python dev.py validate`
+  - Result: tracking and branch governance validation passed, frontend production build succeeded, validation smoke check completed, `Ran 3653 tests in 2497.546s` => `OK (skipped=9)`
 
 
 ## Prompt executable
