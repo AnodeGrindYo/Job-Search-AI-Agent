@@ -200,6 +200,11 @@ def _parse_letter_md(text: str) -> dict[str, Any]:
         current_body_lines.append(line)
 
     _flush()
+    if not sections and text.strip():
+        sections.append({
+            "heading": "Lettre de motivation",
+            "body": text.strip(),
+        })
     return {"title": title, "sections": sections}
 
 

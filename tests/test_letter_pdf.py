@@ -131,6 +131,29 @@ class TestRenderLetterPdf(unittest.TestCase):
             self.assertTrue(out.exists())
             self.assertGreater(out.stat().st_size, 500)
 
+    def test_plain_markdown_letter_renders_body_text(self):
+        try:
+            import fitz
+        except ImportError as exc:
+            self.skipTest(f"PyMuPDF unavailable: {exc}")
+        plain = """Madame, Monsieur,
+
+Je vous adresse ma candidature pour le poste de Software Engineer.
+
+Cordialement,
+Jean Dupont
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "plain_letter.pdf"
+            render_letter_pdf(plain, out)
+
+            doc = fitz.open(out)
+            text = "\n".join(page.get_text() for page in doc)
+            doc.close()
+
+        self.assertIn("Software Engineer", text)
+        self.assertIn("Jean Dupont", text)
+
 
 class TestConvertLettersDir(unittest.TestCase):
     """Tests for batch directory conversion."""

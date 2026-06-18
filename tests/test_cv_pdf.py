@@ -64,6 +64,61 @@ def _document(*, template: str = "modern", language: str = "fr") -> CVDocumentRe
     )
 
 
+def _dense_document() -> CVDocumentRecord:
+    base = _document()
+    content = dict(base.content)
+    content["summary"] = (
+        "Senior engineer with deep experience across backend, frontend, data, "
+        "automation, cloud infrastructure, product discovery, delivery, and mentoring. "
+    ) * 3
+    content["skills"] = [f"Skill{i}" for i in range(1, 70)]
+    content["tailored_bullets"] = [
+        {
+            "text": (
+                f"Requirement {i} — Delivered production automation, API reliability, "
+                "data workflows and maintainable user-facing systems, directly relevant "
+                "to this requirement"
+            )
+        }
+        for i in range(1, 10)
+    ]
+    content["experiences"] = [
+        {
+            "title": f"Role {i}",
+            "company": f"Company {i}",
+            "raw_notes": (
+                "Delivered full-stack systems, deployment automation, data pipelines, "
+                "testing, monitoring, and stakeholder-facing improvements. "
+            ) * 2,
+        }
+        for i in range(1, 8)
+    ]
+    content["projects"] = [
+        {
+            "name": f"Project {i}",
+            "raw_notes": "Built a production-oriented technical project with measurable scope. " * 2,
+        }
+        for i in range(1, 6)
+    ]
+    return CVDocumentRecord(
+        id=base.id,
+        opening_id=base.opening_id,
+        template=base.template,
+        language=base.language,
+        profile_snapshot=base.profile_snapshot,
+        opening_snapshot=base.opening_snapshot,
+        content=content,
+        ats_score=base.ats_score,
+        ats_keywords=base.ats_keywords,
+        ats_missing_keywords=base.ats_missing_keywords,
+        generation_notes=base.generation_notes,
+        status=base.status,
+        created_at=base.created_at,
+        updated_at=base.updated_at,
+        user_id=base.user_id,
+    )
+
+
 class CVPdfRenderingTests(unittest.TestCase):
     def test_render_cv_pdf_returns_pdf_bytes(self) -> None:
         pdf_bytes = render_cv_pdf_bytes(_document())
@@ -134,6 +189,22 @@ class CVPdfRenderingTests(unittest.TestCase):
         )
 
         self.assertEqual(highlights, ["Impact produit et automatisation"])
+
+    def test_dense_candidate_cv_renders_on_one_page(self) -> None:
+        try:
+            import fitz
+        except ImportError as exc:
+            self.skipTest(f"PyMuPDF unavailable: {exc}")
+        pdf_bytes = render_cv_pdf_bytes(_dense_document())
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        text = "\n".join(page.get_text() for page in doc)
+        page_count = doc.page_count
+        doc.close()
+
+        self.assertEqual(page_count, 1)
+        self.assertIn("REALISATIONS CIBLEES", text)
+        self.assertNotIn("directly relevant to this requirement", text)
 
 
 if __name__ == "__main__":
