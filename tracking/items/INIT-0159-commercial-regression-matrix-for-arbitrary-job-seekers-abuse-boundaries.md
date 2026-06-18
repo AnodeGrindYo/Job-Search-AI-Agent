@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Status: HIGH-PRIORITY
+- Status: DONE
 - Phase: commercial agent hardening / regression quality gate
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154, INIT-0155, INIT-0156, INIT-0157, INIT-0158
-- Commits: pending
+- Commits: current patch
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
@@ -38,11 +38,11 @@ The matrix must cover positive flows, blocked unsafe flows, tenant isolation, no
 
 ## Acceptance criteria
 
-- [ ] A documented matrix maps user archetypes to CLI/API flows and expected outcomes.
-- [ ] Automated unittest coverage exists for the critical safety and genericity rows.
-- [ ] No test relies on Toulouse/AI/Data defaults unless explicitly testing legacy/demo behavior.
-- [ ] The matrix includes negative tests for auth, tenant, consent, quota, duplicate and redaction failures.
-- [ ] `python dev.py validate` runs the new tests or clearly calls them from validation.
+- [x] A documented matrix maps user archetypes to CLI/API flows and expected outcomes.
+- [x] Automated unittest coverage exists for the critical safety and genericity rows.
+- [x] No test relies on Toulouse/AI/Data defaults unless explicitly testing legacy/demo behavior.
+- [x] The matrix includes negative tests for auth, tenant, consent, quota, duplicate and redaction failures.
+- [x] `python dev.py validate` runs the new tests or clearly calls them from validation.
 
 
 ## Verification notes
@@ -53,6 +53,28 @@ The matrix must cover positive flows, blocked unsafe flows, tenant isolation, no
 - Run `git diff --check -- tracking docs src tests scripts` before commit.
 - No fake/fallback business data may be introduced to hide missing backend behavior.
 - Any live-send, crawler, token or CV handling change must include tests for failure and abuse boundaries, not only happy paths.
+
+## Implementation notes
+
+- Added `docs/commercial_regression_matrix.md` as the INIT-0159 regression contract. It maps horizontal job-seeker archetypes, product flows, and abuse/safety boundaries to existing and new `unittest` coverage.
+- Added `tests/test_commercial_regression_matrix.py` with executable checks for:
+  - every horizontal non-legacy fixture id listed in the matrix;
+  - skill-pack CV/letter generation across all non-legacy profiles without hidden Toulouse/AI/Data/DevOps defaults;
+  - blocked claims not leaking into final generated material text;
+  - MCP facade exposure of user-facing product operations while excluding admin/infra/game operator surface;
+  - redaction of tokens, email, phone and private cover-letter content.
+- Updated `docs/fastjobcrawler_checklist_implementation_complete.md` to close the MCP gap after verifying `src/app/server/mcp.py` and `tests/test_server_mcp.py`.
+- Reconciled `tracking/items/EVO-MASTER.md` with the already completed INIT-0158 tracker and set INIT-0159 as the active item.
+
+## Validation results
+
+- Narrow impacted suite:
+  - `.\.venv\Scripts\python.exe -m unittest tests.test_commercial_regression_matrix tests.test_server_mcp tests.test_security_secrets -v`
+  - Result: `Ran 12 tests` => `OK`
+- Full repository validation:
+  - `python dev.py validate`
+  - First run failed because the official `C:\Python313\python.exe` environment did not yet have the already-declared `fastapi-mcp==0.4.0` dependency installed, causing `ModuleNotFoundError: No module named 'fastapi_mcp'` during app creation.
+  - After running `C:\Python313\python.exe dev.py install`, the final rerun passed: `Ran 3652 tests in 2474.779s` => `OK (skipped=9)`, frontend production build succeeded, validation smoke check completed.
 
 
 ## Prompt executable

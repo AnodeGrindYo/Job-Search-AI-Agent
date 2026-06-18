@@ -28,7 +28,6 @@ Preuves principales vérifiées :
 
 Gaps confirmés à garder ouverts :
 
-- Pas de serveur MCP dédié dans le code courant.
 - Pas d'API serveur de conversation persistante complète ; le chat a des endpoints assistant et un cache local UI, mais pas de store conversationnel serveur avec résumé.
 - Pas d'endpoints FastAPI dédiés `GET /api/v1/analytics/feedback`, `GET /api/v1/analytics/source-quality`, `GET /api/v1/analytics/workflow` ; des analytics proches existent sous d'autres routes.
 - Pas d'endpoints anciens `PUT /api/v1/sheets/config`, `GET /api/v1/sheets/preview`, `POST /api/v1/sheets/sync`, `POST /api/v1/sheets/test` ; l'implémentation passe par `admin/sheets/*` et les workflows composites.
@@ -36,6 +35,11 @@ Gaps confirmés à garder ouverts :
 - Le navigateur agent existe surtout comme harness/proof CLI (`app.applier.browser_agent`) et outils forms API ; il manque encore une session navigateur visible, pilotable et streamée par endpoint produit.
 - La découverte d'entreprises pure hors CSV/offres existe partiellement via careers/source/evidence flows, mais pas encore comme parcours API produit dédié de prospection entreprise autonome.
 - La validation fine des intitulés cibles reste portée par profil/onboarding/target profile, sans entité API dédiée `target-jobs`.
+
+Gaps fermés depuis l'audit initial :
+
+- Serveur MCP dédié présent : `src/app/server/mcp.py` monte `/mcp` via FastAPI-MCP, expose 93 opérations produit allowlistées, transmet seulement `Authorization`, `Idempotency-Key` et `X-Request-ID`, et exclut les routes admin/infra/game et les mutations opérateur sensibles.
+- Génération CV/lettres corrigée : les chemins produit utilisent les skill packs `application_materials` avec `combined_v1`, preuves structurées et audit de claims avant rendu.
 
 ## 0. Règles de vérification
 
@@ -789,35 +793,35 @@ Endpoints guide à utiliser/vérifier :
 
 Le guide uploadé documente l'API FastAPI, pas le serveur MCP. Pour l'architecture décidée, MCP doit servir de façade agentique vers les routes existantes.
 
-- [ ] Créer un serveur MCP dédié.
-- [ ] Ne pas donner au LLM un accès brut à la base.
-- [ ] Ne pas donner au LLM un accès arbitraire au système de fichiers.
-- [ ] Mapper chaque tool MCP vers un endpoint FastAPI existant ou une action métier strictement validée.
-- [ ] Tools MCP à prévoir :
-  - [ ] auth/onboarding status ;
-  - [ ] profile read/update ;
-  - [ ] CV import/parse/validate ;
-  - [ ] GitHub token/extract/status/repos/skills ;
-  - [ ] diploma research ;
-  - [ ] source discovery/crawl/candidates ;
-  - [ ] openings list/detail ;
-  - [ ] companies list/import/enrich/intelligence ;
-  - [ ] qualification run/lists/stats ;
-  - [ ] CV generation/documents ;
-  - [ ] letters generation ;
-  - [ ] applications create/list/detail/update/send ;
-  - [ ] forms analyze/fill-plan ;
-  - [ ] workflow start/stop/pause/resume/status ;
-  - [ ] analytics/dashboard ;
+- [x] Créer un serveur MCP dédié.
+- [x] Ne pas donner au LLM un accès brut à la base.
+- [x] Ne pas donner au LLM un accès arbitraire au système de fichiers.
+- [x] Mapper chaque tool MCP vers un endpoint FastAPI existant ou une action métier strictement validée.
+- [x] Tools MCP à prévoir :
+  - [x] auth/onboarding status ;
+  - [x] profile read/update ;
+  - [x] CV import/parse/validate ;
+  - [x] GitHub token/extract/status/repos/skills ;
+  - [x] diploma research ;
+  - [x] source discovery/crawl/candidates ;
+  - [x] openings list/detail ;
+  - [x] companies list/import/enrich/intelligence ;
+  - [x] qualification run/lists/stats ;
+  - [x] CV generation/documents ;
+  - [x] letters generation ;
+  - [x] applications create/list/detail/update/send ;
+  - [x] forms analyze/fill-plan ;
+  - [x] workflow start/stop/pause/resume/status ;
+  - [x] analytics/dashboard ;
   - [ ] exports/sheets ;
-  - [ ] interview schedule/brief/simulation ;
+  - [x] interview schedule/brief/simulation ;
   - [ ] audit/log read.
-- [ ] Chaque tool doit valider ses arguments.
+- [x] Chaque tool doit valider ses arguments.
 - [ ] Chaque tool doit journaliser l'appel.
-- [ ] Chaque tool doit renvoyer une réponse structurée et un résumé lisible pour le chat.
-- [ ] Chaque tool sensible doit vérifier consentement.
-- [ ] Chaque tool sensible doit permettre dry-run si l'endpoint le permet.
-- [ ] Ne pas exposer les endpoints admin à l'agent utilisateur standard sans droits.
+- [x] Chaque tool doit renvoyer une réponse structurée et un résumé lisible pour le chat.
+- [x] Chaque tool sensible doit vérifier consentement.
+- [x] Chaque tool sensible doit permettre dry-run si l'endpoint le permet.
+- [x] Ne pas exposer les endpoints admin à l'agent utilisateur standard sans droits.
 
 ---
 
@@ -1240,7 +1244,7 @@ Cette annexe est volontairement longue : elle sert à éviter les routes invent�
 - [x] Le chat reste le cockpit central.
 - [x] Les menus inspectent, corrigent et auditent.
 - [x] Le WebSocket rend les tâches longues visibles.
-- [ ] Le MCP ne contourne pas l'API ni la sécurité.
+- [x] Le MCP ne contourne pas l'API ni la sécurité.
 - [x] SQLite reste source de vérité.
 - [x] Sheets reste projection/export.
 - [x] Aucun endpoint n'est cité dans la spec sans exister dans le guide ou avoir été marqué `GAP_API`.
