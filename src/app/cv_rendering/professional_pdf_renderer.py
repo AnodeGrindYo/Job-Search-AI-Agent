@@ -224,6 +224,8 @@ class ProfessionalPDFCVRenderer(BaseCVRenderer):
             for education in structured_cv.education[:2]:
                 title = " - ".join(part for part in (education.degree, education.school, education.period) if part)
                 _text(pdf, _clip(title, 150), font, small_size, line_height)
+                if education.details:
+                    _text(pdf, _clip(education.details, 170), font, small_size, line_height)
 
         tail: list[tuple[str, tuple[str, ...]]] = []
         if structured_cv.languages:

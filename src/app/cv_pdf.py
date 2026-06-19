@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import json
 import tempfile
 import re
 from pathlib import Path
@@ -41,6 +43,19 @@ def _as_text(value: Any) -> str:
 
 
 def _list_of_text(value: Any) -> list[str]:
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        parsed: Any
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            try:
+                parsed = ast.literal_eval(raw)
+            except (SyntaxError, ValueError):
+                return [raw]
+        value = parsed
     if not isinstance(value, list):
         return []
     return [_as_text(item) for item in value if _as_text(item)]
@@ -144,10 +159,18 @@ def _structured_cv_from_document(document: CVDocumentRecord) -> StructuredCV:
     content = document.content
     profile = document.profile_snapshot
     contact = []
+    contact.extend(_list_of_text(content.get("contact")))
     for key in ("email", "phone", "location", "address", "linkedin_url", "github_url", "website"):
         value = _as_text(profile.get(key))
         if value:
             contact.append(value)
+    github_username = _as_text(profile.get("github_username"))
+    portfolio_url = _as_text(profile.get("portfolio_url"))
+    if github_username:
+        contact.append(f"https://github.com/{github_username}")
+    if portfolio_url:
+        contact.append(portfolio_url)
+    contact = list(dict.fromkeys(contact))
     name = (
         _as_text(profile.get("display_name"))
         or _as_text(profile.get("full_name"))
@@ -192,18 +215,33 @@ def _structured_experience(entry: dict[str, Any]) -> CVExperience:
 
 def _structured_project(entry: dict[str, Any]) -> CVProject:
     body = _entry_body(entry)
+    if body.startswith(("[", "{")) or "github_repos" in body.lower():
+        body = ""
+    skills = _list_of_text(entry.get("skills"))
+    url = _as_text(entry.get("url"))
+    details = []
+    if body:
+        details.append(body)
+    if skills:
+        details.append("Stack: " + ", ".join(skills[:6]))
+    if url:
+        details.append(url)
     return CVProject(
         name=_first_text(entry, ("name", "title", "label")) or "Project",
-        summary=_clip_text(body, 170),
+        summary=_clip_text(" | ".join(details), 210),
     )
 
 
 def _structured_education(entry: dict[str, Any]) -> CVEducation:
+    skills = _list_of_text(entry.get("skills"))
+    details = _entry_body(entry)
+    if skills:
+        details = "Programme: " + ", ".join(skills[:8])
     return CVEducation(
         degree=_first_text(entry, ("degree", "title", "name", "label")),
         school=_first_text(entry, ("school", "organization", "issuer")),
         period=_first_text(entry, ("period", "dates", "date", "year")),
-        details=_clip_text(_entry_body(entry), 160),
+        details=_clip_text(details, 190),
     )
 
 

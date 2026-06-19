@@ -15,7 +15,14 @@ def _document(*, template: str = "modern", language: str = "fr") -> CVDocumentRe
         opening_id=7,
         template=template,
         language=language,
-        profile_snapshot={"headline": "Senior Engineer"},
+        profile_snapshot={
+            "headline": "Senior Engineer",
+            "email": "jane@example.test",
+            "phone": "+33 6 00 00 00 00",
+            "linkedin_url": "https://linkedin.example.test/jane",
+            "github_username": "janedoe",
+            "portfolio_url": "https://portfolio.example.test",
+        },
         opening_snapshot={
             "raw_title": "Ingénieur IA / Python",
             "normalized_title": "Senior Python Engineer",
@@ -24,6 +31,7 @@ def _document(*, template: str = "modern", language: str = "fr") -> CVDocumentRe
             "headline": "Senior Python Engineer",
             "summary": "Builds local-first automation platforms and APIs.",
             "target_role": "Senior Python Engineer",
+            "contact": ["jane@example.test", "+33 6 00 00 00 00"],
             "skills": ["Python", "FastAPI", "SQLite", "React"],
             "experiences": [
                 {
@@ -37,6 +45,7 @@ def _document(*, template: str = "modern", language: str = "fr") -> CVDocumentRe
                     "degree": "Engineering degree",
                     "school": "INSA",
                     "year": "2018",
+                    "skills": ["Machine learning", "Cloud architecture"],
                 }
             ],
             "languages": [{"name": "French", "level": "Native"}],
@@ -45,6 +54,8 @@ def _document(*, template: str = "modern", language: str = "fr") -> CVDocumentRe
                 {
                     "name": "FastJobCrawler",
                     "raw_notes": "Local-first LLM workflow for job prospecting.",
+                    "skills": ["Python", "SQLite"],
+                    "url": "https://github.com/janedoe/fastjobcrawler",
                 }
             ],
             "highlights": ["ATS matched keywords: Python, FastAPI"],
@@ -205,6 +216,66 @@ class CVPdfRenderingTests(unittest.TestCase):
         self.assertEqual(page_count, 1)
         self.assertIn("REALISATIONS CIBLEES", text)
         self.assertNotIn("directly relevant to this requirement", text)
+
+    def test_rendered_pdf_includes_contact_project_and_education_evidence(self) -> None:
+        try:
+            import fitz
+        except ImportError as exc:
+            self.skipTest(f"PyMuPDF unavailable: {exc}")
+        pdf_bytes = render_cv_pdf_bytes(_document())
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        text = "\n".join(page.get_text() for page in doc)
+        doc.close()
+
+        self.assertIn("jane@example.test", text)
+        self.assertIn("+33 6 00 00 00 00", text)
+        self.assertIn("github.com/janedoe", text)
+        self.assertIn("FastJobCrawler", text)
+        self.assertIn("Machine learning", text)
+        self.assertNotIn("['Python'", text)
+
+    def test_project_renderer_cleans_serialized_github_summary(self) -> None:
+        try:
+            import fitz
+        except ImportError as exc:
+            self.skipTest(f"PyMuPDF unavailable: {exc}")
+        base = _document()
+        content = dict(base.content)
+        content["projects"] = [
+            {
+                "name": "Repo",
+                "summary": "['Python', 'FastAPI']; github_repos; https://github.com/janedoe/repo",
+                "skills": "['Python', 'FastAPI']",
+                "url": "https://github.com/janedoe/repo",
+            }
+        ]
+        document = CVDocumentRecord(
+            id=base.id,
+            opening_id=base.opening_id,
+            template=base.template,
+            language=base.language,
+            profile_snapshot=base.profile_snapshot,
+            opening_snapshot=base.opening_snapshot,
+            content=content,
+            ats_score=base.ats_score,
+            ats_keywords=base.ats_keywords,
+            ats_missing_keywords=base.ats_missing_keywords,
+            generation_notes=base.generation_notes,
+            status=base.status,
+            created_at=base.created_at,
+            updated_at=base.updated_at,
+            user_id=base.user_id,
+        )
+
+        pdf_bytes = render_cv_pdf_bytes(document)
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        text = "\n".join(page.get_text() for page in doc)
+        doc.close()
+
+        self.assertIn("Stack: Python, FastAPI", text)
+        self.assertNotIn("['Python'", text)
+        self.assertNotIn("github_repos", text)
 
 
 if __name__ == "__main__":

@@ -29,3 +29,26 @@
   - Regenerated the France Travail RDV session CVs into `.tmp/france_travail_rdv_20260618_210908/cv_beaux_professional_20260619`.
   - Report: `.tmp/france_travail_rdv_20260618_210908/api/20_cv_beaux_professional_regeneration.json`.
   - Result: 500 source records, 502 PDF files including the two historical duplicate filenames, all 1 page, 0 errors.
+
+## Corrective Follow-up: Enriched Candidate Evidence
+
+- Status: DONE in current corrective patch.
+- Scope: carry candidate contact details, GitHub skills/repositories and education program evidence into generated `CVDocumentRecord` content, clean serialized project data before PDF rendering, reject noisy diploma extraction lines, and keep final CVs one-page through `CVRenderingPipeline`.
+- Verification notes:
+  - `python -m unittest tests.test_cv_documents tests.test_cv_pdf tests.test_cv_rendering_pipeline tests.test_cv_professional_pdf_renderer tests.test_diploma_researcher -v`
+  - Result: `Ran 49 tests` -> `OK`.
+  - `python -m unittest tests.test_cv_pdf tests.test_cv_documents tests.test_diploma_researcher -v`
+  - Result: `Ran 45 tests` -> `OK`.
+  - `python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled tests.test_cv_professional_pdf_renderer tests.test_cv_pdf tests.test_cv_documents tests.test_diploma_researcher -v`
+  - Result: `Ran 63 tests` -> `OK`.
+  - `python dev.py validate`
+  - Result: timed out after 15 minutes on the current repository state; no green full-validation claim is made for this corrective patch.
+  - `python -c "import dev; raise SystemExit(dev.run_ui_build())"`
+  - Result: UI production build succeeded.
+  - `.\.venv\Scripts\python.exe scripts\validate_tracking_governance.py`
+  - Result: tracking and branch governance validation passed.
+- Artifact verification:
+  - Regenerated the France Travail RDV session CVs into `.tmp/france_travail_rdv_20260618_210908/cv_beaux_enrichis_contact_github_formations_20260619`.
+  - Report: `.tmp/france_travail_rdv_20260618_210908/api/21_cv_enriched_contact_github_education_regeneration.json`.
+  - Result: 500 source records, 500 new `cv_documents`, 502 PDF files including the two historical duplicate filenames, all 1 page, 0 errors.
+  - PDF text checks: 502/502 with email+phone, 502/502 with GitHub contact, 502/502 with project evidence, 502/502 with training evidence, 502/502 without Python list representations.

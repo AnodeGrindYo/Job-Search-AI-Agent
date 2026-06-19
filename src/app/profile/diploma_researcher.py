@@ -109,10 +109,24 @@ def extract_skills_from_program(
     skills: list[str] = []
     for line in raw.splitlines():
         line = line.strip(" -•*\t")
-        if line and len(line) <= 120:
+        if _is_valid_skill_line(line):
             skills.append(line)
 
     return skills[:50]
+
+
+def _is_valid_skill_line(value: str) -> bool:
+    text = value.strip()
+    lowered = text.lower()
+    if not text or len(text) > 120:
+        return False
+    if lowered in {"[]", "{}", "none", "null", "n/a"}:
+        return False
+    if "let me know" in lowered or "further assistance" in lowered:
+        return False
+    if text.startswith(("[", "{")) and text.endswith(("]", "}")):
+        return False
+    return any(char.isalpha() for char in text)
 
 
 # ---------------------------------------------------------------------------
@@ -276,7 +290,7 @@ def research_all_diplomas(
             continue
 
         diploma_name = str(entry.get("degree") or "").strip()
-        school = str(entry.get("institution") or "").strip()
+        school = str(entry.get("institution") or entry.get("school") or "").strip()
         year_raw = entry.get("year")
         year: int | None = None
         try:

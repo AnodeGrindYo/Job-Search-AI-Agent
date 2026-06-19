@@ -25,6 +25,7 @@ from app.db.persistence import (
     list_cv_documents,
 )
 from app.db.persistence.users import create_user
+from app.qualification.profile import upsert_profile
 
 
 class CVDocumentTests(unittest.TestCase):
@@ -242,6 +243,17 @@ class CVDocumentTests(unittest.TestCase):
         from app.github_skills.persistence import upsert_github_repos, upsert_github_skills
 
         self._store_profile()
+        upsert_profile(
+            self.conn,
+            first_name="Ada",
+            last_name="Lovelace",
+            email="ada@example.test",
+            phone="+33 6 00 00 00 00",
+            address="Toulouse, France",
+            linkedin_url="https://linkedin.example.test/ada",
+            github_username="adalovelace",
+            portfolio_url="https://portfolio.example.test",
+        )
         upsert_github_skills(
             self.conn,
             [{"skill": "Docker", "score": 0.8, "repo_count": 1, "category": "devops"}],
@@ -251,10 +263,12 @@ class CVDocumentTests(unittest.TestCase):
             [
                 {
                     "repo_name": "deployment-tooling",
+                    "full_name": "adalovelace/deployment-tooling",
                     "description": "Docker automation for API deployment.",
                     "skills_json": '["Docker", "API"]',
                     "topics_json": '["deployment"]',
                     "languages_json": '{"Python": 1000}',
+                    "last_pushed_at": "2026-01-01T00:00:00Z",
                 }
             ],
         )
@@ -270,6 +284,22 @@ class CVDocumentTests(unittest.TestCase):
         self.assertEqual(document.content["application_materials"]["skill_pack_id"], "combined_v1")
         self.assertIn("tailored_bullets", document.content)
         self.assertIn("Docker", document.content["skills"])
+        self.assertIn("ada@example.test", document.content["contact"])
+        self.assertIn("https://github.com/adalovelace", document.content["contact"])
+        self.assertEqual(document.profile_snapshot["email"], "ada@example.test")
+        self.assertEqual(document.profile_snapshot["github_username"], "adalovelace")
+        self.assertTrue(
+            any(skill["skill"] == "Docker" for skill in document.profile_snapshot["github_skills"])
+        )
+        self.assertTrue(
+            any(project.get("source") == "github_repos" for project in document.content["projects"])
+        )
+        self.assertTrue(
+            any(
+                project.get("url") == "https://github.com/adalovelace/deployment-tooling"
+                for project in document.content["projects"]
+            )
+        )
         self.assertTrue(
             any("Azure" in str(entry) for entry in document.content["education_entries"])
         )

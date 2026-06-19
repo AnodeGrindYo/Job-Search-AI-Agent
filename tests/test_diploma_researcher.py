@@ -137,6 +137,14 @@ class TestExtractSkillsFromProgram(unittest.TestCase):
         self.assertIn("Python", skills)
         self.assertTrue(all(len(s) <= 120 for s in skills))
 
+    def test_rejects_llm_chatter_and_empty_json(self):
+        def noisy_llm(prompt: str) -> str:
+            return "[]\nLet me know if you'd like further assistance!\nPython\n"
+
+        skills = extract_skills_from_program("content", "Licence", noisy_llm)
+
+        self.assertEqual(skills, ["Python"])
+
 
 # ---------------------------------------------------------------------------
 # search_diploma_program (mock search + crawl + LLM)
@@ -356,6 +364,30 @@ class TestResearchAllDiplomas(unittest.TestCase):
         self.assertIsNotNone(row)
         # May be None if confidence==0 but our crawl returns content so confidence > 0
         conn.close()
+
+    def test_uses_school_field_when_institution_missing(self):
+        queries_seen: list[str] = []
+
+        def capturing_search(query: str) -> list:
+            queries_seen.append(query)
+            return []
+
+        conn = _make_db_with_diplomas([
+            {"degree": "Mastère Data Scientist", "school": "OpenClassrooms", "year": 2024}
+        ])
+        report = research_all_diplomas(
+            conn,
+            self._mock_llm,
+            search_fn=capturing_search,
+            crawl_fn=self._fake_crawl_fn,
+        )
+        conn.close()
+
+        self.assertEqual(report.diplomas_processed, 1)
+        self.assertTrue(
+            any("OpenClassrooms" in query for query in queries_seen),
+            f"Expected school name in diploma queries; got: {queries_seen}",
+        )
 
     def test_skills_are_deduplicated(self):
         """Same skill appearing in multiple pages is inserted only once."""

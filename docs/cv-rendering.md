@@ -31,6 +31,16 @@ The default production-compatible renderer is currently `ProfessionalPDFCVRender
 
 `zeyadhq/job-application-assistant` may help with application strategy, matching, ATS wording, resume tailoring and cover letters. It is not the final CV rendering engine. Final CV artifacts must be produced by `fastjobcrawler-cv-renderer` through `CVRenderingPipeline`.
 
+## Candidate Evidence Required In Final CVs
+
+Final CV generation must not render a visually polished but unusable document. The persisted `CVDocumentRecord` content must carry, and the renderer must display:
+
+- candidate contact channels from `user_profile` (`email`, `phone`, address/location, LinkedIn, GitHub, portfolio when space allows);
+- GitHub analysis evidence from `github_skills` and `github_repos`, including visible project names, stacks and repository URLs;
+- education/program evidence from researched `user_skills` rows and known program mappings when official program sources are available.
+
+The PDF adapter must clean serialized JSON/list values before rendering. Python list representations, internal source labels such as `github_repos`, and model chatter from failed extraction are not candidate-facing CV content.
+
 ## Design Profiles
 
 The default profiles are `ats_minimal`, `compact_technical`, `modern_engineering`, `elegant_professional`, and `dense_one_page`. Selection is deterministic from user/job/role context and can be forced for tests or UI. Diversity affects header treatment, accent color, margins, density, section rhythm and spacing while remaining professional and ATS-safe.
@@ -50,7 +60,7 @@ Current compatibility rule: old `CVDocumentRecord` payloads are converted into `
 Run targeted tests:
 
 ```powershell
-python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled tests.test_cv_professional_pdf_renderer tests.test_cv_pdf
+python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled tests.test_cv_professional_pdf_renderer tests.test_cv_pdf tests.test_cv_documents tests.test_diploma_researcher
 ```
 
 Run repository validation before claiming readiness:
