@@ -52,3 +52,21 @@
   - Report: `.tmp/france_travail_rdv_20260618_210908/api/21_cv_enriched_contact_github_education_regeneration.json`.
   - Result: 500 source records, 500 new `cv_documents`, 502 PDF files including the two historical duplicate filenames, all 1 page, 0 errors.
   - PDF text checks: 502/502 with email+phone, 502/502 with GitHub contact, 502/502 with project evidence, 502/502 with training evidence, 502/502 without Python list representations.
+
+## Corrective Follow-up: Full GitHub Portfolio Extraction
+
+- Status: DONE in current corrective patch.
+- Scope: remove the hidden 50-repository extraction default, use a shared 200-repository default with a 500 hard limit, list GitHub repos/skills with the same default page size, and deduplicate persisted repositories by GitHub `full_name` instead of short `repo_name`.
+- Root cause: the extractor, CLI and API defaulted to `max_repos=50`; after filtering this left only 49 persisted repositories for a GitHub account showing 125 repositories. A second persistence issue could also overwrite repositories that shared the same short name across different owners.
+- Verification notes:
+  - `python -m unittest tests.test_cli_github_skills tests.test_server_github_skills -v`
+  - Result: `Ran 25 tests` -> `OK`.
+  - `python dev.py bootstrap`
+  - Result: local database migrated to unique index `idx_github_repos_user_full_name`.
+- Artifact verification:
+  - Re-ran real GitHub extraction for user 3 with `max_repos=200`.
+  - Result: 138 repositories persisted and 77 GitHub skills persisted.
+  - Regenerated the France Travail RDV session CVs into `.tmp/france_travail_rdv_20260618_210908/cv_beaux_enrichis_github_complet_20260619`.
+  - Report: `.tmp/france_travail_rdv_20260618_210908/api/22_cv_enriched_full_github_regeneration.json`.
+  - Result: 500 source records, 500 new `cv_documents`, 502 PDF files including the two historical duplicate filenames, all 1 page, 0 errors.
+  - PDF text checks: 502/502 with email+phone, 502/502 with GitHub contact, 502/502 with project evidence, 502/502 with training evidence, 502/502 without Python list representations.

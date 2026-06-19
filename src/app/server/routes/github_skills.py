@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.auth.session import AuthUser, get_current_user
 from app.db import connect_database
+from app.github_skills.config import DEFAULT_MAX_REPOS, MAX_REPOS_LIMIT
 from app.github_skills.miner import PortfolioMiner
 from app.github_skills.persistence import (
     get_github_extraction_status,
@@ -43,8 +44,8 @@ router = APIRouter(
     tags=["github"],
     dependencies=[Depends(get_current_user)],
 )
-DEFAULT_LIMIT = 50
-MAX_LIMIT = 500
+DEFAULT_LIMIT = DEFAULT_MAX_REPOS
+MAX_LIMIT = MAX_REPOS_LIMIT
 GITHUB_TOKEN_SECRET_NAME = "github_token"
 
 
@@ -56,7 +57,7 @@ class GithubTokenPayload(BaseModel):
 class GithubExtractPayload(BaseModel):
     username: str | None = None
     token: str | None = None
-    max_repos: int = 50
+    max_repos: int = DEFAULT_MAX_REPOS
 
 
 def _now_iso() -> str:

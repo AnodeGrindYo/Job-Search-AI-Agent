@@ -21,6 +21,7 @@ from app.github_skills.persistence import (
     upsert_github_repos,
     upsert_github_skills,
 )
+from app.github_skills.config import DEFAULT_MAX_REPOS
 from app.qualification.profile import get_profile, upsert_profile
 from app.security.secrets import (
     get_user_secret,
@@ -234,6 +235,22 @@ class GithubSkillsAPITests(unittest.TestCase):
         self.assertEqual(repo["topics"], ["crawler"])
         self.assertEqual(repo["skills"], ["Python", "SQLite"])
 
+    def test_repos_are_deduplicated_by_full_name_not_short_name(self) -> None:
+        upsert_github_repos(
+            self.connection,
+            [
+                {"repo_name": "portfolio", "full_name": "alice/portfolio", "stars": 1},
+                {"repo_name": "portfolio", "full_name": "org/portfolio", "stars": 2},
+            ],
+        )
+
+        rows = get_github_repos(self.connection)
+
+        self.assertEqual(
+            {row["full_name"] for row in rows},
+            {"alice/portfolio", "org/portfolio"},
+        )
+
     def test_get_status_returns_extraction_summary(self) -> None:
         upsert_github_skills(self.connection, [{"skill": "SQL", "score": 0.8}])
         upsert_github_repos(
@@ -369,6 +386,48 @@ class GithubSkillsAPITests(unittest.TestCase):
             [{"username": "octocat", "token": "ghp_secret", "max_repos": 7, "user_id": 1}],
         )
         self.assertEqual(get_github_repos(self.connection)[0]["repo_name"], "example")
+
+    def test_extract_defaults_to_full_portfolio_limit(self) -> None:
+        calls: list[dict[str, object]] = []
+        upsert_profile(
+            self.connection,
+            github_username="octocat",
+        )
+        self.client.put(
+            "/api/v1/github/token",
+            json={"github_username": "octocat", "github_token": "ghp_secret"},
+            headers=self.auth_headers,
+        )
+
+        class FakePortfolioMiner:
+            def __init__(self, *, username: str, token: str, max_repos: int):
+                calls.append(
+                    {"username": username, "token": token, "max_repos": max_repos}
+                )
+
+            def run_sync(self, connection, *, user_id=1):
+                calls[-1]["user_id"] = user_id
+                upsert_github_repos(
+                    connection,
+                    [{"repo_name": "example", "stars": 4}],
+                    user_id=user_id,
+                )
+                return {"repo_count": 1, "skill_count": 0}
+
+        with patch(
+            "app.server.routes.github_skills.PortfolioMiner",
+            FakePortfolioMiner,
+        ):
+            response = self.client.post(
+                "/api/v1/github/extract",
+                json={},
+                headers=self.auth_headers,
+            )
+            self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.json()["max_repos"], DEFAULT_MAX_REPOS)
+            self._wait_until(lambda: len(get_github_repos(self.connection)) == 1)
+
+        self.assertEqual(calls[0]["max_repos"], DEFAULT_MAX_REPOS)
 
     def test_extract_persists_results_for_authenticated_user(self) -> None:
         user_b = create_user(

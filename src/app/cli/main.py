@@ -1547,6 +1547,8 @@ def build_parser() -> argparse.ArgumentParser:
     github_skills_subparsers = github_skills_parser.add_subparsers(dest="github_skills_command")
 
     # github-skills extract
+    from app.github_skills.config import DEFAULT_MAX_REPOS
+
     gs_extract = github_skills_subparsers.add_parser(
         "extract",
         help="Extract skills from a GitHub portfolio and persist to the local DB.",
@@ -1559,8 +1561,8 @@ def build_parser() -> argparse.ArgumentParser:
     gs_extract.add_argument(
         "--max-repos",
         type=int,
-        default=50,
-        help="Maximum number of repositories to analyse (default: 50).",
+        default=DEFAULT_MAX_REPOS,
+        help=f"Maximum number of repositories to analyse (default: {DEFAULT_MAX_REPOS}).",
     )
     from app.cli.github_skills import handle_github_skills_extract
     gs_extract.set_defaults(handler=handle_github_skills_extract)

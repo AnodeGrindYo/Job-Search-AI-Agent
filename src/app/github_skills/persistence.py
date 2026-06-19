@@ -89,6 +89,7 @@ def upsert_github_repos(
     topics_json, skills_json, summary, last_pushed_at, is_fork.
     """
     for repo in repos:
+        full_name = repo.get("full_name") or repo["repo_name"]
         connection.execute(
             """
             INSERT INTO github_repos (
@@ -100,7 +101,8 @@ def upsert_github_repos(
                 :languages_json, :topics_json, :skills_json, :summary,
                 :last_pushed_at, :is_fork
             )
-            ON CONFLICT(user_id, repo_name) DO UPDATE SET
+            ON CONFLICT(user_id, full_name) DO UPDATE SET
+                repo_name = excluded.repo_name,
                 full_name = excluded.full_name,
                 description = excluded.description,
                 stars = excluded.stars,
@@ -116,7 +118,7 @@ def upsert_github_repos(
             {
                 "user_id": user_id,
                 "repo_name": repo["repo_name"],
-                "full_name": repo.get("full_name"),
+                "full_name": full_name,
                 "description": repo.get("description"),
                 "stars": repo.get("stars", 0),
                 "forks": repo.get("forks", 0),

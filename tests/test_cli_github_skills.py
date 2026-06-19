@@ -15,6 +15,7 @@ from unittest.mock import patch
 from app.cli.main import main
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.github_skills.config import DEFAULT_MAX_REPOS
 from app.github_skills.persistence import upsert_github_skills
 
 
@@ -129,6 +130,7 @@ class GithubSkillsCLISmokeTests(unittest.TestCase):
         }
 
         def fake_run_sync(_self, connection=None):
+            self.assertEqual(_self.max_repos, DEFAULT_MAX_REPOS)
             return mock_result
 
         with patch("app.github_skills.miner.PortfolioMiner.run_sync", fake_run_sync):
@@ -141,6 +143,33 @@ class GithubSkillsCLISmokeTests(unittest.TestCase):
         self.assertEqual(payload["username"], "octocat")
         self.assertEqual(payload["repo_count"], 2)
         self.assertEqual(payload["skill_count"], 3)
+
+    def test_extract_forwards_explicit_max_repos_to_miner(self) -> None:
+        mock_result = {
+            "username": "octocat",
+            "repo_count": 125,
+            "skill_count": 3,
+            "skills": [],
+            "repos": [],
+        }
+
+        def fake_run_sync(_self, connection=None):
+            self.assertEqual(_self.max_repos, 125)
+            return mock_result
+
+        with patch("app.github_skills.miner.PortfolioMiner.run_sync", fake_run_sync):
+            rc, out, _err = _run_cli(
+                "github-skills",
+                "extract",
+                "--username",
+                "octocat",
+                "--max-repos",
+                "125",
+                root_dir=self.root_dir,
+            )
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)["repo_count"], 125)
 
     def test_extract_no_username_no_profile_returns_error(self) -> None:
         rc, _out, err = _run_cli("github-skills", "extract", root_dir=self.root_dir)

@@ -7,6 +7,7 @@ import sqlite3
 from typing import Any
 
 from app.github_skills.analyzer import RepoAnalyzer, category_for_skill
+from app.github_skills.config import DEFAULT_MAX_REPOS
 from app.github_skills.evidence import SkillIndex
 from app.github_skills.github_http import GitHubHTTP
 from app.github_skills.persistence import upsert_github_repos, upsert_github_skills
@@ -20,7 +21,7 @@ class PortfolioMiner:
         username: str,
         token: str = "",
         *,
-        max_repos: int = 50,
+        max_repos: int = DEFAULT_MAX_REPOS,
         github_client: GitHubHTTP | None = None,
         concurrency: int = 6,
         use_llm: bool = False,

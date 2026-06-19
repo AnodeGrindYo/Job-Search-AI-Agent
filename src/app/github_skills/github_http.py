@@ -12,6 +12,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from app.github_skills.config import DEFAULT_MAX_REPOS
+
 
 class GitHubHTTPError(RuntimeError):
     def __init__(
@@ -74,7 +76,12 @@ class GitHubHTTP:
         if delay > 0:
             time.sleep(min(delay, 60.0))
 
-    def get_repos(self, *, max_repos: int = 50, include_private: bool = True) -> list[dict[str, Any]]:
+    def get_repos(
+        self,
+        *,
+        max_repos: int = DEFAULT_MAX_REPOS,
+        include_private: bool = True,
+    ) -> list[dict[str, Any]]:
         repos: list[dict[str, Any]] = []
         endpoint = "/user/repos" if include_private and self.token else f"/users/{self.username}/repos"
         page = 1
@@ -154,4 +161,3 @@ class GitHubHTTP:
             if content:
                 return content
         return None
-

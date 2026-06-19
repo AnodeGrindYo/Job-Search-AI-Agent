@@ -1318,11 +1318,19 @@ def _migrate_github_repos_owner_scope(connection: sqlite3.Connection) -> None:
         )
         connection.execute("UPDATE github_repos SET user_id = 1 WHERE user_id IS NULL;")
         connection.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_repo_name "
-            "ON github_repos(user_id, repo_name);"
+            "UPDATE github_repos SET full_name = repo_name "
+            "WHERE full_name IS NULL OR TRIM(full_name) = '';"
+        )
+        connection.execute("DROP INDEX IF EXISTS idx_github_repos_user_repo_name;")
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_full_name "
+            "ON github_repos(user_id, full_name);"
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_github_repos_user_id ON github_repos(user_id);"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_github_repos_repo_name ON github_repos(repo_name);"
         )
         return
 
@@ -1368,8 +1376,13 @@ def _migrate_github_repos_owner_scope(connection: sqlite3.Connection) -> None:
     )
     connection.execute("DROP TABLE github_repos_legacy;")
     connection.execute(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_repo_name "
-        "ON github_repos(user_id, repo_name);"
+        "UPDATE github_repos SET full_name = repo_name "
+        "WHERE full_name IS NULL OR TRIM(full_name) = '';"
+    )
+    connection.execute("DROP INDEX IF EXISTS idx_github_repos_user_repo_name;")
+    connection.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_user_full_name "
+        "ON github_repos(user_id, full_name);"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_github_repos_user_id ON github_repos(user_id);"

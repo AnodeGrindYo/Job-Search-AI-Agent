@@ -6,6 +6,7 @@ import sys
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.github_skills.config import DEFAULT_MAX_REPOS
 
 
 def handle_github_skills_extract(args) -> int:
@@ -30,7 +31,7 @@ def handle_github_skills_extract(args) -> int:
             )
             return 2
 
-        max_repos = getattr(args, "max_repos", 50) or 50
+        max_repos = getattr(args, "max_repos", DEFAULT_MAX_REPOS) or DEFAULT_MAX_REPOS
 
         token = get_user_secret(
             connection,
