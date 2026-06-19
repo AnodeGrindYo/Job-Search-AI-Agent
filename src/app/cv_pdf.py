@@ -303,9 +303,7 @@ def _structured_cv_from_document(document: CVDocumentRecord) -> StructuredCV:
         or _as_text(content.get("headline"))
         or "FastJob candidate"
     )
-    skills = tuple(
-        CVSkillGroup(label="Core", skills=tuple(_list_of_text(content.get("skills"))[:24]))
-    )
+    skills = (CVSkillGroup(label="Core", skills=tuple(_list_of_text(content.get("skills"))[:24])),)
     tailored = tuple(
         _tailored_bullet_text(item)
         for item in (content.get("tailored_bullets") if isinstance(content.get("tailored_bullets"), list) else [])
