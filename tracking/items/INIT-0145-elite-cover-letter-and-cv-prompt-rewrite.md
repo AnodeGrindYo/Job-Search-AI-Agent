@@ -32,7 +32,7 @@ d'un expert RH senior qui a passe 1h sur chaque dossier.
 ## Corrective follow-up - evidence-aware final letter renderer
 - Date: 2026-06-19
 - Status: DONE
-- Commit: 18f4a797
+- Commit: f80de9b2
 - Reason: tester feedback showed that generated motivation letters still read as near-identical generic templates after skill-pack planning; the final renderer flattened offer/company/candidate evidence into reusable paragraphs.
 - Result: DB-backed letter generation now renders offer-specific contribution angles, filters raw platform metadata such as `Be an early applicant`, ranks GitHub repositories by role-relevant technologies before citing project proof, and falls back to evidence-derived skills instead of global profile skills when a job description is sparse.
 - Evidence used: job-opening title/description/relevance fields, company fields, `company_intelligence` when present, CV experiences/education/projects, GitHub repository summaries/topics/languages/skills, and combined-v1 requirement/evidence matching.
