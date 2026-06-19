@@ -61,12 +61,14 @@ class _LetterEngineTestBase(unittest.TestCase):
         opening_id: int = 1,
         company_id: int = 1,
         title: str = "Développeur Python",
+        description_text: str | None = None,
+        relevance_reasons: str | None = None,
     ) -> None:
         self.connection.execute(
             "INSERT OR IGNORE INTO job_openings"
-            " (id, company_id, raw_title, relevance_score)"
-            " VALUES (?, ?, ?, 1.0);",
-            (opening_id, company_id, title),
+            " (id, company_id, raw_title, description_text, relevance_reasons, relevance_score)"
+            " VALUES (?, ?, ?, ?, ?, 1.0);",
+            (opening_id, company_id, title, description_text, relevance_reasons),
         )
         self.connection.commit()
 
@@ -414,6 +416,98 @@ class TestGenerateAndPersistLetter(_LetterEngineTestBase):
             (result["application_id"],),
         ).fetchone()
         self.assertEqual(row[0], "draft")
+
+    def test_targeted_letter_uses_offer_requirements_and_candidate_evidence(self):
+        self._seed_company(name="ApiCorp")
+        self._seed_opening(
+            title="Backend FastAPI Engineer",
+            description_text=(
+                "Nous recherchons une personne capable de construire des API FastAPI, "
+                "d'automatiser des tests et de maintenir des pipelines CI/CD.\n"
+                "Be an early applicant\n"
+                "Localisation: Toulouse"
+            ),
+            relevance_reasons='["FastAPI developer", "Toulouse location"]',
+        )
+        from app.cv_profile import upsert_cv_profile
+
+        upsert_cv_profile(
+            self.connection,
+            headline="Developpeur backend Python",
+            summary="Backend Python, API et automatisation.",
+            core_skills=["Python", "FastAPI", "GitHub Actions"],
+            experiences=[
+                {
+                    "title": "Developpeur backend",
+                    "company": "Product Lab",
+                    "description": "Construction d'API FastAPI et automatisation de tests.",
+                    "skills": ["FastAPI", "Python", "tests automatises"],
+                }
+            ],
+            projects=[
+                {
+                    "name": "API portfolio",
+                    "description": "Service FastAPI avec CI/CD GitHub Actions.",
+                    "skills": ["FastAPI", "GitHub Actions"],
+                }
+            ],
+        )
+
+        result = generate_and_persist_letter(self.connection, opening_id=1)
+        letter = result["cover_letter_body"]
+
+        self.assertIn("Votre offre", letter)
+        self.assertIn("FastAPI", letter)
+        self.assertIn("Construction d'API FastAPI", letter)
+        self.assertIn("API portfolio", letter)
+        self.assertNotIn("Be an early applicant", letter)
+        self.assertNotIn("Toulouse location", letter)
+        self.assertNotIn("mission concrete avec un niveau d'exigence technique clair", letter)
+
+    def test_letters_differ_between_distinct_opening_requirements(self):
+        self._seed_company(company_id=1, name="BackendCo")
+        self._seed_company(company_id=2, name="FrontendCo")
+        self._seed_opening(
+            opening_id=1,
+            company_id=1,
+            title="Backend FastAPI Engineer",
+            description_text="Construire des API FastAPI et des automatisations backend.",
+        )
+        self._seed_opening(
+            opening_id=2,
+            company_id=2,
+            title="Frontend Angular Engineer",
+            description_text="Developper des interfaces Angular et des parcours utilisateur.",
+        )
+        from app.cv_profile import upsert_cv_profile
+
+        upsert_cv_profile(
+            self.connection,
+            headline="Developpeur fullstack",
+            summary="Backend et frontend.",
+            core_skills=["Python", "FastAPI", "Angular", "TypeScript"],
+            experiences=[
+                {
+                    "title": "Developpeur backend",
+                    "company": "Backend Lab",
+                    "description": "API FastAPI et automatisations backend.",
+                    "skills": ["FastAPI", "Python"],
+                },
+                {
+                    "title": "Developpeur frontend",
+                    "company": "Frontend Lab",
+                    "description": "Interfaces Angular et parcours utilisateur.",
+                    "skills": ["Angular", "TypeScript"],
+                },
+            ],
+        )
+
+        backend = generate_and_persist_letter(self.connection, opening_id=1)["cover_letter_body"]
+        frontend = generate_and_persist_letter(self.connection, opening_id=2)["cover_letter_body"]
+
+        self.assertIn("FastAPI", backend)
+        self.assertIn("Angular", frontend)
+        self.assertNotEqual(backend, frontend)
 
 
 if __name__ == "__main__":

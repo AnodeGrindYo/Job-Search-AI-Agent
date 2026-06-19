@@ -75,6 +75,68 @@ def _skills_from_text(text: str, known_skills: list[str]) -> list[str]:
     return _unique([*found, *words], limit=16)
 
 
+def _repo_relevance_score(repo: dict[str, Any], target_text: str) -> tuple[int, int, int, int, int, str]:
+    target_lower = target_text.lower()
+    desired_terms: set[str] = set()
+    if any(token in target_lower for token in ("front-end", "frontend", "angular", "react", "vue", "typescript")):
+        desired_terms.update({"javascript", "typescript", "css", "html", "angular", "react", "vue"})
+    if any(token in target_lower for token in ("full stack", "full-stack", "fullstack")):
+        desired_terms.update({"javascript", "typescript", "css", "html", "node", "node.js", "angular", "react", "python", "api", "fastapi"})
+    if "python" in target_lower:
+        desired_terms.update({"python", "fastapi", "pytest"})
+    if any(token in target_lower for token in ("api", "backend", "back-end")):
+        desired_terms.update({"api", "fastapi", "python", "node", "node.js"})
+    if any(token in target_lower for token in ("ci/cd", "pipeline", "devops")):
+        desired_terms.update({"github actions", "ci/cd", "docker", "pytest"})
+    haystack = " ".join(
+        str(value or "")
+        for value in (
+            repo.get("repo_name"),
+            repo.get("full_name"),
+            repo.get("description"),
+            repo.get("summary"),
+            " ".join(str(item) for item in _loads_json_list(repo.get("skills_json"))),
+            " ".join(str(item) for item in _loads_json_list(repo.get("topics_json"))),
+            " ".join(str(item) for item in _loads_json_dict(repo.get("languages_json")).keys()),
+        )
+    ).lower()
+    languages = {str(item).lower() for item in _loads_json_dict(repo.get("languages_json")).keys()}
+    skills = {
+        str(item).lower()
+        for item in [
+            *_loads_json_list(repo.get("skills_json")),
+            *_loads_json_list(repo.get("topics_json")),
+        ]
+    }
+    target_words = {
+        match.group(0).lower()
+        for match in _WORD_RE.finditer(target_text)
+        if len(match.group(0)) >= 3
+    }
+    target_words.difference_update(
+        {
+            "entreprise",
+            "localisation",
+            "remote",
+            "onsite",
+            "toulouse",
+            "occitanie",
+            "france",
+            "location",
+            "applicant",
+            "early",
+            "careers",
+        }
+    )
+    desired_matches = sum(1 for term in desired_terms if term in haystack)
+    matches = sum(1 for word in target_words if word in haystack)
+    breadth = len(languages | skills)
+    product_signal = int(any(token in haystack for token in ("app", "webapp", "api", "tool", "service", "application")))
+    stars = int(repo.get("stars") or 0)
+    pushed = str(repo.get("last_pushed_at") or "")
+    return (desired_matches, matches, breadth, product_signal, stars, pushed)
+
+
 def _profile_display_name(profile: UserProfileRecord | None) -> str:
     if profile is None:
         return ""
@@ -188,6 +250,19 @@ def build_application_materials_input(
             *[str(row.get("skill") or "") for row in github_skills],
         ]
     )
+    company_context = _company_context_text(company, intelligence)
+    opening_description = "\n".join(
+        part
+        for part in (
+            opening.description_text,
+            opening.relevance_reasons,
+            f"Localisation: {opening.raw_location}" if opening.raw_location else "",
+            f"Contrat: {opening.contract_type}" if opening.contract_type else "",
+            f"Remote: {opening.remote_type}" if opening.remote_type else "",
+            company_context,
+        )
+        if part
+    )
 
     evidence: list[dict[str, Any]] = []
     evidence.extend(
@@ -237,7 +312,12 @@ def build_application_materials_input(
             source="profile_and_extracted_skills",
         )
 
-    for index, repo in enumerate(github_repos[:5], 1):
+    ranked_github_repos = sorted(
+        github_repos,
+        key=lambda repo: _repo_relevance_score(repo, opening_description),
+        reverse=True,
+    )
+    for index, repo in enumerate(ranked_github_repos[:8], 1):
         repo_skills = _as_list(_loads_json_list(repo.get("skills_json")))
         repo_skills.extend(_as_list(_loads_json_list(repo.get("topics_json"))))
         repo_skills.extend(_as_list(list((_loads_json_dict(repo.get("languages_json"))).keys())))
@@ -258,19 +338,6 @@ def build_application_materials_input(
             source="github_repos",
         )
 
-    company_context = _company_context_text(company, intelligence)
-    opening_description = "\n".join(
-        part
-        for part in (
-            opening.description_text,
-            opening.relevance_reasons,
-            f"Localisation: {opening.raw_location}" if opening.raw_location else "",
-            f"Contrat: {opening.contract_type}" if opening.contract_type else "",
-            f"Remote: {opening.remote_type}" if opening.remote_type else "",
-            company_context,
-        )
-        if part
-    )
     job_offer = {
         "title": opening.normalized_title or opening.raw_title,
         "company": company.get("name"),
