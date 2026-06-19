@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 from app.cv_rendering import CVExperience, CVRenderOptions, CVRenderRequest, CVRenderingPipeline, StructuredCV
 from app.cv_rendering.design_profiles import get_design_profile
-from app.cv_rendering.local_pdf_renderer import LocalPDFCVRenderer
 from app.cv_rendering.models import CVLayoutReport
+from app.cv_rendering.professional_pdf_renderer import ProfessionalPDFCVRenderer
 
 
 class CVRenderingPipelineTests(unittest.TestCase):
-    def test_pipeline_succeeds_with_local_renderer(self) -> None:
+    def test_pipeline_succeeds_with_professional_renderer(self) -> None:
         cv = StructuredCV(
             name="Jane Candidate",
             title="Backend Engineer",
@@ -31,7 +31,7 @@ class CVRenderingPipelineTests(unittest.TestCase):
             )
 
         self.assertIn(result.status, {"success", "success_with_warnings"})
-        self.assertEqual(result.engine, "fastjob_pdf")
+        self.assertEqual(result.engine, "fastjobcrawler_cv_renderer")
         self.assertEqual(result.layout_report.page_count, 1)
 
     def test_pipeline_calls_shrinker_when_pdf_exceeds_one_page(self) -> None:
@@ -45,7 +45,7 @@ class CVRenderingPipelineTests(unittest.TestCase):
             "app.cv_rendering.pipeline.inspect_pdf_layout",
             side_effect=reports,
         ):
-            result = CVRenderingPipeline(renderer=LocalPDFCVRenderer()).render(
+            result = CVRenderingPipeline(renderer=ProfessionalPDFCVRenderer()).render(
                 CVRenderRequest(
                     structured_cv=cv,
                     user_id="u1",
@@ -65,7 +65,7 @@ class CVRenderingPipelineTests(unittest.TestCase):
             return_value=CVLayoutReport(3, True, 100, True, True),
         ):
             with self.assertRaises(Exception):
-                CVRenderingPipeline(renderer=LocalPDFCVRenderer()).render(
+                CVRenderingPipeline(renderer=ProfessionalPDFCVRenderer()).render(
                     CVRenderRequest(
                         structured_cv=cv,
                         user_id="u1",

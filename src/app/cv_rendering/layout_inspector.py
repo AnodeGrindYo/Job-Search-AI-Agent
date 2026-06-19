@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from app.cv_rendering.models import CVLayoutReport, StructuredCV
@@ -17,7 +18,7 @@ def inspect_pdf_layout(pdf_path: Path, structured_cv: StructuredCV) -> CVLayoutR
     except ImportError:
         warnings.append("PyMuPDF unavailable; page count and text extraction are approximated")
         raw = pdf_path.read_bytes() if pdf_path.exists() else b""
-        page_count = max(1, raw.count(b"/Type /Page"))
+        page_count = max(1, len(re.findall(rb"/Type\s*/Page\b(?!s)", raw)))
         extracted_text = ""
     else:
         doc = fitz.open(pdf_path)

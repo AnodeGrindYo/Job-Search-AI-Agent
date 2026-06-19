@@ -35,6 +35,11 @@ class CVDesignProfileTests(unittest.TestCase):
 
         self.assertEqual(profile.profile_id, "dense_one_page")
 
+    def test_all_profiles_use_fastjobcrawler_renderer_not_legacy_pdf_engine(self) -> None:
+        for profile in DESIGN_PROFILES.values():
+            with self.subTest(profile=profile.profile_id):
+                self.assertEqual(profile.preferred_engine, "fastjobcrawler_cv_renderer")
+
 
 if __name__ == "__main__":
     unittest.main()

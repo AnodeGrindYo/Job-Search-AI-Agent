@@ -16,7 +16,7 @@ LLM-generated free-form CV artifacts are also not acceptable as final output. Th
 - `app.cv_rendering.design_profiles`: deterministic, controlled design selection.
 - `app.cv_rendering.renderer`: generic renderer interface.
 - `app.cv_rendering.rendercv_adapter`: RenderCV YAML conversion and CLI wrapper.
-- `app.cv_rendering.local_pdf_renderer`: current local structured PDF renderer.
+- `app.cv_rendering.professional_pdf_renderer`: current local professional PDF renderer.
 - `app.cv_rendering.layout_inspector`: text/page inspection for generated PDFs.
 - `app.cv_rendering.shrinker`: bounded one-page compaction.
 - `app.cv_rendering.pipeline`: orchestration.
@@ -25,13 +25,15 @@ LLM-generated free-form CV artifacts are also not acceptable as final output. Th
 
 RenderCV is encapsulated behind `RenderCVAdapter` and `RenderCVRenderer`. Unit tests do not require RenderCV to be installed. If RenderCV is requested and unavailable, the adapter raises `RenderCVUnavailableError`; there is no fallback to the legacy deterministic renderer.
 
+The default production-compatible renderer is currently `ProfessionalPDFCVRenderer`, exposed as engine `fastjobcrawler_cv_renderer`. It is local, textual, ATS-safe, and driven by the same controlled design profiles. It exists so FastJobCrawler can produce polished CVs without silently falling back to the removed legacy renderer or requiring an unvalidated external CLI on every machine.
+
 ## zeyadhq/job-application-assistant
 
 `zeyadhq/job-application-assistant` may help with application strategy, matching, ATS wording, resume tailoring and cover letters. It is not the final CV rendering engine. Final CV artifacts must be produced by `fastjobcrawler-cv-renderer` through `CVRenderingPipeline`.
 
 ## Design Profiles
 
-The default profiles are `ats_minimal`, `compact_technical`, `modern_engineering`, `elegant_professional`, and `dense_one_page`. Selection is deterministic from user/job/role context and can be forced for tests or UI. Diversity must remain professional and ATS-safe.
+The default profiles are `ats_minimal`, `compact_technical`, `modern_engineering`, `elegant_professional`, and `dense_one_page`. Selection is deterministic from user/job/role context and can be forced for tests or UI. Diversity affects header treatment, accent color, margins, density, section rhythm and spacing while remaining professional and ATS-safe.
 
 ## One-Page And Shrink Loop
 
@@ -41,16 +43,14 @@ Targeted CVs default to one page. If inspection reports more than one page, the 
 
 The legacy deterministic final renderer is deprecated because it coupled content, layout and final artifact generation, produced uneven pagination, and could silently become a fallback. Production routes must not call it as a final rendering path.
 
-Current compatibility rule: old `CVDocumentRecord` payloads are converted into `StructuredCV`, then rendered by `CVRenderingPipeline`. The guard `app.cv_rendering.legacy.render_legacy_final_cv` raises `LegacyCVGeneratorDisabledError`.
-
-Future cleanup can remove the private migration copy in `src/app/cv_pdf.py` once all call sites and tests depend directly on `app.cv_rendering`.
+Current compatibility rule: old `CVDocumentRecord` payloads are converted into `StructuredCV`, then rendered by `CVRenderingPipeline`. The guard `app.cv_rendering.legacy.render_legacy_final_cv` raises `LegacyCVGeneratorDisabledError`. The previous private PDF rendering copy was removed from `src/app/cv_pdf.py`; that module now only adapts persisted records into `StructuredCV` and calls the pipeline.
 
 ## Verification
 
 Run targeted tests:
 
 ```powershell
-python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled
+python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled tests.test_cv_professional_pdf_renderer tests.test_cv_pdf
 ```
 
 Run repository validation before claiming readiness:

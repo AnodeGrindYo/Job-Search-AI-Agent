@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
 import unittest
 
 from app.cv_rendering.errors import LegacyCVGeneratorDisabledError
@@ -18,6 +19,13 @@ class CVLegacyGeneratorDisabledTests(unittest.TestCase):
 
         self.assertIn("StructuredCV", source)
         self.assertIn("CVRenderingPipeline", source)
+
+    def test_legacy_pdf_renderer_code_is_removed_from_cv_pdf_module(self) -> None:
+        source = Path("src/app/cv_pdf.py").read_text(encoding="utf-8")
+
+        self.assertNotIn("_render_cv_pdf_bytes_legacy_disabled", source)
+        self.assertNotIn("_create_pdf", source)
+        self.assertNotIn("fastjob_pdf", source)
 
 
 if __name__ == "__main__":

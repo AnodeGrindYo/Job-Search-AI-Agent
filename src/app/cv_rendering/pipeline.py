@@ -7,15 +7,15 @@ from pathlib import Path
 from app.cv_rendering.design_profiles import select_design_profile
 from app.cv_rendering.errors import CVLayoutError, CVRenderingError
 from app.cv_rendering.layout_inspector import inspect_pdf_layout
-from app.cv_rendering.local_pdf_renderer import LocalPDFCVRenderer
 from app.cv_rendering.models import CVLayoutReport, CVRenderOptions, CVRenderRequest, RenderedCVResult
+from app.cv_rendering.professional_pdf_renderer import ProfessionalPDFCVRenderer
 from app.cv_rendering.renderer import BaseCVRenderer
 from app.cv_rendering.shrinker import shrink_structured_cv
 
 
 class CVRenderingPipeline:
     def __init__(self, renderer: BaseCVRenderer | None = None) -> None:
-        self._renderer = renderer or LocalPDFCVRenderer()
+        self._renderer = renderer or ProfessionalPDFCVRenderer()
 
     def render(self, request: CVRenderRequest) -> RenderedCVResult:
         options = request.options or CVRenderOptions(output_dir=Path(".tmp/cv-rendering"))

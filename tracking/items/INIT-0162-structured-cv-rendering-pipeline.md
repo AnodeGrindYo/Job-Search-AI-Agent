@@ -16,3 +16,16 @@
 - RenderCV is encapsulated behind `RenderCVAdapter`; the current production-compatible local renderer is `LocalPDFCVRenderer` so existing PDF endpoints keep working without requiring a local RenderCV/LaTeX toolchain.
 - The legacy public PDF entry point now converts persisted `CVDocumentRecord` payloads into `StructuredCV` before rendering through `CVRenderingPipeline`.
 - Full `python dev.py validate` passed on the current repository state.
+
+## Corrective Follow-up: Professional Final Renderer
+
+- Status: DONE in current corrective patch.
+- Scope: remove the remaining `LocalPDFCVRenderer`/`fastjob_pdf` final-rendering path, delete the private legacy PDF rendering copy from `src/app/cv_pdf.py`, and make `CVRenderingPipeline` default to `ProfessionalPDFCVRenderer` with engine `fastjobcrawler_cv_renderer`.
+- Verification notes:
+  - `python -m unittest tests.test_cv_rendering_models tests.test_cv_design_profiles tests.test_cv_rendering_pipeline tests.test_cv_layout_inspector tests.test_cv_shrinker tests.test_cv_rendercv_adapter tests.test_cv_legacy_generator_disabled tests.test_cv_professional_pdf_renderer tests.test_cv_pdf -v`
+  - Result: `Ran 25 tests` -> `OK`.
+  - `rg -n "local_pdf_renderer|LocalPDFCVRenderer|fastjob_pdf|_render_cv_pdf_bytes_legacy_disabled|_create_pdf" src tests docs .claude -S` now finds only the anti-regression assertions in `tests/test_cv_legacy_generator_disabled.py`.
+- Artifact verification:
+  - Regenerated the France Travail RDV session CVs into `.tmp/france_travail_rdv_20260618_210908/cv_beaux_professional_20260619`.
+  - Report: `.tmp/france_travail_rdv_20260618_210908/api/20_cv_beaux_professional_regeneration.json`.
+  - Result: 500 source records, 502 PDF files including the two historical duplicate filenames, all 1 page, 0 errors.

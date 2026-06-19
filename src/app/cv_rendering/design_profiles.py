@@ -19,7 +19,7 @@ DESIGN_PROFILES: dict[str, CVDesignProfile] = {
     ATS_MINIMAL: CVDesignProfile(
         profile_id=ATS_MINIMAL,
         label="ATS minimal",
-        preferred_engine="fastjob_pdf",
+        preferred_engine="fastjobcrawler_cv_renderer",
         rendercv_theme="classic",
         margins="normal",
         font_size=9.5,
@@ -33,7 +33,7 @@ DESIGN_PROFILES: dict[str, CVDesignProfile] = {
     COMPACT_TECHNICAL: CVDesignProfile(
         profile_id=COMPACT_TECHNICAL,
         label="Compact technical",
-        preferred_engine="fastjob_pdf",
+        preferred_engine="fastjobcrawler_cv_renderer",
         rendercv_theme="classic",
         margins="compact",
         font_size=8.8,
@@ -47,7 +47,7 @@ DESIGN_PROFILES: dict[str, CVDesignProfile] = {
     MODERN_ENGINEERING: CVDesignProfile(
         profile_id=MODERN_ENGINEERING,
         label="Modern engineering",
-        preferred_engine="fastjob_pdf",
+        preferred_engine="fastjobcrawler_cv_renderer",
         rendercv_theme="moderncv",
         margins="balanced",
         font_size=9.2,
@@ -61,7 +61,7 @@ DESIGN_PROFILES: dict[str, CVDesignProfile] = {
     ELEGANT_PROFESSIONAL: CVDesignProfile(
         profile_id=ELEGANT_PROFESSIONAL,
         label="Elegant professional",
-        preferred_engine="fastjob_pdf",
+        preferred_engine="fastjobcrawler_cv_renderer",
         rendercv_theme="sb2nov",
         margins="balanced",
         font_size=9.4,
@@ -75,7 +75,7 @@ DESIGN_PROFILES: dict[str, CVDesignProfile] = {
     DENSE_ONE_PAGE: CVDesignProfile(
         profile_id=DENSE_ONE_PAGE,
         label="Dense one page",
-        preferred_engine="fastjob_pdf",
+        preferred_engine="fastjobcrawler_cv_renderer",
         rendercv_theme="classic",
         margins="dense",
         font_size=8.2,

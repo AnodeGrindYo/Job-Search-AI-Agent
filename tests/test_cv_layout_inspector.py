@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app.cv_rendering.design_profiles import get_design_profile
 from app.cv_rendering.layout_inspector import inspect_pdf_layout
-from app.cv_rendering.local_pdf_renderer import LocalPDFCVRenderer
+from app.cv_rendering.professional_pdf_renderer import ProfessionalPDFCVRenderer
 from app.cv_rendering.models import CVExperience, StructuredCV
 
 
@@ -23,7 +23,7 @@ class CVLayoutInspectorTests(unittest.TestCase):
             experiences=(CVExperience(title="Manager", company="Acme", bullets=("Improved planning.",)),),
         )
         with tempfile.TemporaryDirectory() as tmp:
-            output = LocalPDFCVRenderer().render(cv, get_design_profile("ats_minimal"), Path(tmp))
+            output = ProfessionalPDFCVRenderer().render(cv, get_design_profile("ats_minimal"), Path(tmp))
             report = inspect_pdf_layout(output.pdf_path, cv)
 
         self.assertEqual(report.page_count, 1)
