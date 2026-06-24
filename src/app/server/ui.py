@@ -21,51 +21,71 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
   <title>FastJob Admin</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
-    body { margin: 0; background: #080d16; color: #ecf2ff; }
-    main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 56px; }
+    body { margin: 0; background: #0b0b0f; color: #f4f6fb; }
+    main { max-width: 1480px; margin: 0 auto; padding: 28px 24px 56px; }
     h1, h2 { margin: 0; }
     h1 { font-size: 28px; }
     h2 { font-size: 17px; }
     p { color: #aab7d2; line-height: 1.5; }
     label { display: grid; gap: 7px; font-size: 13px; color: #c8d6f2; }
-    input, button, textarea {
-      border-radius: 8px; border: 1px solid #283852; background: #101827;
-      color: #ecf2ff; padding: 10px 12px; font: inherit;
+    input, button, textarea, select {
+      border-radius: 8px; border: 1px solid #343743; background: #12131a;
+      color: #f4f6fb; padding: 10px 12px; font: inherit;
     }
     button { cursor: pointer; background: #705cf6; border-color: #705cf6; font-weight: 700; white-space: nowrap; }
+    button:hover { filter: brightness(1.08); }
     button.secondary { background: transparent; border-color: #334765; }
     button.danger { background: #b42342; border-color: #b42342; }
-    code, pre { background: #0b1220; border: 1px solid #253653; border-radius: 8px; }
+    code, pre { background: #0f1016; border: 1px solid #303441; border-radius: 8px; }
     pre { overflow: auto; padding: 12px; max-height: 280px; }
-    .hero { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: end; margin-bottom: 20px; }
+    .hero { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: end; margin-bottom: 18px; }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .grid-wide { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: 16px; }
+    .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .side-nav { position: sticky; top: 18px; display: grid; gap: 8px; background: #15161d; border: 1px solid #303441; border-radius: 8px; padding: 10px; }
+    .side-nav button { text-align: left; background: transparent; border-color: transparent; color: #c5c9d6; }
+    .side-nav button.active { background: #241f43; border-color: #705cf6; color: #fff; }
+    .admin-content { display: grid; gap: 16px; min-width: 0; }
+    .panel { display: none; gap: 16px; min-width: 0; }
+    .panel.active { display: grid; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-wide { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(380px, .65fr); gap: 16px; }
+    .users-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(390px, .55fr); gap: 16px; align-items: start; }
+    .model-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .model-tables { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .65fr); gap: 16px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
-    .kpi { background: #111a2b; border: 1px solid #24334d; border-radius: 8px; padding: 14px; min-height: 88px; }
-    .kpi span { display: block; color: #93a4c2; font-size: 12px; }
+    .kpi { background: #161820; border: 1px solid #303441; border-radius: 8px; padding: 14px; min-height: 88px; }
+    .kpi span { display: block; color: #a7adbd; font-size: 12px; }
     .kpi strong { display: block; margin-top: 8px; font-size: 25px; }
-    .card { background: #111a2b; border: 1px solid #24334d; border-radius: 8px; padding: 16px; }
+    .card { background: #161820; border: 1px solid #303441; border-radius: 8px; padding: 16px; min-width: 0; }
+    .section-title { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .section-title p { margin: 4px 0 0; }
     .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
     .row > label { flex: 1 1 180px; }
     .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
-    .muted { color: #8797b8; }
+    .muted { color: #a7adbd; }
     .error { color: #ff7d94; }
     .success { color: #82e6ad; }
     .warn { color: #ffd166; }
-    .table-wrap { overflow: auto; max-height: 420px; border: 1px solid #22324d; border-radius: 8px; }
+    .table-wrap { overflow-x: auto; border: 1px solid #303441; border-radius: 8px; }
+    .table-scroll { max-height: 520px; overflow: auto; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     .table-wrap table { margin-top: 0; }
-    th, td { text-align: left; padding: 9px; border-bottom: 1px solid #24334d; }
-    th { color: #adc1e6; font-size: 12px; text-transform: uppercase; }
+    th, td { text-align: left; padding: 9px; border-bottom: 1px solid #303441; }
+    th { color: #c9d2e8; font-size: 12px; text-transform: uppercase; }
+    .table-scroll th { position: sticky; top: 0; background: #161820; z-index: 1; }
     tr[data-user-id] { cursor: pointer; }
-    tr[data-user-id]:hover { background: #17233a; }
+    tr[data-user-id]:hover { background: #202331; }
+    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; min-width: 280px; }
+    .actions-cell button { padding: 7px 9px; font-size: 13px; }
     .right { text-align: right; }
-    .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; background: #1a2942; color: #c4d5f4; font-size: 12px; }
+    .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; background: #242838; color: #d6def2; font-size: 12px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .compact { max-height: 160px; font-size: 12px; }
+    .compact { max-height: 220px; font-size: 12px; }
+    .empty-state { color: #a7adbd; padding: 16px; border: 1px dashed #3a3f4c; border-radius: 8px; }
     @media (max-width: 980px) {
-      .hero, .grid-wide { grid-template-columns: 1fr; }
+      main { padding: 20px 14px 44px; }
+      .hero, .admin-layout, .grid-wide, .users-layout, .model-layout, .model-tables { grid-template-columns: 1fr; }
+      .side-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
@@ -119,154 +139,190 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         <div class="kpi"><span>Pages vues</span><strong id="kpi-pages">-</strong></div>
         <div class="kpi"><span>Actions UI</span><strong id="kpi-actions">-</strong></div>
       </div>
-      <section class="card">
-        <h2>Observabilite LLM et prompt evaluation</h2>
-        <div class="kpi-grid">
-          <div class="kpi"><span>Appels observes</span><strong id="kpi-llm-events">-</strong></div>
-          <div class="kpi"><span>Erreurs LLM</span><strong id="kpi-llm-errors">-</strong></div>
-          <div class="kpi"><span>Latence moyenne</span><strong id="kpi-llm-latency">-</strong></div>
-          <div class="kpi"><span>TTFT moyen</span><strong id="kpi-llm-ttft">-</strong></div>
-          <div class="kpi"><span>Services actifs</span><strong id="kpi-integrations">-</strong></div>
-        </div>
-        <div class="grid">
-          <div>
-            <h2>Services self-hosted</h2>
-            <div id="integrations-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Versions de prompts</h2>
-            <div id="prompts-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Evals recentes</h2>
-            <div id="evals-output" class="table-wrap"></div>
-          </div>
-        </div>
-      </section>
-      <section class="card">
-        <h2>Modeles LLM locaux</h2>
-        <p class="muted">Gestion Ollama locale: modeles installes, modeles charges, pull, suppression et test rapide.</p>
-        <div class="row">
-          <label>Modele a installer
-            <input id="pull-model-name" placeholder="qwen3:8b">
-          </label>
-          <button id="pull-model-button" type="button">Telecharger</button>
-        </div>
-        <div class="grid" style="margin-top:16px">
-          <div>
-            <h2>Etat Ollama</h2>
-            <pre id="llm-model-status-output" class="compact">Non charge.</pre>
-          </div>
-          <div>
-            <h2>Modeles installes</h2>
-            <div id="llm-models-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Modeles en memoire</h2>
-            <div id="llm-running-models-output" class="table-wrap"></div>
-          </div>
-        </div>
-      </section>
-      <section class="card">
-        <h2>Business plan LLM reel</h2>
-        <p class="muted">Les tokens sont mesures. Le cout reste non calcule tant qu'aucun profil tarifaire verifie n'est selectionne.</p>
-        <div class="kpi-grid">
-          <div class="kpi"><span>Min tokens / user</span><strong id="bp-user-min">-</strong></div>
-          <div class="kpi"><span>Moy tokens / user</span><strong id="bp-user-avg">-</strong></div>
-          <div class="kpi"><span>Mediane / user</span><strong id="bp-user-med">-</strong></div>
-          <div class="kpi"><span>P95 / user</span><strong id="bp-user-p95">-</strong></div>
-          <div class="kpi"><span>Max / campagne</span><strong id="bp-campaign-max">-</strong></div>
-        </div>
-        <div class="grid">
-          <div>
-            <h2>Par operation</h2>
-            <div id="bp-operations-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Par campagne</h2>
-            <div id="bp-campaigns-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Par etape workflow</h2>
-            <div id="bp-steps-output" class="table-wrap"></div>
-          </div>
-          <div>
-            <h2>Profil cout</h2>
-            <pre id="bp-cost-output" class="compact">Non charge.</pre>
-          </div>
-        </div>
-      </section>
-      <div class="grid">
-        <section class="card">
-          <h2>Creer un utilisateur</h2>
-          <form id="user-form" class="row">
-            <label>Email
-              <input id="new-user-email" type="email" required>
-            </label>
-            <label>Nom
-              <input id="new-user-name" required>
-            </label>
-            <button type="submit">Creer</button>
-          </form>
-        </section>
-        <section class="card">
-          <h2>Creer un token</h2>
-          <form id="token-form" class="row">
-            <label>Email utilisateur
-              <input id="token-email" type="email" required>
-            </label>
-            <label>Libelle
-              <input id="token-label" value="beta-access">
-            </label>
-            <button type="submit">Generer</button>
-          </form>
-        </section>
-      </div>
       <p id="action-status" class="muted"></p>
-      <div class="grid-wide">
-        <section class="card">
-          <h2>Utilisateurs</h2>
-          <div id="users-output" class="table-wrap"></div>
-        </section>
-        <section class="card">
-          <h2>Token genere</h2>
-          <pre id="token-output" class="compact">Aucun token genere dans cette session.</pre>
-          <h2 style="margin-top:16px">Par modele</h2>
-          <div id="models-output" class="table-wrap"></div>
-        </section>
-      </div>
-      <div class="grid-wide" style="margin-top:16px">
-        <section class="card">
-          <h2>Comportement application</h2>
-          <div class="grid">
-            <div>
-              <h2>Pages frequentes</h2>
-              <div id="pages-output" class="table-wrap"></div>
+      <div class="admin-layout">
+        <nav class="side-nav" aria-label="Navigation admin">
+          <button type="button" class="active" data-tab="users">Utilisateurs</button>
+          <button type="button" data-tab="llm">Modeles LLM</button>
+          <button type="button" data-tab="business">Business plan</button>
+          <button type="button" data-tab="observability">Observabilite</button>
+          <button type="button" data-tab="behavior">Comportement</button>
+        </nav>
+        <div class="admin-content">
+          <section class="panel active" data-panel="users">
+            <div class="grid">
+              <section class="card">
+                <h2>Creer un utilisateur</h2>
+                <form id="user-form" class="row">
+                  <label>Email
+                    <input id="new-user-email" type="email" required>
+                  </label>
+                  <label>Nom
+                    <input id="new-user-name" required>
+                  </label>
+                  <button type="submit">Creer</button>
+                </form>
+              </section>
+              <section class="card">
+                <h2>Creer un token</h2>
+                <form id="token-form" class="row">
+                  <label>Email utilisateur
+                    <input id="token-email" type="email" required>
+                  </label>
+                  <label>Libelle
+                    <input id="token-label" value="beta-access">
+                  </label>
+                  <button type="submit">Generer</button>
+                </form>
+              </section>
             </div>
-            <div>
-              <h2>Actions frequentes</h2>
-              <div id="actions-output" class="table-wrap"></div>
+            <div class="users-layout">
+              <section class="card">
+                <div class="section-title">
+                  <div>
+                    <h2>Utilisateurs</h2>
+                    <p class="muted">Comptes, sessions, tokens et statut d'acces.</p>
+                  </div>
+                </div>
+                <div id="users-output" class="table-wrap table-scroll"></div>
+              </section>
+              <section class="card">
+                <h2>Utilisateur selectionne</h2>
+                <p id="selected-user-hint" class="muted">Cliquez un utilisateur pour voir son activite, son funnel et sa consommation.</p>
+                <div id="selected-user-output"></div>
+                <h2 style="margin-top:16px">Token genere</h2>
+                <pre id="token-output" class="compact">Aucun token genere dans cette session.</pre>
+              </section>
             </div>
-          </div>
-          <h2 style="margin-top:16px">Evenements recents</h2>
-          <div id="events-output" class="table-wrap"></div>
-        </section>
-        <section class="card">
-          <h2>Utilisateur selectionne</h2>
-          <p id="selected-user-hint" class="muted">Cliquez un utilisateur pour voir son activite, son funnel et sa consommation.</p>
-          <div id="selected-user-output"></div>
-        </section>
+            <section class="card">
+              <h2>Activite utilisateur brute</h2>
+              <form id="activity-form" class="row">
+                <label>ID utilisateur
+                  <input id="activity-user-id" type="number" min="1" required>
+                </label>
+                <button type="submit" class="secondary">Charger</button>
+              </form>
+              <pre id="activity-output">Aucune activite chargee.</pre>
+            </section>
+          </section>
+
+          <section class="panel" data-panel="llm">
+            <section class="card">
+              <div class="section-title">
+                <div>
+                  <h2>Modeles LLM locaux</h2>
+                  <p class="muted">Gestion Ollama locale: modeles installes, modeles charges, pull, suppression et test rapide.</p>
+                </div>
+              </div>
+              <div class="row">
+                <label>Modele a installer
+                  <input id="pull-model-name" placeholder="qwen3:8b">
+                </label>
+                <button id="pull-model-button" type="button">Telecharger</button>
+              </div>
+              <div class="model-layout" style="margin-top:16px">
+                <div>
+                  <h2>Etat Ollama</h2>
+                  <pre id="llm-model-status-output" class="compact">Non charge.</pre>
+                  <h2 style="margin-top:16px">Par modele</h2>
+                  <div id="models-output" class="table-wrap"></div>
+                </div>
+                <div class="model-tables">
+                  <div>
+                    <h2>Modeles installes</h2>
+                    <div id="llm-models-output" class="table-wrap table-scroll"></div>
+                  </div>
+                  <div>
+                    <h2>Modeles en memoire</h2>
+                    <div id="llm-running-models-output" class="table-wrap"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section class="panel" data-panel="business">
+            <section class="card">
+              <div class="section-title">
+                <div>
+                  <h2>Business plan LLM reel</h2>
+                  <p class="muted">Les tokens sont mesures. Le cout reste non calcule tant qu'aucun profil tarifaire verifie n'est selectionne.</p>
+                </div>
+              </div>
+              <div class="kpi-grid">
+                <div class="kpi"><span>Min tokens / user</span><strong id="bp-user-min">-</strong></div>
+                <div class="kpi"><span>Moy tokens / user</span><strong id="bp-user-avg">-</strong></div>
+                <div class="kpi"><span>Mediane / user</span><strong id="bp-user-med">-</strong></div>
+                <div class="kpi"><span>P95 / user</span><strong id="bp-user-p95">-</strong></div>
+                <div class="kpi"><span>Max / campagne</span><strong id="bp-campaign-max">-</strong></div>
+              </div>
+              <div class="grid">
+                <div>
+                  <h2>Par operation</h2>
+                  <div id="bp-operations-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Par campagne</h2>
+                  <div id="bp-campaigns-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Par etape workflow</h2>
+                  <div id="bp-steps-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Profil cout</h2>
+                  <pre id="bp-cost-output" class="compact">Non charge.</pre>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section class="panel" data-panel="observability">
+            <section class="card">
+              <h2>Observabilite LLM et prompt evaluation</h2>
+              <div class="kpi-grid">
+                <div class="kpi"><span>Appels observes</span><strong id="kpi-llm-events">-</strong></div>
+                <div class="kpi"><span>Erreurs LLM</span><strong id="kpi-llm-errors">-</strong></div>
+                <div class="kpi"><span>Latence moyenne</span><strong id="kpi-llm-latency">-</strong></div>
+                <div class="kpi"><span>TTFT moyen</span><strong id="kpi-llm-ttft">-</strong></div>
+                <div class="kpi"><span>Services actifs</span><strong id="kpi-integrations">-</strong></div>
+              </div>
+              <div class="grid">
+                <div>
+                  <h2>Services self-hosted</h2>
+                  <div id="integrations-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Versions de prompts</h2>
+                  <div id="prompts-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Evals recentes</h2>
+                  <div id="evals-output" class="table-wrap"></div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section class="panel" data-panel="behavior">
+            <section class="card">
+              <h2>Comportement application</h2>
+              <div class="grid">
+                <div>
+                  <h2>Pages frequentes</h2>
+                  <div id="pages-output" class="table-wrap"></div>
+                </div>
+                <div>
+                  <h2>Actions frequentes</h2>
+                  <div id="actions-output" class="table-wrap"></div>
+                </div>
+              </div>
+              <h2 style="margin-top:16px">Evenements recents</h2>
+              <div id="events-output" class="table-wrap"></div>
+            </section>
+          </section>
+        </div>
       </div>
-      <section class="card">
-        <h2>Activite utilisateur</h2>
-        <form id="activity-form" class="row">
-          <label>ID utilisateur
-            <input id="activity-user-id" type="number" min="1" required>
-          </label>
-          <button type="submit" class="secondary">Charger</button>
-        </form>
-        <pre id="activity-output">Aucune activite chargee.</pre>
-      </section>
     </section>
   </main>
   <script>
@@ -332,19 +388,36 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("console-panel").hidden = !open;
     }
 
+    function showTab(name) {
+      document.querySelectorAll("[data-tab]").forEach((button) => {
+        button.classList.toggle("active", button.getAttribute("data-tab") === name);
+      });
+      document.querySelectorAll("[data-panel]").forEach((panel) => {
+        panel.classList.toggle("active", panel.getAttribute("data-panel") === name);
+      });
+    }
+
+    function emptyTable(message) {
+      return "<div class='empty-state'>" + message + "</div>";
+    }
+
     function renderUsers(accounts, usageRows) {
       const rows = Array.isArray(accounts) ? accounts : [];
       const usageByUser = new Map((Array.isArray(usageRows) ? usageRows : []).map((row) => [String(row.user_id), row]));
+      if (!rows.length) {
+        $("users-output").innerHTML = emptyTable("Aucun utilisateur.");
+        return;
+      }
       $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Nom</th><th>Statut</th><th>Type</th><th class='right'>Sessions</th><th class='right'>Tokens</th><th>Actions</th></tr></thead><tbody>"
         + rows.map((user) => {
           const usage = usageByUser.get(String(user.user_id)) || {};
           const action = user.status === "active" ? "suspend" : "enable";
           return "<tr data-user-id='" + user.user_id + "'><td>" + user.user_id + "</td><td>" + (user.email || "-") + "</td><td>" + (user.display_name || "-") + "</td><td><span class='pill'>" + user.status
             + "</span></td><td>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</td><td class='right mono'>" + fmtInt(user.sessions_count)
-            + "</td><td class='right mono'>" + fmtInt(usage.total_tokens) + "</td><td><button class='secondary' data-user-action='open' data-user-id='" + user.user_id + "'>Voir</button> "
+            + "</td><td class='right mono'>" + fmtInt(usage.total_tokens) + "</td><td><div class='actions-cell'><button class='secondary' data-user-action='open' data-user-id='" + user.user_id + "'>Voir</button> "
             + "<button class='secondary' data-user-action='token' data-user-id='" + user.user_id + "'>Token</button> "
             + "<button class='" + (action === "suspend" ? "danger" : "secondary") + "' data-user-action='" + action + "' data-user-id='" + user.user_id + "'>" + (action === "suspend" ? "Suspendre" : "Activer") + "</button> "
-            + "<button class='danger' data-user-action='revoke' data-user-id='" + user.user_id + "'>Revoquer sessions</button></td></tr>";
+            + "<button class='danger' data-user-action='revoke' data-user-id='" + user.user_id + "'>Revoquer sessions</button></div></td></tr>";
         }).join("")
         + "</tbody></table>";
       document.querySelectorAll("[data-user-id]").forEach((row) => {
@@ -362,6 +435,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderModels(models) {
       const rows = Array.isArray(models) ? models : [];
+      if (!rows.length) {
+        $("models-output").innerHTML = emptyTable("Aucune consommation par modele.");
+        return;
+      }
       $("models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>Requetes</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Cout</th></tr></thead><tbody>"
         + rows.map((model) => "<tr><td>" + model.model + "</td><td class='right'>" + fmtInt(model.events) + "</td><td class='right mono'>" + fmtInt(model.prompt_tokens)
           + "</td><td class='right mono'>" + fmtInt(model.completion_tokens) + "</td><td class='right mono'>" + fmtMoney(model.estimated_cost_usd) + "</td></tr>").join("")
@@ -370,6 +447,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderCountTable(id, rows, firstKey, firstLabel) {
       const data = Array.isArray(rows) ? rows : [];
+      if (!data.length) {
+        $(id).innerHTML = emptyTable("Aucune donnee.");
+        return;
+      }
       $(id).innerHTML = "<table><thead><tr><th>" + firstLabel + "</th><th class='right'>Events</th></tr></thead><tbody>"
         + data.map((row) => "<tr><td>" + (row[firstKey] || "-") + "</td><td class='right mono'>" + fmtInt(row.events) + "</td></tr>").join("")
         + "</tbody></table>";
@@ -377,6 +458,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderEvents(events) {
       const rows = Array.isArray(events) ? events : [];
+      if (!rows.length) {
+        $("events-output").innerHTML = emptyTable("Aucun evenement recent.");
+        return;
+      }
       $("events-output").innerHTML = "<table><thead><tr><th>Date</th><th>User</th><th>Event</th><th>Path</th><th>Target</th></tr></thead><tbody>"
         + rows.map((event) => "<tr><td class='mono'>" + (event.created_at || "-") + "</td><td>" + (event.user_id || "-") + "</td><td>" + event.event
           + "</td><td>" + (event.path || "-") + "</td><td>" + (event.target || "-") + "</td></tr>").join("")
@@ -385,6 +470,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderIntegrations(rows) {
       const data = Array.isArray(rows) ? rows : [];
+      if (!data.length) {
+        $("integrations-output").innerHTML = emptyTable("Aucune integration configuree.");
+        return;
+      }
       $("integrations-output").innerHTML = "<table><thead><tr><th>Service</th><th>Statut</th><th>URL</th></tr></thead><tbody>"
         + data.map((item) => "<tr><td>" + item.label + "</td><td><span class='pill'>" + item.status + "</span></td><td class='mono'>" + (item.url || "-") + "</td></tr>").join("")
         + "</tbody></table>";
@@ -392,6 +481,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderPrompts(rows) {
       const data = Array.isArray(rows) ? rows : [];
+      if (!data.length) {
+        $("prompts-output").innerHTML = emptyTable("Aucun prompt versionne.");
+        return;
+      }
       $("prompts-output").innerHTML = "<table><thead><tr><th>Prompt</th><th>Version</th><th>Actif</th></tr></thead><tbody>"
         + data.map((item) => "<tr><td>" + item.name + "</td><td class='mono'>" + item.version + "</td><td>" + (item.active ? "oui" : "non") + "</td></tr>").join("")
         + "</tbody></table>";
@@ -399,6 +492,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderEvaluations(rows) {
       const data = Array.isArray(rows) ? rows : [];
+      if (!data.length) {
+        $("evals-output").innerHTML = emptyTable("Aucune evaluation.");
+        return;
+      }
       $("evals-output").innerHTML = "<table><thead><tr><th>Prompt</th><th>Eval</th><th class='right'>Score</th><th>Label</th></tr></thead><tbody>"
         + data.map((item) => "<tr><td>" + item.prompt_name + "</td><td>" + item.evaluator + "</td><td class='right mono'>" + Number(item.score || 0).toFixed(3) + "</td><td><span class='pill'>" + item.label + "</span></td></tr>").join("")
         + "</tbody></table>";
@@ -413,6 +510,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         error: data.error,
       }, null, 2);
       const available = Array.isArray(data.available_models) ? data.available_models : [];
+      if (!available.length) {
+        $("llm-models-output").innerHTML = emptyTable(data.reachable ? "Aucun modele installe." : "Ollama indisponible.");
+      } else {
       $("llm-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th>Famille</th><th>Parametres</th><th class='right'>Taille</th><th>Actions</th></tr></thead><tbody>"
         + available.map((model) => {
           const details = model.details || {};
@@ -422,10 +522,15 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             + "<button class='danger' data-model-action='delete' data-model-name='" + name + "'>Supprimer</button></td></tr>";
         }).join("")
         + "</tbody></table>";
+      }
       const running = Array.isArray(data.running_models) ? data.running_models : [];
+      if (!running.length) {
+        $("llm-running-models-output").innerHTML = emptyTable("Aucun modele charge.");
+      } else {
       $("llm-running-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>VRAM</th><th>Expire</th></tr></thead><tbody>"
         + running.map((model) => "<tr><td class='mono'>" + (model.name || model.model || "-") + "</td><td class='right mono'>" + fmtInt(model.size_vram) + "</td><td>" + (model.expires_at || "-") + "</td></tr>").join("")
         + "</tbody></table>";
+      }
       document.querySelectorAll("[data-model-action]").forEach((button) => {
         button.addEventListener("click", (event) => {
           event.stopPropagation();
@@ -445,20 +550,32 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("bp-user-p95").textContent = fmtInt(userTokens.p95);
       $("bp-campaign-max").textContent = fmtInt(campaignTokens.max);
       const operations = Array.isArray(data.by_operation) ? data.by_operation : [];
+      if (!operations.length) {
+        $("bp-operations-output").innerHTML = emptyTable("Aucune operation LLM.");
+      } else {
       $("bp-operations-output").innerHTML = "<table><thead><tr><th>Operation</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
         + operations.map((row) => "<tr><td>" + row.operation + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
           + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
         + "</tbody></table>";
+      }
       const campaigns = Array.isArray(data.by_campaign) ? data.by_campaign : [];
+      if (!campaigns.length) {
+        $("bp-campaigns-output").innerHTML = emptyTable("Aucune campagne mesuree.");
+      } else {
       $("bp-campaigns-output").innerHTML = "<table><thead><tr><th>Run</th><th>Status</th><th class='right'>Calls</th><th class='right'>Tokens</th></tr></thead><tbody>"
         + campaigns.map((row) => "<tr><td>#" + row.workflow_run_id + " " + row.workflow_name + "</td><td>" + row.status + "</td><td class='right'>" + fmtInt(row.events)
           + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
         + "</tbody></table>";
+      }
       const steps = Array.isArray(data.by_workflow_step) ? data.by_workflow_step : [];
+      if (!steps.length) {
+        $("bp-steps-output").innerHTML = emptyTable("Aucune etape workflow mesuree.");
+      } else {
       $("bp-steps-output").innerHTML = "<table><thead><tr><th>Etape</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
         + steps.map((row) => "<tr><td>" + row.workflow_step_name + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
           + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
         + "</tbody></table>";
+      }
       const cost = data.totals && data.totals.cost ? data.totals.cost : {};
       $("bp-cost-output").textContent = JSON.stringify(cost, null, 2);
     }
@@ -635,6 +752,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     $("refresh-button").addEventListener("click", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("period-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("scope-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
+    document.querySelectorAll("[data-tab]").forEach((button) => {
+      button.addEventListener("click", () => showTab(button.getAttribute("data-tab")));
+    });
     $("pull-model-button").addEventListener("click", async () => {
       const name = $("pull-model-name").value.trim();
       if (!name) {

@@ -508,3 +508,16 @@ nothing is sent without explicit consent.
   `python dev.py bootstrap` passed after moving the new llm_usage indexes into
   the additive migration path for existing databases. Full validation still
   pending for this slice.
+- INIT-0161-ADMIN-UX-RESTRUCTURE (IN PROGRESS): corrective slice after manual
+  feedback that the standalone admin console was visually unusable and
+  operationally cramped. Scope: restructure `/admin-console` from one long
+  mixed page into a task-oriented admin shell with sticky section navigation
+  (Users, LLM models, Business plan, Observability, Behavior), wider desktop
+  content, neutral graphite palette, dedicated user and model layouts, sticky
+  table headers, wrapped action bars, and explicit empty states instead of
+  broken-looking blank tables. Validation so far:
+  `python -m compileall -q src\app\server\ui.py` passed;
+  `python -m unittest tests.test_server_ui tests.test_admin_console
+  tests.test_admin_llm_models` (35 tests OK);
+  isolated UI build via
+  `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed.

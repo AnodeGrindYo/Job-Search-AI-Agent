@@ -72,6 +72,11 @@ class ServerUiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("sessionStorage", response.text)
             self.assertIn("fastjob.admin.token", response.text)
+            self.assertIn("admin-layout", response.text)
+            self.assertIn('data-tab="users"', response.text)
+            self.assertIn('data-panel="llm"', response.text)
+            self.assertIn("users-layout", response.text)
+            self.assertIn("model-layout", response.text)
 
 
 if __name__ == "__main__":
