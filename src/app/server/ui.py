@@ -50,7 +50,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .panel.active { display: grid; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .grid-wide { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(380px, .65fr); gap: 16px; }
-    .users-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(390px, .55fr); gap: 16px; align-items: start; }
+    .users-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
     .model-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
     .model-tables { display: grid; grid-template-columns: 1fr; gap: 16px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
@@ -76,7 +76,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .table-scroll th { position: sticky; top: 0; background: #161820; z-index: 1; }
     tr[data-user-id] { cursor: pointer; }
     tr[data-user-id]:hover { background: #202331; }
-    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; min-width: 280px; }
+    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
     .actions-cell button { padding: 7px 9px; font-size: 13px; }
     .right { text-align: right; }
     .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; background: #242838; color: #d6def2; font-size: 12px; }
@@ -92,20 +92,30 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .model-name { min-width: 0; overflow-wrap: break-word; }
     .model-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     .user-list { display: grid; gap: 10px; }
-    .user-card { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(90px, auto)) minmax(260px, auto); gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .user-card { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(94px, 130px)); gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
     .user-main { min-width: 0; overflow-wrap: break-word; }
+    .user-card .actions-cell { grid-column: 1 / -1; }
     .integration-list { display: grid; gap: 10px; }
     .integration-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
     .integration-reason { grid-column: 1 / -1; overflow-wrap: anywhere; }
     .usage-list { display: grid; gap: 10px; }
-    .usage-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; width: 100%; }
+    .usage-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+    .usage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; width: 100%; }
     .usage-label { grid-column: 1 / -1; min-width: 0; overflow-wrap: break-word; }
+    .prompt-workspace { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+    .prompt-list { display: grid; gap: 10px; }
+    .prompt-card { display: grid; gap: 8px; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; }
+    .prompt-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #a7adbd; font-size: 12px; }
+    .prompt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .prompt-text { width: 100%; min-height: 280px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; line-height: 1.45; }
+    .prompt-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .prompt-compare pre { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
     .status-configured { background: #123826; color: #9ef1bd; }
     .status-disabled { background: #2a2d38; color: #c5c9d6; }
     .status-error { background: #421923; color: #ff9aaa; }
     @media (max-width: 980px) {
       main { padding: 20px 14px 44px; }
-      .hero, .admin-layout, .grid-wide, .users-layout, .model-layout, .model-tables { grid-template-columns: 1fr; }
+      .hero, .admin-layout, .grid-wide, .users-layout, .model-layout, .model-tables, .prompt-workspace, .prompt-compare { grid-template-columns: 1fr; }
       .side-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .model-card, .user-card, .integration-card, .usage-row { grid-template-columns: 1fr; }
@@ -281,7 +291,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
                 <div class="kpi"><span>P95 / user</span><strong id="bp-user-p95">-</strong></div>
                 <div class="kpi"><span>Max / campagne</span><strong id="bp-campaign-max">-</strong></div>
               </div>
-              <div class="grid">
+              <div class="usage-sections">
                 <div>
                   <h2>Par operation</h2>
                   <div id="bp-operations-output" class="usage-list"></div>
@@ -318,12 +328,19 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
                   <div id="integrations-output" class="integration-list"></div>
                 </div>
                 <div>
-                  <h2>Versions de prompts</h2>
-                  <div id="prompts-output" class="table-wrap"></div>
-                </div>
-                <div>
                   <h2>Evals recentes</h2>
                   <div id="evals-output" class="table-wrap"></div>
+                </div>
+              </div>
+              <h2 style="margin-top:16px">Prompts applicatifs</h2>
+              <div class="prompt-workspace">
+                <div>
+                  <div id="prompts-output" class="prompt-list"></div>
+                </div>
+                <div>
+                  <div id="prompt-detail-output" class="empty-state">Selectionnez un prompt pour voir son contenu.</div>
+                  <h2 style="margin-top:16px">Comparaison</h2>
+                  <div id="prompt-compare-output" class="prompt-compare"></div>
                 </div>
               </div>
             </section>
@@ -359,6 +376,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       usage: { data: { totals: {}, by_user: [], by_model: [] } },
       behavior: null,
       health: null,
+      prompts: [],
+      promptCompare: { left: null, right: null },
     };
 
     function setStatus(id, text, tone) {
@@ -391,6 +410,15 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         unit += 1;
       }
       return size.toFixed(unit === 0 ? 0 : 1) + " " + units[unit];
+    }
+
+    function esc(value) {
+      return String(value === null || value === undefined ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function sinceParam() {
@@ -532,13 +560,91 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderPrompts(rows) {
       const data = Array.isArray(rows) ? rows : [];
+      adminState.prompts = data;
       if (!data.length) {
         $("prompts-output").innerHTML = emptyTable("Aucun prompt versionne.");
+        $("prompt-detail-output").innerHTML = emptyTable("Aucun prompt applicatif trouve.");
+        $("prompt-compare-output").innerHTML = "";
         return;
       }
-      $("prompts-output").innerHTML = "<table><thead><tr><th>Prompt</th><th>Version</th><th>Actif</th></tr></thead><tbody>"
-        + data.map((item) => "<tr><td>" + item.name + "</td><td class='mono'>" + item.version + "</td><td>" + (item.active ? "oui" : "non") + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("prompts-output").innerHTML = data.map((item, index) => {
+        const metadata = item.metadata || {};
+        return "<div class='prompt-card'>"
+          + "<div><strong>" + esc(item.name) + "</strong><div class='muted'>" + esc(item.description || "Prompt applicatif") + "</div></div>"
+          + "<div class='prompt-meta'><span class='pill'>" + esc(metadata.source_type || "registered") + "</span><span class='mono'>" + esc(item.version) + "</span><span>" + fmtInt(metadata.prompt_length) + " chars</span></div>"
+          + "<div class='prompt-actions'><button class='secondary' data-prompt-view='" + index + "'>Voir</button><button class='secondary' data-prompt-left='" + index + "'>Comparer A</button><button class='secondary' data-prompt-right='" + index + "'>Comparer B</button></div>"
+          + "</div>";
+      }).join("");
+      document.querySelectorAll("[data-prompt-view]").forEach((button) => {
+        button.addEventListener("click", () => renderPromptDetail(data[Number(button.getAttribute("data-prompt-view"))]));
+      });
+      document.querySelectorAll("[data-prompt-left]").forEach((button) => {
+        button.addEventListener("click", () => {
+          adminState.promptCompare.left = data[Number(button.getAttribute("data-prompt-left"))];
+          renderPromptCompare();
+        });
+      });
+      document.querySelectorAll("[data-prompt-right]").forEach((button) => {
+        button.addEventListener("click", () => {
+          adminState.promptCompare.right = data[Number(button.getAttribute("data-prompt-right"))];
+          renderPromptCompare();
+        });
+      });
+      renderPromptDetail(data[0]);
+      adminState.promptCompare.left = data[0];
+      adminState.promptCompare.right = data[1] || null;
+      renderPromptCompare();
+    }
+
+    function promptTextOrMetadata(item) {
+      if (!item) return "";
+      if (item.prompt_text) return item.prompt_text;
+      const metadata = item.metadata || {};
+      return "Texte non stocke. Empreinte: " + (metadata.prompt_fingerprint || "-") + "\\nLongueur: " + fmtInt(metadata.prompt_length) + " caracteres";
+    }
+
+    function renderPromptDetail(item) {
+      if (!item) {
+        $("prompt-detail-output").innerHTML = emptyTable("Selectionnez un prompt.");
+        return;
+      }
+      const metadata = item.metadata || {};
+      const text = promptTextOrMetadata(item);
+      $("prompt-detail-output").innerHTML =
+        "<div class='card' style='padding:12px'><div class='section-title'><div><h2>" + esc(item.name) + "</h2><p class='muted'>" + esc(metadata.source || item.description || "") + "</p></div><span class='pill'>" + esc(item.version) + "</span></div>"
+        + "<textarea id='prompt-editor' class='prompt-text'>" + esc(text) + "</textarea>"
+        + "<div class='row' style='margin-top:10px'><label>Nouvelle version<input id='prompt-new-version' value='" + esc(item.version === "source" ? "v1" : item.version + "-copy") + "'></label>"
+        + "<button type='button' id='prompt-save-version'>Creer version derivee</button></div>"
+        + "<p class='muted'>Les templates applicatifs peuvent etre relus et compares ici. La version derivee enregistre une empreinte et des metadonnees, pas de contenu prive brut.</p></div>";
+      $("prompt-save-version").addEventListener("click", () => {
+        const version = $("prompt-new-version").value.trim();
+        const promptText = $("prompt-editor").value;
+        if (!version || !promptText) return;
+        api("/admin/llm-observability/prompts", {
+          method: "POST",
+          body: JSON.stringify({
+            name: item.name,
+            version,
+            description: "Derived from " + item.version,
+            active: true,
+            prompt_text: promptText,
+            metadata: { derived_from: item.version, source_type: "registered" },
+          }),
+        })
+          .then(() => loadObservabilityPanel())
+          .catch((error) => setStatus("action-status", error.message, "error"));
+      });
+    }
+
+    function renderPromptCompare() {
+      const left = adminState.promptCompare.left;
+      const right = adminState.promptCompare.right;
+      if (!left && !right) {
+        $("prompt-compare-output").innerHTML = emptyTable("Selectionnez deux prompts a comparer.");
+        return;
+      }
+      const panel = (item, label) => "<div><h3>" + label + "</h3><div class='muted'>" + esc(item ? item.name + " / " + item.version : "-") + "</div><pre>" + esc(promptTextOrMetadata(item)) + "</pre></div>";
+      $("prompt-compare-output").innerHTML = panel(left, "A") + panel(right, "B");
     }
 
     function renderEvaluations(rows) {

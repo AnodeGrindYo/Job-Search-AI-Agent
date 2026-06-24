@@ -12,7 +12,7 @@ from app.llm_observability.persistence import (
     list_recent_llm_events,
     summarize_llm_observability,
 )
-from app.llm_observability.prompt_registry import register_prompt_version
+from app.llm_observability.prompt_registry import get_prompt_versions, register_prompt_version
 
 
 class LLMObservabilityTests(unittest.TestCase):
@@ -62,6 +62,16 @@ class LLMObservabilityTests(unittest.TestCase):
         self.assertIn("prompt_length", metadata_json)
         self.assertNotIn("alice@example.test", metadata_json)
         self.assertNotIn("Write to", metadata_json)
+
+    def test_prompt_registry_exposes_builtin_application_prompts(self) -> None:
+        prompts = get_prompt_versions(self.connection)
+        by_name = {prompt["name"]: prompt for prompt in prompts}
+
+        self.assertIn("cv_import_system", by_name)
+        self.assertIn("job_page_classifier", by_name)
+        self.assertEqual(by_name["cv_import_system"]["metadata"]["source_type"], "builtin")
+        self.assertGreater(by_name["cv_import_system"]["metadata"]["prompt_length"], 20)
+        self.assertTrue(by_name["cv_import_system"]["prompt_text"])
 
     def test_local_evaluation_persists_without_raw_answer(self) -> None:
         evaluate_answer_locally(

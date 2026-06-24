@@ -545,3 +545,22 @@ nothing is sent without explicit consent.
   card overflows on LLM, Couts LLM, and Observabilite panels; local
   `/admin/llm-models/status` measured about 2.1s after parallelization
   instead of about 11.3s before.
+- INIT-0161-ADMIN-UX-PROMPT-OVERFLOW-FIX (IN PROGRESS): corrective slice after
+  manual feedback that Utilisateurs and Couts LLM still overflowed, that
+  Observabilite did not expose the existing application prompts, and that
+  section loading remained too slow. Scope: make user/action cards and LLM cost
+  rows use non-overflowing responsive layouts, expose source-controlled prompt
+  templates in the admin observability panel with view/compare/derived-version
+  controls, show disabled self-hosted services with their missing env-var
+  reason, and commit admin audit writes immediately so health/users endpoints
+  stop holding SQLite write locks during refresh. Validation so far:
+  `python -m compileall -q src\app\server\routes\admin_console.py
+  src\app\llm_observability\prompt_registry.py src\app\server\ui.py` passed;
+  `python -m unittest tests.test_llm_observability tests.test_server_ui` (10
+  tests OK); UI build passed through repo-local `.tmp\nodeenv\Scripts\npm.cmd`;
+  Playwright screenshots and overflow checks passed for users, Couts LLM,
+  Modeles LLM, and Observabilite at 1280x900, 1440x1000, and 1920x1080; local
+  admin endpoint timings after the SQLite audit fix measured about 38 ms for
+  `/admin/console/users`, 23 ms for `/admin/console/health`, 24 ms for
+  `/admin/llm-observability/prompts`, and 98 ms for
+  `/admin/llm-observability/summary`.
