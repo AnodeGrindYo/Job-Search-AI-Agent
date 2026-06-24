@@ -381,7 +381,7 @@ nothing is sent without explicit consent.
   `python dev.py validate` was attempted but hit the 40-minute tool timeout
   without a failing assertion or usable final result, so full-repo validation is
   not claimed for this slice.
-- INIT-0161-ADMIN-PRIVACY-USAGE (DONE, commit pending): admin/password access,
+- INIT-0161-ADMIN-PRIVACY-USAGE (DONE, commit 720159b3): admin/password access,
   workspace erasure and individual usage analytics. Scope: preserve the
   existing admin console instead of creating a parallel product surface; add a
   password-based private-beta admin login that issues a normal one-time bearer
