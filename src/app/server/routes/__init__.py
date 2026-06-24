@@ -31,6 +31,7 @@ from app.server.routes.game import router as game_router
 from app.server.routes.auth import admin_auth_router, router as auth_router
 from app.server.routes.admin_console import router as admin_console_router
 from app.server.routes.admin_llm_observability import router as admin_llm_observability_router
+from app.server.routes.admin_llm_models import router as admin_llm_models_router
 from app.server.routes.admin_usage import router as admin_usage_router
 from app.server.routes.infra import router as infra_router
 
@@ -63,6 +64,7 @@ api_router.include_router(auth_router)
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_console_router)
 api_router.include_router(admin_llm_observability_router)
+api_router.include_router(admin_llm_models_router)
 api_router.include_router(admin_usage_router)
 api_router.include_router(infra_router)
 

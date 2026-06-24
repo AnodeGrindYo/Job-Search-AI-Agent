@@ -24,13 +24,19 @@ from datetime import datetime, timezone
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth.session import AuthUser, require_admin
 from app.server.dependencies import get_db
 from app.db.persistence.users import (
+    create_session,
+    get_session_by_id,
     get_user_by_id,
+    list_user_sessions,
     list_users,
     revoke_all_user_sessions,
+    revoke_session,
+    update_user,
 )
 from app.observability.bug_report import (
     ensure_bug_reports_table,
@@ -49,8 +55,32 @@ from app.observability.telemetry import (
     query_funnel_metrics,
 )
 from app.usage.ledger import summarize_usage_for_user
+from app.security.gdpr import purge_user_workspace_data
 
 router = APIRouter(prefix="/admin/console", tags=["admin-console"])
+
+
+class AdminUserUpdatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str | None = Field(default=None, min_length=3, max_length=320)
+    display_name: str | None = Field(default=None, min_length=1, max_length=160)
+    status: str | None = Field(default=None, pattern="^(active|suspended|pending)$")
+    is_admin: bool | None = None
+    account_kind: str | None = Field(default=None, min_length=1, max_length=80)
+
+
+class AdminCreateSessionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str | None = Field(default="admin-created", max_length=120)
+    expires_at: str | None = Field(default=None, max_length=80)
+
+
+class AdminWorkspacePurgePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirm: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -150,14 +180,71 @@ def admin_list_users(
     return [
         {
             "user_id": u.id,
+            "email": u.email,
             "display_name": u.display_name,
             "status": u.status,
             "is_admin": u.is_admin,
+            "account_kind": u.account_kind,
             "created_at": u.created_at,
-            # email deliberately omitted — operator doesn't need it for monitoring
+            "updated_at": u.updated_at,
+            "sessions_count": len(list_user_sessions(connection, u.id)),
         }
         for u in users
     ]
+
+
+@router.patch("/users/{user_id}", status_code=200)
+def admin_update_user(
+    user_id: int,
+    payload: AdminUserUpdatePayload,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """Update account metadata needed for beta-user administration."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    existing = get_user_by_id(connection, user_id)
+    if existing is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+    if user_id == admin.id and payload.status == "suspended":
+        raise HTTPException(status_code=400, detail="Cannot suspend your own account")
+    if user_id == admin.id and payload.is_admin is False:
+        raise HTTPException(status_code=400, detail="Cannot remove your own admin role")
+
+    try:
+        user = update_user(
+            connection,
+            user_id,
+            email=payload.email,
+            display_name=payload.display_name,
+            status=payload.status,
+            is_admin=payload.is_admin,
+            account_kind=payload.account_kind,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    connection.commit()
+    _audit(
+        connection,
+        admin,
+        "update_user",
+        {
+            "target_user_id": user_id,
+            "updated_fields": sorted(payload.model_dump(exclude_none=True).keys()),
+        },
+    )
+    return {
+        "user_id": user.id,
+        "email": user.email,
+        "display_name": user.display_name,
+        "status": user.status,
+        "is_admin": user.is_admin,
+        "account_kind": user.account_kind,
+        "created_at": user.created_at,
+        "updated_at": user.updated_at,
+    }
 
 
 @router.post("/users/{user_id}/disable", status_code=200)
@@ -238,6 +325,181 @@ def admin_revoke_user_sessions(
     _audit(connection, admin, "revoke_sessions", {"target_user_id": user_id})
 
     return {"user_id": user_id, "sessions_revoked": True, "acted_by": admin.id}
+
+
+@router.get("/users/{user_id}/sessions")
+def admin_list_user_sessions(
+    user_id: int,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """List hashed session metadata for one account. Raw tokens are never exposed."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+
+    _audit(connection, admin, "list_user_sessions", {"target_user_id": user_id})
+    sessions = list_user_sessions(connection, user_id)
+    return {
+        "user_id": user_id,
+        "sessions": [
+            {
+                "session_id": session.id,
+                "label": session.label,
+                "expires_at": session.expires_at,
+                "revoked": session.revoked,
+                "created_at": session.created_at,
+                "token_fingerprint": session.token_hash[:12],
+            }
+            for session in sessions
+        ],
+        "privacy_note": "Only token hashes/fingerprints are stored; raw tokens cannot be retrieved.",
+    }
+
+
+@router.post("/users/{user_id}/sessions", status_code=201)
+def admin_create_user_session(
+    user_id: int,
+    payload: AdminCreateSessionPayload,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """Create a user access token and return the raw token once."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+    if user.status != "active":
+        raise HTTPException(status_code=403, detail=f"User account is not active: {user_id}")
+
+    raw_token, session = create_session(
+        connection,
+        user_id,
+        label=payload.label or "admin-created",
+        expires_at=payload.expires_at,
+    )
+    connection.commit()
+    _audit(
+        connection,
+        admin,
+        "create_user_session",
+        {"target_user_id": user_id, "session_id": session.id},
+    )
+    return {
+        "token": raw_token,
+        "session_id": session.id,
+        "user_id": user_id,
+        "label": session.label,
+        "expires_at": session.expires_at,
+        "created_at": session.created_at,
+        "warning": "Store this token securely; it cannot be retrieved again.",
+    }
+
+
+@router.post("/users/{user_id}/sessions/{session_id}/revoke", status_code=200)
+def admin_revoke_single_user_session(
+    user_id: int,
+    session_id: int,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """Revoke one user session by id."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    session = get_session_by_id(connection, session_id)
+    if session is None or session.user_id != user_id:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found for user {user_id}")
+    revoke_session(connection, session_id)
+    connection.commit()
+    _audit(
+        connection,
+        admin,
+        "revoke_user_session",
+        {"target_user_id": user_id, "session_id": session_id},
+    )
+    return {"user_id": user_id, "session_id": session_id, "revoked": True}
+
+
+@router.get("/users/{user_id}/data-inventory")
+def admin_user_data_inventory(
+    user_id: int,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """Count user-owned rows by table without exposing row content."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+
+    tables: list[dict] = []
+    for (table_name,) in connection.execute(
+        """
+        SELECT name FROM sqlite_master
+        WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+        ORDER BY name ASC;
+        """
+    ).fetchall():
+        columns = connection.execute(f'PRAGMA table_info("{table_name}");').fetchall()
+        if not any(column[1] == "user_id" for column in columns):
+            continue
+        row = connection.execute(
+            f'SELECT COUNT(*) FROM "{table_name}" WHERE user_id = ?;',
+            (user_id,),
+        ).fetchone()
+        tables.append({"table": table_name, "rows": int(row[0] if row else 0)})
+
+    _audit(connection, admin, "view_user_data_inventory", {"target_user_id": user_id})
+    return {
+        "user_id": user_id,
+        "tables": tables,
+        "total_rows": sum(item["rows"] for item in tables),
+        "privacy_note": "Inventory exposes counts only, not private row content.",
+    }
+
+
+@router.post("/users/{user_id}/purge-workspace", status_code=200)
+def admin_purge_user_workspace(
+    user_id: int,
+    payload: AdminWorkspacePurgePayload,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+) -> dict:
+    """Delete one user's workspace data while preserving account and sessions."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    if not payload.confirm:
+        raise HTTPException(status_code=422, detail="confirm is required")
+    if get_user_by_id(connection, user_id) is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+
+    result = purge_user_workspace_data(connection, user_id, confirm=True)
+    _audit(
+        connection,
+        admin,
+        "purge_user_workspace",
+        {"target_user_id": user_id, "rows_affected": result.rows_affected},
+    )
+    return {
+        "user_id": user_id,
+        "deleted_at": result.deleted_at,
+        "tables": result.tables_cleared,
+        "rows_affected": result.rows_affected,
+        "preserved": ["users", "user_sessions"],
+        "note": result.note,
+    }
 
 
 @router.get("/users/{user_id}/activity")

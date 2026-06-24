@@ -144,6 +144,30 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         </div>
       </section>
       <section class="card">
+        <h2>Modeles LLM locaux</h2>
+        <p class="muted">Gestion Ollama locale: modeles installes, modeles charges, pull, suppression et test rapide.</p>
+        <div class="row">
+          <label>Modele a installer
+            <input id="pull-model-name" placeholder="qwen3:8b">
+          </label>
+          <button id="pull-model-button" type="button">Telecharger</button>
+        </div>
+        <div class="grid" style="margin-top:16px">
+          <div>
+            <h2>Etat Ollama</h2>
+            <pre id="llm-model-status-output" class="compact">Non charge.</pre>
+          </div>
+          <div>
+            <h2>Modeles installes</h2>
+            <div id="llm-models-output" class="table-wrap"></div>
+          </div>
+          <div>
+            <h2>Modeles en memoire</h2>
+            <div id="llm-running-models-output" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+      <section class="card">
         <h2>Business plan LLM reel</h2>
         <p class="muted">Les tokens sont mesures. Le cout reste non calcule tant qu'aucun profil tarifaire verifie n'est selectionne.</p>
         <div class="kpi-grid">
@@ -197,7 +221,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       <p id="action-status" class="muted"></p>
       <div class="grid-wide">
         <section class="card">
-          <h2>Consommation LLM par utilisateur</h2>
+          <h2>Utilisateurs</h2>
           <div id="users-output" class="table-wrap"></div>
         </section>
         <section class="card">
@@ -304,15 +328,31 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("console-panel").hidden = !open;
     }
 
-    function renderUsers(users) {
-      const rows = Array.isArray(users) ? users : [];
-      $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Statut</th><th>Type</th><th class='right'>Requetes</th><th class='right'>Tokens</th><th class='right'>Cout</th></tr></thead><tbody>"
-        + rows.map((user) => "<tr data-user-id='" + user.user_id + "'><td>" + user.user_id + "</td><td>" + (user.email || "-") + "</td><td><span class='pill'>" + user.status
-          + "</span></td><td>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</td><td class='right'>" + fmtInt(user.events)
-          + "</td><td class='right mono'>" + fmtInt(user.total_tokens) + "</td><td class='right mono'>" + fmtMoney(user.estimated_cost_usd) + "</td></tr>").join("")
+    function renderUsers(accounts, usageRows) {
+      const rows = Array.isArray(accounts) ? accounts : [];
+      const usageByUser = new Map((Array.isArray(usageRows) ? usageRows : []).map((row) => [String(row.user_id), row]));
+      $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Nom</th><th>Statut</th><th>Type</th><th class='right'>Sessions</th><th class='right'>Tokens</th><th>Actions</th></tr></thead><tbody>"
+        + rows.map((user) => {
+          const usage = usageByUser.get(String(user.user_id)) || {};
+          const action = user.status === "active" ? "suspend" : "enable";
+          return "<tr data-user-id='" + user.user_id + "'><td>" + user.user_id + "</td><td>" + (user.email || "-") + "</td><td>" + (user.display_name || "-") + "</td><td><span class='pill'>" + user.status
+            + "</span></td><td>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</td><td class='right mono'>" + fmtInt(user.sessions_count)
+            + "</td><td class='right mono'>" + fmtInt(usage.total_tokens) + "</td><td><button class='secondary' data-user-action='open' data-user-id='" + user.user_id + "'>Voir</button> "
+            + "<button class='secondary' data-user-action='token' data-user-id='" + user.user_id + "'>Token</button> "
+            + "<button class='" + (action === "suspend" ? "danger" : "secondary") + "' data-user-action='" + action + "' data-user-id='" + user.user_id + "'>" + (action === "suspend" ? "Suspendre" : "Activer") + "</button> "
+            + "<button class='danger' data-user-action='revoke' data-user-id='" + user.user_id + "'>Revoquer sessions</button></td></tr>";
+        }).join("")
         + "</tbody></table>";
       document.querySelectorAll("[data-user-id]").forEach((row) => {
-        row.addEventListener("click", () => loadUserActivity(row.getAttribute("data-user-id")));
+        if (row.tagName === "TR") {
+          row.addEventListener("click", () => loadUserActivity(row.getAttribute("data-user-id")));
+        }
+      });
+      document.querySelectorAll("[data-user-action]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          handleUserAction(button.getAttribute("data-user-action"), button.getAttribute("data-user-id")).catch((error) => setStatus("action-status", error.message, "error"));
+        });
       });
     }
 
@@ -360,6 +400,36 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         + "</tbody></table>";
     }
 
+    function renderLocalModels(payload) {
+      const data = payload && payload.data ? payload.data : {};
+      $("llm-model-status-output").textContent = JSON.stringify({
+        reachable: data.reachable,
+        version: data.version,
+        configured_models: data.configured_models,
+        error: data.error,
+      }, null, 2);
+      const available = Array.isArray(data.available_models) ? data.available_models : [];
+      $("llm-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th>Famille</th><th>Parametres</th><th class='right'>Taille</th><th>Actions</th></tr></thead><tbody>"
+        + available.map((model) => {
+          const details = model.details || {};
+          const name = model.name || model.model || "-";
+          return "<tr><td class='mono'>" + name + "</td><td>" + (details.family || "-") + "</td><td>" + (details.parameter_size || "-") + "</td><td class='right mono'>" + fmtInt(model.size) + "</td><td>"
+            + "<button class='secondary' data-model-action='test' data-model-name='" + name + "'>Tester</button> "
+            + "<button class='danger' data-model-action='delete' data-model-name='" + name + "'>Supprimer</button></td></tr>";
+        }).join("")
+        + "</tbody></table>";
+      const running = Array.isArray(data.running_models) ? data.running_models : [];
+      $("llm-running-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>VRAM</th><th>Expire</th></tr></thead><tbody>"
+        + running.map((model) => "<tr><td class='mono'>" + (model.name || model.model || "-") + "</td><td class='right mono'>" + fmtInt(model.size_vram) + "</td><td>" + (model.expires_at || "-") + "</td></tr>").join("")
+        + "</tbody></table>";
+      document.querySelectorAll("[data-model-action]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          handleModelAction(button.getAttribute("data-model-action"), button.getAttribute("data-model-name")).catch((error) => setStatus("action-status", error.message, "error"));
+        });
+      });
+    }
+
     function renderBusinessPlan(businessPlan) {
       const data = businessPlan || {};
       const dist = data.distributions || {};
@@ -384,11 +454,13 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("bp-cost-output").textContent = JSON.stringify(cost, null, 2);
     }
 
-    function renderSelectedUser(activity) {
+    function renderSelectedUser(activity, sessionsPayload, inventoryPayload) {
       const usage = activity.usage || { totals: {}, by_model: [] };
       const funnel = activity.funnel || {};
       const behavior = activity.behavior || { summary: { totals: {} } };
       const totals = usage.totals || {};
+      const sessions = sessionsPayload && Array.isArray(sessionsPayload.sessions) ? sessionsPayload.sessions : [];
+      const inventory = inventoryPayload && Array.isArray(inventoryPayload.tables) ? inventoryPayload.tables : [];
       $("selected-user-hint").textContent = "Utilisateur #" + activity.user.user_id + " - " + activity.user.display_name;
       $("selected-user-output").innerHTML =
         "<div class='kpi-grid' style='grid-template-columns:repeat(2,minmax(0,1fr))'>"
@@ -403,7 +475,26 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         + "<tr><td>Profils sauvegardes</td><td class='right'>" + fmtInt(funnel.profiles_saved) + "</td></tr>"
         + "<tr><td>Lettres generees</td><td class='right'>" + fmtInt(funnel.letters_generated) + "</td></tr>"
         + "<tr><td>Envois tentes</td><td class='right'>" + fmtInt(funnel.sends_attempted) + "</td></tr>"
+        + "</tbody></table>"
+        + "<h2 style='margin-top:16px'>Sessions</h2>"
+        + "<table><thead><tr><th>ID</th><th>Label</th><th>Etat</th><th>Empreinte</th><th>Action</th></tr></thead><tbody>"
+        + sessions.map((session) => "<tr><td>" + session.session_id + "</td><td>" + (session.label || "-") + "</td><td>" + (session.revoked ? "revoquee" : "active") + "</td><td class='mono'>" + session.token_fingerprint + "</td><td>"
+          + (session.revoked ? "-" : "<button class='danger' data-session-revoke='" + session.session_id + "' data-user-id='" + activity.user.user_id + "'>Revoquer</button>") + "</td></tr>").join("")
+        + "</tbody></table>"
+        + "<h2 style='margin-top:16px'>Inventaire donnees</h2>"
+        + "<table><thead><tr><th>Table</th><th class='right'>Lignes</th></tr></thead><tbody>"
+        + inventory.filter((row) => row.rows > 0).map((row) => "<tr><td>" + row.table + "</td><td class='right mono'>" + fmtInt(row.rows) + "</td></tr>").join("")
         + "</tbody></table>";
+      document.querySelectorAll("[data-session-revoke]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const sessionId = button.getAttribute("data-session-revoke");
+          const userId = button.getAttribute("data-user-id");
+          api("/admin/console/users/" + userId + "/sessions/" + sessionId + "/revoke", { method: "POST" })
+            .then(() => loadUserActivity(userId))
+            .catch((error) => setStatus("action-status", error.message, "error"));
+        });
+      });
     }
 
     async function refresh() {
@@ -411,12 +502,14 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const since = sinceParam();
       const scope = $("scope-select").value;
       const health = await api("/admin/console/health");
+      const accounts = await api("/admin/console/users");
       const usage = await api("/admin/usage/summary" + query({ scope, since }));
       const behavior = await api("/admin/console/behavior" + query({ since, limit: 80 }));
       const llmObs = await api("/admin/llm-observability/summary");
       const promptVersions = await api("/admin/llm-observability/prompts");
       const promptEvals = await api("/admin/llm-observability/evaluations" + query({ limit: 80 }));
       const businessPlan = await api("/admin/usage/business-plan" + query({ scope, since }));
+      const localModels = await api("/admin/llm-models/status");
       const data = usage.data || {};
       const totals = data.totals || {};
       const obsData = llmObs.data || {};
@@ -432,11 +525,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("kpi-llm-latency").textContent = fmtInt(obsTotals.avg_latency_ms) + " ms";
       $("kpi-llm-ttft").textContent = fmtInt(obsTotals.avg_time_to_first_token_ms) + " ms";
       $("kpi-integrations").textContent = fmtInt(integrations.filter((item) => item.status === "configured").length);
-      renderUsers(data.by_user || []);
+      renderUsers(accounts || [], data.by_user || []);
       renderModels(data.by_model || []);
       renderIntegrations(integrations);
       renderPrompts(promptVersions.data || []);
       renderEvaluations(promptEvals.data || []);
+      renderLocalModels(localModels);
       renderBusinessPlan(businessPlan.data || {});
       renderCountTable("pages-output", behavior.summary.top_pages, "path", "Page");
       renderCountTable("actions-output", behavior.summary.top_actions, "target", "Action");
@@ -452,8 +546,61 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const since = sinceParam();
       $("activity-user-id").value = userId;
       const result = await api("/admin/console/users/" + userId + "/activity" + query({ since }));
-      renderSelectedUser(result);
+      const sessions = await api("/admin/console/users/" + userId + "/sessions");
+      const inventory = await api("/admin/console/users/" + userId + "/data-inventory");
+      renderSelectedUser(result, sessions, inventory);
       $("activity-output").textContent = JSON.stringify(result, null, 2);
+    }
+
+    async function handleUserAction(action, userId) {
+      if (!action || !userId) return;
+      if (action === "open") {
+        await loadUserActivity(userId);
+        return;
+      }
+      if (action === "token") {
+        const result = await api("/admin/console/users/" + userId + "/sessions", {
+          method: "POST",
+          body: JSON.stringify({ label: "admin-console" }),
+        });
+        $("token-output").textContent = result.token;
+        setStatus("action-status", "Token genere pour utilisateur #" + userId + ". Il ne sera plus recuperable ensuite.", "success");
+        await refresh();
+        return;
+      }
+      if (action === "suspend") {
+        if (!confirm("Suspendre cet utilisateur et revoquer ses sessions ?")) return;
+        await api("/admin/console/users/" + userId + "/disable", { method: "POST" });
+      } else if (action === "enable") {
+        await api("/admin/console/users/" + userId + "/enable", { method: "POST" });
+      } else if (action === "revoke") {
+        if (!confirm("Revoquer toutes les sessions de cet utilisateur ?")) return;
+        await api("/admin/console/users/" + userId + "/revoke-sessions", { method: "POST" });
+      }
+      setStatus("action-status", "Action utilisateur appliquee.", "success");
+      await refresh();
+    }
+
+    async function handleModelAction(action, modelName) {
+      if (!action || !modelName) return;
+      if (action === "test") {
+        const result = await api("/admin/llm-models/test", {
+          method: "POST",
+          body: JSON.stringify({ name: modelName, prompt: "Reponds uniquement: OK" }),
+        });
+        const data = result.data || {};
+        setStatus("action-status", data.ok ? ("Modele teste: " + modelName + " (" + fmtInt(data.latency_ms) + " ms)") : ("Test modele en erreur: " + data.error), data.ok ? "success" : "error");
+        return;
+      }
+      if (action === "delete") {
+        if (!confirm("Supprimer le modele Ollama " + modelName + " ?")) return;
+        await api("/admin/llm-models/delete", {
+          method: "POST",
+          body: JSON.stringify({ name: modelName, confirm: true }),
+        });
+        setStatus("action-status", "Modele supprime: " + modelName, "success");
+        await refresh();
+      }
     }
 
     $("login-form").addEventListener("submit", async (event) => {
@@ -479,6 +626,24 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     $("refresh-button").addEventListener("click", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("period-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("scope-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
+    $("pull-model-button").addEventListener("click", async () => {
+      const name = $("pull-model-name").value.trim();
+      if (!name) {
+        setStatus("action-status", "Nom de modele requis.", "error");
+        return;
+      }
+      setStatus("action-status", "Telechargement du modele " + name + "...", "muted");
+      try {
+        await api("/admin/llm-models/pull", {
+          method: "POST",
+          body: JSON.stringify({ name }),
+        });
+        setStatus("action-status", "Modele installe: " + name, "success");
+        await refresh();
+      } catch (error) {
+        setStatus("action-status", error.message, "error");
+      }
+    });
     $("logout-button").addEventListener("click", () => {
       sessionStorage.removeItem(tokenKey);
       showConsole(false);
@@ -523,8 +688,11 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     $("activity-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
-        const result = await api("/admin/console/users/" + $("activity-user-id").value + "/activity" + query({ since: sinceParam() }));
-        renderSelectedUser(result);
+        const userId = $("activity-user-id").value;
+        const result = await api("/admin/console/users/" + userId + "/activity" + query({ since: sinceParam() }));
+        const sessions = await api("/admin/console/users/" + userId + "/sessions");
+        const inventory = await api("/admin/console/users/" + userId + "/data-inventory");
+        renderSelectedUser(result, sessions, inventory);
         $("activity-output").textContent = JSON.stringify(result, null, 2);
       } catch (error) {
         $("activity-output").textContent = error.message;

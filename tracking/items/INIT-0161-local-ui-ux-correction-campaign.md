@@ -463,3 +463,28 @@ nothing is sent without explicit consent.
   tests.test_rest_route_protection_contract tests.test_server_ui -v`
   (34 tests OK). Full validation passed on the current repository state:
   `python dev.py validate` (3702 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-ADMIN-PRO-FOUNDATION (IN PROGRESS): corrective slice after manual
+  feedback that the standalone admin console could not actually manage users
+  and did not expose local model operations. Scope: make `/admin/console/users`
+  the real account inventory including emails, account kind, status and session
+  count; add admin account update, per-user session list, token creation,
+  single-session revoke, data inventory and workspace purge endpoints; add
+  `/api/v1/admin/llm-models/*` routes for Ollama status, model details, pull,
+  delete and smoke-test operations with graceful degradation when Ollama is not
+  running; update `/admin-console` so its user table is based on real accounts
+  rather than LLM usage rows and exposes row actions plus local model controls.
+  Validation so far:
+  `python -m unittest tests.test_auth_session tests.test_admin_console
+  tests.test_admin_llm_models` (64 tests OK);
+  `python -m unittest discover -s tests -p "test_admin*.py" -v`
+  (32 tests OK);
+  `python -m unittest tests.test_server_ui
+  tests.test_rest_route_protection_contract tests.test_llm_observability
+  tests.test_llm_usage_ledger` (34 tests OK);
+  `python -m compileall -q src\app\server\routes src\app\db\persistence
+  src\app\server\ui.py` passed; isolated UI build via
+  `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  isolated `python dev.py bootstrap` passed. Full `python dev.py validate`
+  and `python dev.py test` both exceeded tool timeouts in this session before
+  producing a usable final result, so the full validation gate is still not
+  closed for this slice.

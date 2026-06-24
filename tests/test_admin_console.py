@@ -20,11 +20,18 @@ from app.observability.telemetry import TelemetryEvent, emit, query_behavior_sum
 from app.usage.ledger import record_llm_usage
 from app.server.routes.admin_console import (
     _audit,
+    AdminCreateSessionPayload,
+    AdminUserUpdatePayload,
+    admin_create_user_session,
     admin_disable_user,
     admin_enable_user,
+    admin_list_user_sessions,
     admin_list_bug_reports,
     admin_list_users,
     admin_revoke_user_sessions,
+    admin_revoke_single_user_session,
+    admin_update_user,
+    admin_user_data_inventory,
     admin_user_activity,
     admin_funnel_metrics,
 )
@@ -196,19 +203,77 @@ class TestAdminUserManagement(unittest.TestCase):
         result = admin_list_users(req, connection=self.conn, admin=self.admin)
         self.assertEqual(len(result), 2)
 
-    def test_list_users_no_email_exposed(self):
+    def test_list_users_exposes_email_for_admin_management(self):
         req = _make_request(self.conn)
         result = admin_list_users(req, connection=self.conn, admin=self.admin)
         for user in result:
-            self.assertNotIn("email", user)
+            self.assertIn("email", user)
 
     def test_list_users_has_required_fields(self):
         req = _make_request(self.conn)
         result = admin_list_users(req, connection=self.conn, admin=self.admin)
         for user in result:
             self.assertIn("user_id", user)
+            self.assertIn("email", user)
             self.assertIn("display_name", user)
             self.assertIn("status", user)
+            self.assertIn("sessions_count", user)
+
+    def test_update_user_changes_display_name(self):
+        req = _make_request(self.conn)
+        result = admin_update_user(
+            2,
+            AdminUserUpdatePayload(display_name="Robert"),
+            req,
+            connection=self.conn,
+            admin=self.admin,
+        )
+        self.assertEqual(result["display_name"], "Robert")
+        self.assertEqual(get_user_by_id(self.conn, 2).display_name, "Robert")
+
+    def test_create_user_session_returns_token_once(self):
+        req = _make_request(self.conn)
+        result = admin_create_user_session(
+            2,
+            AdminCreateSessionPayload(label="console"),
+            req,
+            connection=self.conn,
+            admin=self.admin,
+        )
+        self.assertIn("token", result)
+        self.assertEqual(result["user_id"], 2)
+
+    def test_list_user_sessions_never_exposes_raw_token(self):
+        req = _make_request(self.conn)
+        raw_token, session = create_session(self.conn, 2, label="browser")
+        result = admin_list_user_sessions(2, req, connection=self.conn, admin=self.admin)
+        self.assertEqual(result["sessions"][0]["session_id"], session.id)
+        self.assertNotIn(raw_token, str(result))
+        self.assertIn("token_fingerprint", result["sessions"][0])
+
+    def test_revoke_single_user_session(self):
+        req = _make_request(self.conn)
+        raw_token, session = create_session(self.conn, 2, label="browser")
+        result = admin_revoke_single_user_session(
+            2,
+            session.id,
+            req,
+            connection=self.conn,
+            admin=self.admin,
+        )
+        self.assertTrue(result["revoked"])
+        from app.db.persistence.users import get_session_by_token
+        self.assertTrue(get_session_by_token(self.conn, raw_token).revoked)
+
+    def test_user_data_inventory_counts_user_owned_tables(self):
+        self.conn.execute(
+            "CREATE TABLE applications (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT);"
+        )
+        self.conn.execute("INSERT INTO applications (user_id, status) VALUES (2, 'draft');")
+        req = _make_request(self.conn)
+        result = admin_user_data_inventory(2, req, connection=self.conn, admin=self.admin)
+        self.assertEqual(result["total_rows"], 1)
+        self.assertIn({"table": "applications", "rows": 1}, result["tables"])
 
     def test_disable_user_suspends_account(self):
         req = _make_request(self.conn)

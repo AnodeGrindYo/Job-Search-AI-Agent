@@ -161,6 +161,57 @@ def list_users(connection: sqlite3.Connection) -> list[UserRecord]:
     return [_row_to_user(r) for r in rows]
 
 
+def update_user(
+    connection: sqlite3.Connection,
+    user_id: int,
+    *,
+    email: str | None = None,
+    display_name: str | None = None,
+    status: str | None = None,
+    is_admin: bool | None = None,
+    account_kind: str | None = None,
+) -> UserRecord:
+    """Update editable user metadata and return the updated account."""
+    updates: list[str] = []
+    params: list[Any] = []
+    if email is not None:
+        updates.append("email = ?")
+        params.append(email.strip().lower())
+    if display_name is not None:
+        updates.append("display_name = ?")
+        params.append(display_name.strip())
+    if status is not None:
+        updates.append("status = ?")
+        params.append(status.strip())
+    if is_admin is not None:
+        updates.append("is_admin = ?")
+        params.append(int(is_admin))
+    if account_kind is not None and _has_column(connection, "users", "account_kind"):
+        updates.append("account_kind = ?")
+        params.append(account_kind.strip())
+    if not updates:
+        user = get_user_by_id(connection, user_id)
+        if user is None:
+            raise ValueError(f"User not found: {user_id}")
+        return user
+
+    updates.append("updated_at = ?")
+    params.append(datetime.now(timezone.utc).isoformat())
+    params.append(user_id)
+    try:
+        connection.execute(
+            f"UPDATE users SET {', '.join(updates)} WHERE id = ?;",
+            tuple(params),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise ValueError("Email already registered") from exc
+
+    user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise ValueError(f"User not found: {user_id}")
+    return user
+
+
 # ---------------------------------------------------------------------------
 # Session CRUD
 # ---------------------------------------------------------------------------
@@ -221,6 +272,30 @@ def get_session_by_token(
         (token_hash,),
     ).fetchone()
     return _row_to_session(row) if row else None
+
+
+def get_session_by_id(
+    connection: sqlite3.Connection,
+    session_id: int,
+) -> UserSessionRecord | None:
+    row = connection.execute(
+        "SELECT id, user_id, token_hash, label, expires_at, revoked, created_at "
+        "FROM user_sessions WHERE id = ?;",
+        (session_id,),
+    ).fetchone()
+    return _row_to_session(row) if row else None
+
+
+def list_user_sessions(
+    connection: sqlite3.Connection,
+    user_id: int,
+) -> list[UserSessionRecord]:
+    rows = connection.execute(
+        "SELECT id, user_id, token_hash, label, expires_at, revoked, created_at "
+        "FROM user_sessions WHERE user_id = ? ORDER BY id DESC;",
+        (user_id,),
+    ).fetchall()
+    return [_row_to_session(row) for row in rows]
 
 
 def revoke_session(connection: sqlite3.Connection, session_id: int) -> None:
