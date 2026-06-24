@@ -430,7 +430,7 @@ nothing is sent without explicit consent.
   repo-local Node; tracking governance passed; full `python dev.py validate`
   passed on the current repository state (3693 tests OK, skipped=9, UI build
   OK, smoke OK).
-- INIT-0161-ADMIN-LLM-OBSERVABILITY (DONE, commit pending): corrective slice after
+- INIT-0161-ADMIN-LLM-OBSERVABILITY (DONE, commit 4450e8c2): corrective slice after
   manual feedback that the admin console still lacked real LLM observability,
   prompt evaluation and self-hosted analytics integration status. Scope:
   add `src/app/llm_observability/` with local SQLite persistence, LiteLLM
@@ -447,5 +447,4 @@ nothing is sent without explicit consent.
   tests.test_admin_console tests.test_rest_route_protection_contract
   tests.test_server_ui -v` (53 tests OK). Full validation passed on the
   current repository state: `python dev.py validate` (3698 tests OK,
-  skipped=9, UI build OK, smoke OK). Commit and push are pending for this
-  slice.
+  skipped=9, UI build OK, smoke OK).
