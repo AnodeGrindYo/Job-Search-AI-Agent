@@ -488,3 +488,23 @@ nothing is sent without explicit consent.
   and `python dev.py test` both exceeded tool timeouts in this session before
   producing a usable final result, so the full validation gate is still not
   closed for this slice.
+- INIT-0161-ADMIN-EXACT-LLM-ATTRIBUTION (IN PROGRESS): corrective slice for
+  business-plan-grade LLM accounting. Scope: add nullable attribution columns
+  to `llm_usage` (`workflow_run_id`, `workflow_step_id`,
+  `workflow_step_name`, `feature_name`, `prompt_name`, `prompt_version`,
+  `provider`), bump schema to 38 with additive migration and indexes, add
+  `contextvars`-based LLM usage attribution, persist provider/workflow/prompt
+  metadata through the usage recorder, attach workflow run/step metadata around
+  continuous worker steps, and make business-plan campaign attribution prefer
+  exact `workflow_run_id` while keeping legacy time-window fallback. Admin UI
+  now exposes token usage by workflow step. Validation so far:
+  `python -m unittest tests.test_llm_usage_ledger tests.test_workflow_run_ledger
+  tests.test_workflow_persistent_runner` (70 tests OK);
+  `python -m unittest tests.test_llm_usage_ledger
+  tests.test_db_bootstrap_regression_migration tests.test_admin_console
+  tests.test_admin_llm_models` (66 tests OK);
+  `python -m compileall -q src\app\usage src\app\db
+  src\app\workers\continuous.py src\app\server\ui.py` passed;
+  `python dev.py bootstrap` passed after moving the new llm_usage indexes into
+  the additive migration path for existing databases. Full validation still
+  pending for this slice.

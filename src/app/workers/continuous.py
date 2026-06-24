@@ -965,6 +965,11 @@ def run_single_cycle(
         finish_workflow_run,
         finish_workflow_run_step,
     )
+    from app.usage.context import (
+        llm_usage_attribution,
+        reset_current_user_id,
+        set_current_user_id,
+    )
     from app.workers.live_console import LiveReporter
 
     if reporter is None:
@@ -997,6 +1002,7 @@ def run_single_cycle(
             started_at=started_at,
         )
     connection.commit()
+    set_current_user_id(config.user_id)
 
     step_results: dict[str, object] = {}
     step_failed: str | None = None
@@ -1029,7 +1035,13 @@ def run_single_cycle(
 
         try:
             spinner_ctx = reporter.step_starting(step_idx, total_steps, step_name)
-            with spinner_ctx:
+            with spinner_ctx, llm_usage_attribution(
+                workflow_run_id=run_record.id,
+                workflow_step_id=step_record.id,
+                workflow_step_name=step_name,
+                feature_name="workflow",
+                operation=step_name,
+            ):
                 result = step_fn(connection, config.budget, config.dry_run)
             step_results[step_name] = result
             step_elapsed = time.monotonic() - step_t0
@@ -1079,7 +1091,13 @@ def run_single_cycle(
 
             try:
                 spinner_ctx = reporter.step_starting(total_steps, total_steps, "sheets_sync")
-                with spinner_ctx:
+                with spinner_ctx, llm_usage_attribution(
+                    workflow_run_id=run_record.id,
+                    workflow_step_id=step_record.id,
+                    workflow_step_name="sheets_sync",
+                    feature_name="workflow",
+                    operation="sheets_sync",
+                ):
                     result = _run_step_sheets_sync(connection, config)
                 step_results["sheets_sync"] = result
                 step_elapsed = time.monotonic() - step_t0
@@ -1145,6 +1163,7 @@ def run_single_cycle(
     )
     connection.commit()
 
+    reset_current_user_id()
     return {
         "run_id": run_record.id,
         "cycle": cycle_index,

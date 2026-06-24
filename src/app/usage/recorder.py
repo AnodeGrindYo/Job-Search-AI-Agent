@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from app.usage.context import get_current_user_id
+from app.usage.context import get_current_llm_attribution, get_current_user_id
 from app.usage.ledger import record_llm_usage
 from app.llm_observability.gateway import record_observed_call
 
@@ -54,6 +54,7 @@ def install_db_usage_recorder(sqlite_path: Path) -> None:
                 pass
 
             user_id = get_current_user_id()
+            attribution = get_current_llm_attribution()
             connection = sqlite3.connect(Path(sqlite_path).resolve(), check_same_thread=False)
             try:
                 kind = _account_kind(connection, user_id)
@@ -63,6 +64,14 @@ def install_db_usage_recorder(sqlite_path: Path) -> None:
                     model=model,
                     prompt_tokens=prompt_tokens,
                     completion_tokens=completion_tokens,
+                    operation=attribution.operation if attribution else None,
+                    workflow_run_id=attribution.workflow_run_id if attribution else None,
+                    workflow_step_id=attribution.workflow_step_id if attribution else None,
+                    workflow_step_name=attribution.workflow_step_name if attribution else None,
+                    feature_name=attribution.feature_name if attribution else None,
+                    prompt_name=attribution.prompt_name if attribution else None,
+                    prompt_version=attribution.prompt_version if attribution else None,
+                    provider=provider,
                     is_synthetic=(kind == "synthetic"),
                     correlation_id=correlation_id,
                 )
@@ -73,7 +82,7 @@ def install_db_usage_recorder(sqlite_path: Path) -> None:
                     provider=provider,
                     prompt_tokens=prompt_tokens,
                     completion_tokens=completion_tokens,
-                    operation=None,
+                    operation=attribution.operation if attribution else None,
                     correlation_id=correlation_id,
                     is_synthetic=(kind == "synthetic"),
                 )

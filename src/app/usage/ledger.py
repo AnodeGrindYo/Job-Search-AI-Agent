@@ -14,6 +14,10 @@ from app.usage.pricing import estimate_cost, estimate_cost_usd
 Scope = Literal["all", "human", "synthetic"]
 
 
+def _table_columns(connection: sqlite3.Connection, table: str) -> set[str]:
+    return {str(row[1]) for row in connection.execute(f"PRAGMA table_info({table});").fetchall()}
+
+
 def record_llm_usage(
     connection: sqlite3.Connection,
     *,
@@ -22,28 +26,54 @@ def record_llm_usage(
     prompt_tokens: int,
     completion_tokens: int,
     operation: str | None = None,
+    workflow_run_id: int | None = None,
+    workflow_step_id: int | None = None,
+    workflow_step_name: str | None = None,
+    feature_name: str | None = None,
+    prompt_name: str | None = None,
+    prompt_version: str | None = None,
+    provider: str | None = None,
     is_synthetic: bool = False,
     correlation_id: str | None = None,
 ) -> int:
     """Insert one usage row. Returns the new row id."""
     total = int(prompt_tokens) + int(completion_tokens)
+    optional_values = {
+        "workflow_run_id": workflow_run_id,
+        "workflow_step_id": workflow_step_id,
+        "workflow_step_name": workflow_step_name,
+        "feature_name": feature_name,
+        "prompt_name": prompt_name,
+        "prompt_version": prompt_version,
+        "provider": provider,
+    }
+    existing_columns = _table_columns(connection, "llm_usage")
+    columns = [
+        "user_id",
+        "model",
+        "operation",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+    ]
+    values: list[Any] = [
+        user_id,
+        model,
+        operation,
+        int(prompt_tokens),
+        int(completion_tokens),
+        total,
+    ]
+    for column, value in optional_values.items():
+        if column in existing_columns:
+            columns.append(column)
+            values.append(value)
+    columns.extend(["is_synthetic", "correlation_id"])
+    values.extend([1 if is_synthetic else 0, correlation_id])
+    placeholders = ", ".join("?" for _ in columns)
     cursor = connection.execute(
-        """
-        INSERT INTO llm_usage (
-            user_id, model, operation, prompt_tokens, completion_tokens,
-            total_tokens, is_synthetic, correlation_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
-        """,
-        (
-            user_id,
-            model,
-            operation,
-            int(prompt_tokens),
-            int(completion_tokens),
-            total,
-            1 if is_synthetic else 0,
-            correlation_id,
-        ),
+        f"INSERT INTO llm_usage ({', '.join(columns)}) VALUES ({placeholders});",
+        tuple(values),
     )
     connection.commit()
     return int(cursor.lastrowid)
@@ -288,7 +318,9 @@ def list_usage_events(
     rows = connection.execute(
         f"""
         SELECT id, user_id, model, operation, prompt_tokens, completion_tokens,
-               total_tokens, is_synthetic, correlation_id, created_at
+               total_tokens, workflow_run_id, workflow_step_id,
+               workflow_step_name, feature_name, prompt_name, prompt_version,
+               provider, is_synthetic, correlation_id, created_at
         FROM llm_usage
         {clause}
         ORDER BY id DESC
@@ -305,9 +337,16 @@ def list_usage_events(
             "prompt_tokens": int(row[4]),
             "completion_tokens": int(row[5]),
             "total_tokens": int(row[6]),
-            "is_synthetic": bool(row[7]),
-            "correlation_id": row[8],
-            "created_at": row[9],
+            "workflow_run_id": row[7],
+            "workflow_step_id": row[8],
+            "workflow_step_name": row[9],
+            "feature_name": row[10],
+            "prompt_name": row[11],
+            "prompt_version": row[12],
+            "provider": row[13],
+            "is_synthetic": bool(row[14]),
+            "correlation_id": row[15],
+            "created_at": row[16],
         }
         for row in rows
     ]

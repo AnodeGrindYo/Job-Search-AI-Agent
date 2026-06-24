@@ -55,6 +55,11 @@ def _rows_to_ints(rows: list[tuple[Any, ...]], index: int = 0) -> list[int]:
     return [int(row[index] or 0) for row in rows]
 
 
+def _has_column(connection: sqlite3.Connection, table: str, column: str) -> bool:
+    rows = connection.execute(f"PRAGMA table_info({table});").fetchall()
+    return any(str(row[1]) == column for row in rows)
+
+
 def summarize_business_plan_usage(
     connection: sqlite3.Connection,
     *,
@@ -105,6 +110,7 @@ def summarize_business_plan_usage(
     ).fetchall()
 
     campaign_rows = _campaign_token_rows(connection, scope=scope, since=since)
+    per_step_rows = _workflow_step_token_rows(connection, scope=scope, since=since)
     prompt_total = sum(int(row[2] or 0) for row in per_user_rows)
     completion_total = sum(int(row[3] or 0) for row in per_user_rows)
     total_tokens = prompt_total + completion_total
@@ -134,6 +140,7 @@ def summarize_business_plan_usage(
             "completion_tokens_per_llm_call": _distribution(_rows_to_ints(event_rows, 2)),
             "tokens_per_campaign": _distribution(_rows_to_ints(campaign_rows, 5)),
             "llm_calls_per_campaign": _distribution(_rows_to_ints(campaign_rows, 2)),
+            "tokens_per_workflow_step": _distribution(_rows_to_ints(per_step_rows, 4)),
         },
         "by_user": [
             {
@@ -168,21 +175,78 @@ def summarize_business_plan_usage(
                 "status": row[6],
                 "started_at": row[7],
                 "finished_at": row[8],
-                "attribution_method": "user_id_and_workflow_time_window",
+                "attribution_method": row[9],
                 "cost": estimate_cost(int(row[3]), int(row[4]), profile_id=cost_profile_id),
             }
             for row in campaign_rows
         ],
+        "by_workflow_step": [
+            {
+                "workflow_step_name": row[0],
+                "events": int(row[1]),
+                "prompt_tokens": int(row[2]),
+                "completion_tokens": int(row[3]),
+                "total_tokens": int(row[4]),
+                "cost": estimate_cost(int(row[2]), int(row[3]), profile_id=cost_profile_id),
+            }
+            for row in per_step_rows
+        ],
         "cost_profiles": list_cost_profiles(),
         "limitations": [
             "Token counts are real measured rows from llm_usage.",
-            "Campaign attribution uses user_id and workflow time windows until each LLM call carries a workflow_run_id.",
+            "Campaign attribution uses exact workflow_run_id when present; legacy rows fall back to user_id and workflow time windows.",
             "Money is not calculated unless a verified cost profile is selected.",
         ],
     }
 
 
 def _campaign_token_rows(
+    connection: sqlite3.Connection,
+    *,
+    scope: Scope,
+    since: str | None,
+) -> list[tuple[Any, ...]]:
+    if _has_column(connection, "llm_usage", "workflow_run_id"):
+        exact_rows = _exact_campaign_token_rows(connection, scope=scope, since=since)
+        if exact_rows:
+            return exact_rows
+
+    scope_filter = ""
+    params: list[Any] = []
+    if scope == "human":
+        scope_filter = "AND u.is_synthetic = 0"
+    elif scope == "synthetic":
+        scope_filter = "AND u.is_synthetic = 1"
+    if since:
+        scope_filter += " AND u.created_at >= ?"
+        params.append(since)
+    return connection.execute(
+        f"""
+        SELECT wr.id,
+               wr.workflow_name,
+               COUNT(u.id) AS events,
+               COALESCE(SUM(u.prompt_tokens), 0) AS prompt_tokens,
+               COALESCE(SUM(u.completion_tokens), 0) AS completion_tokens,
+               COALESCE(SUM(u.total_tokens), 0) AS total_tokens,
+               wr.status,
+               wr.started_at,
+               wr.finished_at,
+               'user_id_and_workflow_time_window' AS attribution_method
+        FROM workflow_runs AS wr
+        LEFT JOIN llm_usage AS u
+          ON u.user_id = wr.user_id
+         AND u.created_at >= wr.started_at
+         AND u.created_at <= COALESCE(wr.finished_at, CURRENT_TIMESTAMP)
+         {scope_filter}
+        GROUP BY wr.id
+        HAVING events > 0
+        ORDER BY total_tokens DESC;
+        """,
+        params,
+    ).fetchall()
+
+
+def _exact_campaign_token_rows(
     connection: sqlite3.Connection,
     *,
     scope: Scope,
@@ -207,15 +271,39 @@ def _campaign_token_rows(
                COALESCE(SUM(u.total_tokens), 0) AS total_tokens,
                wr.status,
                wr.started_at,
-               wr.finished_at
+               wr.finished_at,
+               'workflow_run_id' AS attribution_method
         FROM workflow_runs AS wr
-        LEFT JOIN llm_usage AS u
-          ON u.user_id = wr.user_id
-         AND u.created_at >= wr.started_at
-         AND u.created_at <= COALESCE(wr.finished_at, CURRENT_TIMESTAMP)
+        JOIN llm_usage AS u
+          ON u.workflow_run_id = wr.id
          {scope_filter}
         GROUP BY wr.id
         HAVING events > 0
+        ORDER BY total_tokens DESC;
+        """,
+        params,
+    ).fetchall()
+
+
+def _workflow_step_token_rows(
+    connection: sqlite3.Connection,
+    *,
+    scope: Scope,
+    since: str | None,
+) -> list[tuple[Any, ...]]:
+    if not _has_column(connection, "llm_usage", "workflow_step_name"):
+        return []
+    clause, params = _scope_user_filter(scope, since)
+    return connection.execute(
+        f"""
+        SELECT COALESCE(workflow_step_name, operation, 'unknown') AS workflow_step_name,
+               COUNT(*) AS events,
+               COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+               COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+               COALESCE(SUM(total_tokens), 0) AS total_tokens
+        FROM llm_usage
+        {clause}
+        GROUP BY COALESCE(workflow_step_name, operation, 'unknown')
         ORDER BY total_tokens DESC;
         """,
         params,

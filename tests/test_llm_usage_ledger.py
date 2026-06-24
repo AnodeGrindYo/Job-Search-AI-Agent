@@ -54,6 +54,38 @@ class LedgerRecordTests(unittest.TestCase):
         self.assertEqual(row[0], 160)
         self.assertEqual(row[1], 0)
 
+    def test_record_persists_workflow_attribution(self) -> None:
+        row_id = record_llm_usage(
+            self.conn,
+            user_id=self.human.id,
+            model="qwen3:8b",
+            prompt_tokens=120,
+            completion_tokens=40,
+            operation="letter_generation",
+            workflow_run_id=42,
+            workflow_step_id=7,
+            workflow_step_name="candidate_generation",
+            feature_name="workflow",
+            prompt_name="letter_writer",
+            prompt_version="v1",
+            provider="ollama",
+        )
+        row = self.conn.execute(
+            """
+            SELECT workflow_run_id, workflow_step_id, workflow_step_name,
+                   feature_name, prompt_name, prompt_version, provider
+            FROM llm_usage WHERE id = ?;
+            """,
+            (row_id,),
+        ).fetchone()
+        self.assertEqual(row[0], 42)
+        self.assertEqual(row[1], 7)
+        self.assertEqual(row[2], "candidate_generation")
+        self.assertEqual(row[3], "workflow")
+        self.assertEqual(row[4], "letter_writer")
+        self.assertEqual(row[5], "v1")
+        self.assertEqual(row[6], "ollama")
+
     def test_synthetic_flag_persisted(self) -> None:
         record_llm_usage(
             self.conn,
@@ -135,6 +167,7 @@ class SummaryScopeTests(unittest.TestCase):
         page = list_usage_events(self.conn, scope="all", limit=2, offset=0)
         self.assertEqual(page["total"], 3)
         self.assertEqual(len(page["data"]), 2)
+        self.assertIn("workflow_run_id", page["data"][0])
 
     def test_summary_since_filters_old_usage(self) -> None:
         self.conn.execute(
@@ -247,6 +280,19 @@ class BusinessPlanUsageTests(unittest.TestCase):
             "user_id_and_workflow_time_window",
         )
 
+    def test_business_plan_campaign_attribution_prefers_exact_workflow_run_id(self) -> None:
+        self.conn.execute(
+            "UPDATE llm_usage SET workflow_run_id = 10, workflow_step_name = 'letter_generation' WHERE user_id = ?;",
+            (self.user1.id,),
+        )
+        self.conn.commit()
+
+        summary = summarize_business_plan_usage(self.conn, scope="human")
+
+        self.assertEqual(summary["by_campaign"][0]["workflow_run_id"], 10)
+        self.assertEqual(summary["by_campaign"][0]["attribution_method"], "workflow_run_id")
+        self.assertEqual(summary["by_workflow_step"][0]["workflow_step_name"], "letter_generation")
+
     def test_business_plan_cost_requires_profile(self) -> None:
         no_profile = summarize_business_plan_usage(self.conn, scope="human")
         self.assertEqual(no_profile["totals"]["cost"]["status"], "not_configured")
@@ -299,7 +345,11 @@ class RecorderTests(unittest.TestCase):
     def test_recorder_attributes_synthetic_from_account_kind(self) -> None:
         import tempfile
         from pathlib import Path
-        from app.usage.context import set_current_user_id, reset_current_user_id
+        from app.usage.context import (
+            llm_usage_attribution,
+            reset_current_user_id,
+            set_current_user_id,
+        )
         from app.usage.recorder import install_db_usage_recorder
 
         tmp = Path(tempfile.mkdtemp()) / "usage.db"
@@ -313,21 +363,43 @@ class RecorderTests(unittest.TestCase):
         install_db_usage_recorder(tmp)
         try:
             set_current_user_id(synth.id)
-            ollama_client._emit_usage(
-                "qwen3:8b", {"prompt_eval_count": 50, "eval_count": 10}
-            )
+            with llm_usage_attribution(
+                workflow_run_id=99,
+                workflow_step_id=12,
+                workflow_step_name="profile_import",
+                feature_name="workflow",
+                operation="profile_import",
+                prompt_name="profile_extract",
+                prompt_version="v1",
+            ):
+                ollama_client._emit_usage(
+                    "qwen3:8b", {"prompt_eval_count": 50, "eval_count": 10}
+                )
         finally:
             reset_current_user_id()
             ollama_client.set_usage_observer(None)
 
         check = sqlite3.connect(tmp)
         row = check.execute(
-            "SELECT user_id, total_tokens, is_synthetic FROM llm_usage;"
+            """
+            SELECT user_id, total_tokens, is_synthetic, workflow_run_id,
+                   workflow_step_id, workflow_step_name, feature_name,
+                   operation, prompt_name, prompt_version, provider
+            FROM llm_usage;
+            """
         ).fetchone()
         check.close()
         self.assertEqual(row[0], synth.id)
         self.assertEqual(row[1], 60)
         self.assertEqual(row[2], 1)
+        self.assertEqual(row[3], 99)
+        self.assertEqual(row[4], 12)
+        self.assertEqual(row[5], "profile_import")
+        self.assertEqual(row[6], "workflow")
+        self.assertEqual(row[7], "profile_import")
+        self.assertEqual(row[8], "profile_extract")
+        self.assertEqual(row[9], "v1")
+        self.assertEqual(row[10], "ollama")
 
 
 if __name__ == "__main__":

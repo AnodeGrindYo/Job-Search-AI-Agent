@@ -776,6 +776,13 @@ CREATE TABLE IF NOT EXISTS llm_usage (
     prompt_tokens INTEGER NOT NULL DEFAULT 0,
     completion_tokens INTEGER NOT NULL DEFAULT 0,
     total_tokens INTEGER NOT NULL DEFAULT 0,
+    workflow_run_id INTEGER,
+    workflow_step_id INTEGER,
+    workflow_step_name TEXT,
+    feature_name TEXT,
+    prompt_name TEXT,
+    prompt_version TEXT,
+    provider TEXT,
     is_synthetic INTEGER NOT NULL DEFAULT 0 CHECK(is_synthetic IN (0, 1)),
     correlation_id TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -81,6 +81,15 @@ def _is_additive_compatible(connection: sqlite3.Connection) -> bool:
             "provider_message_id",
             "attempted_at",
         },
+        "llm_usage": {
+            "workflow_run_id",
+            "workflow_step_id",
+            "workflow_step_name",
+            "feature_name",
+            "prompt_name",
+            "prompt_version",
+            "provider",
+        },
     }
     rows = connection.execute(
         """
@@ -113,7 +122,7 @@ from pathlib import Path
 from app.config import AppConfig
 
 
-SCHEMA_VERSION = 37
+SCHEMA_VERSION = 38
 
 REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "companies": (
@@ -636,6 +645,13 @@ REQUIRED_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "prompt_tokens",
         "completion_tokens",
         "total_tokens",
+        "workflow_run_id",
+        "workflow_step_id",
+        "workflow_step_name",
+        "feature_name",
+        "prompt_name",
+        "prompt_version",
+        "provider",
         "is_synthetic",
         "correlation_id",
         "created_at",
@@ -649,6 +665,25 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
     Safe to call on any database state: columns that already exist are silently
     skipped; missing columns are added.
     """
+    _migrate_table_columns(
+        connection,
+        "llm_usage",
+        [
+            ("workflow_run_id", "INTEGER"),
+            ("workflow_step_id", "INTEGER"),
+            ("workflow_step_name", "TEXT"),
+            ("feature_name", "TEXT"),
+            ("prompt_name", "TEXT"),
+            ("prompt_version", "TEXT"),
+            ("provider", "TEXT"),
+        ],
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_llm_usage_workflow_run ON llm_usage(workflow_run_id);"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_llm_usage_feature ON llm_usage(feature_name);"
+    )
     _migrate_table_columns(
         connection,
         "job_openings",

@@ -187,6 +187,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             <div id="bp-campaigns-output" class="table-wrap"></div>
           </div>
           <div>
+            <h2>Par etape workflow</h2>
+            <div id="bp-steps-output" class="table-wrap"></div>
+          </div>
+          <div>
             <h2>Profil cout</h2>
             <pre id="bp-cost-output" class="compact">Non charge.</pre>
           </div>
@@ -449,6 +453,11 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("bp-campaigns-output").innerHTML = "<table><thead><tr><th>Run</th><th>Status</th><th class='right'>Calls</th><th class='right'>Tokens</th></tr></thead><tbody>"
         + campaigns.map((row) => "<tr><td>#" + row.workflow_run_id + " " + row.workflow_name + "</td><td>" + row.status + "</td><td class='right'>" + fmtInt(row.events)
           + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
+        + "</tbody></table>";
+      const steps = Array.isArray(data.by_workflow_step) ? data.by_workflow_step : [];
+      $("bp-steps-output").innerHTML = "<table><thead><tr><th>Etape</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
+        + steps.map((row) => "<tr><td>" + row.workflow_step_name + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
+          + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
         + "</tbody></table>";
       const cost = data.totals && data.totals.cost ? data.totals.cost : {};
       $("bp-cost-output").textContent = JSON.stringify(cost, null, 2);
