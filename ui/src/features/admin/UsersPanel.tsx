@@ -7,10 +7,11 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { DataTable } from "../../components/ui/DataTable";
 import { TextField } from "../../components/ui/Field";
+import { KeyValueList } from "../../components/ui/KeyValueList";
 import { Modal } from "../../components/ui/Modal";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
-import { asNumber, asString, pickList, unwrap } from "../../lib/format";
+import { asNumber, asRecord, asString, pickList, unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 /** Beta accounts: create users, issue tokens, enable/disable, revoke sessions. */
@@ -22,6 +23,7 @@ export function UsersPanel() {
   const [newName, setNewName] = useState("");
   const [tokenEmail, setTokenEmail] = useState("");
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
+  const [activity, setActivity] = useState<Record<string, unknown> | null>(null);
 
   const createUser = useAction(
     () => authApi.createUser(newEmail, newName),
@@ -61,6 +63,14 @@ export function UsersPanel() {
   const revokeSessions = useAction(
     (userId: number) => adminConsoleApi.revokeUserSessions(userId),
     { onSuccess: () => notify("Sessions révoquées ", "success") },
+  );
+
+  const loadActivity = useAction(
+    (userId: number) => adminConsoleApi.userActivity(userId),
+    {
+      onSuccess: (result) => setActivity(unwrap(result)),
+      onError: (error) => notify(error.message, "error"),
+    },
   );
 
   const users = pickList<Record<string, unknown>>(usersQuery.data, "users");
@@ -181,6 +191,14 @@ export function UsersPanel() {
                         >
                           Révoquer les sessions
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          busy={loadActivity.pending}
+                          onClick={() => void loadActivity.run(userId)}
+                        >
+                          Activite
+                        </Button>
                       </div>
                     );
                   },
@@ -213,6 +231,47 @@ export function UsersPanel() {
             >
               Copier
             </Button>
+          </div>
+        </Modal>
+      )}
+      {activity && (
+        <Modal title="Activite utilisateur" onClose={() => setActivity(null)}>
+          <div className="stack">
+            <KeyValueList
+              items={[
+                { label: "Utilisateur", value: asString(asRecord(activity.user).display_name) },
+                { label: "Statut", value: asString(asRecord(activity.user).status) },
+                { label: "Type", value: asString(asRecord(activity.user).account_kind) },
+                {
+                  label: "Usage tokens",
+                  value: asString(asRecord(asRecord(activity.usage).totals).total_tokens, "0"),
+                },
+                {
+                  label: "Appels LLM",
+                  value: asString(asRecord(asRecord(activity.usage).totals).events, "0"),
+                },
+                {
+                  label: "Missions lancees",
+                  value: asString(asRecord(activity.funnel).workflows_started, "0"),
+                },
+                {
+                  label: "Candidatures envoyees",
+                  value: asString(asRecord(activity.funnel).sends_succeeded, "0"),
+                },
+                { label: "Erreurs", value: asString(asRecord(activity.funnel).errors_recorded, "0") },
+              ]}
+            />
+            <Card title="Interactions">
+              <dl className="kv">
+                {Object.entries(asRecord(activity.event_counts)).map(([key, value]) => (
+                  <div key={key} style={{ display: "contents" }}>
+                    <dt>{key}</dt>
+                    <dd>{asString(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+            <p className="small muted">{asString(activity.privacy_note)}</p>
           </div>
         </Modal>
       )}

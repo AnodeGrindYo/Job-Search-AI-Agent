@@ -163,6 +163,38 @@ class ServerAuthRoutesTests(unittest.TestCase):
         self.assertEqual(me_response.status_code, 200)
         self.assertEqual(me_response.json()["email"], "created-user@example.com")
 
+    def test_admin_password_login_returns_admin_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                login_response = client.post(
+                    "/api/v1/auth/admin-password-login",
+                    json={"password": "JSUISPASLADMIN!"},
+                )
+                self.assertEqual(login_response.status_code, 201)
+                token = login_response.json()["token"]
+                me_response = client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        self.assertEqual(me_response.status_code, 200)
+        self.assertTrue(me_response.json()["is_admin"])
+
+    def test_admin_password_login_rejects_wrong_password(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.post(
+                    "/api/v1/auth/admin-password-login",
+                    json={"password": "wrong"},
+                )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json(), {"detail": "Invalid admin password."})
+
 
 if __name__ == "__main__":
     unittest.main()

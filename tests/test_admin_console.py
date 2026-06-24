@@ -17,6 +17,7 @@ from app.db.persistence.users import create_user, get_user_by_id, create_session
 from app.observability.bug_report import create_bug_report, ensure_bug_reports_table
 from app.observability.diagnostics import ensure_diagnostics_table, list_recent_events
 from app.observability.telemetry import TelemetryEvent, emit
+from app.usage.ledger import record_llm_usage
 from app.server.routes.admin_console import (
     _audit,
     admin_disable_user,
@@ -24,6 +25,7 @@ from app.server.routes.admin_console import (
     admin_list_bug_reports,
     admin_list_users,
     admin_revoke_user_sessions,
+    admin_user_activity,
     admin_funnel_metrics,
 )
 
@@ -52,6 +54,18 @@ def _make_db() -> sqlite3.Connection:
             label TEXT,
             expires_at TEXT,
             revoked INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE llm_usage (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            model TEXT NOT NULL,
+            operation TEXT,
+            prompt_tokens INTEGER NOT NULL DEFAULT 0,
+            completion_tokens INTEGER NOT NULL DEFAULT 0,
+            total_tokens INTEGER NOT NULL DEFAULT 0,
+            is_synthetic INTEGER NOT NULL DEFAULT 0,
+            correlation_id TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
     """)
@@ -235,6 +249,24 @@ class TestAdminUserManagement(unittest.TestCase):
         events = list_recent_events(self.conn, event_type="auth_event")
         actions = [e["detail"].get("admin_action") for e in events]
         self.assertIn("revoke_sessions", actions)
+
+    def test_user_activity_returns_funnel_and_usage_without_email(self):
+        emit(self.conn, user_id=2, event=TelemetryEvent.WORKFLOW_STARTED, is_consented=True)
+        record_llm_usage(
+            self.conn,
+            user_id=2,
+            model="qwen3.5",
+            prompt_tokens=100,
+            completion_tokens=25,
+        )
+        req = _make_request(self.conn)
+        result = admin_user_activity(2, req, connection=self.conn, admin=self.admin)
+
+        self.assertEqual(result["user"]["user_id"], 2)
+        self.assertNotIn("email", result["user"])
+        self.assertEqual(result["funnel"]["workflows_started"], 1)
+        self.assertEqual(result["usage"]["totals"]["total_tokens"], 125)
+        self.assertIn("workflow.started", result["event_counts"])
 
 
 # ---------------------------------------------------------------------------

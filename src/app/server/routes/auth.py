@@ -9,11 +9,13 @@ GET  /auth/onboarding   — return onboarding + automation gate for current user
 from __future__ import annotations
 
 import os
+import hmac
 from datetime import datetime, timezone
 
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict
 
 from app.auth.session import AuthUser, get_current_user, is_local_dev_mode, require_admin
 from app.server.dependencies import get_db
@@ -32,6 +34,16 @@ from app.onboarding.wizard import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_ADMIN_PASSWORD_ENV = "FASTJOBCRAWLER_ADMIN_PASSWORD"
+_DEFAULT_ADMIN_PASSWORD = "JSUISPASLADMIN!"
+
+
+class AdminPasswordLoginPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str
+    label: str = "admin-password-login"
 
 
 # ---------------------------------------------------------------------------
@@ -124,6 +136,55 @@ def get_onboarding(
             "remote_policy": profile.remote_policy,
         },
         "consent": state.consent.to_dict(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# POST /auth/admin-password-login  (private beta bootstrap for admin UI)
+# ---------------------------------------------------------------------------
+
+@router.post("/admin-password-login", status_code=201)
+def create_admin_session_from_password(
+    payload: AdminPasswordLoginPayload,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Create an admin token from the configured private-beta admin password.
+
+    The password is never stored. The returned bearer token is shown once and
+    then only its SHA-256 hash remains in ``user_sessions``.
+    """
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    expected_password = os.environ.get(_ADMIN_PASSWORD_ENV, _DEFAULT_ADMIN_PASSWORD)
+    if not hmac.compare_digest(payload.password, expected_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    admin_user = get_user_by_email(connection, "local@dev")
+    if admin_user is None or not admin_user.is_admin or admin_user.status != "active":
+        raise HTTPException(
+            status_code=503,
+            detail="Admin account is not available.",
+        )
+
+    raw_token, session = create_session(
+        connection,
+        admin_user.id,
+        label=(payload.label or "admin-password-login")[:120],
+    )
+    connection.commit()
+    return {
+        "token": raw_token,
+        "session_id": session.id,
+        "user_id": admin_user.id,
+        "email": admin_user.email,
+        "is_admin": True,
+        "warning": "Store this token securely; it cannot be retrieved again.",
     }
 
 

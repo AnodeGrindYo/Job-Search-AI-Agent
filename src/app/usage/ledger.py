@@ -178,6 +178,79 @@ def summarize_usage(connection: sqlite3.Connection, *, scope: Scope = "all") -> 
     }
 
 
+def summarize_usage_for_user(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    scope: Scope = "all",
+) -> dict[str, Any]:
+    """Return token totals and model breakdown for a single user."""
+    scope_filter = ""
+    params: list[Any] = [user_id]
+    if scope == "human":
+        scope_filter = " AND is_synthetic = 0"
+    elif scope == "synthetic":
+        scope_filter = " AND is_synthetic = 1"
+
+    totals_row = connection.execute(
+        f"""
+        SELECT
+            COUNT(*),
+            COALESCE(SUM(prompt_tokens), 0),
+            COALESCE(SUM(completion_tokens), 0),
+            COALESCE(SUM(total_tokens), 0),
+            MAX(created_at)
+        FROM llm_usage
+        WHERE user_id = ?{scope_filter};
+        """,
+        params,
+    ).fetchone()
+    model_rows = connection.execute(
+        f"""
+        SELECT model,
+               COUNT(*),
+               COALESCE(SUM(prompt_tokens), 0),
+               COALESCE(SUM(completion_tokens), 0),
+               COALESCE(SUM(total_tokens), 0)
+        FROM llm_usage
+        WHERE user_id = ?{scope_filter}
+        GROUP BY model
+        ORDER BY SUM(total_tokens) DESC;
+        """,
+        params,
+    ).fetchall()
+
+    by_model = []
+    estimated_cost = 0.0
+    for model, events, prompt, completion, total in model_rows:
+        cost = estimate_cost_usd(model or "", int(prompt), int(completion))
+        estimated_cost += cost
+        by_model.append(
+            {
+                "model": model,
+                "events": int(events),
+                "prompt_tokens": int(prompt),
+                "completion_tokens": int(completion),
+                "total_tokens": int(total),
+                "estimated_cost_usd": cost,
+            }
+        )
+
+    return {
+        "scope": scope,
+        "user_id": user_id,
+        "totals": {
+            "events": int(totals_row[0]),
+            "prompt_tokens": int(totals_row[1]),
+            "completion_tokens": int(totals_row[2]),
+            "total_tokens": int(totals_row[3]),
+            "last_at": totals_row[4],
+            "estimated_cost_usd": round(estimated_cost, 6),
+        },
+        "by_model": by_model,
+    }
+
+
 def list_usage_events(
     connection: sqlite3.Connection,
     *,

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { authApi } from "../../api/endpoints/auth";
 import { ApiError } from "../../api/http";
 import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/Field";
@@ -9,6 +10,8 @@ export function LoginPage() {
   const { loginWithToken, error: bootError, refreshMe } = useAuth();
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminPending, setAdminPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const onSubmit = async (event: FormEvent) => {
@@ -31,6 +34,33 @@ export function LoginPage() {
       );
     } finally {
       setPending(false);
+    }
+  };
+
+  const onAdminSubmit = async () => {
+    if (!adminPassword) {
+      setError("Saisissez le mot de passe administrateur.");
+      return;
+    }
+    setAdminPending(true);
+    setError(null);
+    try {
+      const result = await authApi.adminPasswordLogin(adminPassword);
+      const rawToken = typeof result.token === "string" ? result.token : "";
+      if (!rawToken) {
+        throw new Error("Token administrateur manquant.");
+      }
+      await loginWithToken(rawToken);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Mot de passe administrateur invalide."
+          : err instanceof ApiError
+            ? err.message
+            : "Connexion administrateur impossible.",
+      );
+    } finally {
+      setAdminPending(false);
     }
   };
 
@@ -67,6 +97,30 @@ export function LoginPage() {
         <Button type="submit" busy={pending}>
           Se connecter
         </Button>
+        <div className="divider" />
+        <div className="stack-sm">
+          <TextField
+            label="Mot de passe admin"
+            type="password"
+            placeholder="Acces administrateur"
+            value={adminPassword}
+            onChange={(event) => setAdminPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void onAdminSubmit();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            busy={adminPending}
+            onClick={() => void onAdminSubmit()}
+          >
+            Ouvrir la console admin
+          </Button>
+        </div>
         <button
           type="button"
           className="btn btn--ghost btn--sm"

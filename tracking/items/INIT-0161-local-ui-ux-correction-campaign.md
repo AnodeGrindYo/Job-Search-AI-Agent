@@ -381,3 +381,23 @@ nothing is sent without explicit consent.
   `python dev.py validate` was attempted but hit the 40-minute tool timeout
   without a failing assertion or usable final result, so full-repo validation is
   not claimed for this slice.
+- INIT-0161-ADMIN-PRIVACY-USAGE (DONE, commit pending): admin/password access,
+  workspace erasure and individual usage analytics. Scope: preserve the
+  existing admin console instead of creating a parallel product surface; add a
+  password-based private-beta admin login that issues a normal one-time bearer
+  token without storing the password; harden "delete my data" so it uses the
+  GDPR workspace purge helper, keeps only `users` + `user_sessions`, deletes
+  user-scoped metrics/logs such as `llm_usage` and `live_action_audit_log`, and
+  keeps foreign keys enabled to avoid orphan rows; add a destructive
+  confirmation dialog in Settings; add per-user sanitized admin activity
+  metrics combining funnel telemetry and token consumption without raw CV,
+  letters, tokens or secrets. Security note: no software can honestly be
+  described as impossible to hack; this slice implements bounded local security
+  controls, constant-time password comparison, hashed bearer tokens, admin
+  route authorization and privacy-preserving metrics. Validation pending in
+  current patch. Validation run: targeted `unittest` suites
+  `tests.test_server_auth`, `tests.test_server_settings`,
+  `tests.test_admin_console`, and `tests.test_llm_usage_ledger` passed
+  (50 tests); tracking governance passed; UI build passed via repo-local
+  Node; full `python dev.py validate` passed on the current repository state
+  (3686 tests OK, skipped=9, UI build OK, smoke OK).

@@ -200,6 +200,111 @@ class DeletionResult:
     note: str = ""
 
 
+PRESERVED_ACCESS_TABLES: frozenset[str] = frozenset({"users", "user_sessions"})
+
+
+def _quote_identifier(identifier: str) -> str:
+    if not identifier.replace("_", "").isalnum():
+        raise ValueError(f"Unsafe SQL identifier: {identifier!r}")
+    return f'"{identifier}"'
+
+
+def _tables_with_user_id(connection: sqlite3.Connection) -> list[str]:
+    rows = connection.execute(
+        """
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'table'
+          AND name NOT LIKE 'sqlite_%'
+        ORDER BY name ASC;
+        """
+    ).fetchall()
+    tables: list[str] = []
+    for (table_name,) in rows:
+        table = str(table_name)
+        if table in PRESERVED_ACCESS_TABLES:
+            continue
+        columns = connection.execute(f"PRAGMA table_info({_quote_identifier(table)});").fetchall()
+        if any(str(column[1]) == "user_id" for column in columns):
+            tables.append(table)
+    return tables
+
+
+def _delete_order(connection: sqlite3.Connection, tables: list[str]) -> list[str]:
+    table_set = set(tables)
+    referenced_by_table: dict[str, set[str]] = {table: set() for table in tables}
+    for table in tables:
+        foreign_keys = connection.execute(f"PRAGMA foreign_key_list({_quote_identifier(table)});").fetchall()
+        for foreign_key in foreign_keys:
+            parent = str(foreign_key[2])
+            if parent in table_set:
+                referenced_by_table[table].add(parent)
+
+    ordered: list[str] = []
+    pending = set(tables)
+    while pending:
+        children = sorted(
+            table for table in pending
+            if not (referenced_by_table[table] & pending)
+        )
+        if not children:
+            ordered.extend(sorted(pending))
+            break
+        ordered.extend(children)
+        pending.difference_update(children)
+    return ordered
+
+
+def purge_user_workspace_data(
+    connection: sqlite3.Connection,
+    user_id: int,
+    *,
+    confirm: bool = False,
+) -> DeletionResult:
+    """Delete all scoped user workspace data while preserving account access.
+
+    This is the product-facing reset used by Settings. It intentionally keeps
+    the account row and access-token sessions so the user can continue using the
+    same beta key after erasing their dossier.
+    """
+    if not confirm:
+        raise ValueError(
+            "workspace purge requires confirm=True because it deletes user data."
+        )
+
+    now = datetime.now(timezone.utc).isoformat()
+    deleted_tables: list[str] = []
+    total_rows = 0
+    previous_foreign_keys = connection.execute("PRAGMA foreign_keys;").fetchone()
+    foreign_keys_enabled = bool(previous_foreign_keys and previous_foreign_keys[0])
+    if not foreign_keys_enabled:
+        connection.execute("PRAGMA foreign_keys = ON;")
+
+    try:
+        for table in _delete_order(connection, _tables_with_user_id(connection)):
+            cursor = connection.execute(
+                f"DELETE FROM {_quote_identifier(table)} WHERE user_id = ?;",
+                (user_id,),
+            )
+            row_count = max(int(cursor.rowcount or 0), 0)
+            if row_count:
+                deleted_tables.append(f"{table} ({row_count} rows)")
+                total_rows += row_count
+        connection.commit()
+    finally:
+        if not foreign_keys_enabled:
+            connection.execute("PRAGMA foreign_keys = OFF;")
+
+    return DeletionResult(
+        user_id=user_id,
+        deleted_at=now,
+        tables_cleared=deleted_tables,
+        rows_affected=total_rows,
+        anonymized=False,
+        note="Workspace purge: user data deleted; account and access sessions preserved.",
+    )
+
+
 def delete_user_data(
     connection: sqlite3.Connection,
     user_id: int,

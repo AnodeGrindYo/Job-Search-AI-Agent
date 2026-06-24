@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { systemApi } from "../../api/endpoints/system";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { KeyValueList } from "../../components/ui/KeyValueList";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
@@ -15,11 +17,13 @@ import { clearAssistantConversation } from "../assistant/conversationStore";
 export function SettingsPage() {
   const { me, logout, refreshMe } = useAuth();
   const { notify } = useToast();
+  const [confirmReset, setConfirmReset] = useState(false);
   const settingsQuery = useQuery(() => systemApi.settings(), []);
   const healthQuery = useQuery(() => systemApi.health(), []);
 
   const resetWorkspace = useAction(() => systemApi.resetWorkspace(), {
     onSuccess: async () => {
+      setConfirmReset(false);
       if (me?.user_id) {
         clearAssistantConversation(me.user_id);
       }
@@ -73,9 +77,9 @@ export function SettingsPage() {
                 <Button
                   variant="danger"
                   busy={resetWorkspace.pending}
-                  onClick={() => void resetWorkspace.run()}
+                  onClick={() => setConfirmReset(true)}
                 >
-                  Reinitialiser mon dossier
+                  Supprimer mes donnees
                 </Button>
               </div>
               <p className="small muted">
@@ -137,6 +141,28 @@ export function SettingsPage() {
           </AsyncView>
         </Card>
       </div>
+      {confirmReset && (
+        <ConfirmDialog
+          title="Supprimer vos donnees FastJob ?"
+          tone="danger"
+          confirmLabel="Supprimer mes donnees"
+          pending={resetWorkspace.pending}
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => void resetWorkspace.run()}
+        >
+          <div className="stack">
+            <p>
+              FastJob va supprimer votre dossier de travail : profil, CV,
+              candidatures, historiques, usages LLM, journaux et preferences
+              lies a votre compte.
+            </p>
+            <p className="small muted">
+              Votre compte et votre token d'acces sont conserves pour que vous
+              puissiez repartir de zero sans redemander une invitation.
+            </p>
+          </div>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

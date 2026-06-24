@@ -14,6 +14,7 @@ from app.usage.ledger import (
     list_usage_events,
     record_llm_usage,
     summarize_usage,
+    summarize_usage_for_user,
 )
 from app.usage.pricing import estimate_cost_usd
 
@@ -116,6 +117,13 @@ class SummaryScopeTests(unittest.TestCase):
         summary = summarize_usage(self.conn, scope="all")
         models = {row["model"] for row in summary["by_model"]}
         self.assertEqual(models, {"qwen3:8b", "qwen3.5"})
+
+    def test_single_user_summary_excludes_other_users(self) -> None:
+        summary = summarize_usage_for_user(self.conn, user_id=self.human.id)
+        self.assertEqual(summary["user_id"], self.human.id)
+        self.assertEqual(summary["totals"]["total_tokens"], 1200)
+        self.assertEqual(summary["totals"]["events"], 1)
+        self.assertEqual(len(summary["by_model"]), 1)
 
     def test_estimated_cost_positive(self) -> None:
         summary = summarize_usage(self.conn, scope="all")

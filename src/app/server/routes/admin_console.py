@@ -43,6 +43,8 @@ from app.observability.diagnostics import (
     log_event,
 )
 from app.observability.telemetry import query_funnel_metrics
+from app.observability.telemetry import list_event_counts
+from app.usage.ledger import summarize_usage_for_user
 
 router = APIRouter(prefix="/admin/console", tags=["admin-console"])
 
@@ -232,6 +234,56 @@ def admin_revoke_user_sessions(
     _audit(connection, admin, "revoke_sessions", {"target_user_id": user_id})
 
     return {"user_id": user_id, "sessions_revoked": True, "acted_by": admin.id}
+
+
+@router.get("/users/{user_id}/activity")
+def admin_user_activity(
+    user_id: int,
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+    since: str | None = None,
+) -> dict:
+    """Return sanitized per-user interaction and token-consumption metrics."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+
+    _audit(
+        connection,
+        admin,
+        "view_user_activity",
+        {"target_user_id": user_id},
+    )
+    funnel = query_funnel_metrics(connection, since=since, user_id=user_id)
+    return {
+        "user": {
+            "user_id": user.id,
+            "display_name": user.display_name,
+            "status": user.status,
+            "is_admin": user.is_admin,
+            "account_kind": user.account_kind,
+            "created_at": user.created_at,
+        },
+        "funnel": {
+            "onboarding_started": funnel.onboarding_started,
+            "onboarding_completed": funnel.onboarding_completed,
+            "profiles_saved": funnel.profiles_saved,
+            "workflows_started": funnel.workflows_started,
+            "workflows_completed": funnel.workflows_completed,
+            "letters_generated": funnel.letters_generated,
+            "sends_attempted": funnel.sends_attempted,
+            "sends_succeeded": funnel.sends_succeeded,
+            "errors_recorded": funnel.errors_recorded,
+            "since": since or "all_time",
+        },
+        "event_counts": list_event_counts(connection, since=since, user_id=user_id),
+        "usage": summarize_usage_for_user(connection, user_id=user_id),
+        "privacy_note": "No raw CV, letter body, token or secret is exposed.",
+    }
 
 
 # ---------------------------------------------------------------------------

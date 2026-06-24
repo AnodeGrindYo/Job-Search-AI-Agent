@@ -9,6 +9,8 @@ export const adminConsoleApi = {
     http.post<Loose>(`/admin/console/users/${userId}/disable`),
   revokeUserSessions: (userId: number) =>
     http.post<Loose>(`/admin/console/users/${userId}/revoke-sessions`),
+  userActivity: (userId: number) =>
+    http.get<Loose>(`/admin/console/users/${userId}/activity`),
   bugReports: (query?: QueryParams) =>
     http.get<Loose>("/admin/console/bug-reports", query),
   diagnostics: (query?: QueryParams) =>

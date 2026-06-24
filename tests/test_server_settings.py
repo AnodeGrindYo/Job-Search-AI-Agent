@@ -12,6 +12,7 @@ from app.db import connect_database
 from app.cv_profile import upsert_cv_profile
 from app.qualification.profile import upsert_profile
 from app.db.persistence.users import create_session
+from app.usage.ledger import record_llm_usage
 from app.server import create_app
 
 
@@ -122,6 +123,21 @@ class ServerSettingsTests(unittest.TestCase):
                     VALUES (1, 'default', 'assistant-test', 'queued', 'once', 'test');
                     """
                 )
+                connection.execute(
+                    """
+                    INSERT INTO live_action_audit_log (
+                        user_id, action_type, dry_run, allowed, status
+                    )
+                    VALUES (1, 'application_email_send', 1, 0, 'blocked');
+                    """
+                )
+                record_llm_usage(
+                    connection,
+                    user_id=1,
+                    model="qwen3.5",
+                    prompt_tokens=10,
+                    completion_tokens=5,
+                )
                 connection.commit()
             finally:
                 connection.close()
@@ -133,9 +149,12 @@ class ServerSettingsTests(unittest.TestCase):
             self.assertEqual(reset_response.status_code, 200)
             payload = reset_response.json()
             self.assertTrue(payload["reset"])
-            self.assertIn("user_profile", payload["tables"])
-            self.assertIn("cv_profile", payload["tables"])
-            self.assertIn("workflow_runs", payload["tables"])
+            cleared_tables = " ".join(payload["tables"])
+            self.assertIn("user_profile", cleared_tables)
+            self.assertIn("cv_profile", cleared_tables)
+            self.assertIn("workflow_runs", cleared_tables)
+            self.assertIn("llm_usage", cleared_tables)
+            self.assertIn("live_action_audit_log", cleared_tables)
             self.assertEqual(payload["preserved"], ["users", "user_sessions"])
             self.assertEqual(me_response.status_code, 200)
 
@@ -144,6 +163,8 @@ class ServerSettingsTests(unittest.TestCase):
                 profile_count = check.execute("SELECT COUNT(*) FROM user_profile WHERE user_id = 1;").fetchone()[0]
                 cv_count = check.execute("SELECT COUNT(*) FROM cv_profile WHERE user_id = 1;").fetchone()[0]
                 run_count = check.execute("SELECT COUNT(*) FROM workflow_runs WHERE user_id = 1;").fetchone()[0]
+                usage_count = check.execute("SELECT COUNT(*) FROM llm_usage WHERE user_id = 1;").fetchone()[0]
+                live_audit_count = check.execute("SELECT COUNT(*) FROM live_action_audit_log WHERE user_id = 1;").fetchone()[0]
                 session_count = check.execute("SELECT COUNT(*) FROM user_sessions WHERE user_id = 1;").fetchone()[0]
             finally:
                 check.close()
@@ -151,6 +172,8 @@ class ServerSettingsTests(unittest.TestCase):
             self.assertEqual(profile_count, 0)
             self.assertEqual(cv_count, 0)
             self.assertEqual(run_count, 0)
+            self.assertEqual(usage_count, 0)
+            self.assertEqual(live_audit_count, 0)
             self.assertGreaterEqual(session_count, 1)
 
 
