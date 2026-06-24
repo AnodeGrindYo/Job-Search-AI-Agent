@@ -94,6 +94,25 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def load_repo_dotenv(path: Path = REPO_ROOT / ".env") -> None:
+    """Load simple KEY=VALUE entries without overriding the process environment."""
+    if not path.exists():
+        return
+
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        os.environ[key] = value
+
+
 def handle_bootstrap(args: argparse.Namespace) -> int:
     target_root = args.root_dir.resolve() if args.root_dir is not None else REPO_ROOT
     config = load_config(target_root)
@@ -387,6 +406,8 @@ def handle_validate(args: argparse.Namespace) -> int:
 
 
 def handle_serve(args: argparse.Namespace) -> int:
+    load_repo_dotenv()
+
     ui_build_exit_code = run_ui_build()
     if ui_build_exit_code != 0:
         return ui_build_exit_code

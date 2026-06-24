@@ -82,11 +82,29 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
     .compact { max-height: 220px; font-size: 12px; }
     .empty-state { color: #a7adbd; padding: 16px; border: 1px dashed #3a3f4c; border-radius: 8px; }
+    .fact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .fact { border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; }
+    .fact span { display: block; color: #a7adbd; font-size: 12px; margin-bottom: 6px; }
+    .fact strong { display: block; overflow-wrap: anywhere; }
+    .model-list { display: grid; gap: 10px; }
+    .model-card { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(120px, auto)) auto; gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .model-name { min-width: 0; overflow-wrap: anywhere; }
+    .model-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .user-list { display: grid; gap: 10px; }
+    .user-card { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(90px, auto)) minmax(260px, auto); gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .user-main { min-width: 0; overflow-wrap: anywhere; }
+    .integration-list { display: grid; gap: 10px; }
+    .integration-card { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(260px, 1.5fr); gap: 12px; align-items: start; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .status-configured { background: #123826; color: #9ef1bd; }
+    .status-disabled { background: #2a2d38; color: #c5c9d6; }
+    .status-error { background: #421923; color: #ff9aaa; }
     @media (max-width: 980px) {
       main { padding: 20px 14px 44px; }
       .hero, .admin-layout, .grid-wide, .users-layout, .model-layout, .model-tables { grid-template-columns: 1fr; }
       .side-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .model-card, .user-card, .integration-card { grid-template-columns: 1fr; }
+      .model-actions { justify-content: flex-start; }
     }
   </style>
 </head>
@@ -184,7 +202,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
                     <p class="muted">Comptes, sessions, tokens et statut d'acces.</p>
                   </div>
                 </div>
-                <div id="users-output" class="table-wrap table-scroll"></div>
+                <div id="users-output" class="user-list"></div>
               </section>
               <section class="card">
                 <h2>Utilisateur selectionne</h2>
@@ -223,18 +241,18 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               <div class="model-layout" style="margin-top:16px">
                 <div>
                   <h2>Etat Ollama</h2>
-                  <pre id="llm-model-status-output" class="compact">Non charge.</pre>
+                  <div id="llm-model-status-output" class="fact-grid"></div>
                   <h2 style="margin-top:16px">Par modele</h2>
-                  <div id="models-output" class="table-wrap"></div>
+                  <div id="models-output"></div>
                 </div>
                 <div class="model-tables">
                   <div>
                     <h2>Modeles installes</h2>
-                    <div id="llm-models-output" class="table-wrap table-scroll"></div>
+                    <div id="llm-models-output" class="model-list"></div>
                   </div>
                   <div>
                     <h2>Modeles en memoire</h2>
-                    <div id="llm-running-models-output" class="table-wrap"></div>
+                    <div id="llm-running-models-output" class="model-list"></div>
                   </div>
                 </div>
               </div>
@@ -290,7 +308,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               <div class="grid">
                 <div>
                   <h2>Services self-hosted</h2>
-                  <div id="integrations-output" class="table-wrap"></div>
+                  <div id="integrations-output" class="integration-list"></div>
                 </div>
                 <div>
                   <h2>Versions de prompts</h2>
@@ -328,6 +346,13 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
   <script>
     const tokenKey = "fastjob.admin.token";
     const $ = (id) => document.getElementById(id);
+    const adminState = {
+      activeTab: "users",
+      accounts: [],
+      usage: { data: { totals: {}, by_user: [], by_model: [] } },
+      behavior: null,
+      health: null,
+    };
 
     function setStatus(id, text, tone) {
       const el = $(id);
@@ -346,6 +371,19 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     function fmtMoney(value) {
       if (value === null || value === undefined) return "non configure";
       return "$" + Number(value || 0).toFixed(4);
+    }
+
+    function fmtBytes(value) {
+      const bytes = Number(value || 0);
+      if (!bytes) return "-";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let size = bytes;
+      let unit = 0;
+      while (size >= 1024 && unit < units.length - 1) {
+        size = size / 1024;
+        unit += 1;
+      }
+      return size.toFixed(unit === 0 ? 0 : 1) + " " + units[unit];
     }
 
     function sinceParam() {
@@ -389,11 +427,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     }
 
     function showTab(name) {
+      adminState.activeTab = name || "users";
       document.querySelectorAll("[data-tab]").forEach((button) => {
-        button.classList.toggle("active", button.getAttribute("data-tab") === name);
+        button.classList.toggle("active", button.getAttribute("data-tab") === adminState.activeTab);
       });
       document.querySelectorAll("[data-panel]").forEach((panel) => {
-        panel.classList.toggle("active", panel.getAttribute("data-panel") === name);
+        panel.classList.toggle("active", panel.getAttribute("data-panel") === adminState.activeTab);
       });
     }
 
@@ -408,20 +447,20 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         $("users-output").innerHTML = emptyTable("Aucun utilisateur.");
         return;
       }
-      $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Nom</th><th>Statut</th><th>Type</th><th class='right'>Sessions</th><th class='right'>Tokens</th><th>Actions</th></tr></thead><tbody>"
-        + rows.map((user) => {
+      $("users-output").innerHTML = rows.map((user) => {
           const usage = usageByUser.get(String(user.user_id)) || {};
           const action = user.status === "active" ? "suspend" : "enable";
-          return "<tr data-user-id='" + user.user_id + "'><td>" + user.user_id + "</td><td>" + (user.email || "-") + "</td><td>" + (user.display_name || "-") + "</td><td><span class='pill'>" + user.status
-            + "</span></td><td>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</td><td class='right mono'>" + fmtInt(user.sessions_count)
-            + "</td><td class='right mono'>" + fmtInt(usage.total_tokens) + "</td><td><div class='actions-cell'><button class='secondary' data-user-action='open' data-user-id='" + user.user_id + "'>Voir</button> "
+          return "<div class='user-card' data-user-id='" + user.user_id + "'><div class='user-main'><strong>" + (user.display_name || "-") + "</strong><div class='muted'>" + (user.email || "-") + "</div><div class='mono muted'>#" + user.user_id + "</div></div>"
+            + "<div><span class='muted'>Statut</span><div><span class='pill'>" + user.status + "</span></div></div>"
+            + "<div><span class='muted'>Type</span><div>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</div></div>"
+            + "<div><span class='muted'>Usage</span><div class='mono'>" + fmtInt(usage.total_tokens) + " tokens</div><div class='mono muted'>" + fmtInt(user.sessions_count) + " sessions</div></div>"
+            + "<div class='actions-cell'><button class='secondary' data-user-action='open' data-user-id='" + user.user_id + "'>Voir</button> "
             + "<button class='secondary' data-user-action='token' data-user-id='" + user.user_id + "'>Token</button> "
             + "<button class='" + (action === "suspend" ? "danger" : "secondary") + "' data-user-action='" + action + "' data-user-id='" + user.user_id + "'>" + (action === "suspend" ? "Suspendre" : "Activer") + "</button> "
-            + "<button class='danger' data-user-action='revoke' data-user-id='" + user.user_id + "'>Revoquer sessions</button></div></td></tr>";
-        }).join("")
-        + "</tbody></table>";
+            + "<button class='danger' data-user-action='revoke' data-user-id='" + user.user_id + "'>Revoquer sessions</button></div></div>";
+        }).join("");
       document.querySelectorAll("[data-user-id]").forEach((row) => {
-        if (row.tagName === "TR") {
+        if (row.classList.contains("user-card")) {
           row.addEventListener("click", () => loadUserActivity(row.getAttribute("data-user-id")));
         }
       });
@@ -439,10 +478,13 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         $("models-output").innerHTML = emptyTable("Aucune consommation par modele.");
         return;
       }
-      $("models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>Requetes</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Cout</th></tr></thead><tbody>"
-        + rows.map((model) => "<tr><td>" + model.model + "</td><td class='right'>" + fmtInt(model.events) + "</td><td class='right mono'>" + fmtInt(model.prompt_tokens)
-          + "</td><td class='right mono'>" + fmtInt(model.completion_tokens) + "</td><td class='right mono'>" + fmtMoney(model.estimated_cost_usd) + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("models-output").innerHTML = "<div class='model-list'>"
+        + rows.map((model) => "<div class='model-card'><div class='model-name'><strong>" + model.model + "</strong><div class='muted'>" + fmtInt(model.events) + " requetes</div></div>"
+          + "<div><span class='muted'>Input</span><div class='mono'>" + fmtInt(model.prompt_tokens) + "</div></div>"
+          + "<div><span class='muted'>Output</span><div class='mono'>" + fmtInt(model.completion_tokens) + "</div></div>"
+          + "<div><span class='muted'>Cout</span><div class='mono'>" + fmtMoney(model.estimated_cost_usd) + "</div></div>"
+          + "<div></div></div>").join("")
+        + "</div>";
     }
 
     function renderCountTable(id, rows, firstKey, firstLabel) {
@@ -474,9 +516,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         $("integrations-output").innerHTML = emptyTable("Aucune integration configuree.");
         return;
       }
-      $("integrations-output").innerHTML = "<table><thead><tr><th>Service</th><th>Statut</th><th>URL</th></tr></thead><tbody>"
-        + data.map((item) => "<tr><td>" + item.label + "</td><td><span class='pill'>" + item.status + "</span></td><td class='mono'>" + (item.url || "-") + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("integrations-output").innerHTML = data.map((item) => {
+        const statusClass = item.status === "configured" ? "status-configured" : item.status === "error" ? "status-error" : "status-disabled";
+        return "<div class='integration-card'><strong>" + item.label + "</strong><span class='pill " + statusClass + "'>" + item.status + "</span><div><div class='mono'>" + (item.url || "-") + "</div><p class='muted'>" + (item.reason || "Configuration non renseignee.") + "</p></div></div>";
+      }).join("");
     }
 
     function renderPrompts(rows) {
@@ -503,33 +546,35 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderLocalModels(payload) {
       const data = payload && payload.data ? payload.data : {};
-      $("llm-model-status-output").textContent = JSON.stringify({
-        reachable: data.reachable,
-        version: data.version,
-        configured_models: data.configured_models,
-        error: data.error,
-      }, null, 2);
+      const configured = data.configured_models || {};
+      $("llm-model-status-output").innerHTML =
+        "<div class='fact'><span>Ollama</span><strong>" + (data.reachable ? "joignable" : "indisponible") + "</strong></div>"
+        + "<div class='fact'><span>Version</span><strong>" + (data.version || "-") + "</strong></div>"
+        + "<div class='fact'><span>Modele primaire</span><strong>" + (configured.primary_model || "-") + "</strong></div>"
+        + "<div class='fact'><span>Modele secondaire</span><strong>" + (configured.secondary_model || "-") + "</strong></div>"
+        + (data.error ? "<div class='fact'><span>Erreur</span><strong>" + data.error + "</strong></div>" : "");
       const available = Array.isArray(data.available_models) ? data.available_models : [];
       if (!available.length) {
         $("llm-models-output").innerHTML = emptyTable(data.reachable ? "Aucun modele installe." : "Ollama indisponible.");
       } else {
-      $("llm-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th>Famille</th><th>Parametres</th><th class='right'>Taille</th><th>Actions</th></tr></thead><tbody>"
-        + available.map((model) => {
+      $("llm-models-output").innerHTML = available.map((model) => {
           const details = model.details || {};
           const name = model.name || model.model || "-";
-          return "<tr><td class='mono'>" + name + "</td><td>" + (details.family || "-") + "</td><td>" + (details.parameter_size || "-") + "</td><td class='right mono'>" + fmtInt(model.size) + "</td><td>"
-            + "<button class='secondary' data-model-action='test' data-model-name='" + name + "'>Tester</button> "
-            + "<button class='danger' data-model-action='delete' data-model-name='" + name + "'>Supprimer</button></td></tr>";
-        }).join("")
-        + "</tbody></table>";
+          return "<div class='model-card'><div class='model-name'><strong class='mono'>" + name + "</strong><div class='muted'>" + (details.family || "-") + "</div></div>"
+            + "<div><span class='muted'>Parametres</span><div>" + (details.parameter_size || "-") + "</div></div>"
+            + "<div><span class='muted'>Taille</span><div class='mono'>" + fmtBytes(model.size) + "</div></div>"
+            + "<div><span class='muted'>Format</span><div>" + (details.format || "-") + "</div></div>"
+            + "<div class='model-actions'><button class='secondary' data-model-action='test' data-model-name='" + name + "'>Tester</button>"
+            + "<button class='danger' data-model-action='delete' data-model-name='" + name + "'>Supprimer</button></div></div>";
+        }).join("");
       }
       const running = Array.isArray(data.running_models) ? data.running_models : [];
       if (!running.length) {
         $("llm-running-models-output").innerHTML = emptyTable("Aucun modele charge.");
       } else {
-      $("llm-running-models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>VRAM</th><th>Expire</th></tr></thead><tbody>"
-        + running.map((model) => "<tr><td class='mono'>" + (model.name || model.model || "-") + "</td><td class='right mono'>" + fmtInt(model.size_vram) + "</td><td>" + (model.expires_at || "-") + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("llm-running-models-output").innerHTML = running.map((model) => "<div class='model-card'><div class='model-name'><strong class='mono'>" + (model.name || model.model || "-") + "</strong></div>"
+        + "<div><span class='muted'>VRAM</span><div class='mono'>" + fmtBytes(model.size_vram) + "</div></div>"
+        + "<div><span class='muted'>Expire</span><div>" + (model.expires_at || "-") + "</div></div><div></div><div></div></div>").join("");
       }
       document.querySelectorAll("[data-model-action]").forEach((button) => {
         button.addEventListener("click", (event) => {
@@ -589,7 +634,11 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const inventory = inventoryPayload && Array.isArray(inventoryPayload.tables) ? inventoryPayload.tables : [];
       $("selected-user-hint").textContent = "Utilisateur #" + activity.user.user_id + " - " + activity.user.display_name;
       $("selected-user-output").innerHTML =
-        "<div class='kpi-grid' style='grid-template-columns:repeat(2,minmax(0,1fr))'>"
+        "<div class='toolbar'>"
+        + "<button class='secondary' data-user-action='token' data-user-id='" + activity.user.user_id + "'>Creer un token</button>"
+        + "<button class='danger' data-user-action='purge' data-user-id='" + activity.user.user_id + "'>Supprimer donnees utilisateur</button>"
+        + "</div>"
+        + "<div class='kpi-grid' style='grid-template-columns:repeat(2,minmax(0,1fr))'>"
         + "<div class='kpi'><span>Tokens</span><strong>" + fmtInt(totals.total_tokens) + "</strong></div>"
         + "<div class='kpi'><span>Cout verifie</span><strong>" + fmtMoney(totals.estimated_cost_usd) + "</strong></div>"
         + "<div class='kpi'><span>Workflows</span><strong>" + fmtInt(funnel.workflows_started) + "</strong></div>"
@@ -621,46 +670,101 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             .catch((error) => setStatus("action-status", error.message, "error"));
         });
       });
+      document.querySelectorAll("#selected-user-output [data-user-action]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          handleUserAction(button.getAttribute("data-user-action"), button.getAttribute("data-user-id"))
+            .catch((error) => setStatus("action-status", error.message, "error"));
+        });
+      });
     }
 
-    async function refresh() {
+    async function loadBaseData() {
       setStatus("action-status", "Chargement...", "muted");
       const since = sinceParam();
       const scope = $("scope-select").value;
-      const health = await api("/admin/console/health");
-      const accounts = await api("/admin/console/users");
-      const usage = await api("/admin/usage/summary" + query({ scope, since }));
-      const behavior = await api("/admin/console/behavior" + query({ since, limit: 80 }));
-      const llmObs = await api("/admin/llm-observability/summary");
-      const promptVersions = await api("/admin/llm-observability/prompts");
-      const promptEvals = await api("/admin/llm-observability/evaluations" + query({ limit: 80 }));
-      const businessPlan = await api("/admin/usage/business-plan" + query({ scope, since }));
-      const localModels = await api("/admin/llm-models/status");
+      const [health, accounts, usage] = await Promise.all([
+        api("/admin/console/health"),
+        api("/admin/console/users"),
+        api("/admin/usage/summary" + query({ scope, since })),
+      ]);
+      adminState.health = health;
+      adminState.accounts = accounts || [];
+      adminState.usage = usage || { data: { totals: {}, by_user: [], by_model: [] } };
       const data = usage.data || {};
       const totals = data.totals || {};
-      const obsData = llmObs.data || {};
-      const obsTotals = (obsData.observability && obsData.observability.totals) || {};
-      const integrations = obsData.integrations || [];
       $("kpi-tokens").textContent = fmtInt(totals.total_tokens);
       $("kpi-cost").textContent = fmtMoney(totals.estimated_cost_usd);
       $("kpi-users").textContent = fmtInt(totals.distinct_users);
-      $("kpi-pages").textContent = fmtInt(behavior.summary.totals.page_views);
-      $("kpi-actions").textContent = fmtInt(behavior.summary.totals.actions);
+      if (!adminState.behavior) {
+        $("kpi-pages").textContent = "-";
+        $("kpi-actions").textContent = "-";
+      }
+    }
+
+    async function loadUsersPanel() {
+      const data = adminState.usage.data || {};
+      renderUsers(adminState.accounts || [], data.by_user || []);
+    }
+
+    async function loadLlmPanel() {
+      const [localModels] = await Promise.all([
+        api("/admin/llm-models/status"),
+      ]);
+      const data = adminState.usage.data || {};
+      renderModels(data.by_model || []);
+      renderLocalModels(localModels);
+    }
+
+    async function loadBusinessPanel() {
+      const since = sinceParam();
+      const scope = $("scope-select").value;
+      const businessPlan = await api("/admin/usage/business-plan" + query({ scope, since }));
+      renderBusinessPlan(businessPlan.data || {});
+    }
+
+    async function loadObservabilityPanel() {
+      const [llmObs, promptVersions, promptEvals] = await Promise.all([
+        api("/admin/llm-observability/summary"),
+        api("/admin/llm-observability/prompts"),
+        api("/admin/llm-observability/evaluations" + query({ limit: 80 })),
+      ]);
+      const obsData = llmObs.data || {};
+      const obsTotals = (obsData.observability && obsData.observability.totals) || {};
+      const integrations = obsData.integrations || [];
       $("kpi-llm-events").textContent = fmtInt(obsTotals.events);
       $("kpi-llm-errors").textContent = fmtInt(obsTotals.errors);
       $("kpi-llm-latency").textContent = fmtInt(obsTotals.avg_latency_ms) + " ms";
       $("kpi-llm-ttft").textContent = fmtInt(obsTotals.avg_time_to_first_token_ms) + " ms";
       $("kpi-integrations").textContent = fmtInt(integrations.filter((item) => item.status === "configured").length);
-      renderUsers(accounts || [], data.by_user || []);
-      renderModels(data.by_model || []);
       renderIntegrations(integrations);
       renderPrompts(promptVersions.data || []);
       renderEvaluations(promptEvals.data || []);
-      renderLocalModels(localModels);
-      renderBusinessPlan(businessPlan.data || {});
+    }
+
+    async function loadBehaviorPanel() {
+      const since = sinceParam();
+      const behavior = await api("/admin/console/behavior" + query({ since, limit: 80 }));
+      adminState.behavior = behavior;
+      $("kpi-pages").textContent = fmtInt(behavior.summary.totals.page_views);
+      $("kpi-actions").textContent = fmtInt(behavior.summary.totals.actions);
       renderCountTable("pages-output", behavior.summary.top_pages, "path", "Page");
       renderCountTable("actions-output", behavior.summary.top_actions, "target", "Action");
       renderEvents(behavior.recent_events || []);
+    }
+
+    async function loadActivePanel() {
+      if (adminState.activeTab === "users") return loadUsersPanel();
+      if (adminState.activeTab === "llm") return loadLlmPanel();
+      if (adminState.activeTab === "business") return loadBusinessPanel();
+      if (adminState.activeTab === "observability") return loadObservabilityPanel();
+      if (adminState.activeTab === "behavior") return loadBehaviorPanel();
+    }
+
+    async function refresh() {
+      await loadBaseData();
+      await loadActivePanel();
+      const health = adminState.health || {};
       const healthMessage = health.recent_errors_count
         ? "Console a jour. " + health.recent_errors_count + " erreurs recentes a surveiller."
         : "Console a jour.";
@@ -702,6 +806,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       } else if (action === "revoke") {
         if (!confirm("Revoquer toutes les sessions de cet utilisateur ?")) return;
         await api("/admin/console/users/" + userId + "/revoke-sessions", { method: "POST" });
+      } else if (action === "purge") {
+        if (!confirm("Supprimer toutes les donnees workspace de cet utilisateur, sans supprimer ses tokens d'acces ?")) return;
+        await api("/admin/console/users/" + userId + "/purge-workspace", {
+          method: "POST",
+          body: JSON.stringify({ confirm: true }),
+        });
       }
       setStatus("action-status", "Action utilisateur appliquee.", "success");
       await refresh();
@@ -753,7 +863,13 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     $("period-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("scope-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     document.querySelectorAll("[data-tab]").forEach((button) => {
-      button.addEventListener("click", () => showTab(button.getAttribute("data-tab")));
+      button.addEventListener("click", () => {
+        showTab(button.getAttribute("data-tab"));
+        setStatus("action-status", "Chargement de la section...", "muted");
+        loadActivePanel()
+          .then(() => setStatus("action-status", "Section a jour.", "success"))
+          .catch((error) => setStatus("action-status", error.message, "error"));
+      });
     });
     $("pull-model-button").addEventListener("click", async () => {
       const name = $("pull-model-name").value.trim();

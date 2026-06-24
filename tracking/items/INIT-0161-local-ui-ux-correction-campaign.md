@@ -521,3 +521,13 @@ nothing is sent without explicit consent.
   tests.test_admin_llm_models` (35 tests OK);
   isolated UI build via
   `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed.
+- INIT-0161-ADMIN-UX-PERF-LLM-FIX (IN PROGRESS): corrective slice after
+  manual feedback that the admin console still had nested scrollbars, slow
+  section changes, unclear disabled observability, and cramped LLM model
+  management. Scope: make admin refresh load only base metrics plus the active
+  section, load section-specific data lazily on tab change, replace user and
+  local-model tables with responsive action cards, show Ollama status as facts
+  instead of raw JSON, render integration statuses with reason text, add direct
+  selected-user token and workspace-purge actions, and load repo `.env` only
+  for `dev.py serve`/`serve_api.py` so self-hosted integration variables are
+  visible without leaking or printing values. Validation so far pending.

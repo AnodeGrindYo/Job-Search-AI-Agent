@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
+import dev
 from fastapi.testclient import TestClient
 
 from app.server import create_app
@@ -77,6 +79,33 @@ class ServerUiTests(unittest.TestCase):
             self.assertIn('data-panel="llm"', response.text)
             self.assertIn("users-layout", response.text)
             self.assertIn("model-layout", response.text)
+            self.assertIn("integration-card", response.text)
+
+    def test_repo_dotenv_loader_does_not_override_existing_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text(
+                "FASTJOBCRAWLER_OPENPANEL_URL=http://localhost:3001\n"
+                "EXISTING_VALUE=from_file\n"
+                "QUOTED_VALUE='quoted local value'\n",
+                encoding="utf-8",
+            )
+
+            with patch.dict(
+                "os.environ",
+                {"EXISTING_VALUE": "from_shell"},
+                clear=True,
+            ):
+                dev.load_repo_dotenv(env_path)
+
+                import os
+
+                self.assertEqual(
+                    os.environ["FASTJOBCRAWLER_OPENPANEL_URL"],
+                    "http://localhost:3001",
+                )
+                self.assertEqual(os.environ["EXISTING_VALUE"], "from_shell")
+                self.assertEqual(os.environ["QUOTED_VALUE"], "quoted local value")
 
 
 if __name__ == "__main__":
