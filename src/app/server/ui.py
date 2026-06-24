@@ -21,8 +21,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
   <title>FastJob Admin</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
     body { margin: 0; background: #0b0b0f; color: #f4f6fb; }
-    main { max-width: 1480px; margin: 0 auto; padding: 28px 24px 56px; }
+    main { max-width: 1360px; margin: 0 auto; padding: 28px 24px 56px; }
     h1, h2 { margin: 0; }
     h1 { font-size: 28px; }
     h2 { font-size: 17px; }
@@ -50,8 +51,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .grid-wide { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(380px, .65fr); gap: 16px; }
     .users-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(390px, .55fr); gap: 16px; align-items: start; }
-    .model-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
-    .model-tables { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .65fr); gap: 16px; }
+    .model-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+    .model-tables { display: grid; grid-template-columns: 1fr; gap: 16px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
     .kpi { background: #161820; border: 1px solid #303441; border-radius: 8px; padding: 14px; min-height: 88px; }
     .kpi span { display: block; color: #a7adbd; font-size: 12px; }
@@ -85,16 +86,20 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .fact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
     .fact { border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; }
     .fact span { display: block; color: #a7adbd; font-size: 12px; margin-bottom: 6px; }
-    .fact strong { display: block; overflow-wrap: anywhere; }
+    .fact strong { display: block; overflow-wrap: break-word; }
     .model-list { display: grid; gap: 10px; }
-    .model-card { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(120px, auto)) auto; gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
-    .model-name { min-width: 0; overflow-wrap: anywhere; }
+    .model-card { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(84px, .45fr)) minmax(118px, auto); gap: 12px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .model-name { min-width: 0; overflow-wrap: break-word; }
     .model-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     .user-list { display: grid; gap: 10px; }
     .user-card { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(90px, auto)) minmax(260px, auto); gap: 14px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
-    .user-main { min-width: 0; overflow-wrap: anywhere; }
+    .user-main { min-width: 0; overflow-wrap: break-word; }
     .integration-list { display: grid; gap: 10px; }
-    .integration-card { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(260px, 1.5fr); gap: 12px; align-items: start; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .integration-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; }
+    .integration-reason { grid-column: 1 / -1; overflow-wrap: anywhere; }
+    .usage-list { display: grid; gap: 10px; }
+    .usage-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: center; border: 1px solid #303441; border-radius: 8px; padding: 12px; background: #12131a; min-width: 0; width: 100%; }
+    .usage-label { grid-column: 1 / -1; min-width: 0; overflow-wrap: break-word; }
     .status-configured { background: #123826; color: #9ef1bd; }
     .status-disabled { background: #2a2d38; color: #c5c9d6; }
     .status-error { background: #421923; color: #ff9aaa; }
@@ -103,15 +108,17 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       .hero, .admin-layout, .grid-wide, .users-layout, .model-layout, .model-tables { grid-template-columns: 1fr; }
       .side-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .model-card, .user-card, .integration-card { grid-template-columns: 1fr; }
+      .model-card, .user-card, .integration-card, .usage-row { grid-template-columns: 1fr; }
       .model-actions { justify-content: flex-start; }
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>FastJob Admin</h1>
-    <p>Console separee de l'application utilisateur. Le token admin reste dans sessionStorage et n'est pas partage avec le token utilisateur.</p>
+    <header id="standalone-header">
+      <h1>FastJob Admin</h1>
+      <p>Console separee de l'application utilisateur. Le token admin reste dans sessionStorage et n'est pas partage avec le token utilisateur.</p>
+    </header>
 
     <section class="card" id="login-panel">
       <h2>Connexion admin</h2>
@@ -162,7 +169,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         <nav class="side-nav" aria-label="Navigation admin">
           <button type="button" class="active" data-tab="users">Utilisateurs</button>
           <button type="button" data-tab="llm">Modeles LLM</button>
-          <button type="button" data-tab="business">Business plan</button>
+          <button type="button" data-tab="business">Couts LLM</button>
           <button type="button" data-tab="observability">Observabilite</button>
           <button type="button" data-tab="behavior">Comportement</button>
         </nav>
@@ -263,8 +270,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             <section class="card">
               <div class="section-title">
                 <div>
-                  <h2>Business plan LLM reel</h2>
-                  <p class="muted">Les tokens sont mesures. Le cout reste non calcule tant qu'aucun profil tarifaire verifie n'est selectionne.</p>
+                  <h2>Usage et couts LLM</h2>
+                  <p class="muted">Tokens mesures par utilisateur, operation, campagne et etape workflow. Les couts restent vides sans profil tarifaire verifie.</p>
                 </div>
               </div>
               <div class="kpi-grid">
@@ -277,19 +284,19 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               <div class="grid">
                 <div>
                   <h2>Par operation</h2>
-                  <div id="bp-operations-output" class="table-wrap"></div>
+                  <div id="bp-operations-output" class="usage-list"></div>
                 </div>
                 <div>
                   <h2>Par campagne</h2>
-                  <div id="bp-campaigns-output" class="table-wrap"></div>
+                  <div id="bp-campaigns-output" class="usage-list"></div>
                 </div>
                 <div>
                   <h2>Par etape workflow</h2>
-                  <div id="bp-steps-output" class="table-wrap"></div>
+                  <div id="bp-steps-output" class="usage-list"></div>
                 </div>
                 <div>
                   <h2>Profil cout</h2>
-                  <pre id="bp-cost-output" class="compact">Non charge.</pre>
+                  <div id="bp-cost-output" class="fact-grid"></div>
                 </div>
               </div>
             </section>
@@ -424,6 +431,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     function showConsole(open) {
       $("login-panel").hidden = open;
       $("console-panel").hidden = !open;
+      $("standalone-header").hidden = open;
     }
 
     function showTab(name) {
@@ -518,7 +526,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       }
       $("integrations-output").innerHTML = data.map((item) => {
         const statusClass = item.status === "configured" ? "status-configured" : item.status === "error" ? "status-error" : "status-disabled";
-        return "<div class='integration-card'><strong>" + item.label + "</strong><span class='pill " + statusClass + "'>" + item.status + "</span><div><div class='mono'>" + (item.url || "-") + "</div><p class='muted'>" + (item.reason || "Configuration non renseignee.") + "</p></div></div>";
+        return "<div class='integration-card'><strong>" + item.label + "</strong><span class='pill " + statusClass + "'>" + item.status + "</span><div class='integration-reason'><div class='mono'>" + (item.url || "-") + "</div><p class='muted'>" + (item.reason || "Configuration non renseignee.") + "</p></div></div>";
       }).join("");
     }
 
@@ -598,31 +606,37 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       if (!operations.length) {
         $("bp-operations-output").innerHTML = emptyTable("Aucune operation LLM.");
       } else {
-      $("bp-operations-output").innerHTML = "<table><thead><tr><th>Operation</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
-        + operations.map((row) => "<tr><td>" + row.operation + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
-          + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("bp-operations-output").innerHTML = operations.map((row) => "<div class='usage-row'><div class='usage-label'><strong>" + (row.operation || "unknown") + "</strong></div>"
+        + "<div><span class='muted'>Calls</span><div class='mono'>" + fmtInt(row.events) + "</div></div>"
+        + "<div><span class='muted'>Input</span><div class='mono'>" + fmtInt(row.prompt_tokens) + "</div></div>"
+        + "<div><span class='muted'>Output</span><div class='mono'>" + fmtInt(row.completion_tokens) + "</div></div>"
+        + "<div><span class='muted'>Total</span><div class='mono'>" + fmtInt(row.total_tokens) + "</div></div></div>").join("");
       }
       const campaigns = Array.isArray(data.by_campaign) ? data.by_campaign : [];
       if (!campaigns.length) {
         $("bp-campaigns-output").innerHTML = emptyTable("Aucune campagne mesuree.");
       } else {
-      $("bp-campaigns-output").innerHTML = "<table><thead><tr><th>Run</th><th>Status</th><th class='right'>Calls</th><th class='right'>Tokens</th></tr></thead><tbody>"
-        + campaigns.map((row) => "<tr><td>#" + row.workflow_run_id + " " + row.workflow_name + "</td><td>" + row.status + "</td><td class='right'>" + fmtInt(row.events)
-          + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("bp-campaigns-output").innerHTML = campaigns.map((row) => "<div class='usage-row'><div class='usage-label'><strong>#" + row.workflow_run_id + " " + (row.workflow_name || "") + "</strong><div class='muted'>" + (row.status || "-") + "</div></div>"
+        + "<div><span class='muted'>Calls</span><div class='mono'>" + fmtInt(row.events) + "</div></div>"
+        + "<div><span class='muted'>Tokens</span><div class='mono'>" + fmtInt(row.total_tokens) + "</div></div>"
+        + "<div></div><div></div></div>").join("");
       }
       const steps = Array.isArray(data.by_workflow_step) ? data.by_workflow_step : [];
       if (!steps.length) {
         $("bp-steps-output").innerHTML = emptyTable("Aucune etape workflow mesuree.");
       } else {
-      $("bp-steps-output").innerHTML = "<table><thead><tr><th>Etape</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
-        + steps.map((row) => "<tr><td>" + row.workflow_step_name + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
-          + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
-        + "</tbody></table>";
+      $("bp-steps-output").innerHTML = steps.map((row) => "<div class='usage-row'><div class='usage-label'><strong>" + (row.workflow_step_name || "unknown") + "</strong></div>"
+        + "<div><span class='muted'>Calls</span><div class='mono'>" + fmtInt(row.events) + "</div></div>"
+        + "<div><span class='muted'>Input</span><div class='mono'>" + fmtInt(row.prompt_tokens) + "</div></div>"
+        + "<div><span class='muted'>Output</span><div class='mono'>" + fmtInt(row.completion_tokens) + "</div></div>"
+        + "<div><span class='muted'>Total</span><div class='mono'>" + fmtInt(row.total_tokens) + "</div></div></div>").join("");
       }
       const cost = data.totals && data.totals.cost ? data.totals.cost : {};
-      $("bp-cost-output").textContent = JSON.stringify(cost, null, 2);
+      $("bp-cost-output").innerHTML =
+        "<div class='fact'><span>Statut</span><strong>" + (cost.status || "not_configured") + "</strong></div>"
+        + "<div class='fact'><span>Profil</span><strong>" + (cost.profile || "-") + "</strong></div>"
+        + "<div class='fact'><span>Devise</span><strong>" + (cost.currency || "-") + "</strong></div>"
+        + "<div class='fact'><span>Message</span><strong>" + (cost.message || "Aucun profil tarifaire verifie selectionne.") + "</strong></div>";
     }
 
     function renderSelectedUser(activity, sessionsPayload, inventoryPayload) {

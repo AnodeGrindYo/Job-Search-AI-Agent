@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -23,7 +24,7 @@ from app.llm.ollama_client import generate
 router = APIRouter(prefix="/admin/llm-models", tags=["admin", "llm-models"])
 
 OLLAMA_BASE_URL = "http://localhost:11434"
-OLLAMA_TIMEOUT_SECONDS = 10
+OLLAMA_TIMEOUT_SECONDS = 5
 OLLAMA_PULL_TIMEOUT_SECONDS = 1800
 
 
@@ -135,9 +136,13 @@ def admin_llm_model_status(
     admin: AuthUser = Depends(require_admin),
 ) -> dict[str, Any]:
     """Return Ollama status, installed models and running models."""
-    version, version_error = _safe_ollama_call("/api/version")
-    tags, tags_error = _safe_ollama_call("/api/tags")
-    running, running_error = _safe_ollama_call("/api/ps")
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        version_future = executor.submit(_safe_ollama_call, "/api/version")
+        tags_future = executor.submit(_safe_ollama_call, "/api/tags")
+        running_future = executor.submit(_safe_ollama_call, "/api/ps")
+        version, version_error = version_future.result()
+        tags, tags_error = tags_future.result()
+        running, running_error = running_future.result()
     reachable = version_error is None and tags_error is None
     return {
         "data": {

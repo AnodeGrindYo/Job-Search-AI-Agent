@@ -530,4 +530,18 @@ nothing is sent without explicit consent.
   instead of raw JSON, render integration statuses with reason text, add direct
   selected-user token and workspace-purge actions, and load repo `.env` only
   for `dev.py serve`/`serve_api.py` so self-hosted integration variables are
-  visible without leaking or printing values. Validation so far pending.
+  visible without leaking or printing values. Follow-up correction after
+  rendered screenshots: remove fragile narrow columns, rename "Business plan"
+  to "Couts LLM", hide the duplicate standalone header after login, replace
+  raw cost JSON with fact cards, ensure model/usage labels do not split
+  vertically, and parallelize Ollama status calls. Validation so far:
+  `python -m compileall -q src\app\server\ui.py
+  src\app\server\routes\admin_llm_models.py` passed;
+  `python -m unittest tests.test_server_ui tests.test_admin_llm_models
+  tests.test_admin_console` (36 tests OK); inline admin JS passed Node
+  `--check`; isolated UI build passed earlier in this slice; Playwright
+  screenshots against `http://127.0.0.1:8420/admin-console` passed with
+  `bodyScrollWidth == viewport`, zero viewport overflows, and zero internal
+  card overflows on LLM, Couts LLM, and Observabilite panels; local
+  `/admin/llm-models/status` measured about 2.1s after parallelization
+  instead of about 11.3s before.

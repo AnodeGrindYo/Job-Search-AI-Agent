@@ -80,6 +80,8 @@ class ServerUiTests(unittest.TestCase):
             self.assertIn("users-layout", response.text)
             self.assertIn("model-layout", response.text)
             self.assertIn("integration-card", response.text)
+            self.assertIn("Couts LLM", response.text)
+            self.assertNotIn(">Business plan<", response.text)
 
     def test_repo_dotenv_loader_does_not_override_existing_environment(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
