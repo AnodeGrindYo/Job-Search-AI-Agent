@@ -401,7 +401,7 @@ nothing is sent without explicit consent.
   (50 tests); tracking governance passed; UI build passed via repo-local
   Node; full `python dev.py validate` passed on the current repository state
   (3686 tests OK, skipped=9, UI build OK, smoke OK).
-- INIT-0161-ADMIN-SEPARATION-FIX (DONE, commit 00ea459a): corrective slice after manual
+- INIT-0161-ADMIN-SEPARATION-FIX (DONE, commit 415664af): corrective slice after manual
   browser feedback. Remove admin password entry, admin route, admin navigation,
   and local-mode retry text from the user-facing React app; expose a standalone
   backend-served `/admin-console` page that keeps the admin bearer token in a
