@@ -114,7 +114,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       </div>
       <div class="kpi-grid">
         <div class="kpi"><span>Tokens LLM</span><strong id="kpi-tokens">-</strong></div>
-        <div class="kpi"><span>Cout estime</span><strong id="kpi-cost">-</strong></div>
+        <div class="kpi"><span>Cout verifie</span><strong id="kpi-cost">-</strong></div>
         <div class="kpi"><span>Utilisateurs actifs</span><strong id="kpi-users">-</strong></div>
         <div class="kpi"><span>Pages vues</span><strong id="kpi-pages">-</strong></div>
         <div class="kpi"><span>Actions UI</span><strong id="kpi-actions">-</strong></div>
@@ -140,6 +140,31 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div>
             <h2>Evals recentes</h2>
             <div id="evals-output" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Business plan LLM reel</h2>
+        <p class="muted">Les tokens sont mesures. Le cout reste non calcule tant qu'aucun profil tarifaire verifie n'est selectionne.</p>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Min tokens / user</span><strong id="bp-user-min">-</strong></div>
+          <div class="kpi"><span>Moy tokens / user</span><strong id="bp-user-avg">-</strong></div>
+          <div class="kpi"><span>Mediane / user</span><strong id="bp-user-med">-</strong></div>
+          <div class="kpi"><span>P95 / user</span><strong id="bp-user-p95">-</strong></div>
+          <div class="kpi"><span>Max / campagne</span><strong id="bp-campaign-max">-</strong></div>
+        </div>
+        <div class="grid">
+          <div>
+            <h2>Par operation</h2>
+            <div id="bp-operations-output" class="table-wrap"></div>
+          </div>
+          <div>
+            <h2>Par campagne</h2>
+            <div id="bp-campaigns-output" class="table-wrap"></div>
+          </div>
+          <div>
+            <h2>Profil cout</h2>
+            <pre id="bp-cost-output" class="compact">Non charge.</pre>
           </div>
         </div>
       </section>
@@ -235,6 +260,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     }
 
     function fmtMoney(value) {
+      if (value === null || value === undefined) return "non configure";
       return "$" + Number(value || 0).toFixed(4);
     }
 
@@ -334,6 +360,30 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         + "</tbody></table>";
     }
 
+    function renderBusinessPlan(businessPlan) {
+      const data = businessPlan || {};
+      const dist = data.distributions || {};
+      const userTokens = dist.tokens_per_user || {};
+      const campaignTokens = dist.tokens_per_campaign || {};
+      $("bp-user-min").textContent = fmtInt(userTokens.min);
+      $("bp-user-avg").textContent = fmtInt(userTokens.avg);
+      $("bp-user-med").textContent = fmtInt(userTokens.median);
+      $("bp-user-p95").textContent = fmtInt(userTokens.p95);
+      $("bp-campaign-max").textContent = fmtInt(campaignTokens.max);
+      const operations = Array.isArray(data.by_operation) ? data.by_operation : [];
+      $("bp-operations-output").innerHTML = "<table><thead><tr><th>Operation</th><th class='right'>Calls</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Total</th></tr></thead><tbody>"
+        + operations.map((row) => "<tr><td>" + row.operation + "</td><td class='right'>" + fmtInt(row.events) + "</td><td class='right mono'>" + fmtInt(row.prompt_tokens)
+          + "</td><td class='right mono'>" + fmtInt(row.completion_tokens) + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
+        + "</tbody></table>";
+      const campaigns = Array.isArray(data.by_campaign) ? data.by_campaign : [];
+      $("bp-campaigns-output").innerHTML = "<table><thead><tr><th>Run</th><th>Status</th><th class='right'>Calls</th><th class='right'>Tokens</th></tr></thead><tbody>"
+        + campaigns.map((row) => "<tr><td>#" + row.workflow_run_id + " " + row.workflow_name + "</td><td>" + row.status + "</td><td class='right'>" + fmtInt(row.events)
+          + "</td><td class='right mono'>" + fmtInt(row.total_tokens) + "</td></tr>").join("")
+        + "</tbody></table>";
+      const cost = data.totals && data.totals.cost ? data.totals.cost : {};
+      $("bp-cost-output").textContent = JSON.stringify(cost, null, 2);
+    }
+
     function renderSelectedUser(activity) {
       const usage = activity.usage || { totals: {}, by_model: [] };
       const funnel = activity.funnel || {};
@@ -343,7 +393,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("selected-user-output").innerHTML =
         "<div class='kpi-grid' style='grid-template-columns:repeat(2,minmax(0,1fr))'>"
         + "<div class='kpi'><span>Tokens</span><strong>" + fmtInt(totals.total_tokens) + "</strong></div>"
-        + "<div class='kpi'><span>Cout estime</span><strong>" + fmtMoney(totals.estimated_cost_usd) + "</strong></div>"
+        + "<div class='kpi'><span>Cout verifie</span><strong>" + fmtMoney(totals.estimated_cost_usd) + "</strong></div>"
         + "<div class='kpi'><span>Workflows</span><strong>" + fmtInt(funnel.workflows_started) + "</strong></div>"
         + "<div class='kpi'><span>Actions UI</span><strong>" + fmtInt((behavior.summary && behavior.summary.totals && behavior.summary.totals.actions) || 0) + "</strong></div>"
         + "</div>"
@@ -366,6 +416,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const llmObs = await api("/admin/llm-observability/summary");
       const promptVersions = await api("/admin/llm-observability/prompts");
       const promptEvals = await api("/admin/llm-observability/evaluations" + query({ limit: 80 }));
+      const businessPlan = await api("/admin/usage/business-plan" + query({ scope, since }));
       const data = usage.data || {};
       const totals = data.totals || {};
       const obsData = llmObs.data || {};
@@ -386,6 +437,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       renderIntegrations(integrations);
       renderPrompts(promptVersions.data || []);
       renderEvaluations(promptEvals.data || []);
+      renderBusinessPlan(businessPlan.data || {});
       renderCountTable("pages-output", behavior.summary.top_pages, "path", "Page");
       renderCountTable("actions-output", behavior.summary.top_actions, "target", "Action");
       renderEvents(behavior.recent_events || []);

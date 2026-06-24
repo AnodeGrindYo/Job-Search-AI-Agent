@@ -8,7 +8,7 @@ FastJob admin console. FastJob must start without any of these services.
 FastJob always keeps critical LLM usage and observability metrics in SQLite:
 
 - token usage by user/model
-- estimated cost
+- cost only when a verified profile is explicitly selected
 - latency fields when available
 - LLM errors
 - prompt versions
@@ -16,6 +16,24 @@ FastJob always keeps critical LLM usage and observability metrics in SQLite:
 
 Raw CVs, cover letters, prompts, responses, tokens, passwords, emails, phones
 and addresses must not be stored in observability tables.
+
+## Cost Discipline
+
+FastJob does not calculate money from placeholder rates. Token counts are real;
+cost is `null` until `FASTJOBCRAWLER_LLM_COST_PROFILE` selects a verified
+profile.
+
+Available built-in profiles:
+
+- `mistral_large_official_2026_06_24`: Mistral Large official API pricing,
+  USD per million input/output tokens, checked on 2026-06-24.
+- `scaleway_generative_apis_beta_2026_06_24`: Scaleway beta status. Cost is
+  zero only because the official beta page says the beta is free; this is not a
+  production GA price.
+
+```env
+FASTJOBCRAWLER_LLM_COST_PROFILE=mistral_large_official_2026_06_24
+```
 
 ## Optional Services
 

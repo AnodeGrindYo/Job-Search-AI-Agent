@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Literal
 
-from app.usage.pricing import estimate_cost_usd
+from app.usage.pricing import estimate_cost, estimate_cost_usd
 
 Scope = Literal["all", "human", "synthetic"]
 
@@ -116,9 +116,8 @@ def _per_model(connection: sqlite3.Connection, scope: Scope, *, since: str | Non
                 "prompt_tokens": int(prompt),
                 "completion_tokens": int(completion),
                 "total_tokens": int(total),
-                "estimated_cost_usd": estimate_cost_usd(
-                    model or "", int(prompt), int(completion)
-                ),
+                "cost": estimate_cost(int(prompt), int(completion)),
+                "estimated_cost_usd": estimate_cost_usd(model or "", int(prompt), int(completion)),
             }
         )
     return result
@@ -168,6 +167,7 @@ def _per_user(connection: sqlite3.Connection, scope: Scope, *, since: str | None
                 "completion_tokens": completion,
                 "total_tokens": int(row[7]),
                 "last_at": row[8],
+                "cost": estimate_cost(prompt, completion),
                 "estimated_cost_usd": estimate_cost_usd("", prompt, completion),
             }
         )
@@ -183,9 +183,9 @@ def summarize_usage(
     """Return totals + per-model + per-user breakdown for the given scope."""
     by_model = _per_model(connection, scope, since=since)
     totals = _totals(connection, scope, since=since)
-    totals["estimated_cost_usd"] = round(
-        sum(item["estimated_cost_usd"] for item in by_model), 6
-    )
+    cost = estimate_cost(totals["prompt_tokens"], totals["completion_tokens"])
+    totals["cost"] = cost
+    totals["estimated_cost_usd"] = cost["cost"] if cost["currency"] == "USD" else None
     return {
         "scope": scope,
         "since": since or "all_time",
@@ -238,10 +238,8 @@ def summarize_usage_for_user(
     ).fetchall()
 
     by_model = []
-    estimated_cost = 0.0
     for model, events, prompt, completion, total in model_rows:
         cost = estimate_cost_usd(model or "", int(prompt), int(completion))
-        estimated_cost += cost
         by_model.append(
             {
                 "model": model,
@@ -249,9 +247,11 @@ def summarize_usage_for_user(
                 "prompt_tokens": int(prompt),
                 "completion_tokens": int(completion),
                 "total_tokens": int(total),
+                "cost": estimate_cost(int(prompt), int(completion)),
                 "estimated_cost_usd": cost,
             }
         )
+    total_cost = estimate_cost(int(totals_row[1]), int(totals_row[2]))
 
     return {
         "scope": scope,
@@ -262,7 +262,8 @@ def summarize_usage_for_user(
             "completion_tokens": int(totals_row[2]),
             "total_tokens": int(totals_row[3]),
             "last_at": totals_row[4],
-            "estimated_cost_usd": round(estimated_cost, 6),
+            "cost": total_cost,
+            "estimated_cost_usd": total_cost["cost"] if total_cost["currency"] == "USD" else None,
         },
         "by_model": by_model,
     }

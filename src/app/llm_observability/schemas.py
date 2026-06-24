@@ -19,7 +19,7 @@ class LLMCallRecord:
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
-    estimated_cost_usd: float
+    estimated_cost_usd: float | None
     latency_ms: int | None = None
     time_to_first_token_ms: int | None = None
     status: str = "ok"

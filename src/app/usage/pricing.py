@@ -1,33 +1,135 @@
-"""Estimated token pricing for the FastJob cost model.
+"""Real cost profiles for LLM usage.
 
-Local Ollama inference has no per-token invoice, so these rates are an
-*estimate* of the equivalent hosted cost (USD per 1M tokens), used to reason
-about a sustainable price per user. They are intentionally configurable and
-conservative; treat the resulting figures as planning estimates, not bills.
+Token consumption is measured by FastJob. Money is only calculated when an
+explicit cost profile is selected. There is no silent default estimate.
 """
 from __future__ import annotations
 
-# USD per 1,000,000 tokens. Default applies to any model not listed.
-DEFAULT_RATE = {"input": 0.20, "output": 0.60}
+import os
+from dataclasses import asdict, dataclass
+from typing import Any
 
-MODEL_RATES: dict[str, dict[str, float]] = {
-    # qwen3 family (primary local direction) — cheap small model estimate.
-    "qwen3:8b": {"input": 0.18, "output": 0.54},
-    "qwen3.5": {"input": 0.20, "output": 0.60},
-    # nemotron secondary direction — larger model estimate.
-    "nemotron-cascade-2-30b-a3b": {"input": 0.45, "output": 1.35},
+
+@dataclass(frozen=True)
+class TokenCostProfile:
+    id: str
+    label: str
+    provider: str
+    model_label: str
+    currency: str
+    input_per_1m: float
+    output_per_1m: float
+    source_url: str
+    checked_at: str
+    notes: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+NO_COST_PROFILE = "none"
+
+
+REAL_COST_PROFILES: dict[str, TokenCostProfile] = {
+    "mistral_large_official_2026_06_24": TokenCostProfile(
+        id="mistral_large_official_2026_06_24",
+        label="Mistral Large official API pricing",
+        provider="Mistral AI",
+        model_label="Mistral Large",
+        currency="USD",
+        input_per_1m=2.0,
+        output_per_1m=6.0,
+        source_url="https://mistral.ai/pricing/",
+        checked_at="2026-06-24",
+        notes="Official Mistral pricing page states pricing per million input and output tokens.",
+    ),
+    "scaleway_generative_apis_beta_2026_06_24": TokenCostProfile(
+        id="scaleway_generative_apis_beta_2026_06_24",
+        label="Scaleway Generative APIs beta",
+        provider="Scaleway",
+        model_label="Generative APIs beta",
+        currency="EUR",
+        input_per_1m=0.0,
+        output_per_1m=0.0,
+        source_url="https://www.scaleway.com/en/generative-apis/",
+        checked_at="2026-06-24",
+        notes="Official Scaleway page says the beta is free and GA will be pay-per-token.",
+    ),
 }
 
 
-def rate_for_model(model: str) -> dict[str, float]:
-    return MODEL_RATES.get(model.lower(), DEFAULT_RATE)
+def active_cost_profile_id() -> str:
+    value = os.environ.get("FASTJOBCRAWLER_LLM_COST_PROFILE", "").strip()
+    return value or NO_COST_PROFILE
 
 
-def estimate_cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float:
-    """Estimated USD cost for one model call."""
-    rate = rate_for_model(model)
+def get_cost_profile(profile_id: str | None = None) -> TokenCostProfile | None:
+    resolved = profile_id or active_cost_profile_id()
+    if resolved == NO_COST_PROFILE:
+        return None
+    return REAL_COST_PROFILES.get(resolved)
+
+
+def list_cost_profiles() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": NO_COST_PROFILE,
+            "label": "No cost calculation",
+            "provider": "none",
+            "model_label": "not selected",
+            "currency": None,
+            "input_per_1m": None,
+            "output_per_1m": None,
+            "source_url": None,
+            "checked_at": None,
+            "notes": "Use this when no verified pricing profile applies.",
+        },
+        *[profile.to_dict() for profile in REAL_COST_PROFILES.values()],
+    ]
+
+
+def estimate_cost_usd(
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    *,
+    profile_id: str | None = None,
+) -> float | None:
+    """Return cost only for an explicitly selected verified USD profile."""
+    profile = get_cost_profile(profile_id)
+    if profile is None or profile.currency != "USD":
+        return None
     cost = (
-        prompt_tokens / 1_000_000 * rate["input"]
-        + completion_tokens / 1_000_000 * rate["output"]
+        int(prompt_tokens) / 1_000_000 * profile.input_per_1m
+        + int(completion_tokens) / 1_000_000 * profile.output_per_1m
     )
     return round(cost, 6)
+
+
+def estimate_cost(
+    prompt_tokens: int,
+    completion_tokens: int,
+    *,
+    profile_id: str | None = None,
+) -> dict[str, Any]:
+    """Return a transparent cost result with the profile and status."""
+    profile = get_cost_profile(profile_id)
+    if profile is None:
+        return {
+            "status": "not_configured",
+            "cost": None,
+            "currency": None,
+            "profile": None,
+            "message": "No verified LLM cost profile is selected.",
+        }
+    cost = (
+        int(prompt_tokens) / 1_000_000 * profile.input_per_1m
+        + int(completion_tokens) / 1_000_000 * profile.output_per_1m
+    )
+    return {
+        "status": "calculated",
+        "cost": round(cost, 6),
+        "currency": profile.currency,
+        "profile": profile.to_dict(),
+        "message": "Cost is calculated from the selected verified pricing profile.",
+    }

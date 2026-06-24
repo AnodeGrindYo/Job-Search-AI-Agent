@@ -28,7 +28,7 @@ def ensure_llm_observability_tables(connection: sqlite3.Connection) -> None:
             prompt_tokens INTEGER NOT NULL DEFAULT 0,
             completion_tokens INTEGER NOT NULL DEFAULT 0,
             total_tokens INTEGER NOT NULL DEFAULT 0,
-            estimated_cost_usd REAL NOT NULL DEFAULT 0,
+            estimated_cost_usd REAL,
             latency_ms INTEGER,
             time_to_first_token_ms INTEGER,
             status TEXT NOT NULL DEFAULT 'ok',
@@ -76,6 +76,59 @@ def ensure_llm_observability_tables(connection: sqlite3.Connection) -> None:
         ON prompt_evaluations(prompt_name, prompt_version);
         """
     )
+    _migrate_nullable_estimated_cost(connection)
+
+
+def _migrate_nullable_estimated_cost(connection: sqlite3.Connection) -> None:
+    columns = connection.execute("PRAGMA table_info(llm_observability_events);").fetchall()
+    estimated = next((column for column in columns if column[1] == "estimated_cost_usd"), None)
+    if estimated is None or int(estimated[3]) == 0:
+        return
+    connection.executescript(
+        """
+        ALTER TABLE llm_observability_events RENAME TO llm_observability_events_old_cost;
+        CREATE TABLE llm_observability_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            model TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            operation TEXT,
+            prompt_tokens INTEGER NOT NULL DEFAULT 0,
+            completion_tokens INTEGER NOT NULL DEFAULT 0,
+            total_tokens INTEGER NOT NULL DEFAULT 0,
+            estimated_cost_usd REAL,
+            latency_ms INTEGER,
+            time_to_first_token_ms INTEGER,
+            status TEXT NOT NULL DEFAULT 'ok',
+            error_class TEXT,
+            error_summary TEXT,
+            prompt_name TEXT,
+            prompt_version TEXT,
+            correlation_id TEXT,
+            is_synthetic INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO llm_observability_events (
+            id, user_id, model, provider, operation, prompt_tokens,
+            completion_tokens, total_tokens, estimated_cost_usd, latency_ms,
+            time_to_first_token_ms, status, error_class, error_summary,
+            prompt_name, prompt_version, correlation_id, is_synthetic, created_at
+        )
+        SELECT id, user_id, model, provider, operation, prompt_tokens,
+               completion_tokens, total_tokens, NULLIF(estimated_cost_usd, 0),
+               latency_ms, time_to_first_token_ms, status, error_class,
+               error_summary, prompt_name, prompt_version, correlation_id,
+               is_synthetic, created_at
+        FROM llm_observability_events_old_cost;
+        DROP TABLE llm_observability_events_old_cost;
+        CREATE INDEX IF NOT EXISTS idx_llm_observability_events_user
+        ON llm_observability_events(user_id);
+        CREATE INDEX IF NOT EXISTS idx_llm_observability_events_created
+        ON llm_observability_events(created_at);
+        CREATE INDEX IF NOT EXISTS idx_llm_observability_events_status
+        ON llm_observability_events(status);
+        """
+    )
 
 
 def record_llm_observability_event(
@@ -102,7 +155,7 @@ def record_llm_observability_event(
             int(safe["prompt_tokens"]),
             int(safe["completion_tokens"]),
             int(safe["total_tokens"]),
-            float(safe["estimated_cost_usd"]),
+            safe["estimated_cost_usd"],
             safe["latency_ms"],
             safe["time_to_first_token_ms"],
             safe["status"],
@@ -158,7 +211,7 @@ def list_recent_llm_events(
             "prompt_tokens": int(row[5]),
             "completion_tokens": int(row[6]),
             "total_tokens": int(row[7]),
-            "estimated_cost_usd": float(row[8]),
+            "estimated_cost_usd": float(row[8]) if row[8] is not None else None,
             "latency_ms": row[9],
             "time_to_first_token_ms": row[10],
             "status": row[11],
@@ -180,7 +233,7 @@ def summarize_llm_observability(connection: sqlite3.Connection) -> dict[str, Any
         """
         SELECT COUNT(*),
                COALESCE(SUM(total_tokens), 0),
-               COALESCE(SUM(estimated_cost_usd), 0),
+               SUM(estimated_cost_usd),
                COALESCE(AVG(latency_ms), 0),
                COALESCE(AVG(time_to_first_token_ms), 0),
                SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END)
@@ -204,7 +257,7 @@ def summarize_llm_observability(connection: sqlite3.Connection) -> dict[str, Any
         "totals": {
             "events": int(totals[0]),
             "total_tokens": int(totals[1]),
-            "estimated_cost_usd": round(float(totals[2]), 6),
+            "estimated_cost_usd": round(float(totals[2]), 6) if totals[2] is not None else None,
             "avg_latency_ms": round(float(totals[3]), 2),
             "avg_time_to_first_token_ms": round(float(totals[4]), 2),
             "errors": int(totals[5] or 0),

@@ -1,7 +1,7 @@
 """Tests for the LLM token-usage ledger and the Ollama usage observer.
 
 Covers the business-model accounting: per-user / per-model aggregation,
-synthetic-vs-human separation, estimated cost, and the decoupled observer
+synthetic-vs-human separation, transparent cost profiles, and the decoupled observer
 that the Ollama client emits to.
 """
 import sqlite3
@@ -16,7 +16,8 @@ from app.usage.ledger import (
     summarize_usage,
     summarize_usage_for_user,
 )
-from app.usage.pricing import estimate_cost_usd
+from app.usage.business_plan import summarize_business_plan_usage
+from app.usage.pricing import estimate_cost, estimate_cost_usd
 
 
 def _fresh_db() -> sqlite3.Connection:
@@ -125,9 +126,10 @@ class SummaryScopeTests(unittest.TestCase):
         self.assertEqual(summary["totals"]["events"], 1)
         self.assertEqual(len(summary["by_model"]), 1)
 
-    def test_estimated_cost_positive(self) -> None:
+    def test_cost_not_calculated_without_profile(self) -> None:
         summary = summarize_usage(self.conn, scope="all")
-        self.assertGreater(summary["totals"]["estimated_cost_usd"], 0.0)
+        self.assertIsNone(summary["totals"]["estimated_cost_usd"])
+        self.assertEqual(summary["totals"]["cost"]["status"], "not_configured")
 
     def test_events_pagination(self) -> None:
         page = list_usage_events(self.conn, scope="all", limit=2, offset=0)
@@ -149,15 +151,113 @@ class SummaryScopeTests(unittest.TestCase):
 
 
 class PricingTests(unittest.TestCase):
-    def test_cost_uses_input_output_split(self) -> None:
+    def test_cost_is_none_without_selected_profile(self) -> None:
         cost = estimate_cost_usd("qwen3:8b", 1_000_000, 0)
-        self.assertAlmostEqual(cost, 0.18, places=4)
-        cost2 = estimate_cost_usd("qwen3:8b", 0, 1_000_000)
-        self.assertAlmostEqual(cost2, 0.54, places=4)
+        self.assertIsNone(cost)
 
-    def test_unknown_model_uses_default(self) -> None:
-        cost = estimate_cost_usd("some-other-model", 1_000_000, 0)
-        self.assertAlmostEqual(cost, 0.20, places=4)
+    def test_mistral_profile_uses_official_input_output_split(self) -> None:
+        cost = estimate_cost_usd(
+            "any-model",
+            1_000_000,
+            1_000_000,
+            profile_id="mistral_large_official_2026_06_24",
+        )
+        self.assertAlmostEqual(cost, 8.0, places=4)
+
+    def test_cost_result_exposes_source_profile(self) -> None:
+        result = estimate_cost(
+            1_000_000,
+            0,
+            profile_id="mistral_large_official_2026_06_24",
+        )
+        self.assertEqual(result["status"], "calculated")
+        self.assertEqual(result["currency"], "USD")
+        self.assertEqual(result["cost"], 2.0)
+        self.assertEqual(result["profile"]["source_url"], "https://mistral.ai/pricing/")
+
+
+class BusinessPlanUsageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.conn = _fresh_db()
+        self.user1 = create_user(self.conn, "u1@beta.io", "User One")
+        self.user2 = create_user(self.conn, "u2@beta.io", "User Two")
+        self.conn.execute(
+            """
+            INSERT INTO workflow_runs (id, user_id, workflow_name, status, mode, triggered_by, started_at, finished_at)
+            VALUES (10, ?, 'job_search_campaign', 'ok', 'once', 'test', '2026-06-01T00:00:00+00:00', '2026-06-01T01:00:00+00:00');
+            """,
+            (self.user1.id,),
+        )
+        record_llm_usage(
+            self.conn,
+            user_id=self.user1.id,
+            model="qwen3.5",
+            operation="profile_import",
+            prompt_tokens=100,
+            completion_tokens=50,
+        )
+        record_llm_usage(
+            self.conn,
+            user_id=self.user1.id,
+            model="qwen3.5",
+            operation="letter_generation",
+            prompt_tokens=300,
+            completion_tokens=200,
+        )
+        record_llm_usage(
+            self.conn,
+            user_id=self.user2.id,
+            model="qwen3.5",
+            operation="profile_import",
+            prompt_tokens=50,
+            completion_tokens=25,
+        )
+        self.conn.execute(
+            "UPDATE llm_usage SET created_at = '2026-06-01T00:30:00+00:00' WHERE user_id = ?;",
+            (self.user1.id,),
+        )
+        self.conn.execute(
+            "UPDATE llm_usage SET created_at = '2026-06-02T00:30:00+00:00' WHERE user_id = ?;",
+            (self.user2.id,),
+        )
+        self.conn.commit()
+
+    def tearDown(self) -> None:
+        self.conn.close()
+
+    def test_business_plan_returns_real_distributions(self) -> None:
+        summary = summarize_business_plan_usage(self.conn, scope="human")
+
+        self.assertEqual(summary["totals"]["users"], 2)
+        self.assertEqual(summary["totals"]["total_tokens"], 725)
+        self.assertEqual(summary["distributions"]["tokens_per_user"]["min"], 75)
+        self.assertEqual(summary["distributions"]["tokens_per_user"]["max"], 650)
+        self.assertEqual(summary["distributions"]["tokens_per_llm_call"]["max"], 500)
+        by_operation = {row["operation"]: row for row in summary["by_operation"]}
+        self.assertEqual(by_operation["letter_generation"]["total_tokens"], 500)
+
+    def test_business_plan_campaign_attribution_uses_workflow_window(self) -> None:
+        summary = summarize_business_plan_usage(self.conn, scope="human")
+
+        self.assertEqual(len(summary["by_campaign"]), 1)
+        self.assertEqual(summary["by_campaign"][0]["workflow_run_id"], 10)
+        self.assertEqual(summary["by_campaign"][0]["total_tokens"], 650)
+        self.assertEqual(
+            summary["by_campaign"][0]["attribution_method"],
+            "user_id_and_workflow_time_window",
+        )
+
+    def test_business_plan_cost_requires_profile(self) -> None:
+        no_profile = summarize_business_plan_usage(self.conn, scope="human")
+        self.assertEqual(no_profile["totals"]["cost"]["status"], "not_configured")
+
+        with_profile = summarize_business_plan_usage(
+            self.conn,
+            scope="human",
+            cost_profile_id="mistral_large_official_2026_06_24",
+        )
+        self.assertEqual(with_profile["totals"]["cost"]["status"], "calculated")
+        self.assertGreater(with_profile["totals"]["cost"]["cost"], 0)
 
 
 class OllamaObserverTests(unittest.TestCase):

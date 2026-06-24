@@ -448,3 +448,19 @@ nothing is sent without explicit consent.
   tests.test_server_ui -v` (53 tests OK). Full validation passed on the
   current repository state: `python dev.py validate` (3698 tests OK,
   skipped=9, UI build OK, smoke OK).
+- INIT-0161-ADMIN-REAL-COST-AND-BUSINESS-PLAN (DONE, commit pending): corrective slice
+  after manual feedback that the previous LLM cost display was not a real
+  cloud-Europe business-planning model. Scope: remove silent placeholder cost
+  calculation; make money `null`/not configured unless
+  `FASTJOBCRAWLER_LLM_COST_PROFILE` selects a verified pricing profile; add
+  sourced built-in profiles for Mistral Large official API pricing and Scaleway
+  Generative APIs beta status; add `/api/v1/admin/usage/business-plan` with
+  real token distributions for min/max/avg/median/p75/p90/p95/p99 per user,
+  per LLM call, per operation and per workflow-run campaign time window; update
+  the standalone admin console to show these distributions and make cost status
+  explicit. Targeted validation passed:
+  `python -m unittest tests.test_llm_usage_ledger tests.test_llm_observability
+  tests.test_rest_route_protection_contract tests.test_server_ui -v`
+  (34 tests OK). Full validation passed on the current repository state:
+  `python dev.py validate` (3702 tests OK, skipped=9, UI build OK, smoke OK).
+  Commit and push are pending.
