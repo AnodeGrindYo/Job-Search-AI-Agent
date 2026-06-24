@@ -42,8 +42,12 @@ from app.observability.diagnostics import (
     list_recent_events,
     log_event,
 )
-from app.observability.telemetry import query_funnel_metrics
-from app.observability.telemetry import list_event_counts
+from app.observability.telemetry import (
+    list_event_counts,
+    list_recent_telemetry_events,
+    query_behavior_summary,
+    query_funnel_metrics,
+)
 from app.usage.ledger import summarize_usage_for_user
 
 router = APIRouter(prefix="/admin/console", tags=["admin-console"])
@@ -281,6 +285,13 @@ def admin_user_activity(
             "since": since or "all_time",
         },
         "event_counts": list_event_counts(connection, since=since, user_id=user_id),
+        "behavior": query_behavior_summary(connection, since=since, user_id=user_id),
+        "recent_events": list_recent_telemetry_events(
+            connection,
+            since=since,
+            user_id=user_id,
+            limit=50,
+        ),
         "usage": summarize_usage_for_user(connection, user_id=user_id),
         "privacy_note": "No raw CV, letter body, token or secret is exposed.",
     }
@@ -388,6 +399,38 @@ def admin_funnel_metrics(
         "sends_succeeded": metrics.sends_succeeded,
         "errors_recorded": metrics.errors_recorded,
         "since": since or "all_time",
+    }
+
+
+@router.get("/behavior")
+def admin_behavior_metrics(
+    request: Request,
+    connection: sqlite3.Connection = Depends(get_db),
+    admin: AuthUser = Depends(require_admin),
+    since: str | None = None,
+    user_id: int | None = None,
+    limit: int = 100,
+) -> dict:
+    """Aggregate UI behavior metrics and recent sanitized UI events."""
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+    ensure_diagnostics_table(connection)
+    _audit(
+        connection,
+        admin,
+        "view_behavior",
+        {"target_user_id": user_id, "since": since or "all_time"},
+    )
+    return {
+        "summary": query_behavior_summary(connection, since=since, user_id=user_id),
+        "recent_events": list_recent_telemetry_events(
+            connection,
+            since=since,
+            user_id=user_id,
+            limit=limit,
+        ),
+        "privacy_note": "UI behavior events are local, consent-gated and contain no input values.",
     }
 
 

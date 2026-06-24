@@ -134,6 +134,19 @@ class SummaryScopeTests(unittest.TestCase):
         self.assertEqual(page["total"], 3)
         self.assertEqual(len(page["data"]), 2)
 
+    def test_summary_since_filters_old_usage(self) -> None:
+        self.conn.execute(
+            "UPDATE llm_usage SET created_at = '2020-01-01T00:00:00+00:00' WHERE user_id = ?;",
+            (self.synth.id,),
+        )
+        summary = summarize_usage(
+            self.conn,
+            scope="all",
+            since="2026-01-01T00:00:00+00:00",
+        )
+        self.assertEqual(summary["totals"]["events"], 1)
+        self.assertEqual(summary["totals"]["total_tokens"], 1200)
+
 
 class PricingTests(unittest.TestCase):
     def test_cost_uses_input_output_split(self) -> None:

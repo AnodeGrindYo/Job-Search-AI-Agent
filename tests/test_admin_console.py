@@ -16,7 +16,7 @@ from app.auth.session import AuthUser
 from app.db.persistence.users import create_user, get_user_by_id, create_session
 from app.observability.bug_report import create_bug_report, ensure_bug_reports_table
 from app.observability.diagnostics import ensure_diagnostics_table, list_recent_events
-from app.observability.telemetry import TelemetryEvent, emit
+from app.observability.telemetry import TelemetryEvent, emit, query_behavior_summary
 from app.usage.ledger import record_llm_usage
 from app.server.routes.admin_console import (
     _audit,
@@ -252,6 +252,8 @@ class TestAdminUserManagement(unittest.TestCase):
 
     def test_user_activity_returns_funnel_and_usage_without_email(self):
         emit(self.conn, user_id=2, event=TelemetryEvent.WORKFLOW_STARTED, is_consented=True)
+        emit(self.conn, user_id=2, event="ui.page_view", is_consented=True, properties={"path": "/cv"})
+        emit(self.conn, user_id=2, event="ui.action", is_consented=True, properties={"target": "Importer"})
         record_llm_usage(
             self.conn,
             user_id=2,
@@ -266,7 +268,21 @@ class TestAdminUserManagement(unittest.TestCase):
         self.assertNotIn("email", result["user"])
         self.assertEqual(result["funnel"]["workflows_started"], 1)
         self.assertEqual(result["usage"]["totals"]["total_tokens"], 125)
+        self.assertEqual(result["behavior"]["totals"]["page_views"], 1)
+        self.assertEqual(result["behavior"]["totals"]["actions"], 1)
+        self.assertEqual(result["recent_events"][0]["user_id"], 2)
         self.assertIn("workflow.started", result["event_counts"])
+
+    def test_behavior_summary_counts_pages_and_actions(self):
+        emit(self.conn, user_id=2, event="ui.page_view", is_consented=True, properties={"path": "/cv"})
+        emit(self.conn, user_id=2, event="ui.page_view", is_consented=True, properties={"path": "/cv"})
+        emit(self.conn, user_id=2, event="ui.navigation", is_consented=True, properties={"target": "Assistant"})
+
+        result = query_behavior_summary(self.conn)
+
+        self.assertEqual(result["totals"]["page_views"], 2)
+        self.assertEqual(result["totals"]["actions"], 1)
+        self.assertEqual(result["top_pages"][0], {"path": "/cv", "events": 2})
 
 
 # ---------------------------------------------------------------------------

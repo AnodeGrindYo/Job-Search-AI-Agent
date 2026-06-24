@@ -32,11 +32,12 @@ def _normalize_scope(scope: str) -> Scope:
 @router.get("/summary")
 def get_usage_summary(
     scope: str = Query(default="all"),
+    since: str | None = Query(default=None),
     connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Token totals, per-model and per-user breakdown with estimated cost."""
-    return {"data": summarize_usage(connection, scope=_normalize_scope(scope))}
+    return {"data": summarize_usage(connection, scope=_normalize_scope(scope), since=since)}
 
 
 @router.get("/events")
@@ -44,6 +45,7 @@ def get_usage_events(
     scope: str = Query(default="all"),
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
+    since: str | None = Query(default=None),
     connection: sqlite3.Connection = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
 ) -> dict:
@@ -53,6 +55,7 @@ def get_usage_events(
         scope=_normalize_scope(scope),
         limit=limit,
         offset=offset,
+        since=since,
     )
 
 

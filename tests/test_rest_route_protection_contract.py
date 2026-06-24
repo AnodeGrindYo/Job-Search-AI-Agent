@@ -60,6 +60,7 @@ CLASSIFIED_PREFIXES = (
     "/api/v1/qualification/",
     "/api/v1/settings",
     "/api/v1/sources",
+    "/api/v1/telemetry/",
     "/api/v1/workflow/",
 )
 

@@ -320,6 +320,10 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
         "auth_level": "auth_required",
         "contract_status": "needs_response_model",
     },
+    "telemetry.py": {
+        "auth_level": "auth_required",
+        "contract_status": "needs_response_model",
+    },
     "sources.py": {
         "auth_level": "auth_required_and_admin_required",
         "contract_status": "needs_idempotency",

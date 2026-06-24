@@ -49,15 +49,21 @@ def record_llm_usage(
     return int(cursor.lastrowid)
 
 
-def _scope_clause(scope: Scope) -> str:
+def _where_clause(scope: Scope, *, since: str | None = None) -> tuple[str, list[Any]]:
+    parts: list[str] = []
+    params: list[Any] = []
     if scope == "human":
-        return "WHERE is_synthetic = 0"
-    if scope == "synthetic":
-        return "WHERE is_synthetic = 1"
-    return ""
+        parts.append("is_synthetic = 0")
+    elif scope == "synthetic":
+        parts.append("is_synthetic = 1")
+    if since:
+        parts.append("created_at >= ?")
+        params.append(since)
+    return ("WHERE " + " AND ".join(parts), params) if parts else ("", params)
 
 
-def _totals(connection: sqlite3.Connection, scope: Scope) -> dict[str, Any]:
+def _totals(connection: sqlite3.Connection, scope: Scope, *, since: str | None = None) -> dict[str, Any]:
+    clause, params = _where_clause(scope, since=since)
     row = connection.execute(
         f"""
         SELECT
@@ -67,8 +73,9 @@ def _totals(connection: sqlite3.Connection, scope: Scope) -> dict[str, Any]:
             COALESCE(SUM(total_tokens), 0),
             COUNT(DISTINCT user_id)
         FROM llm_usage
-        {_scope_clause(scope)};
-        """
+        {clause};
+        """,
+        params,
     ).fetchone()
     events = int(row[0])
     prompt = int(row[1])
@@ -84,7 +91,8 @@ def _totals(connection: sqlite3.Connection, scope: Scope) -> dict[str, Any]:
     }
 
 
-def _per_model(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, Any]]:
+def _per_model(connection: sqlite3.Connection, scope: Scope, *, since: str | None = None) -> list[dict[str, Any]]:
+    clause, params = _where_clause(scope, since=since)
     rows = connection.execute(
         f"""
         SELECT model,
@@ -93,10 +101,11 @@ def _per_model(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, A
                COALESCE(SUM(completion_tokens), 0),
                COALESCE(SUM(total_tokens), 0)
         FROM llm_usage
-        {_scope_clause(scope)}
+        {clause}
         GROUP BY model
         ORDER BY SUM(total_tokens) DESC;
-        """
+        """,
+        params,
     ).fetchall()
     result = []
     for model, events, prompt, completion, total in rows:
@@ -115,7 +124,8 @@ def _per_model(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, A
     return result
 
 
-def _per_user(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, Any]]:
+def _per_user(connection: sqlite3.Connection, scope: Scope, *, since: str | None = None) -> list[dict[str, Any]]:
+    clause, params = _where_clause(scope, since=since)
     rows = connection.execute(
         f"""
         SELECT u.user_id,
@@ -135,12 +145,13 @@ def _per_user(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, An
                    COALESCE(SUM(total_tokens), 0) AS total_tokens,
                    MAX(created_at) AS last_at
             FROM llm_usage
-            {_scope_clause(scope)}
+            {clause}
             GROUP BY user_id
         ) AS u
         LEFT JOIN users AS us ON us.id = u.user_id
         ORDER BY u.total_tokens DESC;
-        """
+        """,
+        params,
     ).fetchall()
     result = []
     for row in rows:
@@ -163,18 +174,24 @@ def _per_user(connection: sqlite3.Connection, scope: Scope) -> list[dict[str, An
     return result
 
 
-def summarize_usage(connection: sqlite3.Connection, *, scope: Scope = "all") -> dict[str, Any]:
+def summarize_usage(
+    connection: sqlite3.Connection,
+    *,
+    scope: Scope = "all",
+    since: str | None = None,
+) -> dict[str, Any]:
     """Return totals + per-model + per-user breakdown for the given scope."""
-    by_model = _per_model(connection, scope)
-    totals = _totals(connection, scope)
+    by_model = _per_model(connection, scope, since=since)
+    totals = _totals(connection, scope, since=since)
     totals["estimated_cost_usd"] = round(
         sum(item["estimated_cost_usd"] for item in by_model), 6
     )
     return {
         "scope": scope,
+        "since": since or "all_time",
         "totals": totals,
         "by_model": by_model,
-        "by_user": _per_user(connection, scope),
+        "by_user": _per_user(connection, scope, since=since),
     }
 
 
@@ -257,12 +274,14 @@ def list_usage_events(
     scope: Scope = "all",
     limit: int = 100,
     offset: int = 0,
+    since: str | None = None,
 ) -> dict[str, Any]:
     """Return a page of raw usage events (most recent first)."""
-    clause = _scope_clause(scope)
+    clause, params = _where_clause(scope, since=since)
     total = int(
         connection.execute(
-            f"SELECT COUNT(*) FROM llm_usage {clause};"
+            f"SELECT COUNT(*) FROM llm_usage {clause};",
+            params,
         ).fetchone()[0]
     )
     rows = connection.execute(
@@ -274,7 +293,7 @@ def list_usage_events(
         ORDER BY id DESC
         LIMIT ? OFFSET ?;
         """,
-        (limit, offset),
+        (*params, limit, offset),
     ).fetchall()
     events = [
         {

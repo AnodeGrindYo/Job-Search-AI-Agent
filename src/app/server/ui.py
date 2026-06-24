@@ -32,12 +32,19 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       border-radius: 8px; border: 1px solid #283852; background: #101827;
       color: #ecf2ff; padding: 10px 12px; font: inherit;
     }
-    button { cursor: pointer; background: #705cf6; border-color: #705cf6; font-weight: 700; }
+    button { cursor: pointer; background: #705cf6; border-color: #705cf6; font-weight: 700; white-space: nowrap; }
     button.secondary { background: transparent; border-color: #334765; }
     button.danger { background: #b42342; border-color: #b42342; }
     code, pre { background: #0b1220; border: 1px solid #253653; border-radius: 8px; }
     pre { overflow: auto; padding: 12px; max-height: 280px; }
+    .hero { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: end; margin-bottom: 20px; }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-wide { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+    .kpi { background: #111a2b; border: 1px solid #24334d; border-radius: 8px; padding: 14px; min-height: 88px; }
+    .kpi span { display: block; color: #93a4c2; font-size: 12px; }
+    .kpi strong { display: block; margin-top: 8px; font-size: 25px; }
     .card { background: #111a2b; border: 1px solid #24334d; border-radius: 8px; padding: 16px; }
     .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
     .row > label { flex: 1 1 180px; }
@@ -45,9 +52,22 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .muted { color: #8797b8; }
     .error { color: #ff7d94; }
     .success { color: #82e6ad; }
+    .warn { color: #ffd166; }
+    .table-wrap { overflow: auto; max-height: 420px; border: 1px solid #22324d; border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .table-wrap table { margin-top: 0; }
     th, td { text-align: left; padding: 9px; border-bottom: 1px solid #24334d; }
     th { color: #adc1e6; font-size: 12px; text-transform: uppercase; }
+    tr[data-user-id] { cursor: pointer; }
+    tr[data-user-id]:hover { background: #17233a; }
+    .right { text-align: right; }
+    .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; background: #1a2942; color: #c4d5f4; font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .compact { max-height: 160px; font-size: 12px; }
+    @media (max-width: 980px) {
+      .hero, .grid-wide { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body>
@@ -67,9 +87,37 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     </section>
 
     <section id="console-panel" hidden>
-      <div class="toolbar">
-        <button id="refresh-button" type="button">Rafraichir</button>
-        <button id="logout-button" type="button" class="secondary">Fermer la session</button>
+      <div class="hero">
+        <div>
+          <h1>Tableau de bord admin</h1>
+          <p>Suivi local des couts LLM, de l'activite produit et des comptes beta.</p>
+        </div>
+        <div class="filters">
+          <label>Periode
+            <select id="period-select">
+              <option value="all">Tout</option>
+              <option value="7d">7 jours</option>
+              <option value="30d">30 jours</option>
+              <option value="90d">90 jours</option>
+            </select>
+          </label>
+          <label>Trafic
+            <select id="scope-select">
+              <option value="human">Humain</option>
+              <option value="all">Tout</option>
+              <option value="synthetic">Tests/synthetique</option>
+            </select>
+          </label>
+          <button id="refresh-button" type="button">Rafraichir</button>
+          <button id="logout-button" type="button" class="secondary">Fermer</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><span>Tokens LLM</span><strong id="kpi-tokens">-</strong></div>
+        <div class="kpi"><span>Cout estime</span><strong id="kpi-cost">-</strong></div>
+        <div class="kpi"><span>Utilisateurs actifs</span><strong id="kpi-users">-</strong></div>
+        <div class="kpi"><span>Pages vues</span><strong id="kpi-pages">-</strong></div>
+        <div class="kpi"><span>Actions UI</span><strong id="kpi-actions">-</strong></div>
       </div>
       <div class="grid">
         <section class="card">
@@ -98,22 +146,38 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         </section>
       </div>
       <p id="action-status" class="muted"></p>
-      <section class="card">
-        <h2>Token genere</h2>
-        <pre id="token-output">Aucun token genere dans cette session.</pre>
-      </section>
-      <div class="grid">
+      <div class="grid-wide">
         <section class="card">
-          <h2>Sante console</h2>
-          <pre id="health-output">Chargement...</pre>
+          <h2>Consommation LLM par utilisateur</h2>
+          <div id="users-output" class="table-wrap"></div>
         </section>
         <section class="card">
-          <h2>Utilisateurs</h2>
-          <div id="users-output"></div>
+          <h2>Token genere</h2>
+          <pre id="token-output" class="compact">Aucun token genere dans cette session.</pre>
+          <h2 style="margin-top:16px">Par modele</h2>
+          <div id="models-output" class="table-wrap"></div>
+        </section>
+      </div>
+      <div class="grid-wide" style="margin-top:16px">
+        <section class="card">
+          <h2>Comportement application</h2>
+          <div class="grid">
+            <div>
+              <h2>Pages frequentes</h2>
+              <div id="pages-output" class="table-wrap"></div>
+            </div>
+            <div>
+              <h2>Actions frequentes</h2>
+              <div id="actions-output" class="table-wrap"></div>
+            </div>
+          </div>
+          <h2 style="margin-top:16px">Evenements recents</h2>
+          <div id="events-output" class="table-wrap"></div>
         </section>
         <section class="card">
-          <h2>Consommation globale</h2>
-          <pre id="usage-output">Chargement...</pre>
+          <h2>Utilisateur selectionne</h2>
+          <p id="selected-user-hint" class="muted">Cliquez un utilisateur pour voir son activite, son funnel et sa consommation.</p>
+          <div id="selected-user-output"></div>
         </section>
       </div>
       <section class="card">
@@ -142,6 +206,32 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       return sessionStorage.getItem(tokenKey) || "";
     }
 
+    function fmtInt(value) {
+      return new Intl.NumberFormat("fr-FR").format(Number(value || 0));
+    }
+
+    function fmtMoney(value) {
+      return "$" + Number(value || 0).toFixed(4);
+    }
+
+    function sinceParam() {
+      const value = $("period-select").value;
+      if (value === "all") return "";
+      const days = value === "7d" ? 7 : value === "30d" ? 30 : 90;
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      return since.toISOString();
+    }
+
+    function query(params) {
+      const pairs = [];
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== "") {
+          pairs.push(encodeURIComponent(key) + "=" + encodeURIComponent(value));
+        }
+      }
+      return pairs.length ? "?" + pairs.join("&") : "";
+    }
+
     async function api(path, options = {}) {
       const headers = Object.assign({}, options.headers || {});
       if (token()) headers.Authorization = "Bearer " + token();
@@ -166,21 +256,93 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderUsers(users) {
       const rows = Array.isArray(users) ? users : [];
-      $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Statut</th><th>Admin</th><th>Tokens</th></tr></thead><tbody>"
-        + rows.map((user) => "<tr><td>" + user.user_id + "</td><td>" + user.email + "</td><td>" + user.status
-          + "</td><td>" + (user.is_admin ? "oui" : "non") + "</td><td>" + (user.active_sessions ?? "-") + "</td></tr>").join("")
+      $("users-output").innerHTML = "<table><thead><tr><th>ID</th><th>Email</th><th>Statut</th><th>Type</th><th class='right'>Requetes</th><th class='right'>Tokens</th><th class='right'>Cout</th></tr></thead><tbody>"
+        + rows.map((user) => "<tr data-user-id='" + user.user_id + "'><td>" + user.user_id + "</td><td>" + (user.email || "-") + "</td><td><span class='pill'>" + user.status
+          + "</span></td><td>" + (user.account_kind || (user.is_admin ? "admin" : "tester")) + "</td><td class='right'>" + fmtInt(user.events)
+          + "</td><td class='right mono'>" + fmtInt(user.total_tokens) + "</td><td class='right mono'>" + fmtMoney(user.estimated_cost_usd) + "</td></tr>").join("")
+        + "</tbody></table>";
+      document.querySelectorAll("[data-user-id]").forEach((row) => {
+        row.addEventListener("click", () => loadUserActivity(row.getAttribute("data-user-id")));
+      });
+    }
+
+    function renderModels(models) {
+      const rows = Array.isArray(models) ? models : [];
+      $("models-output").innerHTML = "<table><thead><tr><th>Modele</th><th class='right'>Requetes</th><th class='right'>Input</th><th class='right'>Output</th><th class='right'>Cout</th></tr></thead><tbody>"
+        + rows.map((model) => "<tr><td>" + model.model + "</td><td class='right'>" + fmtInt(model.events) + "</td><td class='right mono'>" + fmtInt(model.prompt_tokens)
+          + "</td><td class='right mono'>" + fmtInt(model.completion_tokens) + "</td><td class='right mono'>" + fmtMoney(model.estimated_cost_usd) + "</td></tr>").join("")
+        + "</tbody></table>";
+    }
+
+    function renderCountTable(id, rows, firstKey, firstLabel) {
+      const data = Array.isArray(rows) ? rows : [];
+      $(id).innerHTML = "<table><thead><tr><th>" + firstLabel + "</th><th class='right'>Events</th></tr></thead><tbody>"
+        + data.map((row) => "<tr><td>" + (row[firstKey] || "-") + "</td><td class='right mono'>" + fmtInt(row.events) + "</td></tr>").join("")
+        + "</tbody></table>";
+    }
+
+    function renderEvents(events) {
+      const rows = Array.isArray(events) ? events : [];
+      $("events-output").innerHTML = "<table><thead><tr><th>Date</th><th>User</th><th>Event</th><th>Path</th><th>Target</th></tr></thead><tbody>"
+        + rows.map((event) => "<tr><td class='mono'>" + (event.created_at || "-") + "</td><td>" + (event.user_id || "-") + "</td><td>" + event.event
+          + "</td><td>" + (event.path || "-") + "</td><td>" + (event.target || "-") + "</td></tr>").join("")
+        + "</tbody></table>";
+    }
+
+    function renderSelectedUser(activity) {
+      const usage = activity.usage || { totals: {}, by_model: [] };
+      const funnel = activity.funnel || {};
+      const behavior = activity.behavior || { summary: { totals: {} } };
+      const totals = usage.totals || {};
+      $("selected-user-hint").textContent = "Utilisateur #" + activity.user.user_id + " - " + activity.user.display_name;
+      $("selected-user-output").innerHTML =
+        "<div class='kpi-grid' style='grid-template-columns:repeat(2,minmax(0,1fr))'>"
+        + "<div class='kpi'><span>Tokens</span><strong>" + fmtInt(totals.total_tokens) + "</strong></div>"
+        + "<div class='kpi'><span>Cout estime</span><strong>" + fmtMoney(totals.estimated_cost_usd) + "</strong></div>"
+        + "<div class='kpi'><span>Workflows</span><strong>" + fmtInt(funnel.workflows_started) + "</strong></div>"
+        + "<div class='kpi'><span>Actions UI</span><strong>" + fmtInt((behavior.summary && behavior.summary.totals && behavior.summary.totals.actions) || 0) + "</strong></div>"
+        + "</div>"
+        + "<h2>Funnel</h2>"
+        + "<table><tbody>"
+        + "<tr><td>Onboarding termine</td><td class='right'>" + fmtInt(funnel.onboarding_completed) + "</td></tr>"
+        + "<tr><td>Profils sauvegardes</td><td class='right'>" + fmtInt(funnel.profiles_saved) + "</td></tr>"
+        + "<tr><td>Lettres generees</td><td class='right'>" + fmtInt(funnel.letters_generated) + "</td></tr>"
+        + "<tr><td>Envois tentes</td><td class='right'>" + fmtInt(funnel.sends_attempted) + "</td></tr>"
         + "</tbody></table>";
     }
 
     async function refresh() {
       setStatus("action-status", "Chargement...", "muted");
+      const since = sinceParam();
+      const scope = $("scope-select").value;
       const health = await api("/admin/console/health");
-      const users = await api("/auth/users");
-      const usage = await api("/admin/usage/summary?scope=all");
-      $("health-output").textContent = JSON.stringify(health, null, 2);
-      renderUsers(users);
-      $("usage-output").textContent = JSON.stringify(usage, null, 2);
-      setStatus("action-status", "Console a jour.", "success");
+      const usage = await api("/admin/usage/summary" + query({ scope, since }));
+      const behavior = await api("/admin/console/behavior" + query({ since, limit: 80 }));
+      const data = usage.data || {};
+      const totals = data.totals || {};
+      $("kpi-tokens").textContent = fmtInt(totals.total_tokens);
+      $("kpi-cost").textContent = fmtMoney(totals.estimated_cost_usd);
+      $("kpi-users").textContent = fmtInt(totals.distinct_users);
+      $("kpi-pages").textContent = fmtInt(behavior.summary.totals.page_views);
+      $("kpi-actions").textContent = fmtInt(behavior.summary.totals.actions);
+      renderUsers(data.by_user || []);
+      renderModels(data.by_model || []);
+      renderCountTable("pages-output", behavior.summary.top_pages, "path", "Page");
+      renderCountTable("actions-output", behavior.summary.top_actions, "target", "Action");
+      renderEvents(behavior.recent_events || []);
+      const healthMessage = health.recent_errors_count
+        ? "Console a jour. " + health.recent_errors_count + " erreurs recentes a surveiller."
+        : "Console a jour.";
+      setStatus("action-status", healthMessage, health.recent_errors_count ? "warn" : "success");
+    }
+
+    async function loadUserActivity(userId) {
+      if (!userId) return;
+      const since = sinceParam();
+      $("activity-user-id").value = userId;
+      const result = await api("/admin/console/users/" + userId + "/activity" + query({ since }));
+      renderSelectedUser(result);
+      $("activity-output").textContent = JSON.stringify(result, null, 2);
     }
 
     $("login-form").addEventListener("submit", async (event) => {
@@ -204,6 +366,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     });
 
     $("refresh-button").addEventListener("click", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
+    $("period-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
+    $("scope-select").addEventListener("change", () => refresh().catch((error) => setStatus("action-status", error.message, "error")));
     $("logout-button").addEventListener("click", () => {
       sessionStorage.removeItem(tokenKey);
       showConsole(false);
@@ -248,7 +412,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     $("activity-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
-        const result = await api("/admin/console/users/" + $("activity-user-id").value + "/activity");
+        const result = await api("/admin/console/users/" + $("activity-user-id").value + "/activity" + query({ since: sinceParam() }));
+        renderSelectedUser(result);
         $("activity-output").textContent = JSON.stringify(result, null, 2);
       } catch (error) {
         $("activity-output").textContent = error.message;

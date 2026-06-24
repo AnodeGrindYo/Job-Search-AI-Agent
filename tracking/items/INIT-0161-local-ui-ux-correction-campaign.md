@@ -416,3 +416,17 @@ nothing is sent without explicit consent.
   for legacy clarification and GitHub owner scoping passed; UI build passed via
   repo-local Node; full `python dev.py validate` passed on the current
   repository state (3689 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-ADMIN-BUSINESS-ANALYTICS (DONE): corrective slice after
+  manual admin-console feedback. Add consent-gated frontend behavior telemetry
+  for page views, navigation/actions, UI errors and page dwell timing; expose
+  admin behavior aggregates and recent sanitized events; make LLM token usage
+  filterable by period as well as human/synthetic scope; replace the standalone
+  admin console's raw JSON panels with KPI cards, per-user token/cost tables,
+  per-model breakdown, top pages/actions, recent UI events and selected-user
+  activity. Validation run: targeted `unittest` suites
+  `tests.test_server_api_contract`, `tests.test_rest_route_protection_contract`,
+  `tests.test_server_telemetry`, `tests.test_admin_console`, and
+  `tests.test_llm_usage_ledger` passed (61 tests); UI build passed via
+  repo-local Node; tracking governance passed; full `python dev.py validate`
+  passed on the current repository state (3693 tests OK, skipped=9, UI build
+  OK, smoke OK).

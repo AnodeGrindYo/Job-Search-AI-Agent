@@ -319,3 +319,144 @@ def list_event_counts(
         except (json.JSONDecodeError, TypeError):
             pass
     return counts
+
+
+def list_recent_telemetry_events(
+    connection: sqlite3.Connection,
+    *,
+    since: str | None = None,
+    user_id: int | None = None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Return recent sanitized UI/product telemetry events."""
+    ensure_diagnostics_table(connection)
+
+    where_parts = ["event_type = 'telemetry'"]
+    params: list[Any] = []
+    if since:
+        where_parts.append("created_at >= ?")
+        params.append(since)
+    if user_id is not None:
+        where_parts.append("user_id = ?")
+        params.append(user_id)
+
+    rows = connection.execute(
+        f"""
+        SELECT id, user_id, route, status, duration_ms, detail_json, created_at
+        FROM diagnostics_log
+        WHERE {' AND '.join(where_parts)}
+        ORDER BY id DESC
+        LIMIT ?;
+        """,
+        [*params, max(1, min(int(limit), 500))],
+    ).fetchall()
+
+    import json
+
+    events: list[dict[str, Any]] = []
+    for row in rows:
+        detail: dict[str, Any] = {}
+        if row[5]:
+            try:
+                detail = json.loads(row[5])
+            except (json.JSONDecodeError, TypeError):
+                detail = {}
+        properties = detail.get("properties") if isinstance(detail, dict) else {}
+        if not isinstance(properties, dict):
+            properties = {}
+        events.append(
+            {
+                "id": row[0],
+                "user_id": row[1],
+                "event": detail.get("telemetry_event") or "unknown",
+                "path": properties.get("path"),
+                "target": properties.get("target"),
+                "value": properties.get("value"),
+                "status": row[3],
+                "duration_ms": row[4],
+                "created_at": row[6],
+            }
+        )
+    return events
+
+
+def query_behavior_summary(
+    connection: sqlite3.Connection,
+    *,
+    since: str | None = None,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    """Return UI behavior metrics useful for product/business analysis."""
+    ensure_diagnostics_table(connection)
+    event_counts = list_event_counts(connection, since=since, user_id=user_id)
+
+    where_parts = ["event_type = 'telemetry'"]
+    params: list[Any] = []
+    if since:
+        where_parts.append("created_at >= ?")
+        params.append(since)
+    if user_id is not None:
+        where_parts.append("user_id = ?")
+        params.append(user_id)
+    where = " AND ".join(where_parts)
+
+    totals = connection.execute(
+        f"""
+        SELECT COUNT(*), COUNT(DISTINCT user_id)
+        FROM diagnostics_log
+        WHERE {where};
+        """,
+        params,
+    ).fetchone()
+
+    import json
+
+    rows = connection.execute(
+        f"""
+        SELECT detail_json
+        FROM diagnostics_log
+        WHERE {where};
+        """,
+        params,
+    ).fetchall()
+    page_counts: dict[str, int] = {}
+    action_counts: dict[str, int] = {}
+    for (detail_json,) in rows:
+        if not detail_json:
+            continue
+        try:
+            detail = json.loads(detail_json)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        event = str(detail.get("telemetry_event") or "")
+        props = detail.get("properties") if isinstance(detail, dict) else {}
+        if not isinstance(props, dict):
+            props = {}
+        path = str(props.get("path") or "")
+        target = str(props.get("target") or "")
+        if event == "ui.page_view" and path:
+            page_counts[path] = page_counts.get(path, 0) + 1
+        if event in {"ui.action", "ui.navigation"} and target:
+            action_counts[target] = action_counts.get(target, 0) + 1
+
+    top_pages = [
+        {"path": path, "events": count}
+        for path, count in sorted(page_counts.items(), key=lambda item: item[1], reverse=True)[:12]
+    ]
+    top_actions = [
+        {"target": target, "events": count}
+        for target, count in sorted(action_counts.items(), key=lambda item: item[1], reverse=True)[:12]
+    ]
+    return {
+        "since": since or "all_time",
+        "totals": {
+            "events": int(totals[0]),
+            "distinct_users": int(totals[1]),
+            "page_views": event_counts.get("ui.page_view", 0),
+            "actions": event_counts.get("ui.action", 0) + event_counts.get("ui.navigation", 0),
+            "ui_errors": event_counts.get("ui.error", 0),
+        },
+        "event_counts": event_counts,
+        "top_pages": top_pages,
+        "top_actions": top_actions,
+    }

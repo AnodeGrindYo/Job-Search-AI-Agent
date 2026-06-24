@@ -2,6 +2,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../state/AuthContext";
 import { RealtimeProvider } from "../state/RealtimeContext";
 import { ToastProvider } from "../state/ToastContext";
+import { TelemetryProvider } from "../state/TelemetryProvider";
 import { ViewModeProvider } from "../state/ViewModeContext";
 import { LoginPage } from "../features/login/LoginPage";
 import { Spinner } from "../components/ui/Spinner";
@@ -37,7 +38,9 @@ export function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <AuthGate />
+          <TelemetryProvider>
+            <AuthGate />
+          </TelemetryProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

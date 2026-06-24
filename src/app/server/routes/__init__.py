@@ -15,6 +15,7 @@ from app.server.routes.learning import router as learning_router
 from app.server.routes.openings import router as openings_router
 from app.server.routes.profile import router as profile_router
 from app.server.routes.settings import router as settings_router
+from app.server.routes.telemetry import router as telemetry_router
 from app.server.routes.sources import (
     candidates_router,
     sources_router,
@@ -48,6 +49,7 @@ api_router.include_router(learning_router)
 api_router.include_router(openings_router)
 api_router.include_router(profile_router)
 api_router.include_router(settings_router)
+api_router.include_router(telemetry_router)
 api_router.include_router(sources_router)
 api_router.include_router(candidates_router)
 api_router.include_router(workflow_router)
