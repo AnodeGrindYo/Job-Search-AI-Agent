@@ -24,6 +24,7 @@ class ServerUiTests(unittest.TestCase):
 
             with TestClient(app) as client:
                 root_response = client.get("/")
+                admin_console_response = client.get("/admin-console")
                 route_response = client.get("/dashboard")
                 cv_route_response = client.get("/cv")
                 interview_route_response = client.get("/interview")
@@ -33,6 +34,10 @@ class ServerUiTests(unittest.TestCase):
 
             self.assertEqual(root_response.status_code, 200)
             self.assertIn("ui-shell", root_response.text)
+            self.assertEqual(admin_console_response.status_code, 200)
+            self.assertIn("FastJob Admin", admin_console_response.text)
+            self.assertIn("/admin/auth/password-login", admin_console_response.text)
+            self.assertNotIn("ui-shell", admin_console_response.text)
             self.assertEqual(route_response.status_code, 200)
             self.assertIn("ui-shell", route_response.text)
             self.assertEqual(cv_route_response.status_code, 200)
@@ -56,6 +61,17 @@ class ServerUiTests(unittest.TestCase):
                 response = client.get("/")
 
             self.assertEqual(response.status_code, 404)
+
+    def test_admin_console_is_available_without_ui_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.get("/admin-console.html")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("sessionStorage", response.text)
+            self.assertIn("fastjob.admin.token", response.text)
 
 
 if __name__ == "__main__":

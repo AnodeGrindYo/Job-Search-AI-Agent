@@ -27,7 +27,7 @@ from app.server.routes.workflow_composite import router as workflow_composite_ro
 from app.server.routes.onboarding import router as onboarding_router
 from app.server.routes.followup import router as followup_router
 from app.server.routes.game import router as game_router
-from app.server.routes.auth import router as auth_router
+from app.server.routes.auth import admin_auth_router, router as auth_router
 from app.server.routes.admin_console import router as admin_console_router
 from app.server.routes.admin_usage import router as admin_usage_router
 from app.server.routes.infra import router as infra_router
@@ -57,6 +57,7 @@ api_router.include_router(onboarding_router)
 api_router.include_router(followup_router)
 api_router.include_router(game_router)
 api_router.include_router(auth_router)
+api_router.include_router(admin_auth_router)
 api_router.include_router(admin_console_router)
 api_router.include_router(admin_usage_router)
 api_router.include_router(infra_router)

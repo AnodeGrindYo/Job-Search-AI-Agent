@@ -762,6 +762,7 @@ def _migrate_add_columns(connection: sqlite3.Connection) -> None:
         "users",
         [("account_kind", "TEXT NOT NULL DEFAULT 'tester'")],
     )
+    _ensure_admin_operator_user(connection)
     connection.execute(
         """
         UPDATE workflow_run_steps
@@ -1415,6 +1416,50 @@ def _seed_local_dev_user(connection: sqlite3.Connection) -> None:
             VALUES (1, 'local@dev', 'Local Dev User', 'active', 1, 'operator', ?, ?);
             """,
             (now, now),
+        )
+
+
+def _ensure_admin_operator_user(connection: sqlite3.Connection) -> None:
+    """Ensure the dedicated admin-console operator account exists.
+
+    This account is distinct from the legacy local-dev compatibility user. It
+    backs the separate admin console password login and is safe to add to
+    existing beta databases where user id=1 is already a normal tester.
+    """
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+    row = connection.execute(
+        "SELECT id, status, is_admin FROM users WHERE email = ?;",
+        ("admin@fastjob.local",),
+    ).fetchone()
+    if row is None:
+        connection.execute(
+            """
+            INSERT INTO users (
+                id, email, display_name, status, is_admin, account_kind,
+                created_at, updated_at
+            )
+            VALUES (
+                -1, 'admin@fastjob.local', 'FastJob Admin', 'active', 1,
+                'operator', ?, ?
+            );
+            """,
+            (now, now),
+        )
+        return
+
+    if row[1] != "active" or int(row[2] or 0) != 1:
+        connection.execute(
+            """
+            UPDATE users
+            SET status = 'active',
+                is_admin = 1,
+                account_kind = 'operator',
+                updated_at = ?
+            WHERE email = 'admin@fastjob.local';
+            """,
+            (now,),
         )
 
 

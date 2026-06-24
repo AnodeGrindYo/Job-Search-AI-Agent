@@ -17,7 +17,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
 
-from app.auth.session import AuthUser, get_current_user, is_local_dev_mode, require_admin
+from app.auth.session import AuthUser, get_current_user, require_admin
 from app.server.dependencies import get_db
 from app.db.persistence.users import (
     create_session,
@@ -34,6 +34,7 @@ from app.onboarding.wizard import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+admin_auth_router = APIRouter(prefix="/admin/auth", tags=["admin-auth"])
 
 _ADMIN_PASSWORD_ENV = "FASTJOBCRAWLER_ADMIN_PASSWORD"
 _DEFAULT_ADMIN_PASSWORD = "JSUISPASLADMIN!"
@@ -140,10 +141,10 @@ def get_onboarding(
 
 
 # ---------------------------------------------------------------------------
-# POST /auth/admin-password-login  (private beta bootstrap for admin UI)
+# POST /admin/auth/password-login  (private beta bootstrap for admin UI)
 # ---------------------------------------------------------------------------
 
-@router.post("/admin-password-login", status_code=201)
+@admin_auth_router.post("/password-login", status_code=201)
 def create_admin_session_from_password(
     payload: AdminPasswordLoginPayload,
     request: Request,
@@ -165,7 +166,7 @@ def create_admin_session_from_password(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    admin_user = get_user_by_email(connection, "local@dev")
+    admin_user = get_user_by_email(connection, "admin@fastjob.local")
     if admin_user is None or not admin_user.is_admin or admin_user.status != "active":
         raise HTTPException(
             status_code=503,

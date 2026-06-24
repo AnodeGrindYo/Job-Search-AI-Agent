@@ -55,12 +55,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: "/exports", label: "Exports & Sheets", icon: "exports", tier: "advanced", adminOnly: true, unlock: "mission" },
     ],
   },
-  {
-    label: "Administration",
-    items: [
-      { path: "/admin", label: "Console admin", icon: "admin", tier: "advanced", adminOnly: true, unlock: "mission" },
-    ],
-  },
 ];
 
 export const BOTTOM_NAV: NavItem[] = [

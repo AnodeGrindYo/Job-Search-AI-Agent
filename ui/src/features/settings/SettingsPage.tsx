@@ -50,10 +50,7 @@ export function SettingsPage() {
                   { label: "Email", value: asString(me?.email) },
                   {
                     label: "Connexion",
-                    value:
-                      me?.auth_mode === "local_dev"
-                        ? "Mode local (developpement)"
-                        : "Cle d'acces beta",
+                    value: me?.auth_mode === "bearer_token" ? "Cle d'acces beta" : "Session",
                   },
                   { label: "Administrateur", value: me?.is_admin ? "Oui" : "Non" },
                   {

@@ -401,3 +401,18 @@ nothing is sent without explicit consent.
   (50 tests); tracking governance passed; UI build passed via repo-local
   Node; full `python dev.py validate` passed on the current repository state
   (3686 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-ADMIN-SEPARATION-FIX (DONE, commit 00ea459a): corrective slice after manual
+  browser feedback. Remove admin password entry, admin route, admin navigation,
+  and local-mode retry text from the user-facing React app; expose a standalone
+  backend-served `/admin-console` page that keeps the admin bearer token in a
+  separate `sessionStorage` key; move password login from `/auth` to
+  `/admin/auth`; ensure a dedicated `admin@fastjob.local` operator account is
+  present even in existing databases that already contain normal users and no
+  legacy `local@dev` row. The admin operator uses reserved `users.id = -1` so
+  it does not consume normal positive user IDs or break legacy migration tests.
+  Validation run: targeted `unittest` suites `tests.test_server_auth`,
+  `tests.test_server_ui`, `tests.test_admin_console`, and
+  `tests.test_llm_usage_ledger` passed (51 tests); regression migration tests
+  for legacy clarification and GitHub owner scoping passed; UI build passed via
+  repo-local Node; full `python dev.py validate` passed on the current
+  repository state (3689 tests OK, skipped=9, UI build OK, smoke OK).

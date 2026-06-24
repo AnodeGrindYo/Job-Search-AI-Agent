@@ -6,11 +6,6 @@ export const authApi = {
   onboardingGate: () => http.get<AuthOnboarding>("/auth/onboarding"),
   createSession: (email: string, label: string) =>
     http.post<Loose>("/auth/sessions", { email, label }),
-  adminPasswordLogin: (password: string) =>
-    http.post<Loose>("/auth/admin-password-login", {
-      password,
-      label: "admin-ui",
-    }),
   revokeCurrentSession: () => http.delete<Loose>("/auth/sessions/current"),
   listUsers: () => http.get<Loose[]>("/auth/users"),
   createUser: (email: string, displayName: string) =>

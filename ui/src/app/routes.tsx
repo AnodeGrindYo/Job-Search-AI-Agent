@@ -21,7 +21,6 @@ import { SourcesPage } from "../features/sources/SourcesPage";
 import { SourceDetailPage } from "../features/sources/SourceDetailPage";
 import { DiscoveryPage } from "../features/discovery/DiscoveryPage";
 import { ExportsPage } from "../features/exports/ExportsPage";
-import { AdminPage } from "../features/admin/AdminPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 
@@ -51,7 +50,6 @@ export function AppRoutes() {
         <Route path="/sources/:sourceId" element={<SourceDetailPage />} />
         <Route path="/discovery" element={<DiscoveryPage />} />
         <Route path="/exports" element={<ExportsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

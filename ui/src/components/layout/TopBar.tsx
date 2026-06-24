@@ -16,7 +16,7 @@ export function TopBar() {
       <span className="spacer" />
       <WorkflowStatusPill />
       <span className="small muted truncate" style={{ maxWidth: 160 }}>
-        {me?.display_name || me?.email || (me?.is_local_dev ? "Mode local" : "")}
+        {me?.display_name || me?.email || ""}
       </span>
       {!me?.is_local_dev && (
         <Button variant="outline" size="sm" onClick={() => void logout()}>

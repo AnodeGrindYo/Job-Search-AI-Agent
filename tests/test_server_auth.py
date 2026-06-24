@@ -169,10 +169,11 @@ class ServerAuthRoutesTests(unittest.TestCase):
 
             with TestClient(app) as client:
                 login_response = client.post(
-                    "/api/v1/auth/admin-password-login",
+                    "/api/v1/admin/auth/password-login",
                     json={"password": "JSUISPASLADMIN!"},
                 )
                 self.assertEqual(login_response.status_code, 201)
+                self.assertEqual(login_response.json()["user_id"], -1)
                 token = login_response.json()["token"]
                 me_response = client.get(
                     "/api/v1/auth/me",
@@ -181,6 +182,54 @@ class ServerAuthRoutesTests(unittest.TestCase):
 
         self.assertEqual(me_response.status_code, 200)
         self.assertTrue(me_response.json()["is_admin"])
+        self.assertEqual(me_response.json()["email"], "admin@fastjob.local")
+
+    def test_user_auth_namespace_does_not_expose_admin_password_login(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+
+            with TestClient(app) as client:
+                response = client.post(
+                    "/api/v1/auth/admin-password-login",
+                    json={"password": "JSUISPASLADMIN!"},
+                )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_password_login_bootstraps_admin_in_existing_user_database(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root_dir = Path(tmp)
+            app = create_app(root_dir=root_dir)
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                connection.execute(
+                    "DELETE FROM users WHERE email IN ('admin@fastjob.local', 'local@dev');"
+                )
+                connection.execute(
+                    """
+                    INSERT INTO users (
+                        email, display_name, status, is_admin, account_kind,
+                        created_at, updated_at
+                    )
+                    VALUES (
+                        'existing@example.com', 'Existing User', 'active', 0,
+                        'beta_user', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                    );
+                    """
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            app = create_app(root_dir=root_dir)
+            with TestClient(app) as client:
+                response = client.post(
+                    "/api/v1/admin/auth/password-login",
+                    json={"password": "JSUISPASLADMIN!"},
+                )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["email"], "admin@fastjob.local")
 
     def test_admin_password_login_rejects_wrong_password(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -188,7 +237,7 @@ class ServerAuthRoutesTests(unittest.TestCase):
 
             with TestClient(app) as client:
                 response = client.post(
-                    "/api/v1/auth/admin-password-login",
+                    "/api/v1/admin/auth/password-login",
                     json={"password": "wrong"},
                 )
 
