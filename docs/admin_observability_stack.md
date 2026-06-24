@@ -1,0 +1,66 @@
+# Admin Observability Stack
+
+This page documents the optional self-hosted observability stack used by the
+FastJob admin console. FastJob must start without any of these services.
+
+## Local-First Baseline
+
+FastJob always keeps critical LLM usage and observability metrics in SQLite:
+
+- token usage by user/model
+- estimated cost
+- latency fields when available
+- LLM errors
+- prompt versions
+- local prompt/answer evaluations
+
+Raw CVs, cover letters, prompts, responses, tokens, passwords, emails, phones
+and addresses must not be stored in observability tables.
+
+## Optional Services
+
+Configure only the services you run locally or on your own infrastructure:
+
+```env
+FASTJOBCRAWLER_LITELLM_PROXY_URL=http://localhost:4000
+FASTJOBCRAWLER_LITELLM_API_KEY=change-me
+
+FASTJOBCRAWLER_LANGFUSE_HOST=http://localhost:3000
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+
+FASTJOBCRAWLER_PROMPTFOO_URL=http://localhost:15500
+FASTJOBCRAWLER_OPENPANEL_URL=http://localhost:3001
+FASTJOBCRAWLER_SESSION_REPLAY_URL=http://localhost:3002
+FASTJOBCRAWLER_GLITCHTIP_DSN=http://public@example.local/1
+FASTJOBCRAWLER_GROWTHBOOK_URL=http://localhost:3100
+FASTJOBCRAWLER_METABASE_URL=http://localhost:3003
+```
+
+## Service Roles
+
+| Service | Role |
+| --- | --- |
+| LiteLLM Proxy | Central OpenAI-compatible LLM gateway and spend control |
+| Langfuse | LLM traces, prompt versions, datasets, scores and feedback |
+| Promptfoo | Automated prompt regression tests |
+| DeepEval / Ragas | Local answer quality and RAG/agent evaluation |
+| OpenPanel | Product analytics |
+| OpenReplay / Highlight | Session replay with strict masking |
+| GlitchTip | Frontend/backend error tracking |
+| GrowthBook | Feature flags and A/B tests |
+| Metabase | BI dashboards on the internal database |
+
+## Admin API
+
+Protected endpoints:
+
+- `GET /api/v1/admin/llm-observability/summary`
+- `GET /api/v1/admin/llm-observability/events`
+- `GET /api/v1/admin/llm-observability/integrations`
+- `GET /api/v1/admin/llm-observability/prompts`
+- `POST /api/v1/admin/llm-observability/prompts`
+- `GET /api/v1/admin/llm-observability/evaluations`
+- `POST /api/v1/admin/llm-observability/evaluations`
+
+All endpoints require admin authentication.

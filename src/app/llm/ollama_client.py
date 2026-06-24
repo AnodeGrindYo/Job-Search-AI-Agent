@@ -11,6 +11,13 @@ import urllib.request
 from collections.abc import Iterator
 from typing import Callable
 
+from app.llm_observability.litellm_client import (
+    chat_completion,
+    completion_text,
+    get_litellm_status,
+    usage_counts,
+)
+
 _DEFAULT_BASE_URL = "http://localhost:11434"
 _DEFAULT_TIMEOUT = 300  # seconds — LLM can be slow on large prompts
 
@@ -21,20 +28,25 @@ _usage_observer: Callable[..., None] | None = None
 
 def set_usage_observer(observer: Callable[..., None] | None) -> None:
     """Register (or clear) a callback invoked after each generation with the
-    keyword args ``model``, ``prompt_tokens``, ``completion_tokens``."""
+    keyword args ``model``, ``prompt_tokens``, ``completion_tokens`` and
+    optional ``provider``."""
     global _usage_observer
     _usage_observer = observer
 
 
-def _emit_usage(model: str, body: dict) -> None:
+def _emit_usage(model: str, body: dict, *, provider: str = "ollama") -> None:
     if _usage_observer is None:
         return
     try:
-        _usage_observer(
-            model=model,
-            prompt_tokens=int(body.get("prompt_eval_count", 0) or 0),
-            completion_tokens=int(body.get("eval_count", 0) or 0),
-        )
+        kwargs = {
+            "model": model,
+            "prompt_tokens": int(body.get("prompt_eval_count", 0) or 0),
+            "completion_tokens": int(body.get("eval_count", 0) or 0),
+        }
+        try:
+            _usage_observer(provider=provider, **kwargs)
+        except TypeError:
+            _usage_observer(**kwargs)
     except Exception:
         # An accounting failure must never break generation.
         pass
@@ -53,6 +65,25 @@ def generate(
 
     Returns the generated text.  Raises on network or API errors.
     """
+    if get_litellm_status().status == "configured":
+        response = chat_completion(
+            model=model,
+            prompt=prompt,
+            system=system,
+            temperature=temperature,
+            timeout=timeout,
+        )
+        prompt_tokens, completion_tokens = usage_counts(response)
+        _emit_usage(
+            model,
+            {
+                "prompt_eval_count": prompt_tokens,
+                "eval_count": completion_tokens,
+            },
+            provider="litellm",
+        )
+        return completion_text(response)
+
     payload: dict = {
         "model": model,
         "prompt": prompt,

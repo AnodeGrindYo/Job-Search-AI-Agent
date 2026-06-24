@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.usage.context import get_current_user_id
 from app.usage.ledger import record_llm_usage
+from app.llm_observability.gateway import record_observed_call
 
 
 def _account_kind(connection: sqlite3.Connection, user_id: int | None) -> str:
@@ -34,7 +35,13 @@ def install_db_usage_recorder(sqlite_path: Path) -> None:
     """
     from app.llm import ollama_client
 
-    def observer(*, model: str, prompt_tokens: int, completion_tokens: int) -> None:
+    def observer(
+        *,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        provider: str = "ollama",
+    ) -> None:
         if prompt_tokens <= 0 and completion_tokens <= 0:
             return
         try:
@@ -58,6 +65,17 @@ def install_db_usage_recorder(sqlite_path: Path) -> None:
                     completion_tokens=completion_tokens,
                     is_synthetic=(kind == "synthetic"),
                     correlation_id=correlation_id,
+                )
+                record_observed_call(
+                    connection,
+                    user_id=user_id,
+                    model=model,
+                    provider=provider,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    operation=None,
+                    correlation_id=correlation_id,
+                    is_synthetic=(kind == "synthetic"),
                 )
             finally:
                 connection.close()

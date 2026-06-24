@@ -430,3 +430,22 @@ nothing is sent without explicit consent.
   repo-local Node; tracking governance passed; full `python dev.py validate`
   passed on the current repository state (3693 tests OK, skipped=9, UI build
   OK, smoke OK).
+- INIT-0161-ADMIN-LLM-OBSERVABILITY (DONE, commit pending): corrective slice after
+  manual feedback that the admin console still lacked real LLM observability,
+  prompt evaluation and self-hosted analytics integration status. Scope:
+  add `src/app/llm_observability/` with local SQLite persistence, LiteLLM
+  Proxy routing support, optional Langfuse/OpenPanel/session replay/GlitchTip/
+  GrowthBook/Metabase status reporting, prompt registry, local heuristic
+  evaluations, and privacy-first redaction that stores no raw CV, letter,
+  prompt or response content; expose protected admin endpoints under
+  `/api/v1/admin/llm-observability/*`; enrich the existing Ollama usage hook
+  so current LLM calls feed local observability metrics and route through
+  LiteLLM when configured; update the standalone admin console with readable
+  observability cards, integration status, prompt versions and evaluation
+  tables. Targeted validation passed:
+  `python -m unittest tests.test_llm_observability tests.test_llm_usage_ledger
+  tests.test_admin_console tests.test_rest_route_protection_contract
+  tests.test_server_ui -v` (53 tests OK). Full validation passed on the
+  current repository state: `python dev.py validate` (3698 tests OK,
+  skipped=9, UI build OK, smoke OK). Commit and push are pending for this
+  slice.

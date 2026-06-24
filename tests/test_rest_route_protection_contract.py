@@ -35,6 +35,7 @@ ADMIN_REQUIRED_REPRESENTATIVES = [
     ("GET", "/api/v1/auth/users"),
     ("GET", "/api/v1/admin/reporting/master-tracker"),
     ("GET", "/api/v1/admin/sources/readiness"),
+    ("GET", "/api/v1/admin/llm-observability/summary"),
 ]
 
 CLASSIFIED_PREFIXES = (

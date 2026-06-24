@@ -119,6 +119,30 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         <div class="kpi"><span>Pages vues</span><strong id="kpi-pages">-</strong></div>
         <div class="kpi"><span>Actions UI</span><strong id="kpi-actions">-</strong></div>
       </div>
+      <section class="card">
+        <h2>Observabilite LLM et prompt evaluation</h2>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Appels observes</span><strong id="kpi-llm-events">-</strong></div>
+          <div class="kpi"><span>Erreurs LLM</span><strong id="kpi-llm-errors">-</strong></div>
+          <div class="kpi"><span>Latence moyenne</span><strong id="kpi-llm-latency">-</strong></div>
+          <div class="kpi"><span>TTFT moyen</span><strong id="kpi-llm-ttft">-</strong></div>
+          <div class="kpi"><span>Services actifs</span><strong id="kpi-integrations">-</strong></div>
+        </div>
+        <div class="grid">
+          <div>
+            <h2>Services self-hosted</h2>
+            <div id="integrations-output" class="table-wrap"></div>
+          </div>
+          <div>
+            <h2>Versions de prompts</h2>
+            <div id="prompts-output" class="table-wrap"></div>
+          </div>
+          <div>
+            <h2>Evals recentes</h2>
+            <div id="evals-output" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
       <div class="grid">
         <section class="card">
           <h2>Creer un utilisateur</h2>
@@ -289,6 +313,27 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         + "</tbody></table>";
     }
 
+    function renderIntegrations(rows) {
+      const data = Array.isArray(rows) ? rows : [];
+      $("integrations-output").innerHTML = "<table><thead><tr><th>Service</th><th>Statut</th><th>URL</th></tr></thead><tbody>"
+        + data.map((item) => "<tr><td>" + item.label + "</td><td><span class='pill'>" + item.status + "</span></td><td class='mono'>" + (item.url || "-") + "</td></tr>").join("")
+        + "</tbody></table>";
+    }
+
+    function renderPrompts(rows) {
+      const data = Array.isArray(rows) ? rows : [];
+      $("prompts-output").innerHTML = "<table><thead><tr><th>Prompt</th><th>Version</th><th>Actif</th></tr></thead><tbody>"
+        + data.map((item) => "<tr><td>" + item.name + "</td><td class='mono'>" + item.version + "</td><td>" + (item.active ? "oui" : "non") + "</td></tr>").join("")
+        + "</tbody></table>";
+    }
+
+    function renderEvaluations(rows) {
+      const data = Array.isArray(rows) ? rows : [];
+      $("evals-output").innerHTML = "<table><thead><tr><th>Prompt</th><th>Eval</th><th class='right'>Score</th><th>Label</th></tr></thead><tbody>"
+        + data.map((item) => "<tr><td>" + item.prompt_name + "</td><td>" + item.evaluator + "</td><td class='right mono'>" + Number(item.score || 0).toFixed(3) + "</td><td><span class='pill'>" + item.label + "</span></td></tr>").join("")
+        + "</tbody></table>";
+    }
+
     function renderSelectedUser(activity) {
       const usage = activity.usage || { totals: {}, by_model: [] };
       const funnel = activity.funnel || {};
@@ -318,15 +363,29 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const health = await api("/admin/console/health");
       const usage = await api("/admin/usage/summary" + query({ scope, since }));
       const behavior = await api("/admin/console/behavior" + query({ since, limit: 80 }));
+      const llmObs = await api("/admin/llm-observability/summary");
+      const promptVersions = await api("/admin/llm-observability/prompts");
+      const promptEvals = await api("/admin/llm-observability/evaluations" + query({ limit: 80 }));
       const data = usage.data || {};
       const totals = data.totals || {};
+      const obsData = llmObs.data || {};
+      const obsTotals = (obsData.observability && obsData.observability.totals) || {};
+      const integrations = obsData.integrations || [];
       $("kpi-tokens").textContent = fmtInt(totals.total_tokens);
       $("kpi-cost").textContent = fmtMoney(totals.estimated_cost_usd);
       $("kpi-users").textContent = fmtInt(totals.distinct_users);
       $("kpi-pages").textContent = fmtInt(behavior.summary.totals.page_views);
       $("kpi-actions").textContent = fmtInt(behavior.summary.totals.actions);
+      $("kpi-llm-events").textContent = fmtInt(obsTotals.events);
+      $("kpi-llm-errors").textContent = fmtInt(obsTotals.errors);
+      $("kpi-llm-latency").textContent = fmtInt(obsTotals.avg_latency_ms) + " ms";
+      $("kpi-llm-ttft").textContent = fmtInt(obsTotals.avg_time_to_first_token_ms) + " ms";
+      $("kpi-integrations").textContent = fmtInt(integrations.filter((item) => item.status === "configured").length);
       renderUsers(data.by_user || []);
       renderModels(data.by_model || []);
+      renderIntegrations(integrations);
+      renderPrompts(promptVersions.data || []);
+      renderEvaluations(promptEvals.data || []);
       renderCountTable("pages-output", behavior.summary.top_pages, "path", "Page");
       renderCountTable("actions-output", behavior.summary.top_actions, "target", "Action");
       renderEvents(behavior.recent_events || []);
