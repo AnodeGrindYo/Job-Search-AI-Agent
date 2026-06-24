@@ -448,7 +448,7 @@ nothing is sent without explicit consent.
   tests.test_server_ui -v` (53 tests OK). Full validation passed on the
   current repository state: `python dev.py validate` (3698 tests OK,
   skipped=9, UI build OK, smoke OK).
-- INIT-0161-ADMIN-REAL-COST-AND-BUSINESS-PLAN (DONE, commit pending): corrective slice
+- INIT-0161-ADMIN-REAL-COST-AND-BUSINESS-PLAN (DONE, commit cc8a2538): corrective slice
   after manual feedback that the previous LLM cost display was not a real
   cloud-Europe business-planning model. Scope: remove silent placeholder cost
   calculation; make money `null`/not configured unless
@@ -463,4 +463,3 @@ nothing is sent without explicit consent.
   tests.test_rest_route_protection_contract tests.test_server_ui -v`
   (34 tests OK). Full validation passed on the current repository state:
   `python dev.py validate` (3702 tests OK, skipped=9, UI build OK, smoke OK).
-  Commit and push are pending.
