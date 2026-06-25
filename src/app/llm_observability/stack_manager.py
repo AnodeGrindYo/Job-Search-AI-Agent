@@ -12,7 +12,34 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_FILE = REPO_ROOT / "infra" / "observability" / "docker-compose.yml"
-STACK_SERVICES = ("litellm", "growthbook-mongo", "growthbook", "metabase", "promptfoo")
+STACK_SERVICES = (
+    "litellm",
+    "growthbook-mongo",
+    "growthbook",
+    "metabase",
+    "promptfoo",
+    "langfuse-postgres",
+    "langfuse-clickhouse",
+    "langfuse-redis",
+    "langfuse-minio",
+    "langfuse-web",
+    "langfuse-worker",
+    "openpanel-db",
+    "openpanel-kv",
+    "openpanel-clickhouse",
+    "openpanel-api",
+    "openpanel-dashboard",
+    "openpanel-worker",
+    "glitchtip-db",
+    "glitchtip",
+    "highlight-postgres",
+    "highlight-zookeeper",
+    "highlight-kafka",
+    "highlight-redis",
+    "highlight-clickhouse",
+    "highlight-backend",
+    "highlight-frontend",
+)
 WINDOWS_DOCKER_CANDIDATES = (
     Path("C:/Program Files/Docker/Docker/resources/bin/docker.exe"),
     Path("C:/Program Files/Docker/Docker/resources/bin/docker"),

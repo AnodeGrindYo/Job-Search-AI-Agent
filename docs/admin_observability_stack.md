@@ -50,7 +50,8 @@ LANGFUSE_SECRET_KEY=sk-lf-...
 FASTJOBCRAWLER_PROMPTFOO_URL=http://localhost:15500
 FASTJOBCRAWLER_OPENPANEL_URL=http://localhost:3001
 FASTJOBCRAWLER_SESSION_REPLAY_URL=http://localhost:3002
-FASTJOBCRAWLER_GLITCHTIP_DSN=http://public@example.local/1
+FASTJOBCRAWLER_GLITCHTIP_URL=http://localhost:8001
+FASTJOBCRAWLER_GLITCHTIP_DSN=http://public@example.local/1  # optional SDK ingestion DSN
 FASTJOBCRAWLER_GROWTHBOOK_URL=http://localhost:3100
 FASTJOBCRAWLER_METABASE_URL=http://localhost:3003
 ```
@@ -63,18 +64,32 @@ FastJob includes a local starter compose file at:
 infra\observability\docker-compose.yml
 ```
 
-It can start the services that are practical as a compact local stack:
+It starts the local self-hosted admin stack:
 
 - LiteLLM Proxy on `http://127.0.0.1:4000`
+- Langfuse on `http://127.0.0.1:3000`
+- OpenPanel on `http://127.0.0.1:3001`
+- Highlight session replay on `http://127.0.0.1:3002`
 - GrowthBook on `http://127.0.0.1:3100`
 - Metabase on `http://127.0.0.1:3003`
 - Promptfoo viewer on `http://127.0.0.1:15500`
+- GlitchTip on `http://127.0.0.1:8001`
 
 GrowthBook is pinned to a verified Docker Hub git tag instead of `latest`
 because the current `latest` image failed to extract on the Windows Docker
 Desktop version used by the local development machine. Promptfoo is built as a
 small local image so the npm installation cost is paid at image build time
 instead of every server start.
+
+Langfuse is initialized headlessly with the local FastJob project keys used by
+the admin status checker:
+
+- public key: `pk-lf-fastjob-local`
+- secret key: `sk-lf-fastjob-local`
+
+GlitchTip status means the local error-tracking service is reachable. A project
+DSN is still needed before frontend/backend SDK events can be sent to a
+specific GlitchTip project.
 
 Start it manually with:
 
@@ -92,7 +107,7 @@ When the desktop API is launched through the repository-native path:
 python .\serve_api.py
 ```
 
-FastJob also attempts to start this compact local stack automatically. This is
+FastJob also attempts to start this local stack automatically. This is
 best-effort: a missing Docker CLI, a stopped Docker Desktop engine, occupied
 ports, or image pull failures do not prevent the FastJob API from starting.
 On Windows, if the Docker CLI is installed but the engine is stopped, FastJob
@@ -104,11 +119,9 @@ $env:FASTJOBCRAWLER_OBSERVABILITY_STACK_AUTOSTART="0"
 python .\serve_api.py
 ```
 
-Langfuse, OpenPanel, OpenReplay/Highlight and GlitchTip remain wired as
-external self-hosted services because their official local deployments are
-larger multi-service stacks. They move from `degraded` to `configured` when the
-corresponding local URL is reachable and required keys such as Langfuse API keys
-or GlitchTip DSN are configured.
+Every listed service moves from `degraded` to `configured` when its local URL is
+reachable. FastJob still keeps its own critical metrics in SQLite, so the admin
+panel remains useful if one of these optional services is stopped.
 
 ## Service Roles
 

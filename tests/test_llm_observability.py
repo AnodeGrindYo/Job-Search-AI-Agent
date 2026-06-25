@@ -90,7 +90,10 @@ class LLMObservabilityTests(unittest.TestCase):
 
     def test_integrations_degrade_to_local_defaults_when_env_missing(self) -> None:
         with patch.dict("os.environ", {}, clear=True):
-            statuses = {item.key: item.status for item in list_integration_statuses()}
+            with patch("app.llm_observability.integrations._is_http_reachable", return_value=False):
+                with patch("app.llm_observability.langfuse_client._is_reachable", return_value=False):
+                    with patch("app.llm_observability.litellm_client._is_reachable", return_value=False):
+                        statuses = {item.key: item.status for item in list_integration_statuses()}
 
         self.assertEqual(statuses["litellm"], "degraded")
         self.assertEqual(statuses["langfuse"], "degraded")
@@ -98,12 +101,23 @@ class LLMObservabilityTests(unittest.TestCase):
 
     def test_integrations_include_local_default_urls(self) -> None:
         with patch.dict("os.environ", {}, clear=True):
-            statuses = {item.key: item for item in list_integration_statuses()}
+            with patch("app.llm_observability.integrations._is_http_reachable", return_value=False):
+                with patch("app.llm_observability.langfuse_client._is_reachable", return_value=False):
+                    with patch("app.llm_observability.litellm_client._is_reachable", return_value=False):
+                        statuses = {item.key: item for item in list_integration_statuses()}
 
         self.assertEqual(statuses["litellm"].url, "http://127.0.0.1:4000")
         self.assertEqual(statuses["langfuse"].url, "http://127.0.0.1:3000")
         self.assertEqual(statuses["metabase"].url, "http://127.0.0.1:3003")
         self.assertFalse(any(item.status == "disabled" for item in statuses.values()))
+
+    def test_glitchtip_service_status_does_not_require_project_dsn(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            with patch("app.llm_observability.integrations._is_http_reachable", return_value=True):
+                statuses = {item.key: item for item in list_integration_statuses()}
+
+        self.assertEqual(statuses["glitchtip"].status, "configured")
+        self.assertEqual(statuses["glitchtip"].url, "http://127.0.0.1:8001")
 
     def test_gateway_records_litellm_call_when_configured(self) -> None:
         gateway = LLMObservabilityGateway(connection=self.connection)

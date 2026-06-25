@@ -53,7 +53,414 @@ services:
     volumes:
       - ../../:/workspace:ro
 
+  langfuse-postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - langfuse_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:25.10.2.65
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+    volumes:
+      - langfuse_clickhouse_data:/var/lib/clickhouse
+      - langfuse_clickhouse_logs:/var/log/clickhouse-server
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  langfuse-redis:
+    image: redis:7
+    command: ["redis-server", "--requirepass", "myredissecret", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - langfuse_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "myredissecret", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse-minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server --address ":9000" --console-address ":9001" /data
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret
+    volumes:
+      - langfuse_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse-web:
+    image: langfuse/langfuse:3
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment: &langfuse_env
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_SECRET: fastjob-local-nextauth-secret
+      DATABASE_URL: postgresql://postgres:postgres@langfuse-postgres:5432/postgres
+      DIRECT_URL: postgresql://postgres:postgres@langfuse-postgres:5432/postgres
+      SALT: fastjob-local-langfuse-salt
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: myredissecret
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_BATCH_EXPORT_ENABLED: "false"
+      TELEMETRY_ENABLED: "false"
+      LANGFUSE_INIT_ORG_ID: fastjob
+      LANGFUSE_INIT_ORG_NAME: FastJob
+      LANGFUSE_INIT_PROJECT_ID: fastjob-local
+      LANGFUSE_INIT_PROJECT_NAME: FastJob Local
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-fastjob-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-fastjob-local
+      LANGFUSE_INIT_USER_EMAIL: admin@fastjob.local
+      LANGFUSE_INIT_USER_NAME: FastJob Admin
+      LANGFUSE_INIT_USER_PASSWORD: JSUISPASLADMIN!
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    environment:
+      <<: *langfuse_env
+
+  openpanel-db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - openpanel_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  openpanel-kv:
+    image: redis:7.2.5-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - openpanel_kv_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  openpanel-clickhouse:
+    image: clickhouse/clickhouse-server:25.10.2.65
+    environment:
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+    volumes:
+      - openpanel_ch_data:/var/lib/clickhouse
+      - openpanel_ch_logs:/var/log/clickhouse-server
+      - ./openpanel/clickhouse/clickhouse-config.xml:/etc/clickhouse-server/config.d/op-config.xml:ro
+      - ./openpanel/clickhouse/clickhouse-user-config.xml:/etc/clickhouse-server/users.d/op-user-config.xml:ro
+      - ./openpanel/clickhouse/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query \"SELECT 1\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  openpanel-api:
+    image: lindesvard/openpanel-api:2
+    command: >
+      sh -c "CI=true pnpm -r run migrate:deploy && pnpm start"
+    depends_on:
+      openpanel-db:
+        condition: service_healthy
+      openpanel-clickhouse:
+        condition: service_healthy
+      openpanel-kv:
+        condition: service_healthy
+    environment: &openpanel_env
+      NODE_ENV: production
+      SELF_HOSTED: "true"
+      BATCH_SIZE: "5000"
+      BATCH_INTERVAL: "10000"
+      ALLOW_REGISTRATION: "true"
+      ALLOW_INVITATION: "true"
+      REDIS_URL: redis://openpanel-kv:6379
+      CLICKHOUSE_URL: http://openpanel-clickhouse:8123
+      DATABASE_URL: postgresql://postgres:postgres@openpanel-db:5432/postgres
+      DATABASE_URL_DIRECT: postgresql://postgres:postgres@openpanel-db:5432/postgres
+      DASHBOARD_URL: http://127.0.0.1:3001
+      API_URL: http://openpanel-api:3000
+      COOKIE_SECRET: fastjob-local-openpanel-cookie-secret
+      EMAIL_SENDER: console
+      RESEND_API_KEY: ""
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/healthcheck || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  openpanel-dashboard:
+    image: lindesvard/openpanel-dashboard:2
+    depends_on:
+      openpanel-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      <<: *openpanel_env
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/healthcheck || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  openpanel-worker:
+    image: lindesvard/openpanel-worker:2
+    depends_on:
+      openpanel-api:
+        condition: service_healthy
+    environment:
+      <<: *openpanel_env
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/healthcheck || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  glitchtip-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: glitchtip
+      POSTGRES_DB: glitchtip
+    volumes:
+      - glitchtip_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  glitchtip:
+    image: glitchtip/glitchtip:latest
+    depends_on:
+      glitchtip-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      DATABASE_URL: postgres://glitchtip:glitchtip@glitchtip-db:5432/glitchtip
+      SECRET_KEY: fastjob-local-glitchtip-secret-key
+      PORT: "8000"
+      GLITCHTIP_DOMAIN: http://127.0.0.1:8001
+      DEFAULT_FROM_EMAIL: glitchtip@fastjob.local
+      EMAIL_URL: consolemail://
+      ENABLE_OPEN_USER_REGISTRATION: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "python - <<'PY'\nimport urllib.request\nurllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)\nPY"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+
+  highlight-backend:
+    image: ghcr.io/highlight/highlight-backend:docker-v0.5.2
+    restart: on-failure
+    depends_on:
+      highlight-postgres:
+        condition: service_healthy
+      highlight-clickhouse:
+        condition: service_started
+      highlight-kafka:
+        condition: service_started
+      highlight-redis:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - highlight_data:/highlight-data
+    environment: &highlight_env
+      OBJECT_STORAGE_FS: /highlight-data
+      ENVIRONMENT: dev
+      ON_PREM: "true"
+      SSL: "false"
+      DISABLE_CORS: "false"
+      REACT_APP_AUTH_MODE: password
+      ADMIN_PASSWORD: JSUISPASLADMIN!
+      REACT_APP_FRONTEND_URI: http://127.0.0.1:3002
+      REACT_APP_PRIVATE_GRAPH_URI: http://127.0.0.1:8082/private
+      REACT_APP_PUBLIC_GRAPH_URI: http://127.0.0.1:8082/public
+      REACT_APP_OTLP_ENDPOINT: http://127.0.0.1:4318
+      REACT_APP_DISABLE_ANALYTICS: "true"
+      REACT_APP_IN_DOCKER: "true"
+      REACT_APP_FRONTEND_ORG: "1"
+      IN_DOCKER: "true"
+      IN_DOCKER_GO: "true"
+      REDIS_PASSWORD: ""
+      REDIS_EVENTS_STAGING_ENDPOINT: highlight-redis:6379
+      PSQL_USER: postgres
+      PSQL_DB: postgres
+      PSQL_HOST: highlight-postgres
+      PSQL_DOCKER_HOST: highlight-postgres
+      PSQL_PORT: "5432"
+      PSQL_PASSWORD: ""
+      CLICKHOUSE_ADDRESS: highlight-clickhouse:9000
+      CLICKHOUSE_DATABASE: default
+      CLICKHOUSE_USERNAME: default
+      CLICKHOUSE_PASSWORD: ""
+      KAFKA_SERVERS: highlight-kafka:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://highlight-kafka:9092
+      KAFKA_TOPIC: dev
+      EMAIL_OPT_OUT_SALT: salt
+      TZ: Europe/Paris
+
+  highlight-zookeeper:
+    image: confluentinc/cp-zookeeper:7.7.0
+    restart: on-failure
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+    volumes:
+      - highlight_zoo_data:/var/lib/zookeeper/data
+      - highlight_zoo_log:/var/lib/zookeeper/log
+
+  highlight-kafka:
+    image: confluentinc/cp-kafka:7.7.0
+    restart: on-failure
+    depends_on:
+      - highlight-zookeeper
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://highlight-kafka:9092
+      KAFKA_BROKER_ID: "1"
+      KAFKA_CONSUMER_MAX_PARTITION_FETCH_BYTES: "268435456"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_LOG_RETENTION_HOURS: "1"
+      KAFKA_LOG_SEGMENT_BYTES: "268435456"
+      KAFKA_MESSAGE_MAX_BYTES: "268435456"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_PRODUCER_MAX_REQUEST_SIZE: "268435456"
+      KAFKA_REPLICA_FETCH_MAX_BYTES: "268435456"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_ZOOKEEPER_CONNECT: highlight-zookeeper:2181
+    volumes:
+      - highlight_kafka_data:/var/lib/kafka/data
+
+  highlight-redis:
+    image: redis:8.0.2
+    restart: on-failure
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - highlight_redis_data:/data
+
+  highlight-clickhouse:
+    image: clickhouse/clickhouse-server:24.3.15.72-alpine
+    restart: on-failure
+    volumes:
+      - ./highlight/config.xml:/etc/clickhouse-server/config.d/highlight.xml:ro
+      - ./highlight/users.xml:/etc/clickhouse-server/users.d/highlight.xml:ro
+      - highlight_clickhouse_data:/var/lib/clickhouse
+      - highlight_clickhouse_logs:/var/log/clickhouse-server
+
+  highlight-postgres:
+    image: ankane/pgvector:v0.5.1
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ""
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: postgres
+    volumes:
+      - highlight_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  highlight-frontend:
+    image: ghcr.io/highlight/highlight-frontend:docker-v0.5.2
+    restart: on-failure
+    depends_on:
+      - highlight-backend
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      <<: *highlight_env
+
 volumes:
   growthbook_mongo:
   growthbook_uploads:
   metabase_data:
+  langfuse_postgres_data:
+  langfuse_clickhouse_data:
+  langfuse_clickhouse_logs:
+  langfuse_redis_data:
+  langfuse_minio_data:
+  openpanel_db_data:
+  openpanel_kv_data:
+  openpanel_ch_data:
+  openpanel_ch_logs:
+  glitchtip_db_data:
+  highlight_data:
+  highlight_postgres_data:
+  highlight_zoo_data:
+  highlight_zoo_log:
+  highlight_kafka_data:
+  highlight_redis_data:
+  highlight_clickhouse_data:
+  highlight_clickhouse_logs:

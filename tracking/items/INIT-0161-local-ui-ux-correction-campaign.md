@@ -594,6 +594,14 @@ nothing is sent without explicit consent.
   compact Docker errors before returning them to the admin UI, and report
   partial service startup as `starting` instead of pretending the whole stack is
   running.
+  Fourth follow-up: extend the local stack beyond the compact starter so
+  `python .\serve_api.py` can bring up LiteLLM, Langfuse, Promptfoo,
+  OpenPanel, Highlight session replay, GlitchTip, GrowthBook, and Metabase
+  from the repo compose file. Langfuse is initialized with deterministic local
+  project keys; OpenPanel/GlitchTip/Highlight include their local backing
+  databases and queues; Highlight Redis auth was corrected after a live
+  backend panic; GlitchTip service status now checks the reachable service
+  separately from optional project DSN ingestion.
   Validation so far:
   `python -m compileall -q src\app\llm_observability\stack_manager.py
   src\app\server\routes\admin_llm_observability.py src\app\server\ui.py`
@@ -602,4 +610,10 @@ nothing is sent without explicit consent.
   tests.test_rest_route_protection_contract` (18 tests OK); UI build passed
   through repo-local `.tmp\nodeenv\Scripts\npm.cmd`; local runtime stack status
   correctly reports `blocked` because Docker is not installed or not in PATH on
-  the current Windows host.
+  the current Windows host. Follow-up live validation on Windows Docker Desktop:
+  local application status reports all integrations `configured`; stack status
+  reports `running` with no missing services; direct HTTP checks returned 200
+  for LiteLLM `/v1/models`, Langfuse health, Promptfoo, OpenPanel, Highlight
+  frontend, GlitchTip, GrowthBook, and Metabase; targeted
+  `python -m unittest tests.test_observability_stack_manager
+  tests.test_dev_workflow` passed (16 tests OK).

@@ -27,7 +27,7 @@ def _litellm_key() -> str | None:
     return _env("FASTJOBCRAWLER_LITELLM_API_KEY") or _env("LITELLM_API_KEY") or DEFAULT_LITELLM_API_KEY
 
 
-def _is_reachable(url: str, *, timeout: float = 0.2) -> bool:
+def _is_reachable(url: str, *, timeout: float = 1.5) -> bool:
     request = urllib.request.Request(url.rstrip("/") + "/health/readiness", method="GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:

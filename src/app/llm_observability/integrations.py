@@ -26,7 +26,7 @@ def _env(name: str) -> str | None:
     return value.strip() if value and value.strip() else None
 
 
-def _is_http_reachable(url: str, *, timeout: float = 0.2) -> bool:
+def _is_http_reachable(url: str, *, timeout: float = 1.5) -> bool:
     request = urllib.request.Request(url.rstrip("/") + "/", method="GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -104,7 +104,6 @@ def list_integration_statuses() -> list[ObservabilityIntegration]:
             label="GlitchTip",
             url_env="FASTJOBCRAWLER_GLITCHTIP_URL",
             default_url=LOCAL_SERVICE_DEFAULTS["glitchtip"],
-            extra_env="FASTJOBCRAWLER_GLITCHTIP_DSN",
         ),
         _status_from_url(
             key="growthbook",

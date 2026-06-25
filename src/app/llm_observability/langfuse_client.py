@@ -16,6 +16,8 @@ from app.llm_observability.privacy import redact_observability_payload
 from app.llm_observability.schemas import ObservabilityIntegration
 
 DEFAULT_LANGFUSE_HOST = "http://127.0.0.1:3000"
+DEFAULT_LOCAL_LANGFUSE_PUBLIC_KEY = "pk-lf-fastjob-local"
+DEFAULT_LOCAL_LANGFUSE_SECRET_KEY = "sk-lf-fastjob-local"
 
 
 def _env(name: str) -> str | None:
@@ -27,7 +29,19 @@ def _langfuse_host() -> str:
     return _env("FASTJOBCRAWLER_LANGFUSE_HOST") or _env("LANGFUSE_HOST") or DEFAULT_LANGFUSE_HOST
 
 
-def _is_reachable(url: str, *, timeout: float = 0.2) -> bool:
+def _langfuse_public_key(host: str) -> str | None:
+    return _env("LANGFUSE_PUBLIC_KEY") or (
+        DEFAULT_LOCAL_LANGFUSE_PUBLIC_KEY if host.rstrip("/") == DEFAULT_LANGFUSE_HOST else None
+    )
+
+
+def _langfuse_secret_key(host: str) -> str | None:
+    return _env("LANGFUSE_SECRET_KEY") or (
+        DEFAULT_LOCAL_LANGFUSE_SECRET_KEY if host.rstrip("/") == DEFAULT_LANGFUSE_HOST else None
+    )
+
+
+def _is_reachable(url: str, *, timeout: float = 1.5) -> bool:
     request = urllib.request.Request(url.rstrip("/") + "/api/public/health", method="GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -38,8 +52,8 @@ def _is_reachable(url: str, *, timeout: float = 0.2) -> bool:
 
 def get_langfuse_status() -> ObservabilityIntegration:
     host = _langfuse_host()
-    public_key = _env("LANGFUSE_PUBLIC_KEY")
-    secret_key = _env("LANGFUSE_SECRET_KEY")
+    public_key = _langfuse_public_key(host)
+    secret_key = _langfuse_secret_key(host)
     if not _is_reachable(host):
         return ObservabilityIntegration(
             key="langfuse",
