@@ -244,6 +244,10 @@ ROUTE_CONTRACT_INVENTORY: dict[str, dict[str, str]] = {
         "auth_level": "admin_required",
         "contract_status": "deferred",
     },
+    "admin_llm_models.py": {
+        "auth_level": "admin_required",
+        "contract_status": "deferred",
+    },
     "admin_reporting.py": {
         "auth_level": "admin_required",
         "contract_status": "deferred",

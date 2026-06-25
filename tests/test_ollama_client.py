@@ -21,23 +21,29 @@ class OllamaGenerateTests(unittest.TestCase):
         return patch("app.llm.ollama_client.urllib.request.urlopen", return_value=mock_resp)
 
     def test_basic_generate(self):
-        with self._mock_urlopen({"response": "Hello world"}):
-            from app.llm.ollama_client import generate
-            result = generate("Say hello", model="qwen3:8b")
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with self._mock_urlopen({"response": "Hello world"}):
+                from app.llm.ollama_client import generate
+                result = generate("Say hello", model="qwen3:8b")
 
         self.assertEqual(result, "Hello world")
 
     def test_empty_response(self):
-        with self._mock_urlopen({"response": ""}):
-            from app.llm.ollama_client import generate
-            result = generate("Empty test")
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with self._mock_urlopen({"response": ""}):
+                from app.llm.ollama_client import generate
+                result = generate("Empty test")
 
         self.assertEqual(result, "")
 
     def test_missing_response_key(self):
-        with self._mock_urlopen({"done": True}):
-            from app.llm.ollama_client import generate
-            result = generate("No response key")
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with self._mock_urlopen({"done": True}):
+                from app.llm.ollama_client import generate
+                result = generate("No response key")
 
         self.assertEqual(result, "")
 
@@ -53,14 +59,16 @@ class OllamaGenerateTests(unittest.TestCase):
             mock_resp.__exit__ = MagicMock(return_value=False)
             return mock_resp
 
-        with patch("app.llm.ollama_client.urllib.request.urlopen", side_effect=fake_urlopen):
-            from app.llm.ollama_client import generate
-            generate(
-                "test prompt",
-                model="qwen3:8b",
-                system="You are helpful",
-                temperature=0.5,
-            )
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with patch("app.llm.ollama_client.urllib.request.urlopen", side_effect=fake_urlopen):
+                from app.llm.ollama_client import generate
+                generate(
+                    "test prompt",
+                    model="qwen3:8b",
+                    system="You are helpful",
+                    temperature=0.5,
+                )
 
         payload = captured["data"]
         self.assertEqual(payload["model"], "qwen3:8b")
@@ -81,20 +89,24 @@ class OllamaGenerateTests(unittest.TestCase):
             mock_resp.__exit__ = MagicMock(return_value=False)
             return mock_resp
 
-        with patch("app.llm.ollama_client.urllib.request.urlopen", side_effect=fake_urlopen):
-            from app.llm.ollama_client import generate
-            generate("test", base_url="http://myhost:9999")
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with patch("app.llm.ollama_client.urllib.request.urlopen", side_effect=fake_urlopen):
+                from app.llm.ollama_client import generate
+                generate("test", base_url="http://myhost:9999")
 
         self.assertTrue(captured["url"].startswith("http://myhost:9999/"))
 
     def test_network_error_propagates(self):
-        with patch(
-            "app.llm.ollama_client.urllib.request.urlopen",
-            side_effect=ConnectionError("refused"),
-        ):
-            from app.llm.ollama_client import generate
-            with self.assertRaises(ConnectionError):
-                generate("test")
+        with patch("app.llm.ollama_client.get_litellm_status") as status:
+            status.return_value.status = "degraded"
+            with patch(
+                "app.llm.ollama_client.urllib.request.urlopen",
+                side_effect=ConnectionError("refused"),
+            ):
+                from app.llm.ollama_client import generate
+                with self.assertRaises(ConnectionError):
+                    generate("test")
 
 
 if __name__ == "__main__":
