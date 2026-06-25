@@ -80,6 +80,24 @@ The admin panel also exposes protected stack status/start actions. If Docker is
 not installed or not available in `PATH`, the admin panel reports the stack as
 blocked instead of pretending services are configured.
 
+When the desktop API is launched through the repository-native path:
+
+```powershell
+python .\serve_api.py
+```
+
+FastJob also attempts to start this compact local stack automatically. This is
+best-effort: a missing Docker CLI, a stopped Docker Desktop engine, occupied
+ports, or image pull failures do not prevent the FastJob API from starting.
+On Windows, if the Docker CLI is installed but the engine is stopped, FastJob
+also tries to launch Docker Desktop and waits briefly before running Compose.
+Disable this auto-start with:
+
+```powershell
+$env:FASTJOBCRAWLER_OBSERVABILITY_STACK_AUTOSTART="0"
+python .\serve_api.py
+```
+
 Langfuse, OpenPanel, OpenReplay/Highlight and GlitchTip remain wired as
 external self-hosted services because their official local deployments are
 larger multi-service stacks. They move from `degraded` to `configured` when the

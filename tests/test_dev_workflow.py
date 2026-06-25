@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import call, patch
 
@@ -148,23 +148,25 @@ class DevWorkflowTests(unittest.TestCase):
             with patch('dev.run_ui_build', return_value=0) as run_ui_build:
                 with patch('dev.load_config', return_value=object()) as load_config:
                     with patch('dev.bootstrap_from_config') as bootstrap:
-                        with patch('app.cli.serve.handle_serve', return_value=0) as serve:
-                            exit_code = dev.main(
-                                [
-                                    'serve',
-                                    '--root-dir',
-                                    str(root_dir),
-                                    '--host',
-                                    '0.0.0.0',
-                                    '--port',
-                                    '9000',
-                                ]
-                            )
+                        with patch('dev.maybe_start_observability_stack') as start_stack:
+                            with patch('app.cli.serve.handle_serve', return_value=0) as serve:
+                                exit_code = dev.main(
+                                    [
+                                        'serve',
+                                        '--root-dir',
+                                        str(root_dir),
+                                        '--host',
+                                        '0.0.0.0',
+                                        '--port',
+                                        '9000',
+                                    ]
+                                )
 
             self.assertEqual(exit_code, 0)
             run_ui_build.assert_called_once_with()
             load_config.assert_called_once_with(root_dir)
             bootstrap.assert_called_once_with(load_config.return_value)
+            start_stack.assert_called_once_with()
             serve.assert_called_once()
             args = serve.call_args.args[0]
             self.assertEqual(args.root_dir, root_dir)
@@ -181,6 +183,24 @@ class DevWorkflowTests(unittest.TestCase):
         self.assertEqual(exit_code, 9)
         run_ui_build.assert_called_once_with()
         load_config.assert_not_called()
+
+    def test_observability_stack_autostart_can_be_disabled(self) -> None:
+        with patch.dict('os.environ', {'FASTJOBCRAWLER_OBSERVABILITY_STACK_AUTOSTART': '0'}):
+            with patch('app.llm_observability.stack_manager.start_stack') as start_stack:
+                dev.maybe_start_observability_stack()
+
+        start_stack.assert_not_called()
+
+    def test_observability_stack_autostart_is_best_effort(self) -> None:
+        with patch.dict('os.environ', {'FASTJOBCRAWLER_OBSERVABILITY_STACK_AUTOSTART': '1'}):
+            with patch(
+                'app.llm_observability.stack_manager.start_stack',
+                return_value={'status': 'blocked', 'message': 'Docker missing.'},
+            ) as start_stack:
+                with redirect_stderr(io.StringIO()):
+                    dev.maybe_start_observability_stack()
+
+        start_stack.assert_called_once_with()
 
 
 if __name__ == '__main__':

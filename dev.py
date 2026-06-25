@@ -415,11 +415,34 @@ def handle_serve(args: argparse.Namespace) -> int:
     target_root = args.root_dir.resolve() if args.root_dir is not None else REPO_ROOT
     runtime_config = load_config(target_root)
     bootstrap_from_config(runtime_config)
+    maybe_start_observability_stack()
 
     from app.cli.serve import handle_serve as cli_handle_serve
 
     args.root_dir = target_root
     return cli_handle_serve(args)
+
+
+def maybe_start_observability_stack() -> None:
+    """Best-effort local observability startup for the desktop server."""
+    enabled = os.environ.get("FASTJOBCRAWLER_OBSERVABILITY_STACK_AUTOSTART", "1").strip().lower()
+    if enabled in {"0", "false", "no", "off"}:
+        return
+
+    try:
+        from app.llm_observability.stack_manager import start_stack
+
+        status = start_stack()
+    except Exception as exc:  # noqa: BLE001
+        print(f"Observability stack auto-start skipped: {exc}", file=sys.stderr)
+        return
+
+    state = str(status.get("status") or "unknown")
+    message = str(status.get("message") or "no detail")
+    if state in {"running", "ready"}:
+        print(f"Observability stack: {state}. {message}")
+    else:
+        print(f"Observability stack: {state}. {message}", file=sys.stderr)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

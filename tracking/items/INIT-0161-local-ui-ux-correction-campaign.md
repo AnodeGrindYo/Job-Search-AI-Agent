@@ -580,7 +580,15 @@ nothing is sent without explicit consent.
   Ollama routing; add protected admin stack status/start endpoints; render
   Docker/Compose state and a start action in the Observabilite panel; document
   what is managed by the starter stack versus heavier dedicated self-hosted
-  stacks (Langfuse, OpenPanel, replay, GlitchTip). Validation so far:
+  stacks (Langfuse, OpenPanel, replay, GlitchTip). Follow-up: auto-start the
+  compact stack from `python .\serve_api.py`, keep startup best-effort so
+  Docker failures do not prevent FastJob from starting, detect the standard
+  Docker Desktop CLI path on Windows when `PATH` does not expose `docker`, and
+  show blocked stack starts as UI errors instead of successful no-ops. Second
+  follow-up: when Docker CLI exists but the Windows Docker Desktop engine is
+  stopped, try to launch Docker Desktop and wait briefly before running Compose;
+  otherwise return an actionable error instead of a silent degraded state.
+  Validation so far:
   `python -m compileall -q src\app\llm_observability\stack_manager.py
   src\app\server\routes\admin_llm_observability.py src\app\server\ui.py`
   passed; `python -m unittest tests.test_observability_stack_manager

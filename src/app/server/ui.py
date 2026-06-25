@@ -578,7 +578,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           const result = await api("/admin/llm-observability/stack/start", { method: "POST" });
           renderStackStatus(result.data || {});
           await loadObservabilityPanel();
-          setStatus("action-status", result.data && result.data.message ? result.data.message : "Action stack terminee.", result.data && result.data.status === "error" ? "error" : "success");
+          const stackStatus = result.data && result.data.status ? result.data.status : "";
+          const statusKind = stackStatus === "running" || stackStatus === "ready" ? "success" : "error";
+          setStatus("action-status", result.data && result.data.message ? result.data.message : "Action stack terminee.", statusKind);
         } catch (error) {
           setStatus("action-status", error.message, "error");
         }
