@@ -10,21 +10,45 @@ from typing import Any
 
 from app.llm_observability.schemas import ObservabilityIntegration
 
+DEFAULT_LITELLM_PROXY_URL = "http://127.0.0.1:4000"
+DEFAULT_LITELLM_API_KEY = "sk-fastjob-local-litellm"
+
 
 def _env(name: str) -> str | None:
     value = os.environ.get(name)
     return value.strip() if value and value.strip() else None
 
 
+def _litellm_url() -> str:
+    return _env("FASTJOBCRAWLER_LITELLM_PROXY_URL") or _env("LITELLM_PROXY_URL") or DEFAULT_LITELLM_PROXY_URL
+
+
+def _litellm_key() -> str | None:
+    return _env("FASTJOBCRAWLER_LITELLM_API_KEY") or _env("LITELLM_API_KEY") or DEFAULT_LITELLM_API_KEY
+
+
+def _is_reachable(url: str, *, timeout: float = 0.2) -> bool:
+    request = urllib.request.Request(url.rstrip("/") + "/health/readiness", method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return int(response.status) < 500
+    except (OSError, urllib.error.URLError, TimeoutError):
+        return False
+
+
 def get_litellm_status() -> ObservabilityIntegration:
-    url = _env("FASTJOBCRAWLER_LITELLM_PROXY_URL") or _env("LITELLM_PROXY_URL")
-    key = _env("FASTJOBCRAWLER_LITELLM_API_KEY") or _env("LITELLM_API_KEY")
-    if not url:
+    url = _litellm_url()
+    key = _litellm_key()
+    if not _is_reachable(url):
         return ObservabilityIntegration(
             key="litellm",
             label="LiteLLM Proxy",
-            status="disabled",
-            reason="FASTJOBCRAWLER_LITELLM_PROXY_URL or LITELLM_PROXY_URL is not configured.",
+            status="degraded",
+            reason=(
+                "Using the local self-hosted default. Start LiteLLM Proxy on "
+                "127.0.0.1:4000 or set FASTJOBCRAWLER_LITELLM_PROXY_URL."
+            ),
+            url=url,
         )
     if not key:
         return ObservabilityIntegration(
@@ -52,8 +76,8 @@ def chat_completion(
     timeout: int = 300,
 ) -> dict[str, Any]:
     """Call a configured LiteLLM proxy via the OpenAI chat-completions API."""
-    url = _env("FASTJOBCRAWLER_LITELLM_PROXY_URL") or _env("LITELLM_PROXY_URL")
-    key = _env("FASTJOBCRAWLER_LITELLM_API_KEY") or _env("LITELLM_API_KEY")
+    url = _litellm_url()
+    key = _litellm_key()
     if not url or not key:
         raise RuntimeError("LiteLLM proxy is not configured")
 

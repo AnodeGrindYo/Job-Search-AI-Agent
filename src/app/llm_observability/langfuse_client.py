@@ -8,10 +8,14 @@ future expansion.
 from __future__ import annotations
 
 import os
+import urllib.error
+import urllib.request
 from typing import Any
 
 from app.llm_observability.privacy import redact_observability_payload
 from app.llm_observability.schemas import ObservabilityIntegration
+
+DEFAULT_LANGFUSE_HOST = "http://127.0.0.1:3000"
 
 
 def _env(name: str) -> str | None:
@@ -19,16 +23,33 @@ def _env(name: str) -> str | None:
     return value.strip() if value and value.strip() else None
 
 
+def _langfuse_host() -> str:
+    return _env("FASTJOBCRAWLER_LANGFUSE_HOST") or _env("LANGFUSE_HOST") or DEFAULT_LANGFUSE_HOST
+
+
+def _is_reachable(url: str, *, timeout: float = 0.2) -> bool:
+    request = urllib.request.Request(url.rstrip("/") + "/api/public/health", method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return int(response.status) < 500
+    except (OSError, urllib.error.URLError, TimeoutError):
+        return False
+
+
 def get_langfuse_status() -> ObservabilityIntegration:
-    host = _env("FASTJOBCRAWLER_LANGFUSE_HOST") or _env("LANGFUSE_HOST")
+    host = _langfuse_host()
     public_key = _env("LANGFUSE_PUBLIC_KEY")
     secret_key = _env("LANGFUSE_SECRET_KEY")
-    if not host:
+    if not _is_reachable(host):
         return ObservabilityIntegration(
             key="langfuse",
             label="Langfuse",
-            status="disabled",
-            reason="FASTJOBCRAWLER_LANGFUSE_HOST or LANGFUSE_HOST is not configured.",
+            status="degraded",
+            reason=(
+                "Using the local self-hosted default. Start Langfuse on "
+                "127.0.0.1:3000 or set FASTJOBCRAWLER_LANGFUSE_HOST."
+            ),
+            url=host,
         )
     if not public_key or not secret_key:
         return ObservabilityIntegration(

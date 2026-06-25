@@ -88,13 +88,22 @@ class LLMObservabilityTests(unittest.TestCase):
         self.assertNotIn("The answer mentions", str(evaluations[0]))
         self.assertIn("answer_length", evaluations[0]["metadata"])
 
-    def test_integrations_are_disabled_when_env_missing(self) -> None:
+    def test_integrations_degrade_to_local_defaults_when_env_missing(self) -> None:
         with patch.dict("os.environ", {}, clear=True):
             statuses = {item.key: item.status for item in list_integration_statuses()}
 
-        self.assertEqual(statuses["litellm"], "disabled")
-        self.assertEqual(statuses["langfuse"], "disabled")
-        self.assertEqual(statuses["metabase"], "disabled")
+        self.assertEqual(statuses["litellm"], "degraded")
+        self.assertEqual(statuses["langfuse"], "degraded")
+        self.assertEqual(statuses["metabase"], "degraded")
+
+    def test_integrations_include_local_default_urls(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            statuses = {item.key: item for item in list_integration_statuses()}
+
+        self.assertEqual(statuses["litellm"].url, "http://127.0.0.1:4000")
+        self.assertEqual(statuses["langfuse"].url, "http://127.0.0.1:3000")
+        self.assertEqual(statuses["metabase"].url, "http://127.0.0.1:3003")
+        self.assertFalse(any(item.status == "disabled" for item in statuses.values()))
 
     def test_gateway_records_litellm_call_when_configured(self) -> None:
         gateway = LLMObservabilityGateway(connection=self.connection)

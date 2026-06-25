@@ -111,6 +111,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     .prompt-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .prompt-compare pre { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
     .status-configured { background: #123826; color: #9ef1bd; }
+    .status-degraded { background: #3a2d12; color: #ffd166; }
     .status-disabled { background: #2a2d38; color: #c5c9d6; }
     .status-error { background: #421923; color: #ff9aaa; }
     @media (max-width: 980px) {
@@ -553,7 +554,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         return;
       }
       $("integrations-output").innerHTML = data.map((item) => {
-        const statusClass = item.status === "configured" ? "status-configured" : item.status === "error" ? "status-error" : "status-disabled";
+        const statusClass = item.status === "configured" ? "status-configured" : item.status === "degraded" ? "status-degraded" : item.status === "error" ? "status-error" : "status-disabled";
         return "<div class='integration-card'><strong>" + item.label + "</strong><span class='pill " + statusClass + "'>" + item.status + "</span><div class='integration-reason'><div class='mono'>" + (item.url || "-") + "</div><p class='muted'>" + (item.reason || "Configuration non renseignee.") + "</p></div></div>";
       }).join("");
     }

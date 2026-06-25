@@ -564,3 +564,12 @@ nothing is sent without explicit consent.
   `/admin/console/users`, 23 ms for `/admin/console/health`, 24 ms for
   `/admin/llm-observability/prompts`, and 98 ms for
   `/admin/llm-observability/summary`.
+- INIT-0161-ADMIN-OBSERVABILITY-LOCAL-DEFAULTS (IN PROGRESS): corrective slice
+  after manual feedback that all self-hosted services still showed
+  disabled/not configured. Scope: give LiteLLM, Langfuse, Promptfoo, OpenPanel,
+  session replay, GlitchTip, GrowthBook, and Metabase explicit local
+  self-hosted defaults, report missing/running state as `degraded` instead of
+  `disabled`, reserve `configured` for reachable services with required local
+  settings, document the defaults in `.env.example`, and add UI styling/tests
+  so the admin panel no longer presents an unconfigured blank slate when the
+  local stack is expected but not running yet.
