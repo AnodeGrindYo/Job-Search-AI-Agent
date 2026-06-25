@@ -34,3 +34,6 @@ fastjobcrawler = "app.cli.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"app.db" = ["schema.sql"]

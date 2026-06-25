@@ -617,3 +617,19 @@ nothing is sent without explicit consent.
   frontend, GlitchTip, GrowthBook, and Metabase; targeted
   `python -m unittest tests.test_observability_stack_manager
   tests.test_dev_workflow` passed (16 tests OK).
+- INIT-0161-DOCKER-APP (IN PROGRESS): deployment hardening slice after the
+  Docker deployment question. Scope: add a production-oriented multi-stage
+  `Dockerfile` that builds the React UI and installs the package CLI, add
+  `docker-compose.fastjob.yml` with persisted `/app/var` and `/app/user_data`
+  volumes, keep private runtime files out of the build context with
+  `.dockerignore`, document the single-container app deployment path, and
+  include `app.db/schema.sql` as package data so a clean `pip install .` image
+  can bootstrap SQLite. Validation so far:
+  `python -m unittest tests.test_docker_deployment tests.test_dev_workflow
+  tests.test_server_ui` passed (18 tests OK); Docker Compose config validation
+  passed; Docker image `fastjobcrawler:local` built successfully from a clean
+  filtered context; container smoke test passed with service
+  `running (healthy)`, `/api/v1/health` returning 200 `{"status":"ok"}`, `/`
+  returning 200, and `/admin-console` returning 200; full
+  `python dev.py validate` passed on the current repository state (3729 tests
+  OK, skipped=9, UI build OK, smoke OK).
