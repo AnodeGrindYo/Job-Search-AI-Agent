@@ -573,3 +573,19 @@ nothing is sent without explicit consent.
   settings, document the defaults in `.env.example`, and add UI styling/tests
   so the admin panel no longer presents an unconfigured blank slate when the
   local stack is expected but not running yet.
+- INIT-0161-ADMIN-OBSERVABILITY-STACK-CONTROL (IN PROGRESS): corrective slice
+  after manual feedback that degraded statuses are progress but not enough.
+  Scope: add a repo-local Docker Compose starter stack for LiteLLM Proxy,
+  GrowthBook, Metabase, and Promptfoo; add `litellm_config.yaml` for local
+  Ollama routing; add protected admin stack status/start endpoints; render
+  Docker/Compose state and a start action in the Observabilite panel; document
+  what is managed by the starter stack versus heavier dedicated self-hosted
+  stacks (Langfuse, OpenPanel, replay, GlitchTip). Validation so far:
+  `python -m compileall -q src\app\llm_observability\stack_manager.py
+  src\app\server\routes\admin_llm_observability.py src\app\server\ui.py`
+  passed; `python -m unittest tests.test_observability_stack_manager
+  tests.test_llm_observability tests.test_server_ui
+  tests.test_rest_route_protection_contract` (18 tests OK); UI build passed
+  through repo-local `.tmp\nodeenv\Scripts\npm.cmd`; local runtime stack status
+  correctly reports `blocked` because Docker is not installed or not in PATH on
+  the current Windows host.

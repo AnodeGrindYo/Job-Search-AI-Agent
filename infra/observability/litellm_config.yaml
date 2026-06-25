@@ -1,0 +1,12 @@
+model_list:
+  - model_name: qwen3.5
+    litellm_params:
+      model: ollama/qwen3.5
+      api_base: http://host.docker.internal:11434
+  - model_name: nemotron-cascade-2-30b-a3b
+    litellm_params:
+      model: ollama/nemotron-cascade-2-30b-a3b
+      api_base: http://host.docker.internal:11434
+
+general_settings:
+  master_key: sk-fastjob-local-litellm

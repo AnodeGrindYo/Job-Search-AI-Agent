@@ -55,6 +55,37 @@ FASTJOBCRAWLER_GROWTHBOOK_URL=http://localhost:3100
 FASTJOBCRAWLER_METABASE_URL=http://localhost:3003
 ```
 
+## Local Docker Compose Starter
+
+FastJob includes a local starter compose file at:
+
+```powershell
+infra\observability\docker-compose.yml
+```
+
+It can start the services that are practical as a compact local stack:
+
+- LiteLLM Proxy on `http://127.0.0.1:4000`
+- GrowthBook on `http://127.0.0.1:3100`
+- Metabase on `http://127.0.0.1:3003`
+- Promptfoo viewer on `http://127.0.0.1:15500`
+
+Start it manually with:
+
+```powershell
+docker compose -f infra\observability\docker-compose.yml up -d
+```
+
+The admin panel also exposes protected stack status/start actions. If Docker is
+not installed or not available in `PATH`, the admin panel reports the stack as
+blocked instead of pretending services are configured.
+
+Langfuse, OpenPanel, OpenReplay/Highlight and GlitchTip remain wired as
+external self-hosted services because their official local deployments are
+larger multi-service stacks. They move from `degraded` to `configured` when the
+corresponding local URL is reachable and required keys such as Langfuse API keys
+or GlitchTip DSN are configured.
+
 ## Service Roles
 
 | Service | Role |
@@ -80,5 +111,7 @@ Protected endpoints:
 - `POST /api/v1/admin/llm-observability/prompts`
 - `GET /api/v1/admin/llm-observability/evaluations`
 - `POST /api/v1/admin/llm-observability/evaluations`
+- `GET /api/v1/admin/llm-observability/stack`
+- `POST /api/v1/admin/llm-observability/stack/start`
 
 All endpoints require admin authentication.

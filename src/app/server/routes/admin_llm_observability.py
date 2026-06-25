@@ -26,6 +26,7 @@ from app.llm_observability.prompt_registry import (
     get_prompt_versions,
     register_prompt_version,
 )
+from app.llm_observability.stack_manager import get_stack_status, start_stack
 from app.llm_observability.token_usage import get_usage_summary
 from app.server.dependencies import get_db
 
@@ -154,3 +155,19 @@ def admin_llm_observability_integrations(
 ) -> dict[str, Any]:
     """Return optional self-hosted service configuration status."""
     return {"data": [item.to_dict() for item in list_integration_statuses()]}
+
+
+@router.get("/stack")
+def admin_llm_observability_stack(
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Return local Docker Compose observability stack status."""
+    return {"data": get_stack_status()}
+
+
+@router.post("/stack/start")
+def admin_start_llm_observability_stack(
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Start the local Docker Compose observability stack when Docker is available."""
+    return {"data": start_stack()}

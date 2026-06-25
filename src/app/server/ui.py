@@ -326,6 +326,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               <div class="grid">
                 <div>
                   <h2>Services self-hosted</h2>
+                  <div id="stack-output" class="integration-list" style="margin-bottom:12px"></div>
                   <div id="integrations-output" class="integration-list"></div>
                 </div>
                 <div>
@@ -557,6 +558,31 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         const statusClass = item.status === "configured" ? "status-configured" : item.status === "degraded" ? "status-degraded" : item.status === "error" ? "status-error" : "status-disabled";
         return "<div class='integration-card'><strong>" + item.label + "</strong><span class='pill " + statusClass + "'>" + item.status + "</span><div class='integration-reason'><div class='mono'>" + (item.url || "-") + "</div><p class='muted'>" + (item.reason || "Configuration non renseignee.") + "</p></div></div>";
       }).join("");
+    }
+
+    function renderStackStatus(stack) {
+      const data = stack || {};
+      const statusClass = data.status === "running" ? "status-configured" : data.status === "ready" ? "status-degraded" : data.status === "error" ? "status-error" : "status-disabled";
+      const services = Array.isArray(data.services) ? data.services.join(", ") : "-";
+      const running = Array.isArray(data.running) && data.running.length ? data.running.join(", ") : "aucun";
+      $("stack-output").innerHTML =
+        "<div class='integration-card'><strong>Stack locale Docker Compose</strong><span class='pill " + statusClass + "'>" + esc(data.status || "unknown") + "</span>"
+        + "<div class='integration-reason'><div class='mono'>" + esc(data.compose_file || "-") + "</div>"
+        + "<p class='muted'>" + esc(data.message || "Statut indisponible.") + "</p>"
+        + "<p class='muted'>Services inclus: " + esc(services) + "</p>"
+        + "<p class='muted'>Services en cours: " + esc(running) + "</p>"
+        + "<button type='button' id='stack-start-button'>Demarrer la stack</button></div></div>";
+      $("stack-start-button").addEventListener("click", async () => {
+        setStatus("action-status", "Demarrage de la stack observabilite...", "muted");
+        try {
+          const result = await api("/admin/llm-observability/stack/start", { method: "POST" });
+          renderStackStatus(result.data || {});
+          await loadObservabilityPanel();
+          setStatus("action-status", result.data && result.data.message ? result.data.message : "Action stack terminee.", result.data && result.data.status === "error" ? "error" : "success");
+        } catch (error) {
+          setStatus("action-status", error.message, "error");
+        }
+      });
     }
 
     function renderPrompts(rows) {
@@ -845,10 +871,11 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     }
 
     async function loadObservabilityPanel() {
-      const [llmObs, promptVersions, promptEvals] = await Promise.all([
+      const [llmObs, promptVersions, promptEvals, stack] = await Promise.all([
         api("/admin/llm-observability/summary"),
         api("/admin/llm-observability/prompts"),
         api("/admin/llm-observability/evaluations" + query({ limit: 80 })),
+        api("/admin/llm-observability/stack"),
       ]);
       const obsData = llmObs.data || {};
       const obsTotals = (obsData.observability && obsData.observability.totals) || {};
@@ -858,6 +885,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       $("kpi-llm-latency").textContent = fmtInt(obsTotals.avg_latency_ms) + " ms";
       $("kpi-llm-ttft").textContent = fmtInt(obsTotals.avg_time_to_first_token_ms) + " ms";
       $("kpi-integrations").textContent = fmtInt(integrations.filter((item) => item.status === "configured").length);
+      renderStackStatus(stack.data || {});
       renderIntegrations(integrations);
       renderPrompts(promptVersions.data || []);
       renderEvaluations(promptEvals.data || []);

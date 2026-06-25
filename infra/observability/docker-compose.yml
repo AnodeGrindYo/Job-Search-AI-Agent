@@ -1,0 +1,57 @@
+name: fastjob-observability
+
+services:
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:main-latest
+    command: ["--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: sk-fastjob-local-litellm
+      LITELLM_LOG: INFO
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+
+  growthbook-mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - growthbook_mongo:/data/db
+
+  growthbook:
+    image: growthbook/growthbook:latest
+    depends_on:
+      - growthbook-mongo
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      MONGODB_URI: mongodb://root:password@growthbook-mongo:27017/growthbook?authSource=admin
+      APP_ORIGIN: http://127.0.0.1:3100
+      API_HOST: http://127.0.0.1:3100
+    volumes:
+      - growthbook_uploads:/usr/local/src/app/packages/back-end/uploads
+
+  metabase:
+    image: metabase/metabase:latest
+    ports:
+      - "127.0.0.1:3003:3000"
+    volumes:
+      - metabase_data:/metabase-data
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db
+
+  promptfoo:
+    image: node:22-alpine
+    working_dir: /workspace
+    command: sh -c "npm install -g promptfoo && promptfoo view --host 0.0.0.0 --port 15500"
+    ports:
+      - "127.0.0.1:15500:15500"
+    volumes:
+      - ../../:/workspace:ro
+
+volumes:
+  growthbook_mongo:
+  growthbook_uploads:
+  metabase_data:
