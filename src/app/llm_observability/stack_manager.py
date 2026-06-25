@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import time
 import os
+import time
 from pathlib import Path
 from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_FILE = REPO_ROOT / "infra" / "observability" / "docker-compose.yml"
-STACK_SERVICES = ("litellm", "growthbook", "metabase", "promptfoo")
+STACK_SERVICES = ("litellm", "growthbook-mongo", "growthbook", "metabase", "promptfoo")
 WINDOWS_DOCKER_CANDIDATES = (
     Path("C:/Program Files/Docker/Docker/resources/bin/docker.exe"),
     Path("C:/Program Files/Docker/Docker/resources/bin/docker"),
@@ -143,9 +143,18 @@ def get_stack_status() -> dict[str, Any]:
             )
         return status
     running = [line.strip() for line in stdout.splitlines() if line.strip()]
+    missing = [service for service in STACK_SERVICES if service not in running]
     status["running"] = running
-    status["status"] = "running" if running else "ready"
-    status["message"] = "Stack services are running." if running else "Stack is not running."
+    status["missing"] = missing
+    if not running:
+        status["status"] = "ready"
+        status["message"] = "Stack is not running."
+    elif missing:
+        status["status"] = "starting"
+        status["message"] = "Stack is partially running; remaining services are starting."
+    else:
+        status["status"] = "running"
+        status["message"] = "All stack services are running."
     return status
 
 
@@ -180,15 +189,42 @@ def start_stack() -> dict[str, Any]:
             "status": "blocked",
             "message": "Observability docker-compose.yml is missing.",
         }
-    code, stdout, stderr = _run_compose(["up", "-d"], timeout=180)
+    code, stdout, stderr = _run_compose(["up", "-d", "--quiet-pull", "--no-color"], timeout=300)
     if code != 0:
+        detail = _compact_compose_error(stderr or stdout)
         return {
             **status,
             "status": "error",
-            "message": (stderr or stdout or "Docker Compose start failed.").strip(),
+            "message": detail or "Docker Compose start failed.",
         }
     refreshed = get_stack_status()
     return {
         **refreshed,
         "message": refreshed.get("message") or "Stack start requested.",
     }
+
+
+def _compact_compose_error(output: str) -> str:
+    """Return a short operator message without Docker pull progress spam."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if not lines:
+        return ""
+    interesting = [
+        line
+        for line in lines
+        if any(
+            token in line.lower()
+            for token in (
+                "error",
+                "failed",
+                "denied",
+                "not found",
+                "cannot",
+                "invalid",
+                "unavailable",
+                "timeout",
+            )
+        )
+    ]
+    selected = interesting or lines[-3:]
+    return " ".join(selected[:3])[:600]

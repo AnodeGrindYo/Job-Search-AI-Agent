@@ -562,24 +562,31 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
 
     function renderStackStatus(stack) {
       const data = stack || {};
-      const statusClass = data.status === "running" ? "status-configured" : data.status === "ready" ? "status-degraded" : data.status === "error" ? "status-error" : "status-disabled";
+      const statusClass = data.status === "running" ? "status-configured" : data.status === "starting" || data.status === "ready" ? "status-degraded" : data.status === "error" ? "status-error" : "status-disabled";
       const services = Array.isArray(data.services) ? data.services.join(", ") : "-";
       const running = Array.isArray(data.running) && data.running.length ? data.running.join(", ") : "aucun";
+      const startControl = data.status === "running" || data.status === "starting"
+        ? "<p class='muted'>Demarrage automatique actif au lancement du serveur.</p>"
+        : "<button type='button' id='stack-start-button'>Relancer la stack</button>";
       $("stack-output").innerHTML =
         "<div class='integration-card'><strong>Stack locale Docker Compose</strong><span class='pill " + statusClass + "'>" + esc(data.status || "unknown") + "</span>"
         + "<div class='integration-reason'><div class='mono'>" + esc(data.compose_file || "-") + "</div>"
         + "<p class='muted'>" + esc(data.message || "Statut indisponible.") + "</p>"
         + "<p class='muted'>Services inclus: " + esc(services) + "</p>"
         + "<p class='muted'>Services en cours: " + esc(running) + "</p>"
-        + "<button type='button' id='stack-start-button'>Demarrer la stack</button></div></div>";
-      $("stack-start-button").addEventListener("click", async () => {
+        + startControl + "</div></div>";
+      const startButton = $("stack-start-button");
+      if (!startButton) {
+        return;
+      }
+      startButton.addEventListener("click", async () => {
         setStatus("action-status", "Demarrage de la stack observabilite...", "muted");
         try {
           const result = await api("/admin/llm-observability/stack/start", { method: "POST" });
           renderStackStatus(result.data || {});
           await loadObservabilityPanel();
           const stackStatus = result.data && result.data.status ? result.data.status : "";
-          const statusKind = stackStatus === "running" || stackStatus === "ready" ? "success" : "error";
+          const statusKind = stackStatus === "running" || stackStatus === "ready" || stackStatus === "starting" ? "success" : "error";
           setStatus("action-status", result.data && result.data.message ? result.data.message : "Action stack terminee.", statusKind);
         } catch (error) {
           setStatus("action-status", error.message, "error");

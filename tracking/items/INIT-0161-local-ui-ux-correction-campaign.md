@@ -588,6 +588,12 @@ nothing is sent without explicit consent.
   follow-up: when Docker CLI exists but the Windows Docker Desktop engine is
   stopped, try to launch Docker Desktop and wait briefly before running Compose;
   otherwise return an actionable error instead of a silent degraded state.
+  Third follow-up after live Docker verification: pin GrowthBook away from the
+  broken `latest` pull, build a local Promptfoo image instead of reinstalling
+  npm packages at every container start, start Compose with quiet pull output,
+  compact Docker errors before returning them to the admin UI, and report
+  partial service startup as `starting` instead of pretending the whole stack is
+  running.
   Validation so far:
   `python -m compileall -q src\app\llm_observability\stack_manager.py
   src\app\server\routes\admin_llm_observability.py src\app\server\ui.py`

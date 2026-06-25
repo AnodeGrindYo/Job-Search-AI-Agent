@@ -21,7 +21,7 @@ services:
       - growthbook_mongo:/data/db
 
   growthbook:
-    image: growthbook/growthbook:latest
+    image: growthbook/growthbook:git-489a2d2
     depends_on:
       - growthbook-mongo
     ports:
@@ -43,9 +43,11 @@ services:
       MB_DB_FILE: /metabase-data/metabase.db
 
   promptfoo:
-    image: node:22-alpine
+    build:
+      context: .
+      dockerfile: promptfoo.Dockerfile
+    image: fastjob-observability-promptfoo:local
     working_dir: /workspace
-    command: sh -c "npm install -g promptfoo && promptfoo view --host 0.0.0.0 --port 15500"
     ports:
       - "127.0.0.1:15500:15500"
     volumes:

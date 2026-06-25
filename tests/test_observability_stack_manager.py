@@ -3,7 +3,11 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from app.llm_observability.stack_manager import get_stack_status, start_stack
+from app.llm_observability.stack_manager import (
+    _compact_compose_error,
+    get_stack_status,
+    start_stack,
+)
 
 
 class ObservabilityStackManagerTests(unittest.TestCase):
@@ -42,6 +46,31 @@ class ObservabilityStackManagerTests(unittest.TestCase):
 
         self.assertEqual(status["status"], "error")
         self.assertIn("auto-start is unavailable or disabled", status["message"])
+
+    def test_status_is_starting_when_only_some_services_run(self) -> None:
+        with patch("app.llm_observability.stack_manager.shutil.which", return_value="docker"):
+            with patch(
+                "app.llm_observability.stack_manager._run_compose",
+                return_value=(0, "litellm\nmetabase\n", ""),
+            ):
+                status = get_stack_status()
+
+        self.assertEqual(status["status"], "starting")
+        self.assertIn("growthbook", status["missing"])
+
+    def test_compose_error_is_compacted_without_pull_progress(self) -> None:
+        output = "\n".join(
+            [
+                "growthbook Pulling",
+                "layer Downloading [=====>] 10MB/100MB",
+                "failed to register layer: archive/tar: invalid tar header",
+            ]
+        )
+
+        message = _compact_compose_error(output)
+
+        self.assertIn("failed to register layer", message)
+        self.assertNotIn("Downloading", message)
 
 
 if __name__ == "__main__":

@@ -70,6 +70,12 @@ It can start the services that are practical as a compact local stack:
 - Metabase on `http://127.0.0.1:3003`
 - Promptfoo viewer on `http://127.0.0.1:15500`
 
+GrowthBook is pinned to a verified Docker Hub git tag instead of `latest`
+because the current `latest` image failed to extract on the Windows Docker
+Desktop version used by the local development machine. Promptfoo is built as a
+small local image so the npm installation cost is paid at image build time
+instead of every server start.
+
 Start it manually with:
 
 ```powershell
