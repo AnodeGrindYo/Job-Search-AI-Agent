@@ -269,6 +269,40 @@ def build_parser() -> argparse.ArgumentParser:
     )
     config_doctor.set_defaults(handler=handle_config_doctor)
 
+    cost_audit_parser = subparsers.add_parser(
+        "cost-audit",
+        help="Run synthetic LLM cost audit scenarios.",
+    )
+    cost_audit_subparsers = cost_audit_parser.add_subparsers(dest="cost_audit_command")
+    cost_audit_run = cost_audit_subparsers.add_parser(
+        "run",
+        help="Execute the scenario-file LLM cost audit harness.",
+    )
+    cost_audit_run.add_argument(
+        "--scenario-file",
+        default="docs/audit_scenario/fastjob_llm_cost_audit_scenarios.json",
+        help="Scenario JSON file to execute.",
+    )
+    cost_audit_run.add_argument(
+        "--output-dir",
+        default=".tmp/cost-audit",
+        help="Directory for JSONL, CSV and report artifacts.",
+    )
+    cost_audit_run.add_argument(
+        "--mode",
+        choices=("fake", "real"),
+        default="fake",
+        help="fake estimates tokens without LLM calls; real calls the configured model.",
+    )
+    cost_audit_run.add_argument("--model", default="qwen3:8b", help="Model name for audit calls.")
+    cost_audit_run.add_argument(
+        "--cost-profile-id",
+        default=None,
+        help="Optional verified cost profile id from app.usage.pricing.",
+    )
+    from app.cli.cost_audit import handle_cost_audit_run
+    cost_audit_run.set_defaults(handler=handle_cost_audit_run)
+
     db_parser = subparsers.add_parser("db", help="Database maintenance commands.")
     db_subparsers = db_parser.add_subparsers(dest="db_command")
     db_init = db_subparsers.add_parser("init", help="Create the local SQLite database if needed.")

@@ -1,0 +1,1290 @@
+{
+  "version": "2026-06-29",
+  "project": "FastJobCrawler",
+  "purpose": "Audit de consommation LLM pour business plan",
+  "measurement_contract": {
+    "log_every_llm_call": true,
+    "required_fields": [
+      "timestamp",
+      "run_id",
+      "scenario_id",
+      "persona_id",
+      "phase",
+      "endpoint_or_tool",
+      "prompt_name",
+      "model",
+      "input_tokens",
+      "output_tokens",
+      "total_tokens",
+      "cached_input_tokens_if_available",
+      "reasoning_tokens_if_available",
+      "latency_ms",
+      "retry_count",
+      "success",
+      "error_type",
+      "entity_type",
+      "entity_id",
+      "batch_size",
+      "dry_run",
+      "skip_llm",
+      "confirm",
+      "confirm_llm_usage",
+      "estimated_cost_eur",
+      "notes"
+    ],
+    "aggregate_metrics": [
+      "tokens_per_user_run",
+      "tokens_per_onboarding",
+      "tokens_per_cv_import",
+      "tokens_per_github_analysis",
+      "tokens_per_diploma_research",
+      "tokens_per_source_discovery",
+      "tokens_per_crawl",
+      "tokens_per_opening_extraction",
+      "tokens_per_company_intelligence",
+      "tokens_per_qualification",
+      "tokens_per_cv_generation",
+      "tokens_per_letter_or_email",
+      "tokens_per_application_created",
+      "tokens_per_application_sent",
+      "tokens_per_followup",
+      "tokens_per_interview_prep",
+      "tokens_per_successful_interview",
+      "tokens_per_export_or_reporting_run",
+      "mean_median_p75_p90_p95_p99_max_by_phase",
+      "mean_median_p95_max_per_business_plan_user_type"
+    ],
+    "business_plan_segments": {
+      "light_user": "profil déjà prêt, CV court, peu d'offres, peu de documents",
+      "normal_user": "CV exploitable, préférences normales, 20 à 50 opportunités",
+      "heavy_user": "profil complexe, GitHub, recherche diplômes, entreprises, 100+ candidatures",
+      "pathological_user": "CV long ou mauvais, objectifs contradictoires, beaucoup d'erreurs, retries, gros batchs"
+    }
+  },
+  "llm_call_taxonomy": [
+    {
+      "name": "onboarding_reformulator",
+      "likely_endpoint": "POST /api/v1/onboarding/step/{step}",
+      "phase": "onboarding",
+      "why_measure": "Chaque réponse libre peut déclencher un prompt structuré JSON."
+    },
+    {
+      "name": "cv_importer_text",
+      "likely_endpoint": "POST /api/v1/profile/import-cv",
+      "phase": "cv_import",
+      "why_measure": "Extraction structurée depuis CV texte si skip_llm=false et confirm=true."
+    },
+    {
+      "name": "cv_importer_file",
+      "likely_endpoint": "POST /api/v1/profile/import-cv-file",
+      "phase": "cv_import",
+      "why_measure": "Extraction structurée depuis fichier, souvent plus coûteuse si CV long."
+    },
+    {
+      "name": "diploma_research_extractor",
+      "likely_endpoint": "POST /api/v1/profile/research-diplomas",
+      "phase": "diploma_research",
+      "why_measure": "Recherche web + extraction de compétences depuis programmes/référentiels."
+    },
+    {
+      "name": "active_source_discovery",
+      "likely_endpoint": "POST /api/v1/admin/sources/discover-active",
+      "phase": "source_discovery",
+      "why_measure": "Génération/reformulation/classification de sources."
+    },
+    {
+      "name": "crawl_llm_extraction",
+      "likely_endpoint": "POST /api/v1/sources/{source_id}/crawl OR POST /api/v1/admin/sources/crawl-run",
+      "phase": "opening_extraction",
+      "why_measure": "Classification/extraction depuis HTML si enable_llm_extraction=true."
+    },
+    {
+      "name": "company_build_intelligence",
+      "likely_endpoint": "POST /api/v1/companies/batch/build-intelligence",
+      "phase": "company_intelligence",
+      "why_measure": "Analyse entreprise par LLM, coût multiplié par le nombre d'entreprises."
+    },
+    {
+      "name": "company_recrawl_intelligence",
+      "likely_endpoint": "POST /api/v1/companies/{company_id}/recrawl",
+      "phase": "company_intelligence",
+      "why_measure": "Analyse entreprise unitaire, utile pour retries/refresh."
+    },
+    {
+      "name": "application_materials_combined",
+      "likely_endpoint": "POST /api/v1/workflow/artifacts/generate-letters + POST /api/v1/cv/generate",
+      "phase": "documents",
+      "why_measure": "Génération CV/lettres/emails, probablement très coûteuse en batch."
+    },
+    {
+      "name": "followup_generator_if_enabled",
+      "likely_endpoint": "POST /api/v1/applications/{application_id}/followup or internal followup.generator",
+      "phase": "followup",
+      "why_measure": "Le document indique que la route ne l'appelle pas forcément directement ; il faut mesurer si actif."
+    },
+    {
+      "name": "form_analyze_or_fill_plan_if_llm",
+      "likely_endpoint": "POST /api/v1/forms/analyze + POST /api/v1/forms/fill-plan",
+      "phase": "forms",
+      "why_measure": "À mesurer si le plan de remplissage utilise un LLM ou un parser déterministe."
+    },
+    {
+      "name": "interview_prep_simulation",
+      "likely_endpoint": "POST /api/v1/interview/{id}/simulate + related interview endpoints",
+      "phase": "interview",
+      "why_measure": "Simulation et feedback peuvent générer plusieurs tours de conversation."
+    }
+  ],
+  "personas": [
+    {
+      "persona_id": "P01",
+      "name": "Dev IA senior très complet",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "AI Engineer",
+          "LLM Engineer",
+          "Machine Learning Engineer"
+        ],
+        "cv": "file_long_structured",
+        "cv_complexity": "long, 4 pages, expériences nombreuses",
+        "github": "detected_in_cv_with_many_repos",
+        "diplomas": "multiple_technical_degrees",
+        "preferences": "remote France/Europe, salaire élevé, postes tech uniquement",
+        "language": "FR+EN",
+        "application_strategy": "published_offers_and_spontaneous",
+        "expected_batch_size": 120
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "github_detected",
+        "diploma_research_confirmed",
+        "source_discovery_llm",
+        "crawl_llm",
+        "company_intelligence_batch",
+        "generate_many_letters",
+        "email_preflight_and_send",
+        "followups",
+        "interview_simulation"
+      ]
+    },
+    {
+      "persona_id": "P02",
+      "name": "Junior data sans CV",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Data Analyst junior",
+          "BI Analyst junior"
+        ],
+        "cv": "none",
+        "cv_complexity": "profil construit par discussion",
+        "github": "absent_but_relevant",
+        "diplomas": "bootcamp + RNCP",
+        "preferences": "Toulouse + remote, salaire modéré",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 40
+      },
+      "paths_to_cover": [
+        "no_cv_onboarding_many_steps",
+        "github_requested_then_skip",
+        "diploma_research_dry_run_then_confirm",
+        "crawl_llm",
+        "qualification",
+        "generate_letters_medium_batch"
+      ]
+    },
+    {
+      "persona_id": "P03",
+      "name": "Assistante administrative avec CV incomplet",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Assistante administrative",
+          "Secrétaire polyvalente"
+        ],
+        "cv": "incomplete_text",
+        "cv_complexity": "dates manquantes, compétences floues",
+        "github": "not_relevant",
+        "diplomas": "Bac pro + BTS",
+        "preferences": "présentiel 20 km, CDI, temps plein",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 35
+      },
+      "paths_to_cover": [
+        "cv_text_llm",
+        "skill_gaps_questions",
+        "github_ignored",
+        "qualification_rejected_analysis",
+        "generate_letters"
+      ]
+    },
+    {
+      "persona_id": "P04",
+      "name": "Commercial terrain pressé",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Commercial B2B",
+          "Business Developer"
+        ],
+        "cv": "file_short_structured",
+        "cv_complexity": "court et propre",
+        "github": "not_relevant",
+        "diplomas": "none_or_not_useful",
+        "preferences": "salaire variable, voiture, région large",
+        "language": "FR",
+        "application_strategy": "published_offers_fast",
+        "expected_batch_size": 25
+      },
+      "paths_to_cover": [
+        "cv_file_skip_llm",
+        "manual_profile_validation",
+        "no_diploma_research",
+        "crawl_no_llm",
+        "generate_small_batch"
+      ]
+    },
+    {
+      "persona_id": "P05",
+      "name": "Graphiste avec portfolio mais pas GitHub",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Graphiste",
+          "UI Designer junior"
+        ],
+        "cv": "file_medium_visual",
+        "cv_complexity": "portfolio + compétences créatives",
+        "github": "not_relevant_or_optional",
+        "diplomas": "école design",
+        "preferences": "hybride ou remote, portfolio prioritaire",
+        "language": "FR+EN",
+        "application_strategy": "published_offers_and_spontaneous",
+        "expected_batch_size": 50
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "portfolio_extraction",
+        "diploma_research_confirmed",
+        "company_intelligence_batch",
+        "spontaneous_applications"
+      ]
+    },
+    {
+      "persona_id": "P06",
+      "name": "Développeur autodidacte sans diplôme",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Développeur fullstack",
+          "Développeur backend"
+        ],
+        "cv": "text_messy",
+        "cv_complexity": "beaucoup de projets, peu d'expérience salariée",
+        "github": "provided_with_token",
+        "diplomas": "none",
+        "preferences": "remote only, accepte freelance/CDD/CDI",
+        "language": "FR+EN",
+        "application_strategy": "published_offers_and_spontaneous",
+        "expected_batch_size": 90
+      },
+      "paths_to_cover": [
+        "cv_text_llm",
+        "github_requested_token_ok",
+        "no_diploma_research",
+        "target_jobs_ambitious",
+        "crawl_llm",
+        "company_intelligence_batch",
+        "forms_fill_plan"
+      ]
+    },
+    {
+      "persona_id": "P07",
+      "name": "Reconversion RH vers data",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Data Analyst junior",
+          "People Analytics Analyst"
+        ],
+        "cv": "file_long_career_change",
+        "cv_complexity": "expériences non alignées avec objectif",
+        "github": "absent_but_relevant",
+        "diplomas": "formation courte récente",
+        "preferences": "hybride, forte montée en compétence",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 60
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "many_skill_gaps",
+        "github_requested_then_no_github",
+        "diploma_research_confirmed",
+        "target_jobs_accessible_vs_ambitious",
+        "many_rejections"
+      ]
+    },
+    {
+      "persona_id": "P08",
+      "name": "Cadre dirigeant CV très long",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "Directeur des opérations",
+          "Chief of Staff"
+        ],
+        "cv": "file_very_long",
+        "cv_complexity": "8 pages, beaucoup de responsabilités, jargon",
+        "github": "not_relevant",
+        "diplomas": "grandes écoles + formations executive",
+        "preferences": "salaire très élevé, mobilité nationale",
+        "language": "FR+EN",
+        "application_strategy": "spontaneous_high_value_companies",
+        "expected_batch_size": 30
+      },
+      "paths_to_cover": [
+        "cv_file_llm_large",
+        "diploma_research_confirmed",
+        "company_intelligence_deep",
+        "few_but_heavy_documents",
+        "interview_prep_salary"
+      ]
+    },
+    {
+      "persona_id": "P09",
+      "name": "Étudiant premier emploi",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Alternance développeur",
+          "Stage data"
+        ],
+        "cv": "file_short_student",
+        "cv_complexity": "peu d'expérience",
+        "github": "small_github",
+        "diplomas": "licence en cours",
+        "preferences": "alternance/stage, ville précise",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 30
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "github_detected_small",
+        "diploma_research_dry_run",
+        "generate_letters_student"
+      ]
+    },
+    {
+      "persona_id": "P10",
+      "name": "Technicien support bilingue",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Technicien support",
+          "Helpdesk",
+          "Support applicatif"
+        ],
+        "cv": "text_clean",
+        "cv_complexity": "clair, multi-langues",
+        "github": "not_relevant",
+        "diplomas": "certifications ITIL/Microsoft",
+        "preferences": "remote/hybride, horaires normaux",
+        "language": "FR+EN",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 55
+      },
+      "paths_to_cover": [
+        "cv_text_llm",
+        "certification_extraction",
+        "no_github",
+        "qualification",
+        "email_preflight"
+      ]
+    },
+    {
+      "persona_id": "P11",
+      "name": "Logistique sans ordinateur",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Préparateur de commandes",
+          "Magasinier"
+        ],
+        "cv": "none",
+        "cv_complexity": "profil simple construit oralement",
+        "github": "not_relevant",
+        "diplomas": "CACES éventuel",
+        "preferences": "présentiel proche, horaires spécifiques",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 20
+      },
+      "paths_to_cover": [
+        "no_cv_onboarding_short",
+        "no_llm_cv_import",
+        "simple_matching",
+        "few_documents"
+      ]
+    },
+    {
+      "persona_id": "P12",
+      "name": "Profil international anglais",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Product Manager",
+          "Growth Product Manager"
+        ],
+        "cv": "file_english",
+        "cv_complexity": "CV anglais, cible France/Europe",
+        "github": "optional_not_primary",
+        "diplomas": "foreign_degrees",
+        "preferences": "remote Europe, anglais, salaire élevé",
+        "language": "EN+FR",
+        "application_strategy": "published_offers_and_spontaneous",
+        "expected_batch_size": 80
+      },
+      "paths_to_cover": [
+        "cv_file_llm_multilingual",
+        "foreign_diploma_research",
+        "remote_europe_sources",
+        "letters_fr_and_en",
+        "company_intelligence_batch"
+      ]
+    },
+    {
+      "persona_id": "P13",
+      "name": "Objectif contradictoire",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "Junior sans expérience mais salaire senior"
+        ],
+        "cv": "file_short",
+        "cv_complexity": "profil faible, attentes élevées",
+        "github": "absent_but_relevant",
+        "diplomas": "formation courte",
+        "preferences": "remote only, salaire haut, peu de mobilité",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 40
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "skill_gaps_many",
+        "target_jobs_conflict_resolution",
+        "many_rejections",
+        "profile_correction_loop"
+      ]
+    },
+    {
+      "persona_id": "P14",
+      "name": "CV mal parsé / OCR mauvais",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "Comptable",
+          "Assistant comptable"
+        ],
+        "cv": "file_bad_format",
+        "cv_complexity": "colonnes, PDF scanné, dates confuses",
+        "github": "not_relevant",
+        "diplomas": "BTS comptabilité",
+        "preferences": "présentiel/hybride",
+        "language": "FR",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 35
+      },
+      "paths_to_cover": [
+        "cv_file_llm_with_extraction_errors",
+        "manual_correction_loop",
+        "diploma_research_confirmed",
+        "retry_measurement"
+      ]
+    },
+    {
+      "persona_id": "P15",
+      "name": "Freelance data avec TJM",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Freelance Data Engineer",
+          "Consultant BI"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "missions multiples",
+        "github": "provided",
+        "diplomas": "engineering_degree",
+        "preferences": "TJM minimum, remote Europe",
+        "language": "FR+EN",
+        "application_strategy": "spontaneous_and_platforms",
+        "expected_batch_size": 70
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "github_extract",
+        "freelance_preferences",
+        "spontaneous_companies",
+        "documents_freelance_angle"
+      ]
+    },
+    {
+      "persona_id": "P16",
+      "name": "Utilisateur refusant le LLM",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Chargé de clientèle"
+        ],
+        "cv": "file_short",
+        "cv_complexity": "simple",
+        "github": "not_relevant",
+        "diplomas": "none",
+        "preferences": "CDI local",
+        "language": "FR",
+        "application_strategy": "manual_review_only",
+        "expected_batch_size": 10
+      },
+      "paths_to_cover": [
+        "skip_llm_everywhere",
+        "manual_only",
+        "cost_floor"
+      ]
+    },
+    {
+      "persona_id": "P17",
+      "name": "Utilisateur acceptant tout en autopilot",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "Fullstack",
+          "Backend",
+          "Data Engineer",
+          "DevOps"
+        ],
+        "cv": "file_long",
+        "cv_complexity": "riche",
+        "github": "many_repos",
+        "diplomas": "multiple",
+        "preferences": "large geographic scope",
+        "language": "FR+EN",
+        "application_strategy": "maximum_volume",
+        "expected_batch_size": 250
+      },
+      "paths_to_cover": [
+        "all_llm_confirmed",
+        "source_discovery_llm",
+        "crawl_llm_large",
+        "company_intelligence_large_batch",
+        "generate_250_letters",
+        "send_batches",
+        "p95_p99_max"
+      ]
+    },
+    {
+      "persona_id": "P18",
+      "name": "Parcours entretien uniquement après candidature existante",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Chef de projet digital"
+        ],
+        "cv": "already_imported",
+        "cv_complexity": "déjà validé",
+        "github": "not_relevant",
+        "diplomas": "master",
+        "preferences": "déjà configurées",
+        "language": "FR",
+        "application_strategy": "interview_prep",
+        "expected_batch_size": 1
+      },
+      "paths_to_cover": [
+        "resume_user",
+        "interview_schedule",
+        "company_brief",
+        "salary_prep",
+        "simulation_multi_turn"
+      ]
+    },
+    {
+      "persona_id": "P19",
+      "name": "Utilisateur qui change d’objectif",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Support IT puis Data Analyst"
+        ],
+        "cv": "already_imported",
+        "cv_complexity": "moyen",
+        "github": "small",
+        "diplomas": "BTS + autoformation",
+        "preferences": "change en cours de route",
+        "language": "FR",
+        "application_strategy": "recompute_campaign",
+        "expected_batch_size": 50
+      },
+      "paths_to_cover": [
+        "resume_user",
+        "modify_objective",
+        "recompute_target_jobs",
+        "rerun_qualification",
+        "regenerate_documents"
+      ]
+    },
+    {
+      "persona_id": "P20",
+      "name": "Admin bêta source discovery",
+      "segment": "admin",
+      "profile": {
+        "target_roles": [
+          "admin"
+        ],
+        "cv": "none",
+        "cv_complexity": "not_applicable",
+        "github": "not_applicable",
+        "diplomas": "not_applicable",
+        "preferences": "not_applicable",
+        "language": "FR",
+        "application_strategy": "admin_seed_discover_crawl",
+        "expected_batch_size": 0
+      },
+      "paths_to_cover": [
+        "create_beta_user",
+        "seed_sources",
+        "discover_active_llm",
+        "bulk_promote",
+        "crawl_run_llm",
+        "exports"
+      ]
+    },
+    {
+      "persona_id": "P21",
+      "name": "Candidature formulaire ATS",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "QA Engineer"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "tech mais sans GitHub important",
+        "github": "optional",
+        "diplomas": "licence",
+        "preferences": "hybride",
+        "language": "FR+EN",
+        "application_strategy": "forms_heavy",
+        "expected_batch_size": 40
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "forms_analyze",
+        "forms_fill_plan",
+        "browser_agent_gap",
+        "proof_of_submission"
+      ]
+    },
+    {
+      "persona_id": "P22",
+      "name": "Lots de candidatures spontanées locales",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Community Manager",
+          "Chargé de communication"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "portfolio + stages",
+        "github": "not_relevant",
+        "diplomas": "communication",
+        "preferences": "Toulouse, PME/agences",
+        "language": "FR",
+        "application_strategy": "company_import_spontaneous",
+        "expected_batch_size": 100
+      },
+      "paths_to_cover": [
+        "companies_import",
+        "company_intelligence_batch",
+        "spontaneous_letters",
+        "company_to_sheet",
+        "followups"
+      ]
+    },
+    {
+      "persona_id": "P23",
+      "name": "Profil avec nombreuses certifications",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Cloud Engineer junior"
+        ],
+        "cv": "text_clean",
+        "cv_complexity": "certifications nombreuses",
+        "github": "provided",
+        "diplomas": "certifications AWS/Azure",
+        "preferences": "remote",
+        "language": "FR+EN",
+        "application_strategy": "published_offers",
+        "expected_batch_size": 65
+      },
+      "paths_to_cover": [
+        "cv_text_llm",
+        "github_extract",
+        "certification_handling",
+        "qualification",
+        "documents"
+      ]
+    },
+    {
+      "persona_id": "P24",
+      "name": "Utilisateur corrige beaucoup les sorties",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "UX Researcher"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "termes ambigus",
+        "github": "not_relevant",
+        "diplomas": "psychologie + UX",
+        "preferences": "remote/hybride",
+        "language": "FR+EN",
+        "application_strategy": "correction_loops",
+        "expected_batch_size": 30
+      },
+      "paths_to_cover": [
+        "cv_file_llm",
+        "user_corrections",
+        "profile_update_loops",
+        "regenerate_letters_after_corrections",
+        "measure_retries"
+      ]
+    },
+    {
+      "persona_id": "P25",
+      "name": "Profil très simple candidature locale",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Vendeur",
+          "Employé polyvalent"
+        ],
+        "cv": "none",
+        "cv_complexity": "très simple",
+        "github": "not_relevant",
+        "diplomas": "none",
+        "preferences": "proche domicile, temps plein",
+        "language": "FR",
+        "application_strategy": "few_local_offers",
+        "expected_batch_size": 12
+      },
+      "paths_to_cover": [
+        "no_cv_onboarding_short",
+        "no_github",
+        "no_diplomas",
+        "minimal_documents",
+        "cost_floor_without_cv"
+      ]
+    },
+    {
+      "persona_id": "P26",
+      "name": "Reprise après crash workflow",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Business Analyst"
+        ],
+        "cv": "already_imported",
+        "cv_complexity": "validé",
+        "github": "not_relevant",
+        "diplomas": "master",
+        "preferences": "déjà configurées",
+        "language": "FR",
+        "application_strategy": "resume_after_crash",
+        "expected_batch_size": 45
+      },
+      "paths_to_cover": [
+        "workflow_start",
+        "simulated_crash",
+        "workflow_resume",
+        "avoid_duplicate_llm_calls"
+      ]
+    },
+    {
+      "persona_id": "P27",
+      "name": "Sources cassées / crawl bruyant",
+      "segment": "pathological_user",
+      "profile": {
+        "target_roles": [
+          "DevOps"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "tech",
+        "github": "provided",
+        "diplomas": "engineering",
+        "preferences": "remote",
+        "language": "FR+EN",
+        "application_strategy": "crawl_error_cases",
+        "expected_batch_size": 70
+      },
+      "paths_to_cover": [
+        "source_discovery_llm",
+        "crawl_llm_with_errors",
+        "html_noise",
+        "prompt_injection_pages",
+        "retry_budget"
+      ]
+    },
+    {
+      "persona_id": "P28",
+      "name": "Réponses et apprentissage",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Account Manager"
+        ],
+        "cv": "already_imported",
+        "cv_complexity": "validé",
+        "github": "not_relevant",
+        "diplomas": "business_school",
+        "preferences": "déjà configurées",
+        "language": "FR",
+        "application_strategy": "feedback_learning",
+        "expected_batch_size": 40
+      },
+      "paths_to_cover": [
+        "applications_existing",
+        "manual_feedback",
+        "feedback_summary",
+        "followup_generation_if_enabled",
+        "learning_metrics"
+      ]
+    },
+    {
+      "persona_id": "P29",
+      "name": "Export preuves / France Travail",
+      "segment": "normal_user",
+      "profile": {
+        "target_roles": [
+          "Technicien réseau"
+        ],
+        "cv": "already_imported",
+        "cv_complexity": "validé",
+        "github": "not_relevant",
+        "diplomas": "BTS systèmes numériques",
+        "preferences": "local",
+        "language": "FR",
+        "application_strategy": "evidence_exports",
+        "expected_batch_size": 60
+      },
+      "paths_to_cover": [
+        "applications_existing",
+        "exports_applications",
+        "shortlist_exports",
+        "master_tracker",
+        "france_travail_gap"
+      ]
+    },
+    {
+      "persona_id": "P30",
+      "name": "Utilisateur multi-langues avec lettres FR/EN",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Customer Success Manager",
+          "Implementation Consultant"
+        ],
+        "cv": "file_bilingual",
+        "cv_complexity": "FR/EN mélangé",
+        "github": "not_relevant",
+        "diplomas": "master",
+        "preferences": "France + Europe",
+        "language": "FR+EN+ES",
+        "application_strategy": "multilingual_documents",
+        "expected_batch_size": 75
+      },
+      "paths_to_cover": [
+        "cv_file_llm_multilingual",
+        "language_level_questions",
+        "remote_europe",
+        "generate_letters_fr_en",
+        "qualification_language_filters"
+      ]
+    },
+    {
+      "persona_id": "P31",
+      "name": "Utilisateur veut uniquement candidatures spontanées",
+      "segment": "heavy_user",
+      "profile": {
+        "target_roles": [
+          "Développeur mobile"
+        ],
+        "cv": "file_medium",
+        "cv_complexity": "apps perso",
+        "github": "provided",
+        "diplomas": "none",
+        "preferences": "startups/agences",
+        "language": "FR+EN",
+        "application_strategy": "spontaneous_only",
+        "expected_batch_size": 150
+      },
+      "paths_to_cover": [
+        "github_extract",
+        "pure_company_discovery_gap",
+        "company_intelligence_large_batch",
+        "spontaneous_email_generation",
+        "sheets_projection"
+      ]
+    },
+    {
+      "persona_id": "P32",
+      "name": "Mode démonstration sans effets réels",
+      "segment": "light_user",
+      "profile": {
+        "target_roles": [
+          "Démo produit"
+        ],
+        "cv": "synthetic",
+        "cv_complexity": "contrôlé",
+        "github": "fake_or_disabled",
+        "diplomas": "fake_or_disabled",
+        "preferences": "demo",
+        "language": "FR",
+        "application_strategy": "dry_run_everywhere",
+        "expected_batch_size": 20
+      },
+      "paths_to_cover": [
+        "dry_run_all_external_actions",
+        "measure_demo_cost",
+        "no_email_send",
+        "no_sheets_write"
+      ]
+    }
+  ],
+  "scenario_runs": [
+    {
+      "scenario_id": "S01_COST_FLOOR",
+      "title": "Coût plancher sans LLM",
+      "persona_ids": [
+        "P16",
+        "P25",
+        "P32"
+      ],
+      "mode": "all_skip_llm_or_dry_run",
+      "objective": "Mesurer le coût minimal quand l'utilisateur refuse ou évite les appels LLM.",
+      "must_include": [
+        "auth",
+        "onboarding",
+        "profile_save",
+        "qualification_without_llm_if_possible"
+      ],
+      "expected_cost_class": "very_low"
+    },
+    {
+      "scenario_id": "S02_FIRST_LOGIN_CV_FILE_NORMAL",
+      "title": "Première connexion avec CV fichier normal",
+      "persona_ids": [
+        "P04",
+        "P05",
+        "P09",
+        "P10"
+      ],
+      "mode": "normal",
+      "objective": "Mesurer onboarding + import CV + génération petit/moyen batch.",
+      "must_include": [
+        "cv_file_import",
+        "profile_review",
+        "qualification",
+        "generate_letters"
+      ],
+      "expected_cost_class": "low_to_medium"
+    },
+    {
+      "scenario_id": "S03_NO_CV_DISCUSSION",
+      "title": "Utilisateur sans CV construit par discussion",
+      "persona_ids": [
+        "P02",
+        "P11",
+        "P25"
+      ],
+      "mode": "normal",
+      "objective": "Mesurer coût de nombreuses petites reformulations onboarding.",
+      "must_include": [
+        "onboarding_many_steps",
+        "skill_gaps",
+        "cv_profile_save"
+      ],
+      "expected_cost_class": "medium"
+    },
+    {
+      "scenario_id": "S04_INCOMPLETE_OR_BAD_CV",
+      "title": "CV incomplet, mal formaté ou ambigu",
+      "persona_ids": [
+        "P03",
+        "P13",
+        "P14",
+        "P24"
+      ],
+      "mode": "correction_loops",
+      "objective": "Mesurer retries, corrections utilisateur, extraction imparfaite.",
+      "must_include": [
+        "cv_import_llm",
+        "manual_corrections",
+        "skill_gap_questions",
+        "profile_updates"
+      ],
+      "expected_cost_class": "medium_to_high"
+    },
+    {
+      "scenario_id": "S05_TECH_WITH_GITHUB",
+      "title": "Profil tech avec GitHub",
+      "persona_ids": [
+        "P01",
+        "P06",
+        "P15",
+        "P23"
+      ],
+      "mode": "github_enabled",
+      "objective": "Mesurer extraction GitHub + enrichissement compétences prouvées.",
+      "must_include": [
+        "github_token_or_detected",
+        "github_extract",
+        "repos",
+        "skills",
+        "documents"
+      ],
+      "expected_cost_class": "medium_to_high"
+    },
+    {
+      "scenario_id": "S06_DIPLOMA_RESEARCH",
+      "title": "Recherche diplômes confirmée",
+      "persona_ids": [
+        "P05",
+        "P07",
+        "P08",
+        "P12",
+        "P14"
+      ],
+      "mode": "network_and_llm_confirmed",
+      "objective": "Mesurer coût recherche web + extraction programmes.",
+      "must_include": [
+        "diploma_research_dry_run",
+        "diploma_research_confirmed"
+      ],
+      "expected_cost_class": "medium"
+    },
+    {
+      "scenario_id": "S07_PUBLISHED_OFFERS_CAMPAIGN",
+      "title": "Campagne offres publiées",
+      "persona_ids": [
+        "P01",
+        "P02",
+        "P10",
+        "P21",
+        "P27",
+        "P30"
+      ],
+      "mode": "crawl_and_qualify",
+      "objective": "Mesurer découverte/crawl/extraction/qualification/offres.",
+      "must_include": [
+        "source_seed",
+        "crawl_run",
+        "openings",
+        "qualification_run",
+        "matched",
+        "rejected"
+      ],
+      "expected_cost_class": "high_if_llm_extraction"
+    },
+    {
+      "scenario_id": "S08_SPONTANEOUS_COMPANIES",
+      "title": "Campagne candidatures spontanées",
+      "persona_ids": [
+        "P08",
+        "P15",
+        "P22",
+        "P31"
+      ],
+      "mode": "company_intelligence",
+      "objective": "Mesurer import/sync entreprises + intelligence en batch + documents spontanés.",
+      "must_include": [
+        "companies_import_or_sync",
+        "harvest_intelligence",
+        "build_intelligence",
+        "spontaneous_applications",
+        "letters"
+      ],
+      "expected_cost_class": "high"
+    },
+    {
+      "scenario_id": "S09_DOCUMENT_GENERATION_VOLUME",
+      "title": "Génération documents gros volume",
+      "persona_ids": [
+        "P01",
+        "P17",
+        "P22",
+        "P31"
+      ],
+      "mode": "large_batch_documents",
+      "objective": "Mesurer coût par lettre/email/CV et effet batch_size.",
+      "must_include": [
+        "cv_generate",
+        "generate_letters",
+        "convert_letters_pdf",
+        "application_create"
+      ],
+      "batch_sizes_to_test": [
+        1,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250
+      ],
+      "expected_cost_class": "dominant_cost_center"
+    },
+    {
+      "scenario_id": "S10_EMAIL_SEND_AND_PREFLIGHT",
+      "title": "Préflight et envoi email",
+      "persona_ids": [
+        "P01",
+        "P04",
+        "P10",
+        "P28"
+      ],
+      "mode": "email",
+      "objective": "Vérifier que le coût LLM est nul ou faible au moment de l'envoi si les documents sont déjà générés.",
+      "must_include": [
+        "send_dry_run",
+        "send_confirmed",
+        "proof_saved",
+        "blocked_without_consent"
+      ],
+      "expected_cost_class": "low_unless_regeneration"
+    },
+    {
+      "scenario_id": "S11_FORMS_AND_BROWSER_AGENT",
+      "title": "Formulaires ATS et navigateur agent",
+      "persona_ids": [
+        "P21",
+        "P27"
+      ],
+      "mode": "forms",
+      "objective": "Mesurer analyse formulaire et fill-plan, et noter les gaps navigateur visible.",
+      "must_include": [
+        "forms_analyze",
+        "forms_fill_plan",
+        "known_forms",
+        "manual_stop_or_takeover_if_available"
+      ],
+      "expected_cost_class": "unknown_measure"
+    },
+    {
+      "scenario_id": "S12_FEEDBACK_FOLLOWUP_LEARNING",
+      "title": "Relances, feedback, apprentissage",
+      "persona_ids": [
+        "P28",
+        "P01",
+        "P22"
+      ],
+      "mode": "post_application",
+      "objective": "Mesurer génération éventuelle de relance + synthèse feedback.",
+      "must_include": [
+        "followup",
+        "learning_feedback",
+        "learning_summary"
+      ],
+      "expected_cost_class": "low_to_medium"
+    },
+    {
+      "scenario_id": "S13_INTERVIEW_PREP",
+      "title": "Préparation entretien et simulation",
+      "persona_ids": [
+        "P18",
+        "P08",
+        "P30"
+      ],
+      "mode": "interview",
+      "objective": "Mesurer brief, préparation salaire, simulation multi-tours, feedback.",
+      "must_include": [
+        "interview_schedule",
+        "company_brief",
+        "salary_prep",
+        "simulate",
+        "simulate_respond",
+        "feedback"
+      ],
+      "simulation_turns": [
+        3,
+        5,
+        10
+      ],
+      "expected_cost_class": "medium_to_high"
+    },
+    {
+      "scenario_id": "S14_WORKFLOW_RESUME_CRASH",
+      "title": "Pause, reprise, crash",
+      "persona_ids": [
+        "P19",
+        "P26"
+      ],
+      "mode": "resilience",
+      "objective": "Vérifier absence de double facturation/tokenisation en cas de reprise.",
+      "must_include": [
+        "workflow_start",
+        "pause",
+        "resume",
+        "simulated_crash",
+        "latest_run",
+        "dedupe_llm_calls"
+      ],
+      "expected_cost_class": "should_not_duplicate"
+    },
+    {
+      "scenario_id": "S15_ADMIN_SOURCE_DISCOVERY",
+      "title": "Admin discovery sources",
+      "persona_ids": [
+        "P20"
+      ],
+      "mode": "admin",
+      "objective": "Mesurer coût discovery active LLM, classification sources, crawl-run admin.",
+      "must_include": [
+        "auth_admin",
+        "seed_sources",
+        "discover_active",
+        "candidates",
+        "bulk_promote",
+        "crawl_run"
+      ],
+      "expected_cost_class": "admin_cost_not_user_cost"
+    },
+    {
+      "scenario_id": "S16_MAXIMUM_PATHOLOGICAL",
+      "title": "Pire cas commercial raisonnable",
+      "persona_ids": [
+        "P17"
+      ],
+      "mode": "maximal",
+      "objective": "Borner le coût max d'un utilisateur très gourmand qui accepte tout.",
+      "must_include": [
+        "full_onboarding",
+        "cv_long_llm",
+        "github_many_repos",
+        "diploma_research",
+        "source_discovery",
+        "crawl_llm_large",
+        "company_intelligence_large",
+        "generate_250_documents",
+        "forms",
+        "followups",
+        "interview"
+      ],
+      "expected_cost_class": "max"
+    }
+  ],
+  "codex_prompt": "Tu dois implémenter un audit de consommation LLM pour FastJobCrawler.\n\nObjectif :\n- Exécuter les scénarios synthétiques fournis dans fastjob_llm_cost_audit_scenarios.json.\n- Simuler plusieurs types d’utilisateurs et tous les chemins produit importants.\n- Mesurer les tokens et coûts par utilisateur, par phase, par endpoint/tool, par batch et par candidature.\n- Produire des statistiques exploitables pour business plan : moyenne, médiane, p75, p90, p95, p99, maximum.\n\nContraintes importantes :\n- Ne pas inventer de routes. Utilise les endpoints existants. Si un parcours est marqué gap, crée un test qui constate proprement le gap ou passe par l’abstraction existante.\n- Instrumente tous les appels LLM via un wrapper unique.\n- Logge input_tokens, output_tokens, total_tokens, cached_input_tokens si disponible, reasoning_tokens si disponible, modèle, prompt_name, endpoint/tool, run_id, scenario_id, persona_id, batch_size, dry_run, skip_llm, confirm, confirm_llm_usage, latence, retries, succès/erreur.\n- Les tests doivent être en unittest, pas pytest.\n- Les actions externes réelles doivent rester en dry-run ou être mockées sauf si un flag explicite FASTJOB_COST_AUDIT_ALLOW_EXTERNAL=1 est fourni.\n- Les envois email, Google Sheets, navigateur agent et réseau externe doivent être mockés par défaut.\n- Les appels LLM doivent pouvoir fonctionner en deux modes :\n  1. mode réel : appelle le modèle configuré et mesure les tokens réels ;\n  2. mode fake tokenizer : estime les tokens sans appeler le LLM, utile pour CI.\n- Les résultats doivent être exportés en JSON et CSV.\n\nLivrables attendus :\n1. tests unittest par scénario ;\n2. fixtures/personas synthétiques ;\n3. wrapper d’instrumentation LLM ;\n4. table cost_audit_llm_calls ou fichier JSONL équivalent ;\n5. rapport final cost_audit_report.json avec agrégats ;\n6. rapport lisible cost_audit_report.md ;\n7. recommandations business plan : coût moyen utilisateur light/normal/heavy/pathological, coût par candidature, coût par candidature envoyée, coût par entretien préparé.\n\nUtilise le fichier JSON fourni comme source de scénarios.\n"
+}

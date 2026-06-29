@@ -553,3 +553,4 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0158 | Secrets, token storage, packaging hygiene and artifact redaction | commercial agent hardening / secrets and distribution hygiene | DONE | dev | 3f94628f |
 | INIT-0159 | Commercial regression matrix for arbitrary job seekers and abuse boundaries | commercial agent hardening / regression quality gate | DONE | dev | current patch |
 | INIT-0160 | Commercial readiness gate for CLI/API AI job-search agent | commercial agent hardening / release gate | PLANNED | dev | pending |
+| INIT-0163 | LLM cost audit harness for business-plan modelling | observability / business plan | DONE | dev | pending commit |
