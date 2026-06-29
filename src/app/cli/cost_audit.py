@@ -4,16 +4,20 @@ import argparse
 import json
 from pathlib import Path
 
-from app.cost_audit import run_cost_audit
+from app.cost_audit import run_token_audit
 
 
 def handle_cost_audit_run(args: argparse.Namespace) -> int:
-    report = run_cost_audit(
+    mode = args.mode
+    if mode == "fake":
+        mode = "tokenizer_only"
+    elif mode == "real":
+        mode = "real_llm"
+    report = run_token_audit(
         scenario_path=Path(args.scenario_file),
         output_dir=Path(args.output_dir),
-        mode=args.mode,
+        mode=mode,
         model=args.model,
-        cost_profile_id=args.cost_profile_id,
     )
     print(json.dumps({"status": "ok", "data": report}, ensure_ascii=False, indent=2, sort_keys=True))
     return 0
