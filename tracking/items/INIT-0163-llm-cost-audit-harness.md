@@ -34,7 +34,7 @@ The harness must:
 
 ## Commits
 
-Pending commit.
+71da82fc
 
 ## Follow-up Notes
 
