@@ -554,4 +554,4 @@ L'implémentation concrète de EVO-0050 n'est dégelée que lorsqu'au moins un e
 | INIT-0159 | Commercial regression matrix for arbitrary job seekers and abuse boundaries | commercial agent hardening / regression quality gate | DONE | dev | current patch |
 | INIT-0160 | Commercial readiness gate for CLI/API AI job-search agent | commercial agent hardening / release gate | PLANNED | dev | pending |
 | INIT-0163 | LLM cost audit harness for business-plan modelling | observability / business plan | DONE | dev | 71da82fc |
-| INIT-0164 | Real token audit with MCP agent paths | observability / business plan | DONE | dev | pending |
+| INIT-0164 | Real token audit with MCP agent paths | observability / business plan | DONE | dev | d0d99076 |

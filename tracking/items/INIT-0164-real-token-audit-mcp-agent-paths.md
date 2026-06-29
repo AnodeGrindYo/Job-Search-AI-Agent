@@ -34,7 +34,7 @@ Replace the prior synthetic cost-estimate audit with a token-only audit that:
 
 ## Commits
 
-Pending.
+d0d99076
 
 ## Follow-up Notes
 
