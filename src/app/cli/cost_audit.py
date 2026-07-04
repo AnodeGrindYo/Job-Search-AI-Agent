@@ -4,10 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
-from app.cost_audit import run_token_audit
-
 
 def handle_cost_audit_run(args: argparse.Namespace) -> int:
+    from app.cost_audit.runner import run_token_audit
+
     mode = args.mode
     if mode == "fake":
         mode = "tokenizer_only"
