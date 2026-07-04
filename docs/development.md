@@ -70,6 +70,7 @@ Command meaning:
 * `python dev.py serve` builds the local desktop UI bundle, bootstraps the local runtime state, and starts the local FastAPI host serving both the API and the built desktop UI. After the initial `python dev.py install`, this is the shortest repo-native path to open the local desktop interface.
 * `python dev.py test` runs the current automated test suite with `unittest`.
 * `python dev.py validate` runs the current repository validation workflow. It currently runs `python dev.py test`, builds the React UI bundle when `ui/package.json` exists, and runs a bootstrap smoke check rooted under `.tmp/validate-bootstrap`. Use this before claiming a change is ready.
+* `python dev.py validate --skip-tests` runs the non-test validation stages only. Use it only in CI or local scripts after `python dev.py test` has already passed on the same repository state, to avoid running the full test suite twice.
 
 ## Installed CLI
 

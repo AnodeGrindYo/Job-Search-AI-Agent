@@ -67,6 +67,15 @@ def build_parser() -> argparse.ArgumentParser:
         "validate",
         help="Run the current repository validation commands.",
     )
+    validate_parser.add_argument(
+        "--skip-tests",
+        action="store_true",
+        default=False,
+        help=(
+            "Skip unittest discovery inside validation. Use only after "
+            "`python dev.py test` has already run on the same repository state."
+        ),
+    )
     validate_parser.set_defaults(handler=handle_validate)
 
     serve_parser = subparsers.add_parser(
@@ -385,15 +394,14 @@ def run_validation_smoke_check() -> None:
 
 
 def handle_validate(args: argparse.Namespace) -> int:
-    del args
-
     governance_exit_code = run_tracking_governance_check()
     if governance_exit_code != 0:
         return governance_exit_code
 
-    test_exit_code = run_test_command()
-    if test_exit_code != 0:
-        return test_exit_code
+    if not getattr(args, "skip_tests", False):
+        test_exit_code = run_test_command()
+        if test_exit_code != 0:
+            return test_exit_code
 
     ui_build_exit_code = run_ui_build()
     if ui_build_exit_code != 0:

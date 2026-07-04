@@ -159,6 +159,31 @@ class DevWorkflowTests(unittest.TestCase):
         finally:
             shutil.rmtree(smoke_root, ignore_errors=True)
 
+    def test_validate_skip_tests_keeps_non_test_checks(self) -> None:
+        buffer = io.StringIO()
+
+        with patch('dev.run_tracking_governance_check', return_value=0) as governance:
+            with patch('dev.run_test_command', return_value=99) as run_tests:
+                with patch('dev.run_ui_build', return_value=0) as ui_build:
+                    with patch('dev.run_validation_smoke_check') as smoke:
+                        with redirect_stdout(buffer):
+                            exit_code = dev.main(['validate', '--skip-tests'])
+
+        self.assertEqual(exit_code, 0)
+        governance.assert_called_once_with()
+        run_tests.assert_not_called()
+        ui_build.assert_called_once_with()
+        smoke.assert_called_once_with()
+        self.assertIn('Validation smoke check completed.', buffer.getvalue())
+
+    def test_validate_runs_tests_by_default(self) -> None:
+        with patch('dev.run_tracking_governance_check', return_value=0):
+            with patch('dev.run_test_command', return_value=7) as run_tests:
+                exit_code = dev.main(['validate'])
+
+        self.assertEqual(exit_code, 7)
+        run_tests.assert_called_once_with()
+
     def test_serve_command_builds_ui_bootstraps_runtime_and_delegates(self) -> None:
         root_dir = make_root('dev-serve')
 

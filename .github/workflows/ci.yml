@@ -53,4 +53,4 @@ jobs:
 
       - name: Run repository validation
         run: |
-          python dev.py validate
+          python dev.py validate --skip-tests

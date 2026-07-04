@@ -50,6 +50,7 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 * Run tests with `python dev.py test`.
 * Run the current repository validation with `python dev.py validate`.
 * Use `python dev.py validate` before claiming a change is ready.
+* `python dev.py validate --skip-tests` is allowed only after `python dev.py test` already passed on the same repository state.
 * After editable install, the package CLI is available as `fastjobcrawler`.
 * When `ui/package.json` exists, `python dev.py validate` must include a successful frontend bundle build on the current repository state.
 * If these commands change, update `AGENTS.md`, `docs/development.md`, and the relevant tracking item in the same patch.
