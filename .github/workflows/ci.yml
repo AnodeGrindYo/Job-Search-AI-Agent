@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: [3.11]
+        python-version: ['3.11.9']
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -24,11 +24,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-lock.txt
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 22.14.0
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.14.0'
+          cache: 'npm'
+          cache-dependency-path: ui/package-lock.json
 
       - name: Install pip, setuptools, wheel
         run: |

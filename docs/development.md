@@ -45,7 +45,9 @@ Install the repository in editable mode from the activated virtual environment:
 python dev.py install
 ```
 
-The repository currently has no additional third-party runtime or test dependencies beyond the package itself and its build backend.
+Python dependencies are installed through the pinned constraints in `requirements-lock.txt`.
+When Python dependency versions intentionally change, update that lock file and rerun
+`python dev.py validate` before committing.
 
 ## Repository-native commands
 
@@ -62,6 +64,7 @@ python dev.py validate
 Command meaning:
 
 * `python dev.py install` runs the editable install path with repo-local temp directories so `pip` does not depend on the host default `TEMP`/`TMP` location. If the current environment does not have `pip` yet, the command bootstraps it with `ensurepip` first.
+  The install uses `requirements-lock.txt` as a pip constraints file when present so local installs and CI resolve the same Python dependency versions.
   If `ui/package.json` exists, the command also provisions a repo-local Node toolchain under `.tmp/nodeenv` and installs the frontend dependencies.
 * `python dev.py bootstrap` creates the local runtime directory and SQLite database under `var/`.
 * `python dev.py serve` builds the local desktop UI bundle, bootstraps the local runtime state, and starts the local FastAPI host serving both the API and the built desktop UI. After the initial `python dev.py install`, this is the shortest repo-native path to open the local desktop interface.
@@ -82,4 +85,4 @@ These commands inspect the resolved configuration, bootstrap the default local S
 
 ## Keeping this current
 
-If the bootstrap, install, test, or validation commands change, update `AGENTS.md`, this file, and the relevant tracking item in the same patch.
+If the bootstrap, install, test, validation, or dependency-locking commands change, update `AGENTS.md`, this file, and the relevant tracking item in the same patch.

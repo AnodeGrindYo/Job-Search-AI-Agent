@@ -23,6 +23,7 @@ UI_NODE_MODULES_DIR = UI_DIR / "node_modules"
 UI_LOCKFILE = UI_DIR / "package-lock.json"
 UI_NODEENV_DIR = WORK_DIR / "nodeenv"
 UI_NODE_VERSION = "22.14.0"
+PYTHON_CONSTRAINTS_FILE = REPO_ROOT / "requirements-lock.txt"
 
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
@@ -328,7 +329,10 @@ def handle_install(args: argparse.Namespace) -> int:
     if pip_exit_code != 0:
         return pip_exit_code
 
-    command = [sys.executable, "-m", "pip", "install", "-e", "."]
+    command = [sys.executable, "-m", "pip", "install"]
+    if PYTHON_CONSTRAINTS_FILE.exists():
+        command.extend(["--constraint", str(PYTHON_CONSTRAINTS_FILE)])
+    command.extend(["-e", "."])
     install_exit_code = run_command(command, build_repo_temp_env())
     if install_exit_code != 0:
         return install_exit_code

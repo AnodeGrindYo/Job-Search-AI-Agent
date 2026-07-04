@@ -1,6 +1,4 @@
-crawl4ai
-beautifulsoup4
-gspread
-fpdf2
-duckduckgo-search
-markitdown[all]
+# Locked editable install entry point.
+# Runtime versions are constrained by requirements-lock.txt.
+-c requirements-lock.txt
+-e .

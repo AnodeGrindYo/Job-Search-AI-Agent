@@ -63,7 +63,16 @@ class DevWorkflowTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         run.assert_called_once_with(
-            [sys.executable, '-m', 'pip', 'install', '-e', '.'],
+            [
+                sys.executable,
+                '-m',
+                'pip',
+                'install',
+                '--constraint',
+                str(dev.PYTHON_CONSTRAINTS_FILE),
+                '-e',
+                '.',
+            ],
             cwd=dev.REPO_ROOT,
             check=False,
             env=dev.build_repo_temp_env(),
@@ -112,7 +121,16 @@ class DevWorkflowTests(unittest.TestCase):
                     env=dev.build_repo_temp_env(),
                 ),
                 call(
-                    [sys.executable, '-m', 'pip', 'install', '-e', '.'],
+                    [
+                        sys.executable,
+                        '-m',
+                        'pip',
+                        'install',
+                        '--constraint',
+                        str(dev.PYTHON_CONSTRAINTS_FILE),
+                        '-e',
+                        '.',
+                    ],
                     cwd=dev.REPO_ROOT,
                     check=False,
                     env=dev.build_repo_temp_env(),

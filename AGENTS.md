@@ -39,10 +39,12 @@ Never claim a task is complete, green, validated, or ready unless the relevant c
 * On Windows, `python dev.py install`, `python dev.py bootstrap`, `python dev.py test`, and `python dev.py validate` must use the repo-local temp convention under `.tmp/`.
 * On Windows, if `.\.venv\Scripts\Activate.ps1` is blocked by execution policy, use `.\.venv\Scripts\python.exe` directly or `.\.venv\Scripts\activate.bat`.
 * When `ui/package.json` exists, `python dev.py install` must bootstrap the repo-local UI toolchain under `.tmp/nodeenv`; do not rely on an implicit global Node.js install.
+* Python dependency versions are constrained by `requirements-lock.txt`; keep local installs and CI on that lock unless intentionally updating dependencies.
 
 ### Current workflow commands
 
 * Install the editable environment with `python dev.py install`.
+* `python dev.py install` uses `requirements-lock.txt` as a pip constraints file when present.
 * Bootstrap the local runtime state with `python dev.py bootstrap`.
 * Start the local desktop host UI/API with `python dev.py serve`.
 * Run tests with `python dev.py test`.

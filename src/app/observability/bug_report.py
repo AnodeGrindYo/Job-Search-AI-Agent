@@ -360,7 +360,7 @@ def list_bug_reports(
                route, visible_error, env_json, log_snapshot_json, codex_handoff,
                status, created_at
         FROM bug_reports {where}
-        ORDER BY created_at DESC LIMIT ?;
+        ORDER BY created_at DESC, id DESC LIMIT ?;
         """,
         params,
     ).fetchall()

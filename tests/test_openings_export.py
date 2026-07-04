@@ -4,6 +4,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -29,7 +30,7 @@ class OpeningsExportCLITests(unittest.TestCase):
         env["FASTJOBCRAWLER_DB_PATH"] = self.db_path
         env["FASTJOBCRAWLER_SQLITE_PATH"] = self.db_path
         result = subprocess.run(
-            ["python", "-m", "app.cli.main", *args],
+            [sys.executable, "-m", "app.cli.main", *args],
             capture_output=True,
             text=True,
             cwd=self.project_root,
