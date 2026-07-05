@@ -5,6 +5,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
@@ -191,6 +192,54 @@ class ServerFormsTests(unittest.TestCase):
         self.assertIsNone(data["template_id"])
         self.assertEqual(data["mapping"]["skills"]["target_path"], "core_skills")
         self.assertIsNone(get_form_template_by_signature(self.conn, data["form_signature"]))
+
+    def test_post_analyze_form_url_requires_network_confirmation(self) -> None:
+        response = self.client.post(
+            "/api/v1/forms/analyze-url",
+            json={
+                "source_url": "https://jobs.example.test/apply",
+                "platform": "custom",
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "FORM_ANALYSIS_NETWORK_CONFIRMATION_REQUIRED",
+        )
+
+    @patch("app.server.routes.forms.urllib.request.urlopen")
+    def test_post_analyze_form_url_fetches_and_analyzes_html(self, mock_urlopen) -> None:
+        html = """
+        <form>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required>
+          <label for="resume">Resume</label>
+          <input id="resume" name="resume" type="file">
+        </form>
+        """
+        response_context = Mock()
+        response_context.headers = {"content-type": "text/html; charset=utf-8"}
+        response_context.read.return_value = html.encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = response_context
+
+        response = self.client.post(
+            "/api/v1/forms/analyze-url",
+            json={
+                "source_url": "https://jobs.example.test/apply",
+                "platform": "custom",
+                "confirm_network_access": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["source"], "fetched_url")
+        self.assertTrue(data["network_access"])
+        self.assertFalse(data["browser_execution"])
+        self.assertTrue(data["persisted"])
+        self.assertIn("email", data["mapping"])
+        self.assertIn("resume", data["mapping"])
 
     def test_post_analyze_form_maps_invalid_evidence_to_stable_error(self) -> None:
         response = self.client.post(

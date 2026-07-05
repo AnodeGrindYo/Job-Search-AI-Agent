@@ -8,15 +8,27 @@ import { useAction } from "../../hooks/useAction";
 import { asArray, asString, unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
-/** Paste an application page's HTML to map its fields (local analysis only). */
+/** Agent-facing ATS analysis: URL first, supplied HTML only as advanced fallback. */
 export function FormAnalyzePanel() {
   const { notify } = useToast();
   const [html, setHtml] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [platform, setPlatform] = useState("unknown");
   const [persist, setPersist] = useState(true);
+  const [confirmNetworkAccess, setConfirmNetworkAccess] = useState(false);
 
-  const analyze = useAction(
+  const analyzeUrl = useAction(
+    () =>
+      formsApi.analyzeUrl({
+        source_url: sourceUrl,
+        platform,
+        persist,
+        confirm_network_access: confirmNetworkAccess,
+      }),
+    { onSuccess: () => notify("Formulaire analyse depuis l'URL", "success") },
+  );
+
+  const analyzeHtml = useAction(
     () =>
       formsApi.analyze({
         html,
@@ -24,10 +36,14 @@ export function FormAnalyzePanel() {
         platform,
         persist,
       }),
-    { onSuccess: () => notify("Formulaire analysé ", "success") },
+    { onSuccess: () => notify("Formulaire analyse depuis le HTML fourni", "success") },
   );
 
-  const result = analyze.result ? unwrap(analyze.result) : null;
+  const result = analyzeUrl.result
+    ? unwrap(analyzeUrl.result)
+    : analyzeHtml.result
+      ? unwrap(analyzeHtml.result)
+      : null;
   const fields = result ? asArray<Record<string, unknown>>(result.fields) : [];
 
   return (
@@ -35,8 +51,9 @@ export function FormAnalyzePanel() {
       <Card title="Analyser une page de candidature">
         <div className="stack">
           <p className="small muted">
-            Copiez le HTML de la page (clic droit → afficher le code source) :
-            l'analyse est 100 % locale, aucune navigation n'est effectuée.
+            Collez l'URL de la page de candidature. FastJob tente d'analyser le
+            formulaire et prepare le remplissage. Aucune candidature n'est
+            soumise.
           </p>
           <TextField
             label="URL de la page"
@@ -46,44 +63,71 @@ export function FormAnalyzePanel() {
             placeholder="https://jobs.exemple.com/postuler"
           />
           <TextField
-            label="Plateforme (si connue)"
+            label="Plateforme si connue"
             value={platform}
             onChange={(event) => setPlatform(event.target.value)}
             hint="Ex. : greenhouse, lever, workday, unknown"
           />
-          <TextAreaField
-            label="Code HTML de la page"
-            rows={8}
-            value={html}
-            onChange={(event) => setHtml(event.target.value)}
-          />
           <CheckboxField
-            label="Mémoriser ce formulaire pour les prochaines candidatures"
+            label="Memoriser ce formulaire pour les prochaines candidatures"
             checked={persist}
             onChange={setPersist}
           />
-          {analyze.error && (
-            <p className="small text-danger">{analyze.error.message}</p>
+          <CheckboxField
+            label="Autoriser FastJob a charger cette page maintenant"
+            checked={confirmNetworkAccess}
+            onChange={setConfirmNetworkAccess}
+          />
+          {analyzeUrl.error && (
+            <p className="small text-danger">{analyzeUrl.error.message}</p>
           )}
           <div>
             <Button
-              busy={analyze.pending}
-              disabled={!html.trim() || !sourceUrl.trim()}
-              onClick={() => void analyze.run()}
+              busy={analyzeUrl.pending}
+              disabled={!sourceUrl.trim() || !confirmNetworkAccess}
+              onClick={() => void analyzeUrl.run()}
             >
-              Analyser le formulaire
+              Analyser depuis l'URL
             </Button>
           </div>
+
+          <details className="disclosure">
+            <summary>Secours avance: fournir le HTML</summary>
+            <div className="stack" style={{ marginTop: 12 }}>
+              <p className="small muted">
+                A utiliser seulement si la page bloque l'acces automatique. Cette
+                option reste locale et ne soumet rien.
+              </p>
+              <TextAreaField
+                label="Code HTML de la page"
+                rows={8}
+                value={html}
+                onChange={(event) => setHtml(event.target.value)}
+              />
+              {analyzeHtml.error && (
+                <p className="small text-danger">{analyzeHtml.error.message}</p>
+              )}
+              <Button
+                variant="outline"
+                busy={analyzeHtml.pending}
+                disabled={!html.trim() || !sourceUrl.trim()}
+                onClick={() => void analyzeHtml.run()}
+              >
+                Analyser le HTML fourni
+              </Button>
+            </div>
+          </details>
         </div>
       </Card>
 
-      <Card title="Champs détectés">
+      <Card title="Champs detectes">
         {!result ? (
           <p className="muted small">
-            Le résultat de l'analyse s'affichera ici : champs, types, libellés.
+            Le resultat s'affichera ici: champs, types, libelles et donnees que
+            FastJob peut preparer.
           </p>
         ) : fields.length === 0 ? (
-          <p className="muted small">Aucun champ détecté dans ce HTML.</p>
+          <p className="muted small">Aucun champ detecte sur cette page.</p>
         ) : (
           <DataTable
             rows={fields}
@@ -91,7 +135,7 @@ export function FormAnalyzePanel() {
             columns={[
               {
                 key: "label",
-                header: "Libellé",
+                header: "Libelle",
                 render: (row) => asString(row.label ?? row.name),
               },
               {

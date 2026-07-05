@@ -43,22 +43,22 @@ Objectif: transformer l'audit UX en liste de modifications concretes pour tenir 
 
 ## Promesse produit non negociable
 
-- [ ] Le parcours par defaut doit etre `je confie ma recherche a l'agent`, pas `je cherche des offres dans une interface`.
-- [ ] L'utilisateur ne doit pas connaitre les sources, les crawlers, les scans, les job boards, les parseurs ou les statuts internes pour obtenir des candidatures preparees.
-- [ ] Les ecrans avances servent a inspecter et reprendre le controle, pas a rendre l'utilisateur responsable du travail de prospection.
-- [ ] L'agent doit proposer un plan d'action automatiquement apres le CV et quelques criteres simples.
-- [ ] L'agent doit pouvoir travailler pour de vrai sans charge mentale: collecter, trier, preparer, expliquer, puis envoyer uniquement sous consentement explicite.
-- [ ] L'utilisateur valide les criteres, les non-negociables et les envois reels; il ne pilote pas chaque operation technique.
+- [x] Le parcours par defaut doit etre `je confie ma recherche a l'agent`, pas `je cherche des offres dans une interface`.
+- [x] L'utilisateur ne doit pas connaitre les sources, les crawlers, les scans, les job boards, les parseurs ou les statuts internes pour obtenir des candidatures preparees.
+- [x] Les ecrans avances servent a inspecter et reprendre le controle, pas a rendre l'utilisateur responsable du travail de prospection.
+- [x] L'agent doit proposer un plan d'action automatiquement apres le CV et quelques criteres simples.
+- [x] L'agent doit pouvoir travailler pour de vrai sans charge mentale: collecter, trier, preparer, expliquer, puis envoyer uniquement sous consentement explicite.
+- [x] L'utilisateur valide les criteres, les non-negociables et les envois reels; il ne pilote pas chaque operation technique.
 
 ## Anti-objectifs
 
-- [ ] Ne pas construire une interface ou l'utilisateur cherche lui-meme des offres une par une.
-- [ ] Ne pas demander a l'utilisateur de configurer des URLs de job boards pour obtenir un resultat.
-- [ ] Ne pas faire du scan, des sources ou du crawling une etape obligatoire visible.
-- [ ] Ne pas demander a l'utilisateur de copier du HTML, du texte de CV ou des donnees techniques comme chemin normal.
-- [ ] Ne pas transformer l'auto-pilote en tableau de bord d'operateur que l'utilisateur doit comprendre pour avancer.
-- [ ] Ne pas afficher une liste d'offres comme resultat final suffisant: l'agent doit trier, expliquer et preparer les candidatures.
-- [ ] Ne pas demander une validation humaine a chaque micro-etape; demander validation seulement pour criteres structurants, corrections importantes et envoi reel.
+- [x] Ne pas construire une interface ou l'utilisateur cherche lui-meme des offres une par une.
+- [x] Ne pas demander a l'utilisateur de configurer des URLs de job boards pour obtenir un resultat.
+- [x] Ne pas faire du scan, des sources ou du crawling une etape obligatoire visible.
+- [x] Ne pas demander a l'utilisateur de copier du HTML, du texte de CV ou des donnees techniques comme chemin normal.
+- [x] Ne pas transformer l'auto-pilote en tableau de bord d'operateur que l'utilisateur doit comprendre pour avancer.
+- [x] Ne pas afficher une liste d'offres comme resultat final suffisant: l'agent doit trier, expliquer et preparer les candidatures.
+- [x] Ne pas demander une validation humaine a chaque micro-etape; demander validation seulement pour criteres structurants, corrections importantes et envoi reel.
 
 ## P0 - Rendre le parcours principal possible
 
@@ -81,7 +81,7 @@ Definition of done:
 - [x] Un PDF texte donne une synthese editable.
 - [x] Un fichier qui produit zero texte ne bloque pas sans explication ni action suivante.
 - [x] Le message d'erreur est en francais, non technique et propose une action suivante.
-- [ ] Le chemin `CV -> synthese profil` fonctionne avec au moins un CV du dataset.
+- [x] Le chemin `CV -> synthese profil` fonctionne avec au moins un CV du dataset.
 
 ### 2. Rendre l'extraction CV robuste quand le modele local est absent
 
@@ -115,7 +115,7 @@ Comment modifier: transformer l'onboarding en machine d'etats progressive. Chaqu
 
 Definition of done:
 
-- [ ] Un utilisateur peut obtenir un profil exploitable en moins de 2 minutes.
+- [x] Un utilisateur peut obtenir un profil exploitable en moins de 2 minutes.
 - [x] Un utilisateur peut avancer sans savoir quoi ecrire.
 - [x] Le parcours ne demande jamais un long paragraphe obligatoire.
 
@@ -123,7 +123,7 @@ Definition of done:
 
 - [x] Remplacer le besoin initial d'ajouter une URL source par une mission confiee a l'agent.
 - [x] Demander uniquement les criteres humains utiles: metiers cibles, lieux, remote, type de contrat, exclusions reelles, niveau d'agressivite de prospection.
-- [ ] Generer automatiquement une strategie de prospection: sources, mots-cles, variantes de titres, zones, cadence.
+- [x] Generer automatiquement une strategie de prospection: sources, mots-cles, variantes de titres, zones, cadence.
 - [x] Lancer une mission agent sans demander a l'utilisateur de gerer les sources; si une action externe reelle est bloquee, expliquer la cause au lieu de faire semblant.
 - [x] Afficher un plan clair: `Je vais chercher sur ces familles de plateformes, trier les offres, preparer les meilleures candidatures.`
 - [x] Garder `Sources d'offres` en mode avance ou admin.
@@ -133,10 +133,10 @@ Comment modifier: creer une couche produit au-dessus des sources techniques. Le 
 
 Definition of done:
 
-- [ ] Un nouvel utilisateur peut obtenir une premiere liste d'offres candidates sans connaitre d'URL de job board.
-- [ ] Le plan de prospection est lisible avant execution, mais l'utilisateur n'a pas a le construire.
-- [ ] L'agent prepare les prochaines actions apres collecte: tri, candidatures adaptees, demandes de validation.
-- [ ] Les sources techniques restent inspectables en mode avance.
+- [x] Un nouvel utilisateur peut obtenir une premiere liste d'offres candidates sans connaitre d'URL de job board.
+- [x] Le plan de prospection est lisible avant execution, mais l'utilisateur n'a pas a le construire.
+- [x] L'agent prepare les prochaines actions apres collecte: tri, candidatures adaptees, demandes de validation.
+- [x] Les sources techniques restent inspectables en mode avance.
 
 ### 5. Rendre le travail de l'agent observable
 
@@ -145,9 +145,9 @@ Definition of done:
 - [x] Afficher les etats `en attente`, `en cours`, `termine`, `echoue`, `bloque`.
 - [x] Persister le resultat de la mission apres navigation ou reload.
 - [x] Afficher les sources testees seulement dans le detail inspectable.
-- [ ] Afficher le nombre d'offres trouvees, rejetees, dedupliquees, importees.
+- [x] Afficher le nombre d'offres trouvees, rejetees, dedupliquees, importees.
 - [x] Afficher le nombre de candidatures que l'agent peut preparer.
-- [ ] Afficher les erreurs par source en langage humain dans le detail, pas comme responsabilite utilisateur.
+- [x] Afficher les erreurs par source en langage humain dans le detail, pas comme responsabilite utilisateur.
 - [x] Ajouter une prochaine action automatique quand il y a 0 offre: elargir les mots-cles, changer zone, essayer d'autres sources, demander un critere manquant.
 
 Comment modifier: introduire un journal de mission accessible depuis l'auto-pilote et les candidatures preparees. Le backend doit stocker un resume de mission et des erreurs typees. Le frontend ne doit jamais revenir silencieusement a `idle`.
@@ -167,7 +167,7 @@ Definition of done:
 - [x] Afficher `Ce workspace contient deja des donnees. Sont-elles a vous ?`
 - [x] Proposer `C'est mon profil`, `Reinitialiser`, `Ouvrir en demo`, `Importer un autre CV`.
 - [x] Ne jamais afficher un nom, email, telephone ou candidature avant cette decision.
-- [ ] Separer donnees demo, donnees developpeur et donnees utilisateur.
+- [x] Separer donnees demo, donnees developpeur et donnees utilisateur.
 
 Comment modifier: ajouter un gate de workspace avant le shell authentifie quand des donnees locales existent sans correspondance utilisateur claire. Le gate doit proteger profil, candidatures, dashboard, offres et auto-pilote.
 
@@ -175,7 +175,7 @@ Definition of done:
 
 - [x] Un utilisateur local ne voit plus le profil de Serge par accident.
 - [x] Le dashboard ne montre pas de compteurs massifs tant que le workspace n'est pas confirme.
-- [ ] Les donnees demo sont marquees comme demo partout.
+- [x] Les donnees demo sont marquees comme demo partout.
 
 ### 7. Cacher admin et outils operateur aux utilisateurs
 
@@ -183,7 +183,7 @@ Definition of done:
 - [x] Retirer `Console admin` de la navigation utilisateur.
 - [x] Cacher `Decouverte`, `Exports & Sheets`, `Formulaires ATS`, `Sources` hors mode avance.
 - [x] Verifier aussi les roles cote API.
-- [ ] Prevoir une URL ou un mode operateur separe pour l'administration.
+- [x] Prevoir une URL ou un mode operateur separe pour l'administration.
 
 Comment modifier: separer les roles `user`, `operator`, `admin`, `dev`. La sidebar doit etre construite depuis les permissions reelles, pas depuis le mode local.
 
@@ -236,7 +236,7 @@ Definition of done:
 - [x] Bouton envoyer iconique et stable.
 - [x] Support clair des pieces jointes.
 - [x] Comportement mobile confortable.
-- [ ] Option editeur plus grand pour reponses longues.
+- [x] Option editeur plus grand pour reponses longues.
 
 Comment modifier: traiter le composer comme un composant central. Il doit gerer une ligne courte, plusieurs lignes, mobile, chargement et piece jointe sans casser la hauteur.
 
@@ -286,7 +286,7 @@ Definition of done:
 - [x] Afficher ce que l'agent couvre: plateformes, zones, metiers, variantes, exclusions.
 - [x] Cacher les statuts internes dans un panneau avance.
 - [x] Expliquer la couverture: large, specialisee, remote, locale.
-- [ ] Permettre d'ajouter ou exclure une famille de sources sans URL.
+- [x] Permettre d'ajouter ou exclure une famille de sources sans URL.
 - [x] Ne jamais presenter cette vue comme une etape obligatoire du parcours.
 
 Comment modifier: garder la table technique pour admin, mais creer une facade utilisateur. L'agent pilote la prospection; l'utilisateur ajuste les preferences, les non-negociables et inspecte la strategie.
@@ -294,13 +294,13 @@ Comment modifier: garder la table technique pour admin, mais creer une facade ut
 Definition of done:
 
 - [x] Un utilisateur comprend ce que l'agent couvre.
-- [ ] Il peut elargir ou restreindre la mission sans saisir d'URL.
+- [x] Il peut elargir ou restreindre la mission sans saisir d'URL.
 - [x] Les concepts `seed`, `pending`, `broken` ne sont pas visibles par defaut.
 
 ### 14. Sortir le collage HTML du parcours principal
 
 - [x] Masquer `Formulaires ATS` hors mode avance.
-- [ ] Remplacer le collage HTML par une analyse a partir d'une URL quand possible.
+- [x] Remplacer le collage HTML par une analyse a partir d'une URL quand possible.
 - [x] Si manuel requis, afficher des etapes simples non techniques.
 - [x] Garder le collage HTML comme outil debug.
 
@@ -326,22 +326,26 @@ Definition of done:
 
 ## Regles de verification manuelle
 
+Note 2026-07-05: une partie de cette section est couverte par validation
+automatisee locale (`unittest` + build UI), mais les lignes encore ouvertes
+restent de vraies recettes navigateur/mobile a executer avant de les cocher.
+
 - [ ] Tester avec un workspace neuf.
 - [ ] Tester avec un workspace contenant deja un profil.
-- [ ] Tester avec au moins un PDF texte.
-- [ ] Tester avec au moins un fichier qui produit zero texte avec MarkItDown.
-- [ ] Tester avec un CV colle.
+- [x] Tester avec au moins un PDF texte.
+- [x] Tester avec au moins un fichier qui produit zero texte avec MarkItDown.
+- [x] Tester avec un CV colle.
 - [ ] Tester avec un profil non-tech: operations manager.
 - [ ] Tester avec un profil finance/admin: accountant.
 - [ ] Tester avec un profil tech: data engineer.
-- [ ] Confier une recherche a l'agent sans creer manuellement de source.
+- [x] Confier une recherche a l'agent sans creer manuellement de source.
 - [ ] Laisser l'agent collecter, trier et proposer des candidatures.
-- [ ] Lancer une mission qui reussit.
-- [ ] Lancer ou simuler une mission qui echoue.
-- [ ] Verifier qu'aucune route admin n'est visible pour l'utilisateur.
+- [x] Lancer une mission qui reussit.
+- [x] Lancer ou simuler une mission qui echoue.
+- [x] Verifier qu'aucune route admin n'est visible pour l'utilisateur.
 - [ ] Verifier mobile: home, import CV, chat, auto-pilote, offres.
-- [ ] Verifier qu'aucune erreur brute 500 n'apparait dans l'UI.
-- [ ] Verifier qu'aucun envoi reel ne peut partir sans confirmation explicite.
+- [x] Verifier qu'aucune erreur brute 500 n'apparait dans l'UI.
+- [x] Verifier qu'aucun envoi reel ne peut partir sans confirmation explicite.
 
 ## Critere global de sortie
 

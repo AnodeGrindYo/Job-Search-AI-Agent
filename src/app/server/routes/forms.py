@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import urllib.error
+import urllib.request
 from dataclasses import asdict
 from typing import Any
 
@@ -48,6 +50,16 @@ class FormAnalyzePayload(BaseModel):
     persist: bool = True
 
 
+class FormAnalyzeUrlPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_url: str = Field(..., min_length=1, max_length=2000)
+    platform: str = Field(default="unknown", min_length=1, max_length=200)
+    form_name: str | None = Field(default=None, max_length=500)
+    persist: bool = True
+    confirm_network_access: bool = False
+
+
 class FormFillPlanPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -78,6 +90,105 @@ def _serialize_template(template: FormTemplateRecord) -> dict[str, Any]:
         "failure_notes": template.failure_notes,
         "created_at": template.created_at,
         "updated_at": template.updated_at,
+    }
+
+
+def _fetch_form_html(source_url: str) -> str:
+    request = urllib.request.Request(
+        source_url,
+        headers={
+            "User-Agent": "FastJobCrawler/0.1 FormAnalysis",
+            "Accept": "text/html,application/xhtml+xml",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            content_type = response.headers.get("content-type", "")
+            if "html" not in content_type.lower():
+                raise FormAnalysisError("URL did not return an HTML page")
+            raw = response.read(MAX_HTML_EVIDENCE_CHARS + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise FormAnalysisError(f"could not fetch application page: {exc}") from exc
+    if len(raw) > MAX_HTML_EVIDENCE_CHARS:
+        raise FormAnalysisError("application page HTML is too large")
+    text = raw.decode("utf-8", errors="replace")
+    if not text.strip():
+        raise FormAnalysisError("application page returned empty HTML")
+    return text
+
+
+def _persist_or_load_template(
+    connection: sqlite3.Connection,
+    analysis: Any,
+    *,
+    persist: bool,
+) -> tuple[FormTemplateRecord | None, bool, bool, JSONResponse | None]:
+    template: FormTemplateRecord | None = None
+    persisted = False
+    existing_template = False
+    if not persist:
+        return template, persisted, existing_template, None
+
+    existing = get_form_template_by_signature(
+        connection,
+        analysis.form_signature,
+    )
+    if existing is not None:
+        template = existing
+        existing_template = True
+        return template, persisted, existing_template, None
+
+    try:
+        template = create_form_template(
+            connection,
+            platform=analysis.platform,
+            source_url=analysis.source_url,
+            form_signature=analysis.form_signature,
+            form_name=analysis.form_name,
+            learned=False,
+            confidence_score=analysis.confidence_score,
+            fields=analysis.fields_payload(),
+            mapping=analysis.mapping_payload(),
+        )
+    except FormTemplateValidationError as exc:
+        return (
+            None,
+            False,
+            False,
+            _error_response(400, error=str(exc), code="FORM_TEMPLATE_INVALID"),
+        )
+    connection.commit()
+    return template, True, existing_template, None
+
+
+def _analysis_response(
+    connection: sqlite3.Connection,
+    analysis: Any,
+    *,
+    persist: bool,
+    source: str,
+    network_access: bool,
+) -> dict[str, Any] | JSONResponse:
+    template, persisted, existing_template, error = _persist_or_load_template(
+        connection,
+        analysis,
+        persist=persist,
+    )
+    if error is not None:
+        return error
+    return {
+        "data": {
+            **analysis.to_template_payload(),
+            "template_id": template.id if template is not None else None,
+            "template": (
+                _serialize_template(template) if template is not None else None
+            ),
+            "persisted": persisted,
+            "existing_template": existing_template,
+            "source": source,
+            "network_access": network_access,
+            "browser_execution": False,
+        }
     }
 
 
@@ -122,55 +233,47 @@ def post_analyze_form(
             code="FORM_ANALYSIS_INVALID_EVIDENCE",
         )
 
-    analysis_payload = analysis.to_template_payload()
-    template: FormTemplateRecord | None = None
-    persisted = False
-    existing_template = False
+    return _analysis_response(
+        connection,
+        analysis,
+        persist=payload.persist,
+        source="supplied_html",
+        network_access=False,
+    )
 
-    if payload.persist:
-        existing = get_form_template_by_signature(
-            connection,
-            analysis.form_signature,
+
+@router.post("/forms/analyze-url", response_model=None)
+def post_analyze_form_url(
+    payload: FormAnalyzeUrlPayload,
+    connection: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any] | JSONResponse:
+    if not payload.confirm_network_access:
+        return _error_response(
+            403,
+            error="network access must be explicitly confirmed",
+            code="FORM_ANALYSIS_NETWORK_CONFIRMATION_REQUIRED",
         )
-        if existing is not None:
-            template = existing
-            existing_template = True
-        else:
-            try:
-                template = create_form_template(
-                    connection,
-                    platform=analysis.platform,
-                    source_url=analysis.source_url,
-                    form_signature=analysis.form_signature,
-                    form_name=analysis.form_name,
-                    learned=False,
-                    confidence_score=analysis.confidence_score,
-                    fields=analysis.fields_payload(),
-                    mapping=analysis.mapping_payload(),
-                )
-            except FormTemplateValidationError as exc:
-                return _error_response(
-                    400,
-                    error=str(exc),
-                    code="FORM_TEMPLATE_INVALID",
-                )
-            connection.commit()
-            persisted = True
-
-    return {
-        "data": {
-            **analysis_payload,
-            "template_id": template.id if template is not None else None,
-            "template": (
-                _serialize_template(template) if template is not None else None
-            ),
-            "persisted": persisted,
-            "existing_template": existing_template,
-            "source": "supplied_html",
-            "network_access": False,
-            "browser_execution": False,
-        }
-    }
+    try:
+        html = _fetch_form_html(payload.source_url)
+        analysis = analyze_form_structure(
+            html,
+            source_url=payload.source_url,
+            platform=payload.platform,
+            form_name=payload.form_name,
+        )
+    except FormAnalysisError as exc:
+        return _error_response(
+            400,
+            error=str(exc),
+            code="FORM_ANALYSIS_INVALID_EVIDENCE",
+        )
+    return _analysis_response(
+        connection,
+        analysis,
+        persist=payload.persist,
+        source="fetched_url",
+        network_access=True,
+    )
 
 
 def _source_count(payload: FormFillPlanPayload) -> int:

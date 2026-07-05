@@ -33,6 +33,7 @@ export function statusTone(status: unknown): BadgeTone {
       "offer",
       "accepted",
       "positive",
+      "covered",
     ].includes(value)
   ) {
     return "ok";
@@ -44,7 +45,7 @@ export function statusTone(status: unknown): BadgeTone {
   ) {
     return "warn";
   }
-  if (["rejected", "failed", "error", "disabled", "blocked", "no_response"].includes(value)) {
+  if (["rejected", "failed", "error", "disabled", "blocked", "no_response", "excluded"].includes(value)) {
     return "danger";
   }
   if (["idle", "stopped", "skipped", "dry_run", "new"].includes(value)) {

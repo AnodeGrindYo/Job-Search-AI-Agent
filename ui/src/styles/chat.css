@@ -170,6 +170,12 @@
   font-family: inherit;
 }
 
+.chat__composer--expanded textarea {
+  min-height: 180px;
+  max-height: min(46dvh, 360px);
+  resize: vertical;
+}
+
 .chat__composer textarea:focus {
   outline: 2px solid var(--brand-100);
   border-color: var(--brand-500);

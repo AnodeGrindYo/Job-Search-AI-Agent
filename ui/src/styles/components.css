@@ -60,6 +60,13 @@
   font-size: var(--fs-xs);
 }
 
+.btn--icon {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
 /* ---------- Card ---------- */
 .card {
   background: var(--surface);
@@ -691,4 +698,59 @@
 
 .disclosure > summary:hover {
   color: var(--shell-ink, var(--ink-700));
+}
+
+.source-family {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--ink-50);
+  min-width: 0;
+}
+
+.strategy-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+
+.strategy-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--sp-3);
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.strategy-facts strong {
+  overflow-wrap: anywhere;
+}
+
+.source-issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--warn-100);
+  border-radius: var(--radius-sm);
+  background: var(--warn-100);
+  color: var(--warn-700);
+}
+
+.source-issue {
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-700);
+}
+
+.source-issue ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-5);
 }

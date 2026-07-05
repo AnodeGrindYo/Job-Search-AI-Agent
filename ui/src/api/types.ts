@@ -361,6 +361,14 @@ export interface FormAnalyzePayload {
   persist?: boolean;
 }
 
+export interface FormAnalyzeUrlPayload {
+  source_url: string;
+  platform?: string;
+  form_name?: string | null;
+  persist?: boolean;
+  confirm_network_access?: boolean;
+}
+
 export interface FormFillPlanPayload {
   template_id?: number | null;
   form_signature?: string | null;

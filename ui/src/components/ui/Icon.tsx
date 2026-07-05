@@ -35,7 +35,9 @@ export type IconName =
   | "external"
   | "spark"
   | "menu"
-  | "bolt";
+  | "bolt"
+  | "maximize"
+  | "minimize";
 
 /** Inner SVG geometry for each icon (24×24, stroked, currentColor). */
 const PATHS: Record<IconName, ReactNode> = {
@@ -159,6 +161,8 @@ const PATHS: Record<IconName, ReactNode> = {
   spark: <path d="M12 3v6m0 6v6m9-9h-6m-6 0H3m13.5-6.5L14 8m-4 8-2.5 2.5m9 0L14 16m-4-8L7.5 5.5" />,
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
   bolt: <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />,
+  maximize: <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5" />,
+  minimize: <path d="M4 9h5V4M15 4v5h5M9 20v-5H4M20 15h-5v5" />,
 };
 
 interface IconProps {

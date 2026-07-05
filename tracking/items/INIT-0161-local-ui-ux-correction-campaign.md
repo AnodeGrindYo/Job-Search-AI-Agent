@@ -265,6 +265,35 @@ nothing is sent without explicit consent.
   direct "Retour a l'assistant" action, and the sidebar/mobile navigation hide
   mission surfaces until onboarding is actually complete instead of exposing
   dead-end screens from the first second.
+- INIT-0161-Q-CLOSURE (DONE, current patch): checklist closure slice for the
+  remaining agent-first UX gaps in doc 30. The primary "Confier ma recherche a
+  FastJob" action now starts the persistent `/workflow/start` worker path with
+  bounded high-volume preparation limits instead of chaining game-only step
+  commands; run history now summarizes found/deduped/rejected/prepared counts
+  and translates per-source crawl failures into human language in the run
+  detail. The Sources page is now a "Strategie de recherche" facade: it shows
+  generated keywords, zones, remote policy, cadence, and source families, lets
+  the user exclude families without entering URLs, and keeps technical source
+  tables behind an inspection disclosure. ATS form analysis is URL-first via a
+  new authenticated `POST /api/v1/forms/analyze-url` endpoint with explicit
+  network confirmation; supplied HTML remains only an advanced fallback. The
+  chat composer now has an icon send button and an expandable editor for long
+  answers. Validation run: `python -m unittest tests.test_server_forms -v`
+  passed (11 tests); `python -m unittest tests.test_server_workflow
+  tests.test_workflow_persistent_runner -v` passed (72 tests);
+  `python -m unittest tests.test_server_ui
+  tests.test_rest_route_protection_contract tests.test_server_api_contract -v`
+  passed (23 tests); `python -m unittest tests.test_cv_import_degraded
+  tests.test_profile_cv_importer tests.test_profile_cv_markitdown_fixtures -v`
+  passed (26 tests); `python -m unittest
+  tests.test_application_materials_dev_profiles
+  tests.test_application_materials_engine -v` passed (53 tests);
+  `python scripts/validate_tracking_governance.py` passed; `git diff --check`
+  passed; isolated UI build via `python -c "import dev; raise
+  SystemExit(dev.run_ui_build())"` passed after the final UI edits. Full
+  `python dev.py validate` was intentionally not run in this slice because the
+  user warned it takes more than 50 minutes and asked not to abuse it; no full
+  validation is claimed.
 - INIT-0161-R (DONE, commit 62c95c6a): the assistant now emits and renders real
   inline action widgets instead of bouncing the user out of the chat for the
   next obvious step. New widget kinds `cv_import` and `profile_preferences`

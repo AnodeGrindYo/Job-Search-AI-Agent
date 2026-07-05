@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { gameApi, type GameCommand } from "../../api/endpoints/game";
+import { workflowApi } from "../../api/endpoints/workflow";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { CheckboxField } from "../../components/ui/Field";
@@ -44,6 +45,23 @@ function missionCounters(statePayload: unknown) {
   };
 }
 
+function workflowStartPayload(dryRun: boolean) {
+  return {
+    once: true,
+    max_cycles: 1,
+    dry_run: dryRun,
+    max_sources_expand: 20,
+    max_candidate_promotions: 50,
+    max_sources_crawl: 25,
+    max_cv_generations: 25,
+    max_motivation_letters: 25,
+    max_auto_applications: 0,
+    page_limit: 2,
+    links_per_page_limit: 50,
+    min_confidence: 0.0,
+  };
+}
+
 function summarizeMission(beforePayload: unknown, afterPayload: unknown): MissionOutcome {
   const before = missionCounters(beforePayload);
   const after = missionCounters(afterPayload);
@@ -84,9 +102,7 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
       setMissionMessage(null);
       setMissionBlocked(false);
       const before = await gameApi.state();
-      await gameApi.command("scan", prepareOnly);
-      await gameApi.command("qualify", prepareOnly);
-      await gameApi.command("build-drafts", prepareOnly);
+      await workflowApi.start(workflowStartPayload(prepareOnly));
       const after = await gameApi.state();
       return summarizeMission(before, after);
     },
@@ -126,10 +142,10 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
           onChange={setPrepareOnly}
         />
         <p className="small muted">
-          L'action principale execute la chaine utile: collecter largement,
-          trier, puis preparer les candidatures. Si un consentement ou une
-          configuration manque, FastJob doit afficher le blocage au lieu de
-          pretendre que la mission a reussi.
+          L'action principale lance un run persistant: strategie, collecte,
+          tri, preparation des CV/messages, puis blocage avant tout envoi reel.
+          Si un consentement ou une configuration manque, FastJob affiche le
+          blocage au lieu de pretendre que la mission a reussi.
         </p>
         <Button busy={mission.pending} onClick={() => void mission.run()}>
           Confier ma recherche a FastJob

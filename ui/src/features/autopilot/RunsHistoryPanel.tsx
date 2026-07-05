@@ -20,6 +20,94 @@ import {
 import { ActivityFeed } from "./ActivityFeed";
 
 const PAGE_SIZE = 15;
+const HUMAN_STEP_NAMES: Record<string, string> = {
+  seed_discovery: "Strategie",
+  source_expansion: "Sources explorees",
+  candidate_promotion: "Sources retenues",
+  crawl_openings: "Offres collectees",
+  qualification: "Tri",
+  cv_generation: "CV prepares",
+  company_evidence_harvest: "Preuves entreprise",
+  company_intelligence: "Analyse entreprise",
+  candidate_generation: "Messages prepares",
+  auto_apply: "Envois controles",
+  followup_dispatch: "Relances",
+  response_detection: "Reponses",
+  sheets_sync: "Projection externe",
+};
+
+function readMetric(value: unknown, keys: string[]): number {
+  if (!value || typeof value !== "object") {
+    return 0;
+  }
+  let total = 0;
+  const record = value as Record<string, unknown>;
+  for (const [key, item] of Object.entries(record)) {
+    if (keys.includes(key)) {
+      total += asNumber(item) ?? 0;
+    } else if (item && typeof item === "object") {
+      total += readMetric(item, keys);
+    }
+  }
+  return total;
+}
+
+function runMetrics(run: Record<string, unknown>) {
+  const summary = asRecord(run.summary);
+  const steps = asRecord(summary.steps);
+  return {
+    found: readMetric(steps, ["openings_created", "created", "inserted", "imported", "total_openings"]),
+    rejected: readMetric(steps, ["rejected", "letters_failed", "failed", "errors"]),
+    deduped: readMetric(steps, ["duplicates", "deduplicated", "skipped_existing", "already_exists"]),
+    prepared: readMetric(steps, ["letters_generated", "generated", "documents_created", "prepared"]),
+  };
+}
+
+function metricLine(metrics: ReturnType<typeof runMetrics>) {
+  return `${metrics.found} trouvees - ${metrics.deduped} doublons - ${metrics.rejected} rejetees/erreurs - ${metrics.prepared} preparees`;
+}
+
+function humanStepName(stepName: unknown): string {
+  const key = asString(stepName, "");
+  return HUMAN_STEP_NAMES[key] || key || "Etape";
+}
+
+function humanSourceIssue(rawError: unknown): string {
+  const text = asString(rawError, "");
+  if (!text) {
+    return "La source n'a pas renvoye d'information exploitable.";
+  }
+  if (text.startsWith("fetch_failed:")) {
+    return "FastJob n'a pas pu charger la page de cette source.";
+  }
+  if (text.toLowerCase().includes("timeout")) {
+    return "La source a mis trop de temps a repondre.";
+  }
+  if (text.toLowerCase().includes("forbidden") || text.includes("403")) {
+    return "La source a refuse l'acces automatique.";
+  }
+  if (text.toLowerCase().includes("not found") || text.includes("404")) {
+    return "La page attendue n'existe plus ou a change d'adresse.";
+  }
+  return "FastJob a rencontre une erreur pendant l'analyse de cette source.";
+}
+
+function sourceIssues(runDetail: Record<string, unknown>) {
+  const summary = asRecord(runDetail.summary);
+  const steps = asRecord(summary.steps);
+  const crawl = asRecord(steps.crawl_openings);
+  const sources = asArray<Record<string, unknown>>(crawl.sources);
+  return sources
+    .filter((source) => asArray<unknown>(source.errors).length > 0 || asString(source.error, ""))
+    .map((source) => ({
+      sourceName: asString(source.source_name, "Source"),
+      status: asString(source.status, "error"),
+      messages: [
+        ...asArray<unknown>(source.errors).map(humanSourceIssue),
+        ...(asString(source.error, "") ? [humanSourceIssue(source.error)] : []),
+      ],
+    }));
+}
 
 /** Run history with per-run step detail + live event feed. */
 export function RunsHistoryPanel() {
@@ -49,6 +137,7 @@ export function RunsHistoryPanel() {
   const total = asNumber(asRecord(runsQuery.data).total);
   const runDetail = unwrap(runDetailQuery.data ?? {});
   const steps = asArray<Record<string, unknown>>(runDetail.steps);
+  const issues = sourceIssues(runDetail);
 
   return (
     <div className="stack">
@@ -68,12 +157,12 @@ export function RunsHistoryPanel() {
             >
               <option value="">Tous les statuts</option>
               <option value="running">En cours</option>
-              <option value="succeeded">Réussis</option>
-              <option value="failed">Échoués</option>
+              <option value="succeeded">RÃ©ussis</option>
+              <option value="failed">Ã‰chouÃ©s</option>
             </select>
             <span className={`live-pill${wsStatus === "open" ? " live-pill--running" : ""}`}>
               <span className="live-pill__dot" />
-              {wsStatus === "open" ? "Temps réel connecté" : "Temps réel déconnecté"}
+              {wsStatus === "open" ? "Temps rÃ©el connectÃ©" : "Temps rÃ©el dÃ©connectÃ©"}
             </span>
           </>
         }
@@ -85,7 +174,7 @@ export function RunsHistoryPanel() {
           onRetry={runsQuery.refetch}
           isEmpty={() => runs.length === 0}
           emptyTitle="Aucune session pour l'instant"
-          emptyHint="Démarrez le moteur pour créer votre première session."
+          emptyHint="DÃ©marrez le moteur pour crÃ©er votre premiÃ¨re session."
         >
           {() => (
             <>
@@ -94,7 +183,7 @@ export function RunsHistoryPanel() {
                 rowKey={(row) => asString(row.id, "?")}
                 onRowClick={(row) => setSelectedRunId(asNumber(row.id))}
                 columns={[
-                  { key: "id", header: "N°", render: (row) => asString(row.id) },
+                  { key: "id", header: "NÂ°", render: (row) => asString(row.id) },
                   {
                     key: "status",
                     header: "Statut",
@@ -102,18 +191,25 @@ export function RunsHistoryPanel() {
                   },
                   {
                     key: "started",
-                    header: "Démarrée",
+                    header: "DÃ©marrÃ©e",
                     render: (row) => formatDateTime(row.started_at),
                   },
                   {
                     key: "finished",
-                    header: "Terminée",
+                    header: "TerminÃ©e",
                     render: (row) => formatDateTime(row.finished_at),
                   },
                   {
                     key: "dry",
-                    header: "Simulation",
-                    render: (row) => (row.dry_run ? "Oui" : "Non"),
+                    header: "Mode",
+                    render: (row) => row.dry_run ? "Preparation locale" : "Execution autorisee",
+                  },
+                  {
+                    key: "metrics",
+                    header: "Resultat agent",
+                    render: (row) => (
+                      <span className="small">{metricLine(runMetrics(row))}</span>
+                    ),
                   },
                   {
                     key: "error",
@@ -138,24 +234,24 @@ export function RunsHistoryPanel() {
         </AsyncView>
       </Card>
 
-      <Card title="Activité en direct">
+      <Card title="ActivitÃ© en direct">
         <ActivityFeed />
       </Card>
 
       {selectedRunId !== null && (
         <Modal
-          title={`Session n°${selectedRunId}`}
+          title={`Session nÂ°${selectedRunId}`}
           onClose={() => setSelectedRunId(null)}
           wide
         >
           {runDetailQuery.loading ? (
-            <p className="muted small">Chargement…</p>
+            <p className="muted small">Chargementâ€¦</p>
           ) : (
             <div className="stack-sm">
               <div className="row-wrap">
                 <StatusBadge status={runDetail.status} />
                 <span className="small muted">
-                  {formatDateTime(runDetail.started_at)} →{" "}
+                  {formatDateTime(runDetail.started_at)} â†’{" "}
                   {formatDateTime(runDetail.finished_at)}
                 </span>
                 {runDetail.dry_run === true && <StatusBadge status="dry_run" />}
@@ -165,14 +261,32 @@ export function RunsHistoryPanel() {
                   {asString(runDetail.error_message)}
                 </p>
               )}
+              {issues.length > 0 && (
+                <div className="source-issues">
+                  <strong>Sources a revoir par FastJob</strong>
+                  {issues.map((issue) => (
+                    <div key={`${issue.sourceName}-${issue.status}`} className="source-issue">
+                      <div className="row-wrap">
+                        <span>{issue.sourceName}</span>
+                        <StatusBadge status={issue.status} />
+                      </div>
+                      <ul className="small muted">
+                        {issue.messages.map((message, index) => (
+                          <li key={`${issue.sourceName}-${index}`}>{message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
               <DataTable
                 rows={steps}
                 rowKey={(row) => asString(row.step_name, String(Math.random()))}
                 columns={[
                   {
                     key: "step",
-                    header: "Étape",
-                    render: (row) => asString(row.step_name),
+                    header: "Ã‰tape",
+                    render: (row) => humanStepName(row.step_name),
                   },
                   {
                     key: "status",
@@ -180,9 +294,24 @@ export function RunsHistoryPanel() {
                     render: (row) => <StatusBadge status={row.status} />,
                   },
                   {
+                    key: "summary",
+                    header: "Resume",
+                    render: (row) => {
+                      const error = asString(row.error_message, "");
+                      if (error) {
+                        return <span className="small text-danger">{error}</span>;
+                      }
+                      return (
+                        <span className="small">
+                          {metricLine(runMetrics({ summary: { steps: { current: row.summary } } }))}
+                        </span>
+                      );
+                    },
+                  },
+                  {
                     key: "duration",
-                    header: "Durée (s)",
-                    render: (row) => asString(row.duration_seconds, "—"),
+                    header: "Duree (s)",
+                    render: (row) => asString(row.duration_seconds, "-"),
                   },
                 ]}
               />

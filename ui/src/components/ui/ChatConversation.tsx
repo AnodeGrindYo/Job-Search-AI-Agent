@@ -49,6 +49,7 @@ export function ChatConversation({
   variant = "card",
 }: ChatConversationProps) {
   const [draft, setDraft] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -138,17 +139,33 @@ export function ChatConversation({
               ))}
             </div>
           )}
-          <div className="chat__composer">
+          <div className={`chat__composer${expanded ? " chat__composer--expanded" : ""}`}>
             <textarea
               value={draft}
               placeholder={placeholder}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={onKeyDown}
               disabled={disabled || pending}
-              rows={1}
+              rows={expanded ? 8 : 1}
             />
-            <Button onClick={submit} disabled={!draft.trim() || pending || disabled}>
-              Envoyer
+            <Button
+              variant="outline"
+              className="btn--icon"
+              title={expanded ? "Reduire l'editeur" : "Agrandir l'editeur"}
+              aria-label={expanded ? "Reduire l'editeur" : "Agrandir l'editeur"}
+              onClick={() => setExpanded((value) => !value)}
+              disabled={disabled || pending}
+            >
+              <Icon name={expanded ? "minimize" : "maximize"} size={17} />
+            </Button>
+            <Button
+              className="btn--icon"
+              title="Envoyer"
+              aria-label="Envoyer"
+              onClick={submit}
+              disabled={!draft.trim() || pending || disabled}
+            >
+              <Icon name="send" size={17} />
             </Button>
           </div>
           <span className="chat__hint">{hint}</span>
