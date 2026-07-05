@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / release gate
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154, INIT-0155, INIT-0156, INIT-0157, INIT-0158, INIT-0159
-- Commits: current patch
+- Commits: 5b8dd6e5
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/commercial_readiness_gate.md`
@@ -59,7 +59,7 @@ This gate must be evidence-based. It should not mark the product commercial-read
 
 ## Implementation log
 
-- INIT-0160-A1 (DONE, current patch): agent prompt-injection and MCP readiness gate.
+- INIT-0160-A1 (DONE, commit 5b8dd6e5): agent prompt-injection and MCP readiness gate.
   Scope: add a documented commercial readiness gate, extract the agent/MCP
   exposure policy from the mount code, exclude admin/operator/destructive,
   reset, token-entry, telemetry, assistant-recursion and sheet-write routes from
