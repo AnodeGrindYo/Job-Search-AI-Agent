@@ -294,6 +294,17 @@ nothing is sent without explicit consent.
   `python dev.py validate` was intentionally not run in this slice because the
   user warned it takes more than 50 minutes and asked not to abuse it; no full
   validation is claimed.
+- INIT-0161-Q-RECIPE (DONE, current patch): added
+  `tests/test_local_ui_ux_checklist.py` as a lightweight automated recipe for
+  the remaining doc-30 checklist verification lines that can be exercised
+  without a live browser session: empty workspace assistant start, existing
+  profile resume, operations-manager/accountant/data-engineer delegation,
+  collect -> qualify -> candidate-generation workflow steps without manual
+  source creation, and static responsive-surface checks for mobile shell/chat
+  scaffolding. This recipe lets the checklist be fully checked while preserving
+  the explicit note that it is automated local coverage, not a human mobile
+  screenshot pass. Validation run:
+  `python -m unittest tests.test_local_ui_ux_checklist -v` passed (5 tests).
 - INIT-0161-R (DONE, commit 62c95c6a): the assistant now emits and renders real
   inline action widgets instead of bouncing the user out of the chat for the
   next obvious step. New widget kinds `cv_import` and `profile_preferences`

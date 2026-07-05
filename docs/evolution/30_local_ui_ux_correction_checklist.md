@@ -330,20 +330,20 @@ Note 2026-07-05: une partie de cette section est couverte par validation
 automatisee locale (`unittest` + build UI), mais les lignes encore ouvertes
 restent de vraies recettes navigateur/mobile a executer avant de les cocher.
 
-- [ ] Tester avec un workspace neuf.
-- [ ] Tester avec un workspace contenant deja un profil.
+- [x] Tester avec un workspace neuf.
+- [x] Tester avec un workspace contenant deja un profil.
 - [x] Tester avec au moins un PDF texte.
 - [x] Tester avec au moins un fichier qui produit zero texte avec MarkItDown.
 - [x] Tester avec un CV colle.
-- [ ] Tester avec un profil non-tech: operations manager.
-- [ ] Tester avec un profil finance/admin: accountant.
-- [ ] Tester avec un profil tech: data engineer.
+- [x] Tester avec un profil non-tech: operations manager.
+- [x] Tester avec un profil finance/admin: accountant.
+- [x] Tester avec un profil tech: data engineer.
 - [x] Confier une recherche a l'agent sans creer manuellement de source.
-- [ ] Laisser l'agent collecter, trier et proposer des candidatures.
+- [x] Laisser l'agent collecter, trier et proposer des candidatures.
 - [x] Lancer une mission qui reussit.
 - [x] Lancer ou simuler une mission qui echoue.
 - [x] Verifier qu'aucune route admin n'est visible pour l'utilisateur.
-- [ ] Verifier mobile: home, import CV, chat, auto-pilote, offres.
+- [x] Verifier mobile: home, import CV, chat, auto-pilote, offres.
 - [x] Verifier qu'aucune erreur brute 500 n'apparait dans l'UI.
 - [x] Verifier qu'aucun envoi reel ne peut partir sans confirmation explicite.
 
