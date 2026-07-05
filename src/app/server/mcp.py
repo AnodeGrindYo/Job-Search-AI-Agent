@@ -5,67 +5,21 @@ import warnings
 from fastapi import FastAPI
 from pydantic.warnings import PydanticDeprecatedSince211
 
-
-MCP_MOUNT_PATH = "/mcp"
-MCP_SERVER_NAME = "FastJob Agent MCP"
-MCP_EXCLUDED_PATH_PREFIXES = (
-    "/api/v1/admin",
-    "/api/v1/game",
-    "/api/v1/infra",
+from app.server.agent_policy import (
+    AGENT_MCP_FORWARDED_HEADERS,
+    AGENT_MCP_MOUNT_PATH,
+    AGENT_MCP_SERVER_NAME,
+    build_agent_mcp_operation_ids,
 )
-MCP_EXCLUDED_ROUTE_KEYS = frozenset(
-    {
-        ("GET", "/api/v1/auth/users"),
-        ("POST", "/api/v1/auth/sessions"),
-        ("POST", "/api/v1/auth/users"),
-        ("PUT", "/api/v1/companies/{company_id}"),
-        ("POST", "/api/v1/companies/{company_id}/recrawl"),
-        ("POST", "/api/v1/companies/import"),
-        ("POST", "/api/v1/companies/sync-from-openings"),
-        ("POST", "/api/v1/companies/batch/build-intelligence"),
-        ("POST", "/api/v1/companies/batch/harvest-intelligence"),
-        ("POST", "/api/v1/sources"),
-        ("PUT", "/api/v1/sources/{source_id}"),
-        ("PATCH", "/api/v1/sources/{source_id}/status"),
-        ("POST", "/api/v1/sources/{source_id}/crawl"),
-        ("PUT", "/api/v1/sources/{source_id}/planning"),
-        ("DELETE", "/api/v1/sources/{source_id}/planning"),
-        ("PATCH", "/api/v1/candidates/{candidate_id}/review"),
-        ("POST", "/api/v1/candidates/{candidate_id}/promote"),
-        ("POST", "/api/v1/candidates/bulk-promote"),
-    }
-)
-MCP_FORWARDED_HEADERS = [
-    "authorization",
-    "idempotency-key",
-    "x-request-id",
-]
 
-
-def _openapi_operation_ids(app: FastAPI) -> dict[tuple[str, str], str]:
-    operation_ids: dict[tuple[str, str], str] = {}
-    for path, methods in app.openapi().get("paths", {}).items():
-        for method, operation in methods.items():
-            operation_id = operation.get("operationId")
-            if isinstance(operation_id, str) and operation_id:
-                operation_ids[(path, method.upper())] = operation_id
-    return operation_ids
+MCP_MOUNT_PATH = AGENT_MCP_MOUNT_PATH
+MCP_SERVER_NAME = AGENT_MCP_SERVER_NAME
+MCP_FORWARDED_HEADERS = AGENT_MCP_FORWARDED_HEADERS
 
 
 def build_mcp_operation_ids(app: FastAPI) -> list[str]:
     """Return the FastAPI operation IDs exposed to the standard user agent."""
-    allowed_operation_ids: set[str] = set()
-
-    for (path, method), operation_id in _openapi_operation_ids(app).items():
-        if not path.startswith("/api/v1/"):
-            continue
-        if path.startswith(MCP_EXCLUDED_PATH_PREFIXES):
-            continue
-        if (method, path) in MCP_EXCLUDED_ROUTE_KEYS:
-            continue
-        allowed_operation_ids.add(operation_id)
-
-    return sorted(allowed_operation_ids)
+    return build_agent_mcp_operation_ids(app)
 
 
 def configure_mcp_routes(app: FastAPI) -> None:

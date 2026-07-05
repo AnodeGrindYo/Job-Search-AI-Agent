@@ -143,6 +143,24 @@ class ApplicationSendAPITests(unittest.TestCase):
         self.assertIsNotNone(data["subject"])
         self.assertEqual(data["issues"], [])
 
+    def test_send_defaults_to_dry_run_preflight(self) -> None:
+        self._seed_company()
+        self._seed_profile()
+        app_id = self._seed_draft()
+        transport = FakeTransport()
+
+        with patch(
+            "app.server.routes.applications._build_smtp_transport_from_environment",
+            return_value=transport,
+        ):
+            response = self.client.post(f"/api/v1/applications/{app_id}/send")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "dry_run_ready")
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(len(transport.calls), 0)
+
     def test_dry_run_blocked_when_no_cover_letter(self) -> None:
         self._seed_company()
         self._seed_profile()
@@ -183,7 +201,10 @@ class ApplicationSendAPITests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=False):
             import os as _os
             _os.environ.pop("FASTJOBCRAWLER_SMTP_HOST", None)
-            response = self.client.post(f"/api/v1/applications/{app_id}/send")
+            response = self.client.post(
+                f"/api/v1/applications/{app_id}/send",
+                params={"dry_run": "false"},
+            )
 
         self.assertEqual(response.status_code, 503)
         data = response.json()
@@ -199,7 +220,10 @@ class ApplicationSendAPITests(unittest.TestCase):
             "app.server.routes.applications._build_smtp_transport_from_environment",
             return_value=transport,
         ):
-            return self.client.post(f"/api/v1/applications/{app_id}/send")
+            return self.client.post(
+                f"/api/v1/applications/{app_id}/send",
+                params={"dry_run": "false"},
+            )
 
     def test_send_success_returns_200(self) -> None:
         self._seed_company()
@@ -366,7 +390,10 @@ class ApplicationSendConsentTests(unittest.TestCase):
             "app.server.routes.applications._build_smtp_transport_from_environment",
             return_value=transport,
         ):
-            return self.client.post(f"/api/v1/applications/{app_id}/send")
+            return self.client.post(
+                f"/api/v1/applications/{app_id}/send",
+                params={"dry_run": "false"},
+            )
 
     # ------------------------------------------------------------------
     # Consent gate — blocked
@@ -522,7 +549,10 @@ class ApplicationSendAuditTests(unittest.TestCase):
             "app.server.routes.applications._build_smtp_transport_from_environment",
             return_value=transport,
         ):
-            return self.client.post(f"/api/v1/applications/{app_id}/send")
+            return self.client.post(
+                f"/api/v1/applications/{app_id}/send",
+                params={"dry_run": "false"},
+            )
 
     def _audit_rows(self) -> list:
         from app.db.persistence.live_action_audit import list_live_action_audit_entries
@@ -682,7 +712,10 @@ class ApplicationSendQuotaTests(unittest.TestCase):
             "app.server.routes.applications._build_smtp_transport_from_environment",
             return_value=transport,
         ):
-            return self.client.post(f"/api/v1/applications/{app_id}/send")
+            return self.client.post(
+                f"/api/v1/applications/{app_id}/send",
+                params={"dry_run": "false"},
+            )
 
     def _quota_blocked_rows(self) -> list:
         from app.db.persistence.live_action_audit import list_live_action_audit_entries
@@ -792,7 +825,10 @@ class ApplicationSendQuotaTests(unittest.TestCase):
                 "app.server.routes.applications._build_smtp_transport_from_environment",
                 return_value=transport,
             ):
-                response = client_b.post(f"/api/v1/applications/{app_id_b}/send")
+                response = client_b.post(
+                    f"/api/v1/applications/{app_id_b}/send",
+                    params={"dry_run": "false"},
+                )
         finally:
             client_b.close()
 

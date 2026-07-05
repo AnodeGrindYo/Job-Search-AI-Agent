@@ -191,10 +191,12 @@ class APIIdempotencyRouteTests(unittest.TestCase):
             first = self.client.post(
                 f"/api/v1/applications/{app_id}/send",
                 headers={IDEMPOTENCY_KEY_HEADER: "send-1"},
+                params={"dry_run": "false"},
             )
             second = self.client.post(
                 f"/api/v1/applications/{app_id}/send",
                 headers={IDEMPOTENCY_KEY_HEADER: "send-1"},
+                params={"dry_run": "false"},
             )
 
         self.assertEqual(first.status_code, 200)
@@ -224,6 +226,7 @@ class APIIdempotencyRouteTests(unittest.TestCase):
             response = self.client.post(
                 f"/api/v1/applications/{app_id}/send",
                 headers={IDEMPOTENCY_KEY_HEADER: "send-no-consent"},
+                params={"dry_run": "false"},
             )
 
         self.assertEqual(response.status_code, 403)
@@ -243,6 +246,7 @@ class APIIdempotencyRouteTests(unittest.TestCase):
         conflict = self.client.post(
             f"/api/v1/applications/{app_id}/send",
             headers={IDEMPOTENCY_KEY_HEADER: "send-dry-run"},
+            params={"dry_run": "false"},
         )
 
         self.assertEqual(first.status_code, 200)

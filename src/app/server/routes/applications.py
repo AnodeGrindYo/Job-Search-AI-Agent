@@ -776,7 +776,7 @@ def update_application_letter(
 )
 def send_application_email(
     application_id: int,
-    dry_run: bool = Query(default=False),
+    dry_run: bool = Query(default=True),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
@@ -785,7 +785,8 @@ def send_application_email(
     """Manually trigger an email send for a single draft application.
 
     Query params:
-    - dry_run=true: run preflight checks only, do not send.
+    - dry_run=true: run preflight checks only, do not send. This is the default.
+    - dry_run=false: attempt a live send after ownership, consent, quota and SMTP checks.
     """
     from app.applier.adapters.email import (
         build_email_send_preflight,

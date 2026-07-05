@@ -11,7 +11,7 @@ from app.application_materials import generate_application_materials
 from app.application_materials.skill_packs import COMBINED_V1
 from app.security.redaction import PRIVATE_DOCUMENT_REDACTED, REDACTED, redact_value
 from app.server import create_app
-from app.server.mcp import MCP_EXCLUDED_PATH_PREFIXES
+from app.server.agent_policy import AGENT_MCP_EXCLUDED_PATH_PREFIXES
 from tests.fixtures.dev_profiles import get_dev_test_profile, list_dev_test_profile_ids
 
 
@@ -121,7 +121,7 @@ class CommercialRegressionMatrixSafetyTests(unittest.TestCase):
                     continue
                 if operation_id in operation_ids:
                     exposed_paths.add(path)
-                if path.startswith(MCP_EXCLUDED_PATH_PREFIXES):
+                if path.startswith(AGENT_MCP_EXCLUDED_PATH_PREFIXES):
                     excluded_operation_ids.add(operation_id)
 
         self.assertIn("/api/v1/profile", exposed_paths)
