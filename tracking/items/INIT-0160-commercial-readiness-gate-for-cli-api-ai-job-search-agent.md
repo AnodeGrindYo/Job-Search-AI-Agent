@@ -10,6 +10,7 @@
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/commercial_readiness_gate.md`
+  - `docs/data_inventory.md`
   - `docs/evolution/22_commercial_beta_genericization_masterplan.md`
   - `docs/evolution/23_target_profile_multi_user_contract.md`
   - `docs/evolution/26_hardcoded_personalization_debt_inventory.md`
@@ -74,6 +75,16 @@ This gate must be evidence-based. It should not mark the product commercial-read
   UI build OK and validation smoke OK. First full validation run failed on
   three stale idempotency tests that assumed live send by default; those tests
   were corrected before the final full validation pass.
+- INIT-0160-A2 (DONE, current patch): data inventory documentation.
+  Scope: document, from the current SQLite schema and API persistence surfaces,
+  the information collected about users, job openings, companies, sources,
+  applications, workflows, audit logs, LLM usage, telemetry, forms and
+  interviews. The document also records the handling distinction for session
+  tokens, user secrets, diagnostics and LLM-derived interpretations.
+  Validation: `git diff --check -- docs/data_inventory.md tracking/items/INIT-0160-commercial-readiness-gate-for-cli-api-ai-job-search-agent.md`
+  passed; `python scripts/validate_tracking_governance.py` passed. Full
+  `python dev.py validate` not run because this is documentation/tracking only
+  and the command is known to take more than 50 minutes.
 
 
 ## Prompt executable
