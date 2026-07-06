@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / release gate
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154, INIT-0155, INIT-0156, INIT-0157, INIT-0158, INIT-0159
-- Commits: 5b8dd6e5, 310e4a54
+- Commits: 5b8dd6e5, 310e4a54, 26cec00d
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/commercial_readiness_gate.md`
@@ -85,7 +85,7 @@ This gate must be evidence-based. It should not mark the product commercial-read
   passed; `python scripts/validate_tracking_governance.py` passed. Full
   `python dev.py validate` not run because this is documentation/tracking only
   and the command is known to take more than 50 minutes.
-- INIT-0160-A3 (DONE, current patch): detailed data model schema appended to
+- INIT-0160-A3 (DONE, commit 26cec00d): detailed data model schema appended to
   `docs/data_inventory.md`.
   Scope: add a Mermaid relationship overview and a table-by-table dictionary
   covering the main SQLite schema plus auxiliary diagnostics, bug-report and
