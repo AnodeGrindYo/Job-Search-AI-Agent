@@ -27,3 +27,4 @@ ui/vite.config.d.ts
 user_data/
 *.zip
 *.docx
+local_test_account_token.txt
