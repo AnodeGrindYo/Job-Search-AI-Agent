@@ -8,10 +8,9 @@ import { SkillInsightsPanel } from "./SkillInsightsPanel";
 
 const TABS = [
   { id: "preferences", label: "Preferences de recherche" },
-  { id: "github", label: "GitHub" },
   { id: "insights", label: "Analyse du profil" },
 ];
-const TAB_IDS = TABS.map((item) => item.id);
+const TAB_IDS = [...TABS.map((item) => item.id), "github"];
 
 export function ProfilePage() {
   const [searchParams] = useSearchParams();
@@ -43,7 +42,15 @@ export function ProfilePage() {
         }
       />
       <div className="stack">
-        <Tabs items={TABS} active={tab} onChange={setTab} />
+        <Tabs
+          items={
+            tab === "github"
+              ? [...TABS, { id: "github", label: "GitHub" }]
+              : TABS
+          }
+          active={tab}
+          onChange={setTab}
+        />
         {tab === "preferences" && <PreferencesForm />}
         {tab === "github" && <GithubPanel />}
         {tab === "insights" && <SkillInsightsPanel />}

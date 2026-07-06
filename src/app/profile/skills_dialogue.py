@@ -89,29 +89,46 @@ class SessionResult:
 # ---------------------------------------------------------------------------
 
 
-def analyse_profile_gaps(connection: sqlite3.Connection, *, user_id: int = 1) -> list[str]:
+def analyse_profile_gaps(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int = 1,
+    require_profile_signal: bool = False,
+) -> list[str]:
     """Return a list of domain keys where the local profile is sparse.
 
     The order of the returned list reflects recommended question priority.
 
     ``user_id`` selects whose profile and CV are inspected.  Defaults to 1 to
     preserve existing CLI / internal caller behaviour.
+
+    ``require_profile_signal`` is for product UI/API paths: when true, a
+    completely empty profile returns no gaps instead of inventing missing
+    domains before the user has provided any information.
     """
     existing_skills: set[str] = set()
     for row in connection.execute("SELECT skill FROM user_skills;").fetchall():
         existing_skills.add(row[0].lower())
+    has_profile_signal = False
 
     profile = connection.execute(
-        "SELECT skills_required, skills_nice_to_have FROM user_profile WHERE user_id = ?;",
+        """
+        SELECT skills_required, skills_nice_to_have, first_name, last_name,
+               onsite_zones
+        FROM user_profile WHERE user_id = ?;
+        """,
         (user_id,),
     ).fetchone()
     if profile:
-        for blob in profile:
+        for blob in profile[:2]:
             if blob:
+                has_profile_signal = True
                 for s in re.split(r"[,;\n]+", blob):
                     s = s.strip()
                     if s:
                         existing_skills.add(s.lower())
+        if any(profile[index] for index in range(2, len(profile))):
+            has_profile_signal = True
 
     cv = connection.execute(
         "SELECT core_skills, education_entries, languages FROM cv_profile WHERE user_id = ?;",
@@ -122,6 +139,7 @@ def analyse_profile_gaps(connection: sqlite3.Connection, *, user_id: int = 1) ->
     cv_languages: list[str] = []
     if cv:
         if cv[0]:
+            has_profile_signal = True
             for s in re.split(r"[,;\n]+", cv[0]):
                 s = s.strip()
                 if s:
@@ -129,13 +147,18 @@ def analyse_profile_gaps(connection: sqlite3.Connection, *, user_id: int = 1) ->
         if cv[1]:
             try:
                 cv_education = json.loads(cv[1]) or []
+                has_profile_signal = has_profile_signal or bool(cv_education)
             except (json.JSONDecodeError, TypeError):
                 cv_education = []
         if cv[2]:
             try:
                 cv_languages = json.loads(cv[2]) or []
+                has_profile_signal = has_profile_signal or bool(cv_languages)
             except (json.JSONDecodeError, TypeError):
                 cv_languages = []
+
+    if require_profile_signal and not has_profile_signal:
+        return []
 
     gaps: list[str] = []
     # Always include technical skills if fewer than 5 known skills

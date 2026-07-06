@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { profileApi } from "../../api/endpoints/profile";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { Badge } from "../../components/ui/Badge";
@@ -12,31 +13,45 @@ import { asArray, asRecord } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 const GAP_LABELS: Record<string, string> = {
-  soft_skills: "Compétences relationnelles (soft skills)",
-  sectors: "Secteurs visés",
-  skills: "Compétences techniques",
-  experiences: "Expériences détaillées",
+  soft_skills: "Competences relationnelles",
+  sectors: "Secteurs vises",
+  skills: "Competences",
+  technical_skills: "Competences",
+  experiences: "Experiences detaillees",
   education: "Formation",
   languages: "Langues",
 };
 
-/** Profile completeness: detected gaps + diploma-based skill enrichment. */
+/** Profile completeness and optional diploma-based enrichment. */
 export function SkillInsightsPanel() {
   const { notify } = useToast();
-  const gapsQuery = useQuery(() => profileApi.skillGaps(), []);
+  const profileQuery = useQuery(() => profileApi.get(), []);
+  const profile = asRecord(profileQuery.data);
+  const hasProfileSignal =
+    Boolean(profile.first_name) ||
+    Boolean(profile.last_name) ||
+    asArray(profile.skills_required).length > 0 ||
+    asArray(profile.skills_nice_to_have).length > 0 ||
+    asArray(profile.onsite_zones).length > 0 ||
+    Boolean(profile.portfolio_url) ||
+    Boolean(profile.linkedin_url);
+
+  const gapsQuery = useQuery(() => profileApi.skillGaps(), [], {
+    enabled: Boolean(profileQuery.data) && hasProfileSignal,
+  });
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const research = useAction(
     (confirm: boolean) =>
       profileApi.researchDiplomas({ dry_run: !confirm, confirm }),
     {
-      onSuccess: (result, ) => {
+      onSuccess: (result) => {
         setConfirmOpen(false);
         const record = asRecord(result);
         notify(
           record.dry_run === true
-            ? "Simulation effectuée — aucune recherche réseau lancée."
-            : "Recherche lancée : vos compétences seront enrichies.",
+            ? "Preparation verifiee. Aucune recherche externe lancee."
+            : "Recherche lancee : FastJob enrichira votre profil.",
           "success",
         );
       },
@@ -45,17 +60,52 @@ export function SkillInsightsPanel() {
 
   const gaps = asArray<string>(asRecord(gapsQuery.data).skill_gaps);
 
+  if (profileQuery.loading || profileQuery.error) {
+    return (
+      <AsyncView
+        loading={profileQuery.loading}
+        error={profileQuery.error}
+        data={profileQuery.data}
+        onRetry={profileQuery.refetch}
+      >
+        {() => null}
+      </AsyncView>
+    );
+  }
+
+  if (!hasProfileSignal) {
+    return (
+      <Card title="Analyse du profil">
+        <div className="stack">
+          <p className="muted">
+            FastJob n'a pas encore assez d'informations pour analyser votre
+            profil. Le plus rapide est de fournir votre CV; l'agent en tirera
+            les competences, experiences, contraintes et pistes de recherche.
+          </p>
+          <div className="row-wrap">
+            <Link to="/cv?tab=import" className="btn">
+              Importer mon CV
+            </Link>
+            <Link to="/profile" className="btn btn--outline">
+              Completer mes preferences
+            </Link>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <div className="grid-2">
-      <Card title="Ce qui manque à votre profil">
+      <Card title="Points a completer">
         <AsyncView
           loading={gapsQuery.loading}
           error={gapsQuery.error}
           data={gapsQuery.data}
           onRetry={gapsQuery.refetch}
           isEmpty={() => gaps.length === 0}
-          emptyTitle="Votre profil est complet "
-          emptyHint="FastJob ne détecte aucune zone floue."
+          emptyTitle="Profil exploitable"
+          emptyHint="FastJob ne detecte pas de zone bloquante a ce stade."
         >
           {() => (
             <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
@@ -69,58 +119,46 @@ export function SkillInsightsPanel() {
         </AsyncView>
       </Card>
 
-      <Card title="Enrichir depuis vos diplômes">
+      <Card title="Formations et competences implicites">
         <div className="stack">
           <p className="small muted">
-            FastJob recherche ce que vos formations impliquent comme compétences
-            pour ne manquer aucun mot-clé utile dans vos candidatures.
+            Si vous avez renseigne des formations, FastJob peut rechercher les
+            programmes associes pour recuperer des competences utiles dans vos
+            candidatures.
           </p>
           <RiskBanner kinds={["network", "llm"]}>
-            Le mode réel effectue des recherches web puis une extraction par IA
-            locale. La simulation ne lance rien.
+            Cette action utilise internet et un modele d'analyse. Elle ne se
+            lance qu'apres votre confirmation.
           </RiskBanner>
           {research.error && (
             <p className="small text-danger">{research.error.message}</p>
           )}
           <div className="row-wrap">
-            <Button
-              variant="outline"
-              busy={research.pending && !confirmOpen}
-              onClick={() => void research.run(false)}
-            >
-              Simuler (dry-run)
+            <Button variant="outline" onClick={() => void research.run(false)}>
+              Verifier sans lancer
             </Button>
             <Button onClick={() => setConfirmOpen(true)}>
-              Lancer la recherche réelle…
+              Enrichir depuis mes formations
             </Button>
           </div>
-          {research.result && (
-            <details>
-              <summary className="small">Détail du dernier résultat</summary>
-              <pre className="mono prewrap small" style={{ maxHeight: 240, overflow: "auto" }}>
-                {JSON.stringify(research.result, null, 2)}
-              </pre>
-            </details>
-          )}
         </div>
       </Card>
 
       {confirmOpen && (
         <ConfirmDialog
-          title="Lancer la recherche réelle ?"
-          confirmLabel="Lancer la recherche"
+          title="Enrichir depuis vos formations ?"
+          confirmLabel="Lancer l'enrichissement"
           pending={research.pending}
           onConfirm={() => void research.run(true)}
           onCancel={() => setConfirmOpen(false)}
         >
           <div className="stack-sm">
             <RiskBanner kinds={["network", "llm"]}>
-              Cette action accède à internet pour rechercher vos diplômes, puis
-              utilise le modèle local pour en extraire des compétences.
+              FastJob recherchera les programmes de formation disponibles puis
+              ajoutera les competences detectees a votre profil.
             </RiskBanner>
             <p className="small">
-              Les compétences trouvées seront ajoutées à votre profil. Vous
-              pourrez les corriger ensuite.
+              Vous pourrez relire et corriger les elements ajoutes.
             </p>
           </div>
         </ConfirmDialog>

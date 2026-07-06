@@ -11,51 +11,63 @@ import { useQuery } from "../../hooks/useQuery";
 import { asArray, asRecord, asString, formatScore, pickList } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
-/** Render the languages object ({Python: 1234, ...}) as a short label. */
 function formatLanguages(value: unknown): string {
   const record = asRecord(value);
   const names = Object.keys(record);
   if (names.length === 0) {
-    return "—";
+    return "-";
   }
   return names.slice(0, 3).join(", ");
 }
 
-/** GitHub portfolio mining: credentials, extraction job, repos and proven skills. */
+/** Optional GitHub portfolio mining, loaded only after explicit user intent. */
 export function GithubPanel() {
   const { notify } = useToast();
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [category, setCategory] = useState("");
+  const [detailsLoaded, setDetailsLoaded] = useState(false);
 
-  const statusQuery = useQuery(() => githubApi.status(), []);
-  const reposQuery = useQuery(() => githubApi.repos(30), []);
+  const statusQuery = useQuery(() => githubApi.status(), [], {
+    enabled: detailsLoaded,
+  });
+  const reposQuery = useQuery(() => githubApi.repos(30), [], {
+    enabled: detailsLoaded,
+  });
   const skillsQuery = useQuery(
     () => githubApi.skills(category || undefined, 100),
     [category],
+    { enabled: detailsLoaded },
   );
 
   const saveToken = useAction(
     () => githubApi.saveToken({ github_username: username, github_token: token }),
     {
       onSuccess: () => {
-        notify("Accès GitHub enregistrés ", "success");
+        notify("Acces GitHub enregistres", "success");
         setToken("");
+        setDetailsLoaded(true);
       },
     },
   );
 
   const extract = useAction(() => githubApi.extract({ max_repos: 50 }), {
     onSuccess: () => {
-      notify("Analyse GitHub lancée — suivez l'avancement ci-dessous.", "success");
+      notify("Analyse GitHub lancee. FastJob suivra les resultats ici.", "success");
+      setDetailsLoaded(true);
       statusQuery.refetch();
       reposQuery.refetch();
       skillsQuery.refetch();
     },
   });
 
-  // The status endpoint returns the payload flat (no `data` wrapper);
-  // repos and skills are wrapped as { data: [...], total }.
+  const loadDetails = () => {
+    setDetailsLoaded(true);
+    statusQuery.refetch();
+    reposQuery.refetch();
+    skillsQuery.refetch();
+  };
+
   const status = asRecord(statusQuery.data);
   const job = asRecord(status.latest_job);
   const repos = pickList<Record<string, unknown>>(reposQuery.data);
@@ -66,6 +78,11 @@ export function GithubPanel() {
       <div className="grid-2">
         <Card title="Connexion GitHub">
           <div className="stack">
+            <p className="small muted">
+              Option utile seulement si vos depots prouvent vraiment votre
+              travail. Sinon, FastJob utilise votre CV, vos experiences et vos
+              preferences.
+            </p>
             <TextField
               label="Nom d'utilisateur GitHub"
               value={username}
@@ -73,11 +90,11 @@ export function GithubPanel() {
               placeholder="ex. : octocat"
             />
             <TextField
-              label="Token d'accès personnel"
+              label="Token d'acces personnel"
               type="password"
               value={token}
               onChange={(event) => setToken(event.target.value)}
-              hint="Stocké localement, jamais affiché. Portée « repo » en lecture suffit."
+              hint="Stocke localement, jamais affiche. Une portee lecture suffit."
             />
             {saveToken.error && (
               <p className="small text-danger">{saveToken.error.message}</p>
@@ -87,28 +104,35 @@ export function GithubPanel() {
               disabled={!username.trim() || !token.trim()}
               onClick={() => void saveToken.run()}
             >
-              Enregistrer mes accès
+              Enregistrer mes acces
             </Button>
           </div>
         </Card>
 
         <Card
           title="Analyse du portfolio"
-          actions={<StatusBadge status={job.status ?? "jamais lancée"} />}
+          actions={
+            detailsLoaded ? (
+              <StatusBadge status={job.status ?? "jamais lancee"} />
+            ) : undefined
+          }
         >
           <div className="stack">
-            <p className="small muted">
-              FastJob lit vos dépôts publics pour prouver vos compétences :
-              langages, sujets, descriptions.
-            </p>
-            <div className="row-wrap">
-              <span className="badge">
-                {formatScore(status.repo_count)} dépôts analysés
-              </span>
-              <span className="badge">
-                {formatScore(status.skill_count)} compétences trouvées
-              </span>
-            </div>
+            {detailsLoaded ? (
+              <div className="row-wrap">
+                <span className="badge">
+                  {formatScore(status.repo_count)} depots analyses
+                </span>
+                <span className="badge">
+                  {formatScore(status.skill_count)} competences trouvees
+                </span>
+              </div>
+            ) : (
+              <p className="small muted">
+                Aucun tableau GitHub n'est charge tant que vous ne demandez pas
+                cette analyse.
+              </p>
+            )}
             {extract.error && (
               <p className="small text-danger">{extract.error.message}</p>
             )}
@@ -116,122 +140,126 @@ export function GithubPanel() {
               <Button busy={extract.pending} onClick={() => void extract.run()}>
                 Analyser mon GitHub
               </Button>
-              <Button variant="outline" onClick={statusQuery.refetch}>
-                Actualiser le statut
+              <Button variant="outline" onClick={loadDetails}>
+                Afficher les donnees GitHub
               </Button>
             </div>
           </div>
         </Card>
       </div>
 
-      <Card
-        title="Compétences prouvées par votre code"
-        actions={
-          <select
-            className="select"
-            style={{ width: "auto" }}
-            value={category}
-            aria-label="Filtrer par catégorie"
-            onChange={(event) => setCategory(event.target.value)}
+      {detailsLoaded && (
+        <Card
+          title="Competences prouvees par votre code"
+          actions={
+            <select
+              className="select"
+              style={{ width: "auto" }}
+              value={category}
+              aria-label="Filtrer par categorie"
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <option value="">Toutes categories</option>
+              <option value="language">Langages</option>
+              <option value="framework">Frameworks</option>
+              <option value="tool">Outils</option>
+              <option value="domain">Domaines</option>
+            </select>
+          }
+        >
+          <AsyncView
+            loading={skillsQuery.loading}
+            error={skillsQuery.error}
+            data={skillsQuery.data}
+            onRetry={skillsQuery.refetch}
+            isEmpty={() => skills.length === 0}
+            emptyTitle="Aucune competence extraite pour l'instant"
+            emptyHint="Lancez l'analyse GitHub pour alimenter ce tableau."
           >
-            <option value="">Toutes catégories</option>
-            <option value="language">Langages</option>
-            <option value="framework">Frameworks</option>
-            <option value="tool">Outils</option>
-            <option value="domain">Domaines</option>
-          </select>
-        }
-      >
-        <AsyncView
-          loading={skillsQuery.loading}
-          error={skillsQuery.error}
-          data={skillsQuery.data}
-          onRetry={skillsQuery.refetch}
-          isEmpty={() => skills.length === 0}
-          emptyTitle="Aucune compétence extraite pour l'instant"
-          emptyHint="Lancez l'analyse GitHub pour alimenter ce tableau."
-        >
-          {() => (
-            <DataTable
-              rows={skills}
-              rowKey={(row) => asString(row.id ?? row.skill, String(Math.random()))}
-              columns={[
-                {
-                  key: "name",
-                  header: "Compétence",
-                  render: (row) => <strong>{asString(row.skill)}</strong>,
-                },
-                {
-                  key: "category",
-                  header: "Catégorie",
-                  render: (row) => <Badge>{asString(row.category, "—")}</Badge>,
-                },
-                {
-                  key: "score",
-                  header: "Score",
-                  render: (row) => formatScore(row.score),
-                },
-                {
-                  key: "repos",
-                  header: "Dépôts",
-                  render: (row) => asString(row.repo_count, "0"),
-                },
-                {
-                  key: "evidence",
-                  header: "Preuves",
-                  render: (row) => asArray(row.evidence).length || "—",
-                },
-              ]}
-            />
-          )}
-        </AsyncView>
-      </Card>
+            {() => (
+              <DataTable
+                rows={skills}
+                rowKey={(row) => asString(row.id ?? row.skill, "skill")}
+                columns={[
+                  {
+                    key: "name",
+                    header: "Competence",
+                    render: (row) => <strong>{asString(row.skill)}</strong>,
+                  },
+                  {
+                    key: "category",
+                    header: "Categorie",
+                    render: (row) => <Badge>{asString(row.category, "-")}</Badge>,
+                  },
+                  {
+                    key: "score",
+                    header: "Score",
+                    render: (row) => formatScore(row.score),
+                  },
+                  {
+                    key: "repos",
+                    header: "Depots",
+                    render: (row) => asString(row.repo_count, "0"),
+                  },
+                  {
+                    key: "evidence",
+                    header: "Preuves",
+                    render: (row) => asArray(row.evidence).length || "-",
+                  },
+                ]}
+              />
+            )}
+          </AsyncView>
+        </Card>
+      )}
 
-      <Card title="Dépôts analysés">
-        <AsyncView
-          loading={reposQuery.loading}
-          error={reposQuery.error}
-          data={reposQuery.data}
-          onRetry={reposQuery.refetch}
-          isEmpty={() => repos.length === 0}
-          emptyTitle="Aucun dépôt analysé"
-        >
-          {() => (
-            <DataTable
-              rows={repos}
-              rowKey={(row) => asString(row.id ?? row.repo_name, String(Math.random()))}
-              columns={[
-                {
-                  key: "name",
-                  header: "Dépôt",
-                  render: (row) => (
-                    <strong>{asString(row.repo_name ?? row.full_name)}</strong>
-                  ),
-                },
-                {
-                  key: "language",
-                  header: "Langages",
-                  render: (row) => formatLanguages(row.languages),
-                },
-                {
-                  key: "stars",
-                  header: "Stars",
-                  render: (row) => asString(row.stars, "0"),
-                },
-                {
-                  key: "description",
-                  header: "Description",
-                  render: (row) => (
-                    <span className="muted">
-                      {asString(row.summary ?? row.description, "")}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          )}
-        </AsyncView>
-      </Card>
+      {detailsLoaded && (
+        <Card title="Depots analyses">
+          <AsyncView
+            loading={reposQuery.loading}
+            error={reposQuery.error}
+            data={reposQuery.data}
+            onRetry={reposQuery.refetch}
+            isEmpty={() => repos.length === 0}
+            emptyTitle="Aucun depot analyse"
+          >
+            {() => (
+              <DataTable
+                rows={repos}
+                rowKey={(row) => asString(row.id ?? row.repo_name, "repo")}
+                columns={[
+                  {
+                    key: "name",
+                    header: "Depot",
+                    render: (row) => (
+                      <strong>{asString(row.repo_name ?? row.full_name)}</strong>
+                    ),
+                  },
+                  {
+                    key: "language",
+                    header: "Langages",
+                    render: (row) => formatLanguages(row.languages),
+                  },
+                  {
+                    key: "stars",
+                    header: "Stars",
+                    render: (row) => asString(row.stars, "0"),
+                  },
+                  {
+                    key: "description",
+                    header: "Description",
+                    render: (row) => (
+                      <span className="muted">
+                        {asString(row.summary ?? row.description, "")}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </AsyncView>
+        </Card>
+      )}
     </div>
   );
 }

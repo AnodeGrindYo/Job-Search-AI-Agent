@@ -10,6 +10,10 @@ export interface QueryState<T> {
   refresh: () => void;
 }
 
+interface QueryOptions {
+  enabled?: boolean;
+}
+
 /**
  * Minimal data-fetching hook: tracks loading/error/data, refetches when
  * `deps` change, ignores out-of-order responses.
@@ -17,9 +21,11 @@ export interface QueryState<T> {
 export function useQuery<T>(
   fetcher: () => Promise<T>,
   deps: unknown[] = [],
+  options: QueryOptions = {},
 ): QueryState<T> {
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+  const enabled = options.enabled ?? true;
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<ApiError | null>(null);
   const requestSeq = useRef(0);
   const fetcherRef = useRef(fetcher);
@@ -52,9 +58,13 @@ export function useQuery<T>(
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     execute(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, enabled]);
 
   return {
     data,

@@ -673,3 +673,17 @@ nothing is sent without explicit consent.
   returning 200, and `/admin-console` returning 200; full
   `python dev.py validate` passed on the current repository state (3729 tests
   OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-FIRST-RUN-PROFILE-PERF (DONE, current patch): corrective slice
+  after manual beta-token feedback that first-run profile screens were slow,
+  over-technical, and commercially unsafe. Scope: hide placeholder tester names
+  from the user-facing top bar, remove GitHub from the default profile tabs
+  while keeping explicit deep links, make GitHub status/repos/skills lazy until
+  the user explicitly asks for that analysis, stop `/profile/skill-gaps` from
+  inventing missing skills for a completely empty profile, and replace the
+  first-run "Analyse du profil" state with direct CV/preferences actions
+  instead of dry-run/local-IA/operator wording. Validation run:
+  `python -m unittest tests.test_skills_dialogue tests.test_server_profile
+  tests.test_server_github_skills -v` passed (60 tests OK); isolated UI build
+  via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  full `python dev.py validate` passed on the current repository state
+  (3776 tests OK, skipped=9, UI build OK, smoke OK).

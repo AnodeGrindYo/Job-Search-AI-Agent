@@ -3,9 +3,27 @@ import { useAuth } from "../../state/AuthContext";
 import { Button } from "../ui/Button";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
+function publicDisplayName(value: string | null | undefined): string {
+  const name = (value ?? "").trim();
+  if (!name) {
+    return "";
+  }
+  const normalized = name.toLowerCase();
+  if (
+    normalized === "testeur" ||
+    normalized.startsWith("testeur ") ||
+    normalized.startsWith("testeur-") ||
+    normalized.startsWith("testeur_")
+  ) {
+    return "";
+  }
+  return name;
+}
+
 /** Sticky top bar: brand (mobile), live workflow status, current user, logout. */
 export function TopBar() {
   const { me, logout } = useAuth();
+  const displayName = publicDisplayName(me?.display_name);
 
   return (
     <header className="topbar">
@@ -16,7 +34,7 @@ export function TopBar() {
       <span className="spacer" />
       <WorkflowStatusPill />
       <span className="small muted truncate" style={{ maxWidth: 160 }}>
-        {me?.display_name || me?.email || ""}
+        {displayName}
       </span>
       {!me?.is_local_dev && (
         <Button variant="outline" size="sm" onClick={() => void logout()}>

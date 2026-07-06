@@ -415,13 +415,13 @@ class TestSkillGapsOwnerScope(unittest.TestCase):
         response = self.client.get("/api/v1/profile/skill-gaps")
         self.assertEqual(response.status_code, 401)
 
-    def test_skill_gaps_empty_profile_returns_gaps(self):
-        """Without any profile, all domains should be flagged as gaps."""
+    def test_skill_gaps_empty_profile_returns_no_invented_gaps(self):
+        """Without user input, the product must not invent missing skills."""
         response = self.client.get("/api/v1/profile/skill-gaps", headers=self.headers_a)
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertIn("skill_gaps", data)
-        self.assertIn("count", data)
+        self.assertEqual(data["skill_gaps"], [])
+        self.assertEqual(data["count"], 0)
 
     def test_skill_gaps_are_scoped_to_caller(self):
         """User A and user B must receive independent skill-gap analyses."""

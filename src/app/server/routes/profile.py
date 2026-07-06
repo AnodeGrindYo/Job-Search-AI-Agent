@@ -338,7 +338,11 @@ def get_skill_gaps(
     Non-interactive — analyses the existing profile data without LLM calls
     or external network access.
     """
-    gaps = analyse_profile_gaps(db, user_id=current_user.id)
+    gaps = analyse_profile_gaps(
+        db,
+        user_id=current_user.id,
+        require_profile_signal=True,
+    )
     return JSONResponse(
         content={"skill_gaps": gaps, "count": len(gaps)},
         status_code=200,
