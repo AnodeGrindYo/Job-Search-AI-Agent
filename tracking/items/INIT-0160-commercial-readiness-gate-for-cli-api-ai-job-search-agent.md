@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / release gate
 - Branch: dev
 - Depends on: INIT-0151, INIT-0152, INIT-0153, INIT-0154, INIT-0155, INIT-0156, INIT-0157, INIT-0158, INIT-0159
-- Commits: 5b8dd6e5
+- Commits: 5b8dd6e5, 310e4a54
 - Related docs:
   - `tracking/items/EVO-MASTER.md`
   - `docs/commercial_readiness_gate.md`
@@ -75,7 +75,7 @@ This gate must be evidence-based. It should not mark the product commercial-read
   UI build OK and validation smoke OK. First full validation run failed on
   three stale idempotency tests that assumed live send by default; those tests
   were corrected before the final full validation pass.
-- INIT-0160-A2 (DONE, current patch): data inventory documentation.
+- INIT-0160-A2 (DONE, commit 310e4a54): data inventory documentation.
   Scope: document, from the current SQLite schema and API persistence surfaces,
   the information collected about users, job openings, companies, sources,
   applications, workflows, audit logs, LLM usage, telemetry, forms and
