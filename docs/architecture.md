@@ -25,8 +25,10 @@
 
 ## Current Direction
 - Broad inclusion before filtering.
-- All ESN-like and developer-hiring companies included by default.
-- Toulouse and technical periphery are primary geography.
+- All ESN-like companies and all companies employing or hiring professionals are included by default.
+- Geography is profile-driven; any user-configured location is supported.
+- Toulouse is only the original author's historical demo geography, not a product default.
+- No role family, including developer, AI, data or tech, is privileged unless the active TargetProfile explicitly asks for it.
 - Full-remote remains in scope everywhere.
 - Crawl4AI is the primary crawler direction.
 

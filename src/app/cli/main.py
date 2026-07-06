@@ -1333,8 +1333,8 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_screenshot_emails.add_argument("--output-dir", default=None, dest="output_dir", help="Output directory (default: var/email_screenshots/).")
     workflow_screenshot_emails.add_argument("--sender-name", default=None, dest="sender_name", help="Sender display name (default: from user_data).")
     workflow_screenshot_emails.add_argument("--sender-email", default=None, dest="sender_email", help="Sender email address (default: from user_data).")
-    workflow_screenshot_emails.add_argument("--sender-title", default=None, dest="sender_title", help="Sender job title (default: Ingénieur IA).")
-    workflow_screenshot_emails.add_argument("--sender-city", default=None, dest="sender_city", help="Sender city (default: Toulouse).")
+    workflow_screenshot_emails.add_argument("--sender-title", default=None, dest="sender_title", help="Sender job title (default: Candidat).")
+    workflow_screenshot_emails.add_argument("--sender-city", default=None, dest="sender_city", help="Sender city (default: blank unless provided).")
     workflow_screenshot_emails.add_argument("--cv-filename", default=None, dest="cv_filename", help="CV filename shown on attachment chip.")
     workflow_screenshot_emails.add_argument("--limit", type=int, default=None, help="Max number of screenshots to generate.")
     from app.cli.workflow_screenshot_emails import handle_workflow_screenshot_emails

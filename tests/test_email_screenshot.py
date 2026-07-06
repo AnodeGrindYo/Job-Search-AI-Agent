@@ -214,6 +214,19 @@ class TestRenderEmailHtml(unittest.TestCase):
         self.assertIn("Data Scientist", html)
         self.assertIn("Paris", html)
 
+    def test_default_sender_identity_is_profile_neutral(self):
+        html = render_email_html(
+            subject="Test",
+            body="Hello.",
+            sender_name="Camille Test",
+            sender_email="camille@test.fr",
+        )
+
+        self.assertIn("Candidat", html)
+        self.assertNotIn("Toulouse", html)
+        self.assertNotIn("IngÃ©nieur IA", html)
+        self.assertNotIn("Ingénieur IA", html)
+
     def test_contains_date(self):
         html = render_email_html(
             subject="Test",

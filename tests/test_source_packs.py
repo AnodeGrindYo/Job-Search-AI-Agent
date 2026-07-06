@@ -231,6 +231,19 @@ class TestPackSelectionInvariants(unittest.TestCase):
         self.assertNotIn("fr_general", ids)
         self.assertNotIn("toulouse_local", ids)
 
+    def test_toulouse_local_pack_requires_explicit_toulouse_area(self):
+        p = normalize_profile({
+            "target_roles": ["developer"],
+            "target_locations": ["paris"],
+            "target_countries": ["fr"],
+            "target_industries": ["tech"],
+        })
+        selected = select_packs_for_profile(p)
+        ids = [s.pack.pack_id for s in selected]
+
+        self.assertIn("fr_tech", ids)
+        self.assertNotIn("toulouse_local", ids)
+
     def test_scores_are_in_range(self):
         for profile in [
             _p(target_countries=["fr"], remote_policy="hybrid"),
@@ -256,6 +269,35 @@ class TestPackSelectionInvariants(unittest.TestCase):
         queries = build_queries_from_target_profile(p)
         query_strings = [q for q, _ in queries]
         self.assertEqual(len(query_strings), len(set(q.lower().strip() for q in query_strings)))
+
+    def test_location_only_profile_queries_do_not_invent_developer_or_toulouse(self):
+        p = normalize_profile({
+            "target_locations": ["nantes"],
+            "target_countries": ["fr"],
+            "remote_policy": "hybrid",
+        })
+        queries = build_queries_from_target_profile(p)
+        joined = "\n".join(q.lower() for q, _ in queries)
+
+        self.assertIn("nantes", joined)
+        self.assertNotIn("developer", joined)
+        self.assertNotIn("développeur", joined)
+        self.assertNotIn("developpeur", joined)
+        self.assertNotIn("toulouse", joined)
+
+    def test_country_only_remote_profile_queries_stay_profession_neutral(self):
+        p = normalize_profile({
+            "target_countries": ["fr"],
+            "remote_policy": "remote_only",
+        })
+        queries = build_queries_from_target_profile(p)
+        joined = "\n".join(q.lower() for q, _ in queries)
+
+        self.assertIn("remote", joined)
+        self.assertIn("fr", joined)
+        self.assertNotIn("developer", joined)
+        self.assertNotIn("software", joined)
+        self.assertNotIn("toulouse", joined)
 
 
 if __name__ == "__main__":

@@ -38,8 +38,8 @@ def handle_workflow_screenshot_emails(args: argparse.Namespace) -> int:
     user_data_dir = config.paths.root_dir / "user_data"
     sender_name = args.sender_name
     sender_email = args.sender_email
-    sender_title = args.sender_title or "Ingénieur IA"
-    sender_city = args.sender_city or "Toulouse"
+    sender_title = args.sender_title or "Candidat"
+    sender_city = args.sender_city or ""
 
     if not sender_name or not sender_email:
         # Try loading from user_data JSON

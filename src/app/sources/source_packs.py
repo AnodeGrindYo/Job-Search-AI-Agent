@@ -171,11 +171,10 @@ PACK_REMOTE_GLOBAL = SourcePackMetadata(
     roles=(),
     remote_policies=("remote_ok", "remote_preferred", "remote_only"),
     source_names=(
-        "We Work Remotely – DevOps",
-        "We Work Remotely – Data/AI",
+        "We Work Remotely",
         "Remote Rocketship",
-        "Remote OK",
-        "GitHub Jobs",
+        "Jobgether",
+        "EuroRemote",
     ),
     priority=25,
     notes="Remote-first boards suitable for any role that allows full remote.",
@@ -254,6 +253,9 @@ def _score_pack(
     reasons: list[str] = []
     score = 0.0
 
+    if pack.pack_id == "toulouse_local" and not _profile_targets_toulouse_area(profile):
+        return 0.0, "local Toulouse pack requires explicit Toulouse-area profile geography"
+
     # Country match
     if pack.countries:
         profile_countries = set(profile.target_countries)
@@ -323,6 +325,27 @@ def _score_pack(
     return round(min(score, 1.0), 3), reason_str
 
 
+def _profile_targets_toulouse_area(profile: "TargetProfile") -> bool:
+    markers = {
+        "toulouse",
+        "occitanie",
+        "haute-garonne",
+        "haute garonne",
+        "31",
+        "blagnac",
+        "colomiers",
+        "balma",
+        "labège",
+        "labege",
+    }
+    values = (
+        tuple(profile.target_locations)
+        + tuple(profile.location_area_patterns)
+        + tuple(profile.target_countries)
+    )
+    return any(any(marker in str(value).lower() for marker in markers) for value in values)
+
+
 # ---------------------------------------------------------------------------
 # Profile-driven query generation
 # ---------------------------------------------------------------------------
@@ -338,11 +361,12 @@ def build_queries_from_target_profile(
     Returns a list of (query_string, explanation) tuples so callers can
     log why each query was generated.
 
-    Falls back to generic discovery queries when profile has no signals.
+    Uses only explicit profile roles, skills, industries and geography. It must
+    never invent a developer/tech/Toulouse persona when profile data is sparse.
     """
     queries: list[tuple[str, str]] = []
 
-    roles = list(profile.target_roles[:4]) or ["developer"]
+    roles = list(profile.target_roles[:4])
     cities = list(profile.target_locations[:3])
     countries = list(profile.target_countries[:2])
     skills = list(profile.required_skills[:4])
@@ -350,51 +374,68 @@ def build_queries_from_target_profile(
     is_remote = profile.remote_policy in ("remote_ok", "remote_preferred", "remote_only")
     is_fr = "fr" in countries
 
-    # Role + city queries
-    for role in roles[:3]:
-        if cities:
-            for city in cities[:2]:
-                if is_fr:
+    # Role + geography queries. If the user has not supplied a role, keep the
+    # query generic rather than inventing a developer/software title.
+    if roles:
+        for role in roles[:3]:
+            if cities:
+                for city in cities[:2]:
+                    if is_fr:
+                        queries.append((
+                            f"offres emploi {role} {city}",
+                            f"role={role} city={city} lang=fr",
+                        ))
+                        queries.append((
+                            f"{role} {city} job board recrutement",
+                            f"role={role} city={city} board=fr",
+                        ))
+                    else:
+                        queries.append((
+                            f"{role} jobs {city}",
+                            f"role={role} city={city}",
+                        ))
+                        queries.append((
+                            f"{role} {city} job board",
+                            f"role={role} city={city} board",
+                        ))
+            else:
+                # No city → use country or go global
+                if countries:
+                    country_label = countries[0].upper()
                     queries.append((
-                        f"offres emploi {role} {city}",
-                        f"role={role} city={city} lang=fr",
-                    ))
-                    queries.append((
-                        f"{role} {city} job board recrutement",
-                        f"role={role} city={city} board=fr",
+                        f"{role} jobs {country_label}",
+                        f"role={role} country={country_label}",
                     ))
                 else:
                     queries.append((
-                        f"{role} jobs {city}",
-                        f"role={role} city={city}",
+                        f"{role} job board",
+                        f"role={role} global",
                     ))
-                    queries.append((
-                        f"{role} {city} job board",
-                        f"role={role} city={city} board",
-                    ))
-        else:
-            # No city → use country or go global
-            if countries:
-                country_label = countries[0].upper()
-                queries.append((
-                    f"{role} jobs {country_label}",
-                    f"role={role} country={country_label}",
-                ))
-            else:
-                queries.append((
-                    f"{role} job board",
-                    f"role={role} global",
-                ))
 
+            if is_remote:
+                queries.append((
+                    f"remote {role} jobs",
+                    f"role={role} remote=true",
+                ))
+                queries.append((
+                    f"full remote {role} job board",
+                    f"role={role} remote=full",
+                ))
+    else:
+        for city in cities[:2]:
+            if is_fr:
+                queries.append((f"offres emploi {city}", f"city={city} lang=fr"))
+                queries.append((f"site recrutement {city}", f"city={city} board=fr"))
+            else:
+                queries.append((f"jobs {city}", f"city={city}"))
+                queries.append((f"job board {city}", f"city={city} board"))
+        for country in countries[:2]:
+            country_label = country.upper()
+            queries.append((f"jobs {country_label}", f"country={country_label}"))
+            queries.append((f"job boards {country_label}", f"country={country_label} board"))
         if is_remote:
-            queries.append((
-                f"remote {role} jobs",
-                f"role={role} remote=true",
-            ))
-            queries.append((
-                f"full remote {role} job board",
-                f"role={role} remote=full",
-            ))
+            queries.append(("remote jobs", "remote=true"))
+            queries.append(("full remote job boards", "remote=full"))
 
     # Skill + ATS queries
     for skill in skills[:3]:
@@ -423,8 +464,8 @@ def build_queries_from_target_profile(
     # Generic fallback if too few queries
     if len(queries) < 5:
         queries += [
-            ("awesome job boards list", "generic fallback"),
-            ("remote job boards developer", "generic fallback remote"),
+            ("general job boards list", "generic fallback"),
+            ("remote job boards", "generic fallback remote"),
             ("top job aggregators worldwide", "generic fallback global"),
         ]
 

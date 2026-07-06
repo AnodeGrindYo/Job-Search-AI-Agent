@@ -480,7 +480,7 @@ class CompanyImportPayload(BaseModel):
     city_col: str | None = "Commune (à préciser)"
     type_col: str | None = "Type"
     url_col: str | None = "Lien candidature / carrière"
-    default_city: str = "Toulouse"
+    default_city: str | None = None
     default_type: str = "ESN"
     register_sources: bool = True
 

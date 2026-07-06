@@ -207,7 +207,7 @@ def _check_gate(
             from app.onboarding.wizard import save_profile_step  # noqa
             from app.profile.target_profile import normalize_profile
             test_profile = normalize_profile({
-                "target_roles": ["developer"],
+                "target_roles": ["assistant administratif"],
                 "target_locations": ["paris"],
             })
             if not test_profile.is_compat_default:

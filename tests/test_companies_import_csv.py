@@ -161,6 +161,25 @@ class TestImportCompaniesFromRows(unittest.TestCase):
         self.assertEqual(result["sources_created"], 2)
         self.assertEqual(result["total_rows"], 3)
 
+    def test_import_empty_city_does_not_default_to_toulouse(self):
+        from app.cli.companies.import_csv import import_companies_from_rows
+
+        result = import_companies_from_rows(
+            self.conn,
+            self._rows(**{"Commune (à préciser)": ""}),
+        )
+
+        self.assertEqual(result["companies_created"], 1)
+        row = self.conn.execute("SELECT * FROM companies WHERE canonical_name = 'testco'").fetchone()
+        self.assertIsNone(row["headquarters_city"])
+
+    def test_api_import_payload_default_city_is_neutral(self):
+        from app.server.routes.companies import CompanyImportPayload
+
+        payload = CompanyImportPayload(rows=[])
+
+        self.assertIsNone(payload.default_city)
+
 
 class TestReadCsv(unittest.TestCase):
     """Test CSV reading with BOM and various delimiters."""
