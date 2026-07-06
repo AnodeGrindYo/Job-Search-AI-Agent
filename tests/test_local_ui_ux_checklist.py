@@ -69,7 +69,7 @@ class LocalUiUxChecklistRecipeTests(unittest.TestCase):
         self.assertIn("donnez-moi votre CV", payload["reply"])
         self.assertEqual(payload["widgets"][0]["type"], "journey")
         self.assertEqual(payload["widgets"][0]["status"], "CV manquant")
-        self.assertIn("cv_import", [widget["type"] for widget in payload["widgets"]])
+        self.assertIn("cv_start", [widget["type"] for widget in payload["widgets"]])
         self.assertNotIn("Serge", str(payload))
 
     def test_workspace_with_existing_profile_resumes_the_user_context(self) -> None:

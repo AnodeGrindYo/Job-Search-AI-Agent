@@ -1,6 +1,7 @@
 import type { AssistantWidget } from "../../../api/types";
 import { LinkWidget } from "./LinkWidget";
 import { JourneyWidget } from "./JourneyWidget";
+import { CvStartWidget } from "./CvStartWidget";
 import { CvImportWidget } from "./CvImportWidget";
 import { ProfilePreferencesWidget } from "./ProfilePreferencesWidget";
 import { OnboardingChecklistWidget } from "./OnboardingChecklistWidget";
@@ -34,6 +35,13 @@ export function AssistantWidgetRenderer({
       );
     case "journey":
       return <JourneyWidget widget={widget} />;
+    case "cv_start":
+      return (
+        <CvStartWidget
+          initialMode={widget.status === "build" ? "build" : "import"}
+          onRefreshContext={onRefreshContext}
+        />
+      );
     case "cv_import":
       return <CvImportWidget onRefreshContext={onRefreshContext} />;
     case "profile_preferences":

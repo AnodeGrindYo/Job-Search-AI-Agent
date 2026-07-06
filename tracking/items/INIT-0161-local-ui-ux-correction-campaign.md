@@ -723,3 +723,18 @@ nothing is sent without explicit consent.
   passed; `git diff --check` passed; full `python dev.py validate` passed on
   the current repository state (3778 tests OK, skipped=9, UI build OK, smoke
   OK).
+- INIT-0161-CHAT-FIRST-CV-BUILDER (DONE, current patch): corrective slice after live
+  feedback that the product journey regressed into page-hopping even though
+  the assistant conversation must remain the primary interface and run history.
+  Scope: introduce a `cv_start` assistant widget that keeps the first CV step
+  inside the chat with import/build modes, route "Construire mon CV" to that
+  widget instead of deep-linking away, keep deterministic assistant widgets
+  available when streaming inference is unavailable, and replace the abrupt CV
+  chat builder with a persisted per-user conversation that asks one small
+  question at a time. Validation run:
+  `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist -v` passed (15 tests OK); isolated UI build
+  via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  `python scripts/validate_tracking_governance.py` passed; `git diff --check`
+  passed; full `python dev.py validate` passed on the current repository state
+  (3779 tests OK, skipped=9, UI build OK, smoke OK).

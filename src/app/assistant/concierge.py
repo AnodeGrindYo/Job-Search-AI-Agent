@@ -13,6 +13,7 @@ from app.qualification.profile import UserProfileRecord, get_profile
 AssistantWidgetKind = Literal[
     "links",
     "journey",
+    "cv_start",
     "cv_import",
     "profile_preferences",
     "onboarding_checklist",
@@ -275,7 +276,20 @@ def _setup_widget() -> AssistantWidget:
             {"label": "Profil", "value": "En attente"},
             {"label": "Mission", "value": "Verrouillee"},
         ],
-        actions=_profile_actions()[:2],
+        actions=[],
+    )
+
+
+def _cv_start_widget(*, mode: str = "import") -> AssistantWidget:
+    return AssistantWidget(
+        type="cv_start",
+        title="Construire la base CV",
+        icon="cv",
+        status=mode,
+        summary=(
+            "Tout se fait ici: importez un CV si vous l'avez, ou construisez-le "
+            "en discutant pas a pas avec FastJob."
+        ),
     )
 
 
@@ -427,7 +441,7 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                 "candidatures."
             ),
             suggestions=_setup_suggestions(),
-            widgets=[_journey_widget(snapshot), AssistantWidget(type="cv_import")],
+            widgets=[_journey_widget(snapshot), _cv_start_widget()],
         )
 
     blockers = snapshot.missing_steps + snapshot.missing_consents
@@ -501,9 +515,23 @@ def _cv_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             ],
         )
     return AssistantReply(
-        reply="Je n'ai pas encore de CV exploitable pour vous. Voici les deux vraies options utiles.",
+        reply=(
+            "Je n'ai pas encore de CV exploitable pour vous. On reste ici: "
+            "vous pouvez importer un fichier ou le construire tranquillement avec moi."
+        ),
         suggestions=_setup_suggestions(),
-        widgets=[_journey_widget(snapshot), AssistantWidget(type="cv_import")],
+        widgets=[_journey_widget(snapshot), _cv_start_widget()],
+    )
+
+
+def _cv_builder_reply(snapshot: AssistantSnapshot) -> AssistantReply:
+    return AssistantReply(
+        reply=(
+            "On va le construire ensemble, sans vous demander de tout raconter d'un coup. "
+            "Je vais poser une petite question a la fois, puis je garde l'historique ici."
+        ),
+        suggestions=["Importer mon CV", "Mon profil", "Reprendre plus tard"],
+        widgets=[_journey_widget(snapshot), _cv_start_widget(mode="build")],
     )
 
 
@@ -564,6 +592,12 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
 
     if any(token in normalized for token in ["bonjour", "salut", "hello", "help", "aide"]):
         return build_bootstrap_reply(snapshot)
+
+    if "cv" in normalized and any(
+        token in normalized
+        for token in ["constru", "creer", "créer", "faire", "rediger", "rédiger", "discussion"]
+    ):
+        return _cv_builder_reply(snapshot)
 
     if any(token in normalized for token in ["cv", "curriculum", "lettre", "document"]):
         return _cv_reply(snapshot)
@@ -626,7 +660,7 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
         suggestions=_suggestions_for_snapshot(snapshot),
         widgets=[_journey_widget(snapshot), _resume_widget(snapshot)]
         if snapshot.has_existing_data
-        else [_journey_widget(snapshot), AssistantWidget(type="cv_import")],
+        else [_journey_widget(snapshot), _cv_start_widget()],
     )
 
 
@@ -640,7 +674,7 @@ def build_streaming_prompt(
     snapshot: AssistantSnapshot,
     routed_reply: AssistantReply,
 ) -> str:
-    """Build the prompt used by the real streamed local-model assistant path."""
+    """Build the prompt used by the real streamed assistant path."""
     state = {
         "has_cv_profile": snapshot.has_cv_profile,
         "has_profile_preferences": snapshot.has_profile_preferences,
@@ -656,7 +690,7 @@ def build_streaming_prompt(
         "widget_types": [widget.type for widget in routed_reply.widgets],
     }
     return (
-        "Tu es l'assistant produit FastJob, un agent local de prospection et de candidature.\n"
+        "Tu es l'assistant produit FastJob, un agent de prospection et de candidature.\n"
         "Reponds en francais, de facon concise, concrete et rassurante.\n"
         "Ne pretends jamais avoir lance une action qui n'est pas dans l'etat fourni.\n"
         "Ne promets aucun envoi sans consentement explicite.\n"

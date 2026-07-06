@@ -90,29 +90,16 @@ function firstRunReply(): AssistantReply {
         icon: "cv",
         status: "CV manquant",
         summary:
-          "FastJob ne peut pas encore prospecter pour vous. La prochaine vraie etape est de me donner un CV ou de construire une base candidat exploitable.",
-        note: "Une fois le CV importe, je reviens avec le profil a verifier puis la mission a deleguer.",
+          "FastJob ne peut pas encore prospecter pour vous. La prochaine vraie etape se fait ici: importer un CV ou construire une base candidat exploitable en discutant.",
+        note: "Une fois le CV importe ou construit, je reviens dans ce fil avec le profil a verifier puis la mission a deleguer.",
         facts: [
           { label: "CV", value: "A importer" },
           { label: "Profil", value: "En attente" },
           { label: "Mission", value: "Verrouillee" },
         ],
-        actions: [
-          {
-            to: "/cv?tab=import",
-            label: "Importer mon CV",
-            description:
-              "Deposez un PDF ou DOCX, FastJob construit le profil a partir de votre fichier.",
-          },
-          {
-            to: "/cv?tab=chat",
-            label: "Construire mon CV avec l'IA",
-            description:
-              "Si vous n'avez pas encore de fichier, l'agent vous guide directement.",
-          },
-        ],
+        actions: [],
       },
-      { type: "cv_import" },
+      { type: "cv_start" },
     ],
   };
 }
@@ -285,22 +272,38 @@ export function ChatHomePage() {
       .respondStream(text, {
         onEvent: (event) => applyStreamEvent(agentTurnId, event),
       })
-      .catch((error: { message?: string }) => {
-        const message =
-          error.message ||
-          "Le moteur IA FastJob est indisponible. Aucune reponse simulee n'a ete generee.";
-        notify(message, "error");
-        setTurns((current) =>
-          current.map((turn) =>
-            turn.id === agentTurnId
-              ? {
-                  ...turn,
-                  text: `${message} Verifiez la configuration du moteur IA, puis relancez.`,
-                  widgets: [],
-                }
-              : turn,
-          ),
-        );
+      .catch(async (error: { message?: string }) => {
+        try {
+          const fallback = await assistantApi.respond(text);
+          setSuggestions(fallback.suggestions || []);
+          setTurns((current) =>
+            current.map((turn) =>
+              turn.id === agentTurnId
+                ? {
+                    ...turn,
+                    text: fallback.reply,
+                    widgets: fallback.widgets || [],
+                  }
+                : turn,
+            ),
+          );
+        } catch {
+          const message =
+            error.message ||
+            "Le moteur IA FastJob est indisponible. Aucune reponse simulee n'a ete generee.";
+          notify(message, "error");
+          setTurns((current) =>
+            current.map((turn) =>
+              turn.id === agentTurnId
+                ? {
+                    ...turn,
+                    text: `${message} Verifiez la configuration du moteur IA, puis relancez.`,
+                    widgets: [],
+                  }
+                : turn,
+            ),
+          );
+        }
       })
       .finally(() => setStreaming(false));
   };

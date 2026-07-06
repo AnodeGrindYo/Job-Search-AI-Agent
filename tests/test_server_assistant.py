@@ -42,9 +42,21 @@ class AssistantRoutesTests(unittest.TestCase):
         widget = payload["widgets"][0]
         self.assertEqual(widget["type"], "journey")
         self.assertEqual(widget["status"], "CV manquant")
-        labels = [action["label"] for action in widget["actions"]]
-        self.assertEqual(labels, ["Importer mon CV", "Construire mon CV avec l'IA"])
-        self.assertEqual(payload["widgets"][1]["type"], "cv_import")
+        self.assertEqual(widget["actions"], [])
+        self.assertEqual(payload["widgets"][1]["type"], "cv_start")
+
+    def test_build_cv_message_opens_builder_in_conversation(self) -> None:
+        response = self.client.post(
+            "/api/v1/assistant/respond",
+            json={"message": "Construire mon CV"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertIn("une petite question a la fois", payload["reply"])
+        self.assertEqual(payload["widgets"][0]["type"], "journey")
+        self.assertEqual(payload["widgets"][1]["type"], "cv_start")
+        self.assertEqual(payload["widgets"][1]["status"], "build")
 
     def test_bootstrap_empty_user_does_not_greet_placeholder_tester_name(self) -> None:
         update_user(self.connection, 1, display_name="Testeur 20260705200012")

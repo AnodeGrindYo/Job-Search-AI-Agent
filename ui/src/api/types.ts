@@ -41,6 +41,7 @@ export interface AssistantWidget extends Loose {
   type:
     | "links"
     | "journey"
+    | "cv_start"
     | "cv_import"
     | "profile_preferences"
     | "onboarding_checklist"

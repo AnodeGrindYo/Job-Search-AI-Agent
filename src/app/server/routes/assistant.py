@@ -118,7 +118,7 @@ def post_assistant_respond_stream(
                 "error",
                 {
                     "code": "LLM_STREAM_UNAVAILABLE",
-                    "message": "Le streaming du modele local est indisponible.",
+                    "message": "Le moteur IA FastJob est indisponible.",
                     "detail": str(exc),
                 },
             )
