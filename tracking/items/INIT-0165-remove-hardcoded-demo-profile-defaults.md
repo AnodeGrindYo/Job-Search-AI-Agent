@@ -6,7 +6,7 @@
 - Phase: commercial agent hardening / genericity
 - Branch: dev
 - Depends on: INIT-0154, INIT-0160
-- Commits: pending
+- Commits: 71989cf4
 - Related docs:
   - `docs/architecture.md`
   - `tracking/items/EVO-MASTER.md`
@@ -56,7 +56,7 @@ runtime default.
 
 ## Implementation log
 
-- INIT-0165-A (DONE, current patch): remove active demo-profile defaults
+- INIT-0165-A (DONE, commit 71989cf4): remove active demo-profile defaults
   from source query generation, company import API defaults, screenshot identity
   defaults, beta launch gate sample profile and architecture documentation.
   Also restrict the legacy `toulouse_local` source pack so it is selected only
