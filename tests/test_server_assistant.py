@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.cv_profile import upsert_cv_profile
 from app.db import connect_database
 from app.db.persistence.clarification_tasks import upsert_clarification_tasks_from_plan
-from app.db.persistence.users import create_session
+from app.db.persistence.users import create_session, update_user
 from app.qualification.profile import upsert_profile
 from app.server import create_app
 from app.server.routes.assistant import _split_model_stream
@@ -45,6 +45,17 @@ class AssistantRoutesTests(unittest.TestCase):
         labels = [action["label"] for action in widget["actions"]]
         self.assertEqual(labels, ["Importer mon CV", "Construire mon CV avec l'IA"])
         self.assertEqual(payload["widgets"][1]["type"], "cv_import")
+
+    def test_bootstrap_empty_user_does_not_greet_placeholder_tester_name(self) -> None:
+        update_user(self.connection, 1, display_name="Testeur 20260705200012")
+        self.connection.commit()
+
+        response = self.client.get("/api/v1/assistant/bootstrap")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["reply"].startswith("Bonjour. "))
+        self.assertNotIn("Testeur", payload["reply"])
 
     def test_bootstrap_existing_profile_does_not_reset_user_to_first_run(self) -> None:
         upsert_profile(

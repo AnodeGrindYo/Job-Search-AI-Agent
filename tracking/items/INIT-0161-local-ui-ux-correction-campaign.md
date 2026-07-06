@@ -687,3 +687,20 @@ nothing is sent without explicit consent.
   via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
   full `python dev.py validate` passed on the current repository state
   (3776 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-FIRST-RUN-PERF-FOLLOWUP (DONE, current patch): second corrective
+  slice after live browser feedback on `127.0.0.1:8421`. Scope: sanitize
+  placeholder tester display names inside the backend assistant as well as the
+  top bar, invalidate old cached assistant transcripts, render the first-run
+  assistant starter locally without waiting for `/assistant/bootstrap` when the
+  account has no onboarding/profile display name, add a lightweight UI query
+  cache for repeated profile/settings/workflow status reads, show the profile
+  preferences form immediately with empty defaults instead of a full-page
+  spinner, make the profile analysis tab show the CV/preference starter
+  immediately for empty accounts, and replace the customer-visible settings
+  JSON dump with readable product facts while avoiding large settings spinners.
+  Validation run: `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist tests.test_server_profile -v` passed
+  (31 tests OK); isolated UI build via
+  `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  full `python dev.py validate` passed on the current repository state
+  (3777 tests OK, skipped=9, UI build OK, smoke OK).

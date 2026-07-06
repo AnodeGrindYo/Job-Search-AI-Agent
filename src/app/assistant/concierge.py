@@ -71,6 +71,21 @@ def _normalize(text: str) -> str:
     return "".join(character for character in normalized if unicodedata.category(character) != "Mn")
 
 
+def _public_display_name(value: str | None) -> str:
+    name = (value or "").strip()
+    if not name:
+        return ""
+    normalized = _normalize(name)
+    if (
+        normalized == "testeur"
+        or normalized.startswith("testeur ")
+        or normalized.startswith("testeur-")
+        or normalized.startswith("testeur_")
+    ):
+        return ""
+    return name
+
+
 def _has_cv_content(profile: CVProfileRecord | None) -> bool:
     if profile is None:
         return False
@@ -147,10 +162,11 @@ def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> Assista
     profile = get_profile(connection, user_id=user.id)
     cv_profile = get_cv_profile(connection, user_id=user.id)
 
+    public_account_name = _public_display_name(user.display_name)
     greeting_name = (
         ((profile.first_name if profile is not None else "") or "").strip()
-        or (user.display_name or "").strip().split(" ")[0]
-        or "vous"
+        or (public_account_name.split(" ")[0] if public_account_name else "")
+        or ""
     )
     has_cv_profile = _has_cv_content(cv_profile)
     has_profile_preferences = _has_profile_content(profile)
@@ -398,9 +414,14 @@ def _journey_widget(snapshot: AssistantSnapshot) -> AssistantWidget:
 
 def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     if not snapshot.has_existing_data:
+        prefix = (
+            f"Bonjour {snapshot.greeting_name}. "
+            if snapshot.greeting_name
+            else "Bonjour. "
+        )
         return AssistantReply(
             reply=(
-                f"Bonjour {snapshot.greeting_name}. Je prends en charge votre recherche "
+                f"{prefix}Je prends en charge votre recherche "
                 "d'emploi. Pour demarrer correctement, donnez-moi votre CV ou construisez "
                 "votre base avec moi. Ensuite je m'occupe du profil, du ciblage et des "
                 "candidatures."
@@ -429,9 +450,14 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     widgets = _blocked_widgets(snapshot)
     widgets.append(_resume_widget(snapshot))
 
+    prefix = (
+        f"Bonjour {snapshot.greeting_name}. "
+        if snapshot.greeting_name
+        else "Bonjour. "
+    )
     return AssistantReply(
         reply=(
-            f"Bonjour {snapshot.greeting_name}. J'ai retrouve votre dossier."
+            f"{prefix}J'ai retrouve votre dossier."
             f"{cv_text}{applications_text}{blocker_text} Dites-moi ce que vous voulez "
             "reprendre et je vous montre directement le bon outil."
         ),

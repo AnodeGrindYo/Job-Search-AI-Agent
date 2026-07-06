@@ -12,7 +12,10 @@ export interface QueryState<T> {
 
 interface QueryOptions {
   enabled?: boolean;
+  cacheKey?: string;
 }
+
+const queryCache = new Map<string, unknown>();
 
 /**
  * Minimal data-fetching hook: tracks loading/error/data, refetches when
@@ -23,9 +26,11 @@ export function useQuery<T>(
   deps: unknown[] = [],
   options: QueryOptions = {},
 ): QueryState<T> {
-  const [data, setData] = useState<T | null>(null);
   const enabled = options.enabled ?? true;
-  const [loading, setLoading] = useState(enabled);
+  const cacheKey = options.cacheKey;
+  const cachedData = cacheKey ? (queryCache.get(cacheKey) as T | undefined) : undefined;
+  const [data, setData] = useState<T | null>(cachedData ?? null);
+  const [loading, setLoading] = useState(enabled && cachedData === undefined);
   const [error, setError] = useState<ApiError | null>(null);
   const requestSeq = useRef(0);
   const fetcherRef = useRef(fetcher);
@@ -42,6 +47,9 @@ export function useQuery<T>(
       .then((result) => {
         if (seq === requestSeq.current) {
           setData(result);
+          if (cacheKey) {
+            queryCache.set(cacheKey, result);
+          }
           setLoading(false);
         }
       })
@@ -55,16 +63,21 @@ export function useQuery<T>(
           setLoading(false);
         }
       });
-  }, []);
+  }, [cacheKey]);
 
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
       return;
     }
+    if (cacheKey && queryCache.has(cacheKey)) {
+      setData(queryCache.get(cacheKey) as T);
+      setLoading(false);
+      return;
+    }
     execute(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, enabled]);
+  }, [...deps, enabled, cacheKey]);
 
   return {
     data,

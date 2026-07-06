@@ -25,7 +25,9 @@ const GAP_LABELS: Record<string, string> = {
 /** Profile completeness and optional diploma-based enrichment. */
 export function SkillInsightsPanel() {
   const { notify } = useToast();
-  const profileQuery = useQuery(() => profileApi.get(), []);
+  const profileQuery = useQuery(() => profileApi.get(), [], {
+    cacheKey: "profile.current",
+  });
   const profile = asRecord(profileQuery.data);
   const hasProfileSignal =
     Boolean(profile.first_name) ||
@@ -38,6 +40,7 @@ export function SkillInsightsPanel() {
 
   const gapsQuery = useQuery(() => profileApi.skillGaps(), [], {
     enabled: Boolean(profileQuery.data) && hasProfileSignal,
+    cacheKey: "profile.skill-gaps",
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -60,10 +63,10 @@ export function SkillInsightsPanel() {
 
   const gaps = asArray<string>(asRecord(gapsQuery.data).skill_gaps);
 
-  if (profileQuery.loading || profileQuery.error) {
+  if (profileQuery.error) {
     return (
       <AsyncView
-        loading={profileQuery.loading}
+        loading={false}
         error={profileQuery.error}
         data={profileQuery.data}
         onRetry={profileQuery.refetch}

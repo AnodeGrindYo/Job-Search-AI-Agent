@@ -78,6 +78,45 @@ function replyToTurn(reply: AssistantReply): StoredTurn {
   };
 }
 
+function firstRunReply(): AssistantReply {
+  return {
+    reply:
+      "Bonjour. Je prends en charge votre recherche d'emploi. Pour demarrer correctement, donnez-moi votre CV ou construisez votre base avec moi. Ensuite je m'occupe du profil, du ciblage et des candidatures.",
+    suggestions: ["Importer mon CV", "Construire mon CV", "Mon profil"],
+    widgets: [
+      {
+        type: "journey",
+        title: "Par ou commencer",
+        icon: "cv",
+        status: "CV manquant",
+        summary:
+          "FastJob ne peut pas encore prospecter pour vous. La prochaine vraie etape est de me donner un CV ou de construire une base candidat exploitable.",
+        note: "Une fois le CV importe, je reviens avec le profil a verifier puis la mission a deleguer.",
+        facts: [
+          { label: "CV", value: "A importer" },
+          { label: "Profil", value: "En attente" },
+          { label: "Mission", value: "Verrouillee" },
+        ],
+        actions: [
+          {
+            to: "/cv?tab=import",
+            label: "Importer mon CV",
+            description:
+              "Deposez un PDF ou DOCX, FastJob construit le profil a partir de votre fichier.",
+          },
+          {
+            to: "/cv?tab=chat",
+            label: "Construire mon CV avec l'IA",
+            description:
+              "Si vous n'avez pas encore de fichier, l'agent vous guide directement.",
+          },
+        ],
+      },
+      { type: "cv_import" },
+    ],
+  };
+}
+
 export function ChatHomePage() {
   const { me, status } = useAuth();
   const { notify } = useToast();
@@ -151,6 +190,13 @@ export function ChatHomePage() {
       return;
     }
 
+    if (me?.onboarding_complete !== true && !me?.profile_display_name) {
+      const reply = firstRunReply();
+      setTurns([replyToTurn(reply)]);
+      setSuggestions(reply.suggestions || []);
+      return;
+    }
+
     let active = true;
     setBootstrapping(true);
     void assistantApi
@@ -178,7 +224,7 @@ export function ChatHomePage() {
     return () => {
       active = false;
     };
-  }, [notify, status, userId]);
+  }, [me?.onboarding_complete, me?.profile_display_name, notify, status, userId]);
 
   useEffect(() => {
     if (userId == null || turns.length === 0) {

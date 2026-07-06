@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { profileApi } from "../../api/endpoints/profile";
 import type { ProfilePayload } from "../../api/types";
-import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { SelectField, TextField } from "../../components/ui/Field";
@@ -72,14 +71,15 @@ function toPayload(form: FormState): ProfilePayload {
 
 export function PreferencesForm({ onSaved }: PreferencesFormProps) {
   const { notify } = useToast();
-  const query = useQuery(() => profileApi.get(), []);
-  const [form, setForm] = useState<FormState | null>(null);
+  const query = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
+  const [form, setForm] = useState<FormState>(() => toFormState({}));
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    if (query.data && !form) {
+    if (query.data && !dirty) {
       setForm(toFormState(query.data));
     }
-  }, [query.data, form]);
+  }, [dirty, query.data]);
 
   const save = useAction((payload: ProfilePayload) => profileApi.update(payload), {
     onSuccess: () => {
@@ -89,26 +89,27 @@ export function PreferencesForm({ onSaved }: PreferencesFormProps) {
   });
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((current) => (current ? { ...current, [key]: value } : current));
+    setForm((current) => {
+      setDirty(true);
+      return { ...current, [key]: value };
+    });
 
   return (
-    <AsyncView
-      loading={query.loading}
-      error={query.error}
-      data={query.data}
-      onRetry={query.refetch}
+    <Card
+      title="Ciblage de votre recherche"
+      actions={
+        <Button busy={save.pending} onClick={() => void save.run(toPayload(form))}>
+          Enregistrer
+        </Button>
+      }
     >
-      {() =>
-        form && (
-          <Card
-            title="Ciblage de votre recherche"
-            actions={
-              <Button busy={save.pending} onClick={() => void save.run(toPayload(form))}>
-                Enregistrer
-              </Button>
-            }
-          >
-            <div className="form-grid">
+      <div className="stack">
+        {query.error && (
+          <p className="small text-danger" role="alert">
+            {query.error.message}
+          </p>
+        )}
+        <div className="form-grid">
               <TextField
                 label="Prenom"
                 value={form.first_name}
@@ -193,15 +194,13 @@ export function PreferencesForm({ onSaved }: PreferencesFormProps) {
                 values={form.blacklisted_keywords}
                 onChange={(values) => set("blacklisted_keywords", values)}
               />
-            </div>
-            {save.error && (
-              <p className="small text-danger" role="alert" style={{ marginTop: 12 }}>
-                {save.error.message}
-              </p>
-            )}
-          </Card>
-        )
-      }
-    </AsyncView>
+        </div>
+        {save.error && (
+          <p className="small text-danger" role="alert">
+            {save.error.message}
+          </p>
+        )}
+      </div>
+    </Card>
   );
 }

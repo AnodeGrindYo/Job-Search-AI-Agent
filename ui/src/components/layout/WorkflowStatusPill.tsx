@@ -5,7 +5,9 @@ import { asString, unwrap } from "../../lib/format";
 
 /** Live workflow engine indicator (idle / running / stopping) shown in the top bar. */
 export function WorkflowStatusPill() {
-  const { data, refresh } = useQuery(() => workflowApi.status(), []);
+  const { data, refresh } = useQuery(() => workflowApi.status(), [], {
+    cacheKey: "workflow.status",
+  });
 
   useRealtimeEffect(
     (event) => event.channel === "workflow",

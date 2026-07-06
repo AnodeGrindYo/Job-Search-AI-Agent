@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { systemApi } from "../../api/endpoints/system";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { AsyncView } from "../../components/ui/AsyncView";
 import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -14,12 +13,60 @@ import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 import { clearAssistantConversation } from "../assistant/conversationStore";
 
+function publicDisplayName(value: string | null | undefined): string {
+  const name = (value ?? "").trim();
+  const normalized = name.toLowerCase();
+  if (
+    !name ||
+    normalized === "testeur" ||
+    normalized.startsWith("testeur ") ||
+    normalized.startsWith("testeur-") ||
+    normalized.startsWith("testeur_")
+  ) {
+    return "Non renseigne";
+  }
+  return name;
+}
+
+function productFacts(settingsPayload: unknown) {
+  const settings = unwrap(settingsPayload);
+  const app = asRecord(settings.app);
+  const server = asRecord(settings.server);
+  const runtime = asRecord(settings.runtime);
+  const crawler = asRecord(runtime.crawler);
+  const llm = asRecord(runtime.llm);
+  const scope = asRecord(runtime.scope);
+  const workflowDefaults = asRecord(settings.workflow_defaults);
+  return [
+    { label: "Produit", value: asString(app.name, "FastJob") },
+    { label: "Version", value: asString(app.version, "-") },
+    { label: "Acces", value: `Interface locale securisee sur le port ${asString(server.port, "-")}` },
+    { label: "Donnees", value: "Stockage local du dossier utilisateur" },
+    { label: "Recherche", value: asString(crawler.primary_backend, "Agent FastJob") },
+    { label: "Analyse", value: asString(llm.primary_model, "Modele configure") },
+    {
+      label: "Teletravail",
+      value: scope.include_full_remote === true ? "Inclus dans la recherche" : "Selon vos preferences",
+    },
+    {
+      label: "Automatisation",
+      value: asRecord(workflowDefaults.start_payload).dry_run === false
+        ? "Actions reelles seulement avec vos autorisations"
+        : "Preparation locale par defaut",
+    },
+  ];
+}
+
 export function SettingsPage() {
   const { me, logout, refreshMe } = useAuth();
   const { notify } = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
-  const settingsQuery = useQuery(() => systemApi.settings(), []);
-  const healthQuery = useQuery(() => systemApi.health(), []);
+  const settingsQuery = useQuery(() => systemApi.settings(), [], {
+    cacheKey: "system.settings",
+  });
+  const healthQuery = useQuery(() => systemApi.health(), [], {
+    cacheKey: "system.health",
+  });
 
   const resetWorkspace = useAction(() => systemApi.resetWorkspace(), {
     onSuccess: async () => {
@@ -46,7 +93,7 @@ export function SettingsPage() {
             <div className="stack">
               <KeyValueList
                 items={[
-                  { label: "Nom", value: asString(me?.display_name) },
+                  { label: "Nom", value: publicDisplayName(me?.display_name) },
                   { label: "Email", value: asString(me?.email) },
                   {
                     label: "Connexion",
@@ -89,53 +136,56 @@ export function SettingsPage() {
             title="Etat de l'API"
             actions={
               <StatusBadge
-                status={healthQuery.error ? "error" : asRecord(healthQuery.data).status ?? "ok"}
+                status={
+                  healthQuery.error
+                    ? "error"
+                    : healthQuery.loading
+                      ? "verification"
+                      : asRecord(healthQuery.data).status ?? "ok"
+                }
               />
             }
           >
-            <AsyncView
-              loading={healthQuery.loading}
-              error={healthQuery.error}
-              data={healthQuery.data}
-              onRetry={healthQuery.refetch}
-            >
-              {(payload) => (
-                <KeyValueList
-                  items={Object.entries(asRecord(payload)).map(([key, value]) => ({
-                    label: key.split("_").join(" "),
-                    value: String(value ?? "-"),
-                  }))}
-                />
+            <div className="stack">
+              <KeyValueList
+                items={
+                  healthQuery.data
+                    ? Object.entries(asRecord(healthQuery.data)).map(([key, value]) => ({
+                        label: key.split("_").join(" "),
+                        value: String(value ?? "-"),
+                      }))
+                    : [
+                        {
+                          label: "Statut",
+                          value: healthQuery.error
+                            ? healthQuery.error.message
+                            : "Verification en cours",
+                        },
+                      ]
+                }
+              />
+              {healthQuery.error && (
+                <Button variant="outline" onClick={healthQuery.refetch}>
+                  Reessayer
+                </Button>
               )}
-            </AsyncView>
+            </div>
           </Card>
         </div>
 
         <Card title="Configuration du produit">
-          <AsyncView
-            loading={settingsQuery.loading}
-            error={settingsQuery.error}
-            data={settingsQuery.data}
-            onRetry={settingsQuery.refetch}
-          >
-            {(payload) => {
-              const settings = unwrap(payload);
-              return (
-                <dl className="kv">
-                  {Object.entries(settings).map(([key, value]) => (
-                    <div key={key} style={{ display: "contents" }}>
-                      <dt>{key.split("_").join(" ")}</dt>
-                      <dd className="prewrap">
-                        {typeof value === "object" && value !== null
-                          ? JSON.stringify(value, null, 1)
-                          : String(value ?? "-")}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              );
-            }}
-          </AsyncView>
+          <div className="stack">
+            <p className="muted">
+              Parametres utiles pour comprendre ce que FastJob utilise sur ce
+              poste. Les details techniques restent caches ici.
+            </p>
+            <KeyValueList items={productFacts(settingsQuery.data)} />
+            {settingsQuery.error && (
+              <Button variant="outline" onClick={settingsQuery.refetch}>
+                Recharger la configuration
+              </Button>
+            )}
+          </div>
         </Card>
       </div>
       {confirmReset && (
