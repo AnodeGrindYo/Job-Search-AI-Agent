@@ -288,14 +288,14 @@ export function ChatHomePage() {
       .catch((error: { message?: string }) => {
         const message =
           error.message ||
-          "Le streaming du modele local est indisponible. Aucune reponse simulee n'a ete generee.";
+          "Le moteur IA FastJob est indisponible. Aucune reponse simulee n'a ete generee.";
         notify(message, "error");
         setTurns((current) =>
           current.map((turn) =>
             turn.id === agentTurnId
               ? {
                   ...turn,
-                  text: `${message} Verifiez Ollama et le modele configure, puis relancez.`,
+                  text: `${message} Verifiez la configuration du moteur IA, puis relancez.`,
                   widgets: [],
                 }
               : turn,

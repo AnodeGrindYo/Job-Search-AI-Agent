@@ -54,7 +54,7 @@ interface CvChatBuilderProps {
   onReviewManually: () => void;
 }
 
-/** Build the reference CV from scratch by chatting with the local AI. */
+/** Build the reference CV from scratch by chatting with the FastJob AI engine. */
 export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilderProps) {
   const { notify } = useToast();
   const brief = useQuery(() => systemApi.topologyBrief(), []);
@@ -126,8 +126,8 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         id: nextId(),
         role: "agent",
         content:
-          "Je n'ai pas réussi à analyser cette réponse (le modèle local a " +
-          "peut-être échoué). Reformulez, ou réessayez dans un instant.",
+          "Je n'ai pas reussi a analyser cette reponse avec le moteur IA FastJob. " +
+          "Reformulez, ou reessayez dans un instant.",
       });
     } finally {
       setPending(false);
@@ -146,8 +146,8 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
           !aiAvailable ? (
             <div className="stack">
               <RiskBanner kinds={["llm"]} tone="danger">
-                Le modèle local (Ollama) n'est pas disponible : la construction
-                conversationnelle est désactivée.
+                Le moteur IA FastJob n'est pas disponible : la construction
+                conversationnelle est desactivee.
               </RiskBanner>
               <p className="small muted">
                 Vous pouvez créer votre CV à la main ou importer un CV existant.
@@ -161,8 +161,8 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
           ) : (
             <div className="stack">
               <RiskBanner kinds={["llm"]} tone="info">
-                Vos réponses sont structurées par le modèle local (Ollama). Rien
-                ne quitte votre machine ; aucune information n'est inventée.
+                Vos reponses sont structurees par le moteur IA configure par
+                FastJob. Aucune information n'est inventee.
               </RiskBanner>
               <ChatConversation
                 messages={messages}

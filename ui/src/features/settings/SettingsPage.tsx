@@ -31,7 +31,6 @@ function publicDisplayName(value: string | null | undefined): string {
 function productFacts(settingsPayload: unknown) {
   const settings = unwrap(settingsPayload);
   const app = asRecord(settings.app);
-  const server = asRecord(settings.server);
   const runtime = asRecord(settings.runtime);
   const crawler = asRecord(runtime.crawler);
   const llm = asRecord(runtime.llm);
@@ -40,8 +39,8 @@ function productFacts(settingsPayload: unknown) {
   return [
     { label: "Produit", value: asString(app.name, "FastJob") },
     { label: "Version", value: asString(app.version, "-") },
-    { label: "Acces", value: `Interface locale securisee sur le port ${asString(server.port, "-")}` },
-    { label: "Donnees", value: "Stockage local du dossier utilisateur" },
+    { label: "Acces", value: "Application web FastJob avec acces securise" },
+    { label: "Donnees", value: "Dossier utilisateur gere par le serveur FastJob" },
     { label: "Recherche", value: asString(crawler.primary_backend, "Agent FastJob") },
     { label: "Analyse", value: asString(llm.primary_model, "Modele configure") },
     {
@@ -52,7 +51,7 @@ function productFacts(settingsPayload: unknown) {
       label: "Automatisation",
       value: asRecord(workflowDefaults.start_payload).dry_run === false
         ? "Actions reelles seulement avec vos autorisations"
-        : "Preparation locale par defaut",
+        : "Preparation sans envoi par defaut",
     },
   ];
 }
@@ -177,7 +176,7 @@ export function SettingsPage() {
           <div className="stack">
             <p className="muted">
               Parametres utiles pour comprendre ce que FastJob utilise sur ce
-              poste. Les details techniques restent caches ici.
+              compte. Les details techniques restent caches ici.
             </p>
             <KeyValueList items={productFacts(settingsQuery.data)} />
             {settingsQuery.error && (

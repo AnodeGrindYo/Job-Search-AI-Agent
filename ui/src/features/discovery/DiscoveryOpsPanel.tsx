@@ -149,7 +149,7 @@ export function DiscoveryOpsPanel() {
         </div>
         <CheckboxField label="Simulation (dry-run)" checked={crawlDry} onChange={setCrawlDry} />
         <CheckboxField
-          label="Extraction des offres par IA locale"
+          label="Extraction des offres par le moteur IA FastJob"
           checked={crawlLlm}
           onChange={setCrawlLlm}
         />

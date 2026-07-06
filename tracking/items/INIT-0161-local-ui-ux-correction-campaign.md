@@ -704,3 +704,22 @@ nothing is sent without explicit consent.
   `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
   full `python dev.py validate` passed on the current repository state
   (3777 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-WEB-IA-COPY-AND-TELEMETRY-FIX (DONE, current patch): corrective slice
+  after live browser feedback that user-facing screens still described the AI
+  as "local", "Ollama", or running on the user's machine even though the
+  commercial product is a web application whose AI engine is selected and
+  operated server-side/admin-side. Scope: replace customer-visible React copy
+  with "moteur IA FastJob" / server-managed wording across CV import,
+  CV-by-chat, onboarding, assistant streaming, company/source analysis,
+  generated letters, autopilot preparation, exports, GitHub token storage and
+  settings; keep internal admin/operator local-model wording out of this user
+  slice. Also make `/api/v1/telemetry/events` non-blocking when SQLite is
+  temporarily locked so UI telemetry cannot surface as a browser 500.
+  Validation run: `python -m unittest tests.test_server_telemetry -v` passed
+  (3 tests OK); `python -m unittest tests.test_server_telemetry
+  tests.test_server_ui tests.test_local_ui_ux_checklist -v` passed (12 tests
+  OK); `python scripts/validate_tracking_governance.py` passed; isolated UI
+  build via `python -c "import dev; raise SystemExit(dev.run_ui_build())"`
+  passed; `git diff --check` passed; full `python dev.py validate` passed on
+  the current repository state (3778 tests OK, skipped=9, UI build OK, smoke
+  OK).

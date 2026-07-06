@@ -180,8 +180,8 @@ export function OnboardingPage() {
                 <div className="stack">
                   <p className="small muted">{stepDef.description}</p>
                   <RiskBanner kinds={["llm"]} tone="info">
-                    Si vous demandez l'analyse, le modele local reformule vos
-                    reponses. Rien ne quitte votre machine.
+                    Si vous demandez l'analyse, le moteur IA configure par
+                    FastJob reformule vos reponses pour structurer le profil.
                   </RiskBanner>
                   {stepDef.fields.map((field) => (
                     <TextAreaField

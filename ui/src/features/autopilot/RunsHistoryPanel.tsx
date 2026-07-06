@@ -202,7 +202,7 @@ export function RunsHistoryPanel() {
                   {
                     key: "dry",
                     header: "Mode",
-                    render: (row) => row.dry_run ? "Preparation locale" : "Execution autorisee",
+                    render: (row) => row.dry_run ? "Preparation uniquement" : "Execution autorisee",
                   },
                   {
                     key: "metrics",

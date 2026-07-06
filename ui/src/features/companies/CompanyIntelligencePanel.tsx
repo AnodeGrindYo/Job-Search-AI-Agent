@@ -74,7 +74,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
             onChange={setIncludeSourceUrls}
           />
           <CheckboxField
-            label="Rédiger l'analyse avec l'IA locale"
+            label="Rédiger l'analyse avec le moteur IA FastJob"
             checked={useLlm}
             onChange={setUseLlm}
           />
@@ -86,7 +86,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
               ]}
             >
               {realRun ? "Des pages externes seront visitées. " : ""}
-              {useLlm ? "Le modèle local sera utilisé." : ""}
+              {useLlm ? "Le moteur IA configure par FastJob sera utilise." : ""}
             </RiskBanner>
           )}
           {recrawl.error && (

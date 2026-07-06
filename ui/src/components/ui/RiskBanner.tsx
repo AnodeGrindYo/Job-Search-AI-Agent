@@ -5,7 +5,7 @@ export type RiskKind = "network" | "llm" | "email" | "personal-data" | "sheets";
 
 const RISK_LABELS: Record<RiskKind, string> = {
   network: "Accès réseau externe",
-  llm: "Utilisation de l'IA locale",
+  llm: "Utilisation du moteur IA FastJob",
   email: "Envoi d'email réel",
   "personal-data": "Export de données personnelles",
   sheets: "Écriture vers Google Sheets",

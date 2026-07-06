@@ -47,7 +47,7 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
           onChange={setDryRun}
         />
         <CheckboxField
-          label="Extraction des offres par IA locale"
+          label="Extraction des offres par le moteur IA FastJob"
           checked={useLlm}
           onChange={setUseLlm}
         />
@@ -59,7 +59,7 @@ export function SourceCrawlCard({ sourceId }: { sourceId: number }) {
             ]}
           >
             {!dryRun ? "Le site sera réellement visité. " : ""}
-            {useLlm ? "Le modèle local analysera les pages." : ""}
+            {useLlm ? "Le moteur IA configure par FastJob analysera les pages." : ""}
           </RiskBanner>
         )}
         {crawl.error && <p className="small text-danger">{crawl.error.message}</p>}

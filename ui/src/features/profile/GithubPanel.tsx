@@ -94,7 +94,7 @@ export function GithubPanel() {
               type="password"
               value={token}
               onChange={(event) => setToken(event.target.value)}
-              hint="Stocke localement, jamais affiche. Une portee lecture suffit."
+              hint="Stocke de facon protegee, jamais affiche. Une portee lecture suffit."
             />
             {saveToken.error && (
               <p className="small text-danger">{saveToken.error.message}</p>

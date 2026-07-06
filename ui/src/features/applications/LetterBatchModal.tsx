@@ -11,7 +11,7 @@ interface LetterBatchModalProps {
   onClose: () => void;
 }
 
-/** Batch generation of motivation letters (local LLM) + PDF conversion. */
+/** Batch generation of motivation letters (FastJob LLM) + PDF conversion. */
 export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
   const { notify } = useToast();
   const [limit, setLimit] = useState("10");
@@ -72,7 +72,7 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
           </div>
           {!dryRun && (
             <RiskBanner kinds={["llm"]}>
-              La génération utilise le modèle local (Ollama). Relisez chaque
+              La generation utilise le moteur IA configure par FastJob. Relisez chaque
               lettre avant envoi.
             </RiskBanner>
           )}

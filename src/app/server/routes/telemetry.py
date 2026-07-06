@@ -66,15 +66,25 @@ def record_frontend_telemetry_event(
     ensure_diagnostics_table(connection)
     state = get_onboarding_state(connection, user.id)
     consented = bool(state.consent.consent_telemetry)
-    event_id = emit(
-        connection,
-        user_id=user.id,
-        event=_safe_event_name(payload.event),
-        is_consented=consented,
-        properties=_safe_properties(payload),
-        duration_ms=payload.duration_ms,
-        correlation_id=getattr(request.state, "correlation_id", None),
-    )
-    if event_id is not None:
-        connection.commit()
+    try:
+        event_id = emit(
+            connection,
+            user_id=user.id,
+            event=_safe_event_name(payload.event),
+            is_consented=consented,
+            properties=_safe_properties(payload),
+            duration_ms=payload.duration_ms,
+            correlation_id=getattr(request.state, "correlation_id", None),
+        )
+        if event_id is not None:
+            connection.commit()
+    except sqlite3.OperationalError as exc:
+        if "locked" not in str(exc).lower():
+            raise
+        connection.rollback()
+        return {
+            "recorded": False,
+            "consented": consented,
+            "degraded": "telemetry_store_busy",
+        }
     return {"recorded": event_id is not None, "consented": consented}

@@ -22,14 +22,14 @@ const FR_BY_CODE: Record<string, string> = {
   CV_FILE_NO_TEXT_LAYER:
     "Ce PDF ne contient pas de texte selectionnable, souvent parce que c'est un scan. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
   CV_FILE_DEPENDENCY_MISSING:
-    "Un composant necessaire pour lire ce type de fichier n'est pas disponible sur cette machine. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
+    "Un composant necessaire pour lire ce type de fichier n'est pas disponible cote serveur. Essayez un PDF texte, un DOCX, ou collez le texte de votre CV.",
   CV_FILE_CONVERSION_FAILED:
     "Je n'ai pas reussi a lire ce fichier. Essayez un autre fichier ou collez le texte de votre CV.",
-  LOCAL_MODEL_UNAVAILABLE: "Le modele d'IA local n'est pas disponible sur cette machine.",
+  LOCAL_MODEL_UNAVAILABLE: "Le moteur IA FastJob n'est pas disponible pour le moment.",
   LOCAL_MODEL_OFFLINE:
-    "Le service d'IA local ne repond pas. Il n'est probablement pas demarre.",
-  LOCAL_MODEL_TIMEOUT: "Le modele d'IA local a mis trop de temps a repondre.",
-  LOCAL_MODEL_ERROR: "Le service d'IA local a renvoye une erreur.",
+    "Le service IA FastJob ne repond pas pour le moment.",
+  LOCAL_MODEL_TIMEOUT: "Le moteur IA FastJob a mis trop de temps a repondre.",
+  LOCAL_MODEL_ERROR: "Le service IA FastJob a renvoye une erreur.",
   CV_EXTRACTION_FAILED: "FastJob n'a pas reussi a analyser ce CV automatiquement.",
 };
 
@@ -75,7 +75,7 @@ interface CvImportPanelProps {
  * CV import that keeps the user moving:
  *   1. Drop a file or paste text.
  *   2. Review the extracted text.
- *   3. Build the profile through the local model, or fall back without AI.
+ *   3. Build the profile through the FastJob AI engine, or fall back without AI.
  */
 export function CvImportPanel({ onImported }: CvImportPanelProps) {
   const { notify } = useToast();
@@ -192,8 +192,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                   <p className="dropzone__title">Deposez votre CV ici</p>
                   <p className="dropzone__hint">
                     ou cliquez pour choisir un fichier: PDF, DOCX, ODT, TXT.
-                    Le fichier est lu localement puis supprime, sans modifier
-                    votre profil avant validation.
+                    Le fichier est analyse par FastJob, sans modifier votre
+                    profil avant validation.
                   </p>
                 </>
               )}
@@ -204,7 +204,7 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
                 <div className="stack-sm">
                   <strong>{frenchError(convertFile.error)}</strong>
                   <span className="small muted">
-                    FastJob a essaye MarkItDown puis les extracteurs PDF/OCR locaux.
+                    FastJob a essaye ses extracteurs de document et d'OCR.
                     Reessayez avec le fichier CV original, un PDF exporte avec
                     couche texte, un DOCX, ou collez le texte du CV.
                   </span>
@@ -274,15 +274,15 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
             onChange={setOverwrite}
           />
           <RiskBanner kinds={["llm"]} tone="info">
-            L'analyse utilise le modele local. Verifiez ensuite le resultat dans
-            vos preferences et votre CV.
+            L'analyse utilise le moteur IA configure par FastJob. Verifiez
+            ensuite le resultat dans vos preferences et votre CV.
           </RiskBanner>
 
           {extract.pending && (
             <RiskBanner kinds={["llm"]} tone="info">
               Analyse en cours. FastJob relit le CV, extrait les champs
               structures, puis remplit le profil et le CV de reference. Cette
-              etape peut prendre un moment sur modele local.
+              etape peut prendre un moment.
             </RiskBanner>
           )}
 
@@ -348,8 +348,8 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
         {wasDegraded && (
           <RiskBanner kinds={[]} tone="info">
             Cree sans IA a partir de ce que FastJob a pu lire. Completez-le dans
-            vos preferences, ou relancez l'analyse IA quand le modele local sera
-            disponible.
+            vos preferences, ou relancez l'analyse IA quand le moteur sera de
+            nouveau disponible.
           </RiskBanner>
         )}
         <div className="row-wrap">

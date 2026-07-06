@@ -96,7 +96,7 @@ export function FormAnalyzePanel() {
             <div className="stack" style={{ marginTop: 12 }}>
               <p className="small muted">
                 A utiliser seulement si la page bloque l'acces automatique. Cette
-                option reste locale et ne soumet rien.
+                option ne soumet aucune candidature.
               </p>
               <TextAreaField
                 label="Code HTML de la page"

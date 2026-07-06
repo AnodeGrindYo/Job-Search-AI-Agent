@@ -108,7 +108,7 @@ export function ChatConversation({
               <Icon name="agent" size={16} />
             </span>
             <div className="chat__bubble">
-              <span className="chat__typing" aria-label="Le modele local genere une reponse">
+              <span className="chat__typing" aria-label="Le moteur IA FastJob genere une reponse">
                 <span />
                 <span />
                 <span />

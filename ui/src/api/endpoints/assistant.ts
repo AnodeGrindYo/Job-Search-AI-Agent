@@ -40,7 +40,7 @@ function parseSseEvent(raw: string): AssistantStreamEvent | null {
     return {
       type: "error",
       code: String(payload.code ?? "LLM_STREAM_ERROR"),
-      message: String(payload.message ?? "Streaming du modele local indisponible."),
+      message: String(payload.message ?? "Le moteur IA FastJob est indisponible."),
       detail: typeof payload.detail === "string" ? payload.detail : undefined,
     };
   }
@@ -72,7 +72,7 @@ async function respondStream(
   if (!response.ok || !response.body) {
     throw new ApiError(
       response.status,
-      `Streaming du modele local indisponible (HTTP ${response.status}).`,
+      `Le moteur IA FastJob est indisponible (HTTP ${response.status}).`,
       null,
     );
   }

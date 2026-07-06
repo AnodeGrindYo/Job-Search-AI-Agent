@@ -92,8 +92,8 @@ export function SheetsPanel() {
             hint="La longue chaîne dans l'URL de votre feuille Google Sheets."
           />
           <RiskBanner kinds={["sheets", "personal-data"]}>
-            Google Sheets n'est qu'une projection : la base locale reste la
-            source de vérité. Chaque écriture exige votre confirmation.
+            Google Sheets n'est qu'une projection : le dossier FastJob reste la
+            source de verite. Chaque ecriture exige votre confirmation.
           </RiskBanner>
           <CheckboxField
             label="J'autorise l'écriture vers Google Sheets"
@@ -101,7 +101,7 @@ export function SheetsPanel() {
             onChange={setConsentWrite}
           />
           <CheckboxField
-            label="Je comprends que la base locale (SQLite) reste la source de vérité"
+            label="Je comprends que le dossier FastJob reste la source de verite"
             checked={consentTruth}
             onChange={setConsentTruth}
           />
@@ -172,7 +172,7 @@ export function SheetsPanel() {
       <Card title="Créer une candidature et la pousser vers Sheets">
         <div className="stack">
           <p className="small muted">
-            Action composée : crée la candidature locale (offre ou entreprise)
+            Action composee : cree la candidature FastJob (offre ou entreprise)
             puis écrit la ligne correspondante dans votre feuille.
           </p>
           <div className="form-grid">

@@ -13,7 +13,7 @@ interface BatchIntelligenceModalProps {
 
 /**
  * Batch company analysis: harvest public evidence (network) and/or build
- * intelligence (optional local LLM). Both default to safe dry/skip modes.
+ * intelligence (optional FastJob LLM). Both default to safe dry/skip modes.
  */
 export function BatchIntelligenceModal({ onClose }: BatchIntelligenceModalProps) {
   const { notify } = useToast();
@@ -53,7 +53,7 @@ export function BatchIntelligenceModal({ onClose }: BatchIntelligenceModalProps)
       onSuccess: () =>
         notify(
           useLlm
-            ? "Analyses entreprise générées avec l'IA locale "
+            ? "Analyses entreprise générées avec le moteur IA FastJob "
             : "Analyses construites (sans IA) ",
           "success",
         ),
@@ -120,13 +120,13 @@ export function BatchIntelligenceModal({ onClose }: BatchIntelligenceModalProps)
             candidatures.
           </p>
           <CheckboxField
-            label="Utiliser l'IA locale pour rédiger l'analyse"
+            label="Utiliser le moteur IA FastJob pour rédiger l'analyse"
             checked={useLlm}
             onChange={setUseLlm}
           />
           {useLlm && (
             <RiskBanner kinds={["llm"]} tone="info">
-              Le modèle local (Ollama) sera sollicité pour chaque entreprise.
+              Le moteur IA configure par FastJob sera sollicite pour chaque entreprise.
             </RiskBanner>
           )}
           {build.error && <p className="small text-danger">{build.error.message}</p>}

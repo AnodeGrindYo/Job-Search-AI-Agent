@@ -395,8 +395,9 @@ export function CvNextStepsPanel() {
                   </p>
                 )}
                 <RiskBanner kinds={["network", "llm"]} tone="info">
-                  La recherche diplomes utilise internet et l'IA locale pour
-                  recuperer les competences implicites de vos formations.
+                  La recherche diplomes utilise internet et le moteur IA
+                  FastJob pour recuperer les competences implicites de vos
+                  formations.
                 </RiskBanner>
                 {researchDiplomas.error && (
                   <p className="small text-danger">{researchDiplomas.error.message}</p>

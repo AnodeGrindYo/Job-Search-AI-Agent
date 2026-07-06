@@ -122,7 +122,7 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
       onSuccess: () => {
         notify(
           prepareOnly
-            ? "Action executee en preparation locale: aucune action externe."
+            ? "Action executee en preparation: aucune action externe."
             : "Action executee. Consultez les resultats et les blocages eventuels.",
           "success",
         );
@@ -137,7 +137,7 @@ export function CommandButtons({ onDone }: CommandButtonsProps) {
     <Card title="Confier une mission a FastJob">
       <div className="stack">
         <CheckboxField
-          label="Preparation locale: aucune action externe"
+          label="Preparation uniquement: aucune action externe"
           checked={prepareOnly}
           onChange={setPrepareOnly}
         />

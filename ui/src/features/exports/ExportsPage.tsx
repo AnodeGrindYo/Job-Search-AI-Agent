@@ -19,7 +19,7 @@ export function ExportsPage() {
     <>
       <PageHeader
         title="Exports & Google Sheets"
-        subtitle="Vos données restent locales : ici, vous choisissez explicitement ce qui sort."
+        subtitle="Vos donnees restent dans votre dossier FastJob : ici, vous choisissez explicitement ce qui sort."
       />
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />

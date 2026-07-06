@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -94,6 +95,36 @@ class ServerTelemetryRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.json(), {"recorded": False, "consented": False})
         self.assertEqual(count, 0)
+
+    def test_frontend_telemetry_does_not_500_when_store_is_locked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            _user_id, token = _create_user_token(app, consent_telemetry=True)
+
+            with TestClient(app) as client:
+                with patch(
+                    "app.server.routes.telemetry.emit",
+                    side_effect=__import__("sqlite3").OperationalError("database is locked"),
+                ):
+                    response = client.post(
+                        "/api/v1/telemetry/events",
+                        headers={"Authorization": f"Bearer {token}"},
+                        json={
+                            "event": "ui.action",
+                            "path": "/cv",
+                            "target": "Importer",
+                        },
+                    )
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(
+            response.json(),
+            {
+                "recorded": False,
+                "consented": True,
+                "degraded": "telemetry_store_busy",
+            },
+        )
 
 
 if __name__ == "__main__":
