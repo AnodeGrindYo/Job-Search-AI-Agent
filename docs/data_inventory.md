@@ -292,3 +292,468 @@ eventuelles, comme Google Sheets, ne sont pas considerees comme source primaire.
   distinguables.
 - L'isolation multi-utilisateur doit etre appliquee au niveau API, workflow,
   secrets, actions live, documents et journaux rattaches a un utilisateur.
+
+## 6. Schema detaille du modele de donnees
+
+Cette section resume le modele relationnel persistant actuel. La source
+principale est `src/app/db/schema.sql`. Certaines tables auxiliaires sont
+creees de facon idempotente par leurs modules (`observability`, bug reports,
+observabilite LLM) et sont listees a part.
+
+### Vue relationnelle
+
+```mermaid
+erDiagram
+    users ||--o| user_profile : owns
+    users ||--o| cv_profile : owns
+    users ||--o{ user_sessions : authenticates
+    users ||--o{ user_secrets : owns
+    users ||--o| user_onboarding : configures
+    users ||--o{ workflow_runs : launches
+    users ||--o{ workflow_run_steps : owns
+    users ||--o{ applications : owns
+    users ||--o{ cv_documents : owns
+    users ||--o{ github_skills : owns
+    users ||--o{ github_repos : owns
+    users ||--o{ learning_feedback : owns
+    users ||--o{ interview_sessions : owns
+    users ||--o{ live_action_audit_log : audits
+    users ||--o{ api_idempotency_records : scopes
+    users ||--o{ llm_usage : consumes
+    users ||--o{ diagnostics_log : emits
+    users ||--o{ bug_reports : opens
+
+    companies ||--o{ job_openings : publishes
+    companies ||--o{ application_targets : exposes
+    companies ||--o| company_intelligence : enriched_by
+    companies ||--o{ applications : receives
+    companies ||--o{ interview_sessions : hosts
+    companies ||--o{ learning_feedback : produces
+
+    sources_registry ||--o{ job_openings : discovers
+    sources_registry ||--o| source_crawl_planning_overrides : configured_by
+    sources_registry ||--o{ source_candidates : promoted_from
+
+    source_candidates ||--o{ source_candidates : duplicates
+
+    job_openings ||--o{ application_targets : can_use
+    job_openings ||--o{ applications : targeted_by
+    job_openings ||--o{ cv_documents : adapts
+    job_openings ||--o{ interview_sessions : prepares
+    job_openings ||--o{ learning_feedback : measured_by
+
+    application_targets ||--o{ applications : selected_for
+    applications ||--o{ application_send_attempts : sends
+    applications ||--o{ application_followup_attempts : follows_up
+    applications ||--o{ learning_feedback : learns_from
+    applications ||--o{ interview_sessions : prepares
+    cv_documents ||--o{ learning_feedback : measured_by
+    workflow_runs ||--o{ workflow_run_steps : contains
+```
+
+Notes de lecture:
+
+- Les relations partant de `users` doivent etre traitees comme frontieres
+  d'isolation de compte.
+- `companies`, `sources_registry` et `source_candidates` sont des catalogues
+  operationnels plus globaux, mais les actions, documents, secrets, runs et logs
+  personnels restent rattaches a `users`.
+- `user_skills`, `profile_dialogue_log` et `diploma_research_log` sont des
+  tables historiques sans cle `user_id` dans le schema principal actuel; elles
+  doivent etre traitees avec prudence dans tout flux multi-utilisateur.
+- Les champs historiques `has_toulouse_presence`, `toulouse_relevance_score`,
+  `llm_geography` et `llm_job_domain` restent des champs de compatibilite. Ils
+  ne doivent pas redevenir des valeurs par defaut produit.
+
+### Dictionnaire des tables principales
+
+#### `users`
+
+- Role: comptes beta / locaux.
+- Colonnes: `id`, `email`, `display_name`, `status`, `is_admin`,
+  `account_kind`, `created_at`, `updated_at`.
+- Relations: parent de `user_profile`, `cv_profile`, `user_sessions`,
+  `user_secrets`, `user_onboarding`, `applications`, `workflow_runs`,
+  `workflow_run_steps`, `cv_documents`, `github_skills`, `github_repos`,
+  `learning_feedback`, `interview_sessions`, `live_action_audit_log`,
+  `api_idempotency_records`, `llm_usage`.
+
+#### `user_sessions`
+
+- Role: sessions API bearer.
+- Colonnes: `id`, `user_id`, `token_hash`, `label`, `expires_at`, `revoked`,
+  `created_at`.
+- Relations: `user_id` reference `users.id`.
+- Sensible: stocke un hash du token, pas le token brut.
+
+#### `user_secrets`
+
+- Role: magasin local de secrets par utilisateur.
+- Colonnes: `id`, `user_id`, `secret_name`, `encrypted_value`, `algorithm`,
+  `masked_value`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`; unique par
+  `(user_id, secret_name)`.
+- Sensible: `encrypted_value` reste une donnee secrete chiffree; seules les
+  valeurs masquees doivent etre exposees.
+
+#### `user_onboarding`
+
+- Role: etat du wizard et consentements.
+- Colonnes: `id`, `user_id`, `step_identity_done`, `step_profile_done`,
+  `step_consent_done`, `identity_json`, `profile_json`, `consent_json`,
+  `wizard_started_at`, `wizard_completed_at`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`.
+
+#### `user_profile`
+
+- Role: preferences et donnees de contact operationnelles du candidat.
+- Colonnes: `id`, `user_id`, `onsite_zones`, `remote_level`, `min_salary`,
+  `max_salary`, `salary_currency`, `skills_required`,
+  `skills_nice_to_have`, `blacklisted_companies`, `blacklisted_sectors`,
+  `blacklisted_keywords`, `portfolio_url`, `linkedin_url`, `first_name`,
+  `last_name`, `email`, `phone`, `address`, `github_username`,
+  `github_token`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`.
+- Sensible: identite, coordonnees, criteres de recherche. `github_token` est
+  un champ legacy; les secrets doivent passer par `user_secrets`.
+
+#### `cv_profile`
+
+- Role: profil CV structure.
+- Colonnes: `id`, `user_id`, `headline`, `summary`, `target_roles`,
+  `core_skills`, `experiences`, `education_entries`, `languages`,
+  `certifications`, `projects`, `guided_answers`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`.
+- Sensible: parcours, competences, formations, projets.
+
+#### `cv_documents`
+
+- Role: CV generes ou adaptes par offre.
+- Colonnes: `id`, `user_id`, `opening_id`, `template`, `language`,
+  `profile_snapshot_json`, `opening_snapshot_json`, `content_json`,
+  `ats_score`, `ats_keywords_json`, `ats_missing_keywords_json`,
+  `generation_notes_json`, `status`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`; `opening_id` reference
+  `job_openings.id`.
+
+#### `github_skills`
+
+- Role: competences deduites des depots GitHub.
+- Colonnes: `id`, `user_id`, `skill`, `score`, `repo_count`,
+  `evidence_json`, `category`, `extracted_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`.
+
+#### `github_repos`
+
+- Role: depots GitHub analyses.
+- Colonnes: `id`, `user_id`, `repo_name`, `full_name`, `description`,
+  `stars`, `forks`, `languages_json`, `topics_json`, `skills_json`,
+  `summary`, `last_pushed_at`, `is_fork`, `analyzed_at`.
+- Relations: `user_id` reference `users.id`.
+
+#### `user_skills`
+
+- Role: competences structurees extraites du dialogue, du CV ou de GitHub.
+- Colonnes: `id`, `skill`, `category`, `source`, `years_experience`,
+  `context_notes`, `confidence`, `evidence_url`, `created_at`, `updated_at`.
+- Attention: table historique sans `user_id` dans le schema principal actuel.
+
+#### `profile_dialogue_log`
+
+- Role: journal des questions/reponses de construction de profil.
+- Colonnes: `id`, `session_id`, `asked_at`, `question`, `raw_answer`,
+  `facts_extracted`.
+- Attention: table historique sans `user_id` dans le schema principal actuel.
+
+#### `diploma_research_log`
+
+- Role: journal de recherche web sur formations/diplomes.
+- Colonnes: `id`, `diploma_name`, `school`, `searched_at`, `urls_crawled`,
+  `skills_extracted`, `status`.
+- Attention: table historique sans `user_id` dans le schema principal actuel.
+
+#### `companies`
+
+- Role: referentiel entreprise.
+- Colonnes: `id`, `name`, `canonical_name`, `domain`, `siret_or_identifier`,
+  `company_type`, `sector`, `size_band`, `headquarters_city`,
+  `has_toulouse_presence`, `toulouse_relevance_score`, `careers_url`,
+  `ats_type`, `spontaneous_application_possible`,
+  `spontaneous_application_url`, `spontaneous_application_email`,
+  `best_positioning_angle`, `secondary_positioning_angle`, `fit_score`,
+  `priority_score`, `last_investigated_at`, `next_refresh_at`, `notes`,
+  `inclusion_reason`, `created_at`, `updated_at`.
+- Relations: parent de `job_openings`, `application_targets`,
+  `company_intelligence`, `applications`, `interview_sessions`,
+  `learning_feedback`.
+
+#### `company_intelligence`
+
+- Role: enrichissement entreprise et signaux d'analyse.
+- Colonnes: `id`, `company_id`, `summary_short`, `summary_long`,
+  `products_or_services`, `technical_signals`, `ai_signals`, `data_signals`,
+  `software_signals`, `hiring_signals`, `local_presence_details`,
+  `why_relevant_for_user`, `investigation_status`,
+  `investigation_confidence`, `llm_summary_activity`,
+  `llm_positioning_angle`, `llm_fit_score`, `llm_weak_signals`,
+  `llm_analysis_at`.
+- Relations: `company_id` reference `companies.id`.
+
+#### `sources_registry`
+
+- Role: registre des sources crawlees ou candidates.
+- Colonnes: `id`, `source_name`, `root_url`, `source_type`, `access_mode`,
+  `query_template`, `parser_name`, `status`, `success_rate`,
+  `last_checked_at`, `next_check_at`, `notes`, `openings_extracted_count`,
+  `openings_relevant_count`, `yield_score`, `last_yield_computed_at`,
+  `consecutive_empty_crawls`.
+- Relations: parent de `job_openings`; parent de
+  `source_crawl_planning_overrides`; cible de promotion de
+  `source_candidates`.
+
+#### `source_crawl_planning_overrides`
+
+- Role: configuration de planification/parsing par source.
+- Colonnes: `source_id`, `crawl_priority`, `source_classification`,
+  `target_page_type`, `target_scope`, `parser_strategy`,
+  `pagination_expectation`, `notes_json`, `todos_json`.
+- Relations: `source_id` reference `sources_registry.id`.
+
+#### `source_candidates`
+
+- Role: sources decouvertes avant promotion dans le registre.
+- Colonnes: `id`, `discovered_url`, `dedupe_key`, `root_url`,
+  `source_name`, `source_type_candidate`, `access_mode_candidate`,
+  `discovery_method`, `discovery_query`, `discovered_from_url`, `domain`,
+  `title_hint`, `description_hint`, `country_hint`, `language_hint`,
+  `remote_friendly_hint`, `confidence_score`, `is_promotable`,
+  `promotion_reason`, `rejection_reason`, `promoted_source_id`,
+  `first_seen_at`, `last_seen_at`, `duplicate_of_candidate_id`,
+  `duplicate_of_source_id`, `duplicate_match_method`,
+  `duplicate_match_score`, `discovery_session_id`, `review_status`,
+  `review_notes`, `reviewed_at`, `llm_score`, `llm_reasoning`,
+  `llm_site_type`, `llm_geography`, `llm_job_domain`,
+  `llm_geographic_scope`, `llm_geographic_focus`, `llm_resource_focus`,
+  `llm_assessed_at`, `created_at`, `updated_at`.
+- Relations: `promoted_source_id` reference `sources_registry.id`;
+  `duplicate_of_candidate_id` reference potentiellement une autre ligne
+  `source_candidates`; `duplicate_of_source_id` reference potentiellement
+  `sources_registry.id`.
+
+#### `job_openings`
+
+- Role: offres collectees.
+- Colonnes: `id`, `company_id`, `source_id`, `raw_title`,
+  `normalized_title`, `raw_location`, `normalized_location`, `remote_type`,
+  `contract_type`, `salary_raw`, `salary_min`, `salary_max`, `posting_url`,
+  `canonical_url`, `published_at`, `last_seen_at`, `description_text`,
+  `description_source`, `relevance_score`, `seniority_hint`,
+  `relevance_reasons`, `rejection_reasons`, `status`,
+  `letter_generation_attempted_at`, `created_at`, `updated_at`.
+- Relations: `company_id` reference `companies.id`; `source_id` reference
+  `sources_registry.id`; parent de `application_targets`, `applications`,
+  `cv_documents`, `interview_sessions`, `learning_feedback`.
+
+#### `application_targets`
+
+- Role: chemin concret de candidature pour une entreprise/offre.
+- Colonnes: `id`, `company_id`, `job_opening_id`, `apply_type`,
+  `apply_url`, `contact_email`, `contact_name`, `confidence_score`,
+  `recommended_action`, `api_contract_json`, `discovered_at`, `validated_at`.
+- Relations: `company_id` reference `companies.id`; `job_opening_id`
+  reference `job_openings.id`; parent possible de `applications`.
+
+#### `applications`
+
+- Role: candidature candidate -> entreprise/offre.
+- Colonnes: `id`, `user_id`, `company_id`, `job_opening_id`,
+  `application_target_id`, `applied_at`, `application_type`, `cv_version`,
+  `message_version`, `contact_used`, `status`, `next_followup_at`,
+  `followup_count`, `last_followup_at`, `response_detected_at`,
+  `response_channel`, `result`, `evidence_path`, `notes`,
+  `cover_letter_body`.
+- Relations: `user_id` reference `users.id`; `company_id` reference
+  `companies.id`; `job_opening_id` reference `job_openings.id`;
+  `application_target_id` reference `application_targets.id`; parent de
+  `application_send_attempts`, `application_followup_attempts`,
+  `learning_feedback`, `interview_sessions`.
+
+#### `application_send_attempts`
+
+- Role: tentatives d'envoi de candidature.
+- Colonnes: `id`, `application_id`, `channel`, `recipient`, `sender`,
+  `subject`, `status`, `provider_message_id`, `error_code`, `error_message`,
+  `attempted_at`.
+- Relations: `application_id` reference `applications.id`.
+
+#### `application_followup_attempts`
+
+- Role: tentatives de relance.
+- Colonnes: `id`, `application_id`, `followup_number`, `channel`,
+  `message_body`, `status`, `provider_message_id`, `attempted_at`.
+- Relations: `application_id` reference `applications.id`.
+
+#### `application_clarification_tasks`
+
+- Role: questions de clarification bloquant ou ameliorant les candidatures.
+- Colonnes: `id`, `user_id`, `clarification_key`, `question`,
+  `target_field`, `reason`, `application_ids_json`, `blocker_count`,
+  `reusable`, `sensitive`, `status`, `answer_value`, `answer_source`,
+  `evidence_json`, `created_at`, `updated_at`, `answered_at`.
+- Relations: `user_id` reference logiquement `users.id`; les candidatures sont
+  referencees par `application_ids_json`.
+
+#### `learning_feedback`
+
+- Role: retours et resultats servant a apprendre de la campagne.
+- Colonnes: `id`, `user_id`, `application_id`, `company_id`,
+  `job_opening_id`, `cv_document_id`, `outcome`, `outcome_at`, `source`,
+  `channel`, `template`, `cv_version`, `message_version`, `contact_used`,
+  `score`, `notes`, `evidence_json`, `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`; `application_id` reference
+  `applications.id`; `company_id` reference `companies.id`; `job_opening_id`
+  reference `job_openings.id`; `cv_document_id` reference `cv_documents.id`.
+
+#### `form_templates`
+
+- Role: signatures et mappings de formulaires/ATS.
+- Colonnes: `id`, `platform`, `source_url`, `form_signature`, `form_name`,
+  `learned`, `confidence_score`, `fields_json`, `mapping_json`,
+  `failure_notes`, `created_at`, `updated_at`.
+- Sensible: ne doit pas apprendre de champs secrets/captcha reutilisables.
+
+#### `interview_sessions`
+
+- Role: sessions de preparation entretien.
+- Colonnes: `id`, `user_id`, `application_id`, `company_id`, `opening_id`,
+  `scheduled_at`, `status`, `interview_type`, `interviewer_persona`,
+  `context_snapshot_json`, `questions_json`, `overall_score`,
+  `summary_feedback_json`, `notes`, `started_at`, `completed_at`,
+  `created_at`, `updated_at`.
+- Relations: `user_id` reference `users.id`; `application_id` reference
+  `applications.id`; `company_id` reference `companies.id`; `opening_id`
+  reference `job_openings.id`.
+
+#### `simulation_responses`
+
+- Role: reponses donnees pendant une simulation d'entretien.
+- Colonnes: `id`, `interview_session_id`, `question_order`,
+  `question_text`, `answer_text`, `feedback_json`, `score`, `created_at`.
+- Relations: `interview_session_id` reference `interview_sessions.id`.
+
+#### `workflow_runs`
+
+- Role: ledger durable des runs de workflow.
+- Colonnes: `id`, `user_id`, `workspace_id`, `workflow_name`, `status`,
+  `mode`, `started_at`, `queued_at`, `claimed_at`, `finished_at`,
+  `cancel_requested_at`, `duration_seconds`, `triggered_by`, `dry_run`,
+  `limits_json`, `consent_snapshot_json`, `summary_json`,
+  `artifact_links_json`, `error_message`, `retry_of_run_id`,
+  `resume_of_run_id`.
+- Relations: `user_id` reference `users.id`; parent de `workflow_run_steps`;
+  `retry_of_run_id` et `resume_of_run_id` reference potentiellement
+  `workflow_runs.id`.
+
+#### `workflow_run_steps`
+
+- Role: ledger des etapes d'un run.
+- Colonnes: `id`, `workflow_run_id`, `user_id`, `workspace_id`,
+  `step_name`, `status`, `started_at`, `finished_at`, `duration_seconds`,
+  `progress_json`, `summary_json`, `artifact_links_json`, `error_message`.
+- Relations: `workflow_run_id` reference `workflow_runs.id`; `user_id`
+  reference `users.id`.
+
+#### `execution_logs`
+
+- Role: journal historique de runs crawler/operations.
+- Colonnes: `id`, `run_type`, `started_at`, `finished_at`,
+  `sources_checked`, `companies_added`, `jobs_added`, `companies_updated`,
+  `errors_count`, `summary`, `status`.
+
+#### `api_idempotency_records`
+
+- Role: cache d'idempotence API par utilisateur/route/cle.
+- Colonnes: `id`, `user_id`, `method`, `route_key`, `idempotency_key`,
+  `payload_hash`, `status_code`, `response_json`, `created_at`,
+  `updated_at`.
+- Relations: `user_id` reference `users.id`.
+
+#### `llm_usage`
+
+- Role: ledger business d'usage tokens LLM.
+- Colonnes: `id`, `user_id`, `model`, `operation`, `prompt_tokens`,
+  `completion_tokens`, `total_tokens`, `workflow_run_id`,
+  `workflow_step_id`, `workflow_step_name`, `feature_name`, `prompt_name`,
+  `prompt_version`, `provider`, `is_synthetic`, `correlation_id`,
+  `created_at`.
+- Relations: `user_id` reference logiquement `users.id`; peut pointer vers
+  `workflow_runs` / `workflow_run_steps`.
+
+#### `live_action_audit_log`
+
+- Role: journal append-only des actions reelles autorisees ou bloquees.
+- Colonnes: `id`, `user_id`, `action_type`, `target_type`, `target_id`,
+  `dry_run`, `allowed`, `consent_key`, `consent_value`, `status`,
+  `error_code`, `error_detail`, `metadata_json`, `created_at`.
+- Relations: `user_id` reference logiquement `users.id`.
+
+### Tables auxiliaires creees hors `schema.sql`
+
+#### `diagnostics_log`
+
+- Source: `app.observability.diagnostics.ensure_diagnostics_table`.
+- Role: journal local redige des evenements techniques et de telemetrie.
+- Colonnes: `id`, `correlation_id`, `event_type`, `level`, `user_id`,
+  `route`, `status`, `duration_ms`, `error_class`, `error_summary`,
+  `detail_json`, `created_at`.
+- Sensible: `detail_json` et `error_summary` sont rediges avant persistence.
+  La telemetrie UI consentie est stockee ici avec `event_type='telemetry'`.
+
+#### `bug_reports`
+
+- Source: `app.observability.bug_report.ensure_bug_reports_table`.
+- Role: rapports de bug rediges, rattaches a une correlation et a un
+  instantane de diagnostics.
+- Colonnes: `id`, `user_id`, `correlation_id`, `title`, `description`,
+  `severity`, `route`, `visible_error`, `env_json`, `log_snapshot_json`,
+  `codex_handoff`, `status`, `created_at`, `updated_at`.
+
+#### `llm_observability_events`
+
+- Source: `app.llm_observability.persistence.ensure_llm_observability_tables`.
+- Role: observabilite locale des appels LLM, plus detaillee que le ledger
+  business `llm_usage`.
+- Colonnes: `id`, `user_id`, `model`, `provider`, `operation`,
+  `prompt_tokens`, `completion_tokens`, `total_tokens`,
+  `estimated_cost_usd`, `latency_ms`, `time_to_first_token_ms`, `status`,
+  `error_class`, `error_summary`, `prompt_name`, `prompt_version`,
+  `correlation_id`, `is_synthetic`, `created_at`.
+- Sensible: les payloads d'observabilite doivent etre rediges avant stockage.
+
+#### `prompt_versions`
+
+- Source: `app.llm_observability.persistence.ensure_llm_observability_tables`.
+- Role: catalogue local des versions de prompts.
+- Colonnes: `id`, `name`, `version`, `description`, `active`,
+  `metadata_json`, `created_at`, `updated_at`.
+
+#### `prompt_evaluations`
+
+- Source: `app.llm_observability.persistence.ensure_llm_observability_tables`.
+- Role: evaluations de prompts.
+- Colonnes: `id`, `prompt_name`, `prompt_version`, `evaluator`, `score`,
+  `label`, `notes`, `metadata_json`, `created_at`.
+
+### Contraintes de modele a respecter
+
+- Toute nouvelle table contenant des donnees personnelles doit porter une
+  frontiere d'isolation explicite (`user_id`, `workspace_id` ou justification
+  documentee si catalogue global).
+- Les donnees utilisateur, CV, documents, candidatures, secrets, runs,
+  idempotence, audit live, usage LLM et diagnostics doivent etre filtrables par
+  utilisateur avant exposition API.
+- Les colonnes JSON doivent rester des instantanes inspectables, pas des
+  sources de verite concurrentes qui remplacent les tables principales.
+- Les projections externes ou exports ne doivent pas devenir des sources de
+  verite et ne doivent pas reinjecter silencieusement des edits externes dans
+  la base locale.

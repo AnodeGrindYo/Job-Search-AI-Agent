@@ -85,6 +85,15 @@ This gate must be evidence-based. It should not mark the product commercial-read
   passed; `python scripts/validate_tracking_governance.py` passed. Full
   `python dev.py validate` not run because this is documentation/tracking only
   and the command is known to take more than 50 minutes.
+- INIT-0160-A3 (DONE, current patch): detailed data model schema appended to
+  `docs/data_inventory.md`.
+  Scope: add a Mermaid relationship overview and a table-by-table dictionary
+  covering the main SQLite schema plus auxiliary diagnostics, bug-report and
+  LLM-observability tables created outside `schema.sql`.
+  Validation: `git diff --check -- docs/data_inventory.md tracking/items/INIT-0160-commercial-readiness-gate-for-cli-api-ai-job-search-agent.md`
+  passed; `python scripts/validate_tracking_governance.py` passed. Full
+  `python dev.py validate` not run because this is documentation/tracking only
+  and the command is known to take more than 50 minutes.
 
 
 ## Prompt executable
