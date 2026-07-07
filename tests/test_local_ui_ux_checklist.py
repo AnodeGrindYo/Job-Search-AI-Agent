@@ -128,11 +128,19 @@ class LocalUiUxChecklistRecipeTests(unittest.TestCase):
         layout_css = (repo_root / "ui/src/styles/layout.css").read_text(encoding="utf-8")
         chat_css = (repo_root / "ui/src/styles/chat.css").read_text(encoding="utf-8")
         components_css = (repo_root / "ui/src/styles/components.css").read_text(encoding="utf-8")
+        cv_start_widget = (
+            repo_root / "ui/src/features/assistant/widgets/CvStartWidget.tsx"
+        ).read_text(encoding="utf-8")
+        chat_home = (repo_root / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
+            encoding="utf-8"
+        )
 
         self.assertIn("@media (max-width: 899px)", chat_css)
         self.assertIn("bottomnav", layout_css)
         self.assertIn("mobile-menu", layout_css)
         self.assertIn("grid-template-columns: repeat(auto-fit", components_css)
+        self.assertNotIn("CvChatBuilder", cv_start_widget)
+        self.assertIn("CV_BUILDER_TURNS", chat_home)
 
 
 if __name__ == "__main__":

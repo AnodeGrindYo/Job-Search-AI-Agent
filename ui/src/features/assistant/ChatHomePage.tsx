@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assistantApi, type AssistantStreamEvent } from "../../api/endpoints/assistant";
+import { onboardingApi } from "../../api/endpoints/onboarding";
 import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
+import { CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 import {
@@ -18,6 +20,7 @@ const nextId = () => `assistant-${++seq}`;
 function turnsToMessages(
   turns: StoredTurn[],
   onRefreshContext: () => void,
+  onStartCvBuild: () => void,
 ): ChatMessage[] {
   return turns.flatMap((turn) => {
     const items: ChatMessage[] = [];
@@ -34,13 +37,17 @@ function turnsToMessages(
       });
     }
     if (turn.role === "agent" && Array.isArray(turn.widgets)) {
-      for (const widget of turn.widgets) {
+      for (const [index, widget] of turn.widgets.entries()) {
         items.push({
-          id: nextId(),
+          id: `${turn.id}-widget-${index}`,
           role: "agent",
           widget: true,
           content: (
-            <AssistantWidgetRenderer widget={widget} onRefreshContext={onRefreshContext} />
+            <AssistantWidgetRenderer
+              widget={widget}
+              onRefreshContext={onRefreshContext}
+              onStartCvBuild={onStartCvBuild}
+            />
           ),
         });
       }
@@ -94,6 +101,10 @@ export function ChatHomePage() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [bootstrapping, setBootstrapping] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [cvBuilderActive, setCvBuilderActive] = useState(false);
+  const [cvBuilderTurnIndex, setCvBuilderTurnIndex] = useState(0);
+  const [cvBuilderPending, setCvBuilderPending] = useState(false);
+  const cvBuilderActiveRef = useRef(false);
   const userId = me?.user_id ?? null;
 
   const appendReply = useCallback((reply: AssistantReply) => {
@@ -151,6 +162,8 @@ export function ChatHomePage() {
       setSuggestions([]);
       setBootstrapping(false);
       setStreaming(false);
+      setCvBuilderActive(false);
+      cvBuilderActiveRef.current = false;
       return;
     }
     const cached = loadAssistantConversation(userId);
@@ -229,12 +242,91 @@ export function ChatHomePage() {
     };
   }, [userId]);
 
+  const startCvBuild = useCallback(() => {
+    if (cvBuilderActiveRef.current) {
+      return;
+    }
+    cvBuilderActiveRef.current = true;
+    setCvBuilderActive(true);
+    setCvBuilderTurnIndex(0);
+    setSuggestions([]);
+    setTurns((current) => [
+      ...current,
+      {
+        id: nextId(),
+        role: "agent",
+        text: CV_BUILDER_TURNS[0].question,
+      },
+    ]);
+  }, []);
+
   const messages = useMemo(
-    () => turnsToMessages(turns, () => void refreshContext()),
-    [refreshContext, turns],
+    () => turnsToMessages(turns, () => void refreshContext(), startCvBuild),
+    [refreshContext, startCvBuild, turns],
   );
 
+  const handleCvBuilderSend = async (text: string) => {
+    const turn = CV_BUILDER_TURNS[cvBuilderTurnIndex];
+    if (!turn || cvBuilderPending) {
+      return;
+    }
+    setTurns((current) => [...current, { id: nextId(), role: "user", text }]);
+    setCvBuilderPending(true);
+    try {
+      await onboardingApi.submitStep(
+        turn.step,
+        { [turn.answerKey]: text },
+        { complete: true },
+      );
+      const isLast = cvBuilderTurnIndex + 1 >= CV_BUILDER_TURNS.length;
+      if (isLast) {
+        setTurns((current) => [
+          ...current,
+          {
+            id: nextId(),
+            role: "agent",
+            text:
+              `${turn.ack} Votre CV de reference est construit. ` +
+              "Vous pouvez le relire et completer les details quand vous voulez.",
+          },
+        ]);
+        setCvBuilderActive(false);
+        cvBuilderActiveRef.current = false;
+        notify("CV construit avec l'IA", "success");
+        void refreshContext();
+      } else {
+        const nextTurn = CV_BUILDER_TURNS[cvBuilderTurnIndex + 1];
+        setCvBuilderTurnIndex((index) => index + 1);
+        setTurns((current) => [
+          ...current,
+          {
+            id: nextId(),
+            role: "agent",
+            text: `${turn.ack} ${nextTurn.question}`,
+          },
+        ]);
+      }
+    } catch {
+      setTurns((current) => [
+        ...current,
+        {
+          id: nextId(),
+          role: "agent",
+          text:
+            "Je n'ai pas pu traiter cette reponse correctement. " +
+            "Reformulez, ou reessayez dans un instant.",
+        },
+      ]);
+    } finally {
+      setCvBuilderPending(false);
+    }
+  };
+
   const handleSend = (text: string) => {
+    if (cvBuilderActiveRef.current) {
+      void handleCvBuilderSend(text);
+      return;
+    }
     if (streaming) {
       return;
     }
@@ -296,11 +388,15 @@ export function ChatHomePage() {
       variant="page"
       messages={messages}
       onSend={handleSend}
-      pending={bootstrapping || streaming}
       suggestions={suggestions}
-      placeholder="Dites-moi ce que vous voulez reprendre ou deleguer..."
+      placeholder={
+        cvBuilderActive
+          ? "Votre reponse..."
+          : "Dites-moi ce que vous voulez reprendre ou deleguer..."
+      }
       hint="Parlez a FastJob comme a votre agent: CV, profil, offres, candidatures, auto-pilote, statistiques."
       disabled={status !== "authenticated"}
+      pending={bootstrapping || streaming || cvBuilderPending}
     />
   );
 }

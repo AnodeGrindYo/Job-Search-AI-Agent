@@ -13,7 +13,7 @@ interface BuilderTurn {
   ack: string;
 }
 
-const TURNS: BuilderTurn[] = [
+export const CV_BUILDER_TURNS: BuilderTurn[] = [
   {
     step: 1,
     answerKey: "parcours",
@@ -102,7 +102,7 @@ const TURNS: BuilderTurn[] = [
 
 let messageSeq = 0;
 const nextId = () => `cv-${++messageSeq}`;
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 interface StoredBuilderMessage {
   id: string;
@@ -122,7 +122,7 @@ function storageKey(userId: number | null): string | null {
 }
 
 function initialMessages(): ChatMessage[] {
-  return [{ id: nextId(), role: "agent", content: TURNS[0].question }];
+  return [{ id: nextId(), role: "agent", content: CV_BUILDER_TURNS[0].question }];
 }
 
 function serializeMessages(messages: ChatMessage[]): StoredBuilderMessage[] {
@@ -167,7 +167,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
       if (parsed.version !== STORAGE_VERSION || !Array.isArray(parsed.messages)) {
         return;
       }
-      setTurnIndex(Math.min(Math.max(Number(parsed.turnIndex) || 0, 0), TURNS.length - 1));
+      setTurnIndex(Math.min(Math.max(Number(parsed.turnIndex) || 0, 0), CV_BUILDER_TURNS.length - 1));
       setDone(Boolean(parsed.done));
       setMessages(
         parsed.messages.length > 0
@@ -204,7 +204,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
   };
 
   const handleSend = async (text: string) => {
-    const turn = TURNS[turnIndex];
+    const turn = CV_BUILDER_TURNS[turnIndex];
     if (!turn || pending || done) {
       return;
     }
@@ -218,7 +218,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         { complete: true },
       );
 
-      const isLast = turnIndex + 1 >= TURNS.length;
+      const isLast = turnIndex + 1 >= CV_BUILDER_TURNS.length;
       if (isLast) {
         append({
           id: nextId(),
@@ -231,7 +231,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         onProfileBuilt();
         notify("CV construit avec l'IA", "success");
       } else {
-        const nextTurn = TURNS[turnIndex + 1];
+        const nextTurn = CV_BUILDER_TURNS[turnIndex + 1];
         setTurnIndex((index) => index + 1);
         append({
           id: nextId(),

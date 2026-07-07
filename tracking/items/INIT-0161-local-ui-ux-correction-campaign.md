@@ -784,3 +784,15 @@ nothing is sent without explicit consent.
   and clicking "Je n'ai pas de fichier CV" displays the CV builder in the same
   chat. Full `python dev.py validate` has not been rerun for this small
   follow-up slice.
+- INIT-0161-ASSISTANT-CV-SINGLE-COMPOSER (DONE, current patch): corrective
+  slice after live browser feedback that clicking "Je n'ai pas de fichier CV"
+  still displayed two text inputs. Scope: remove the nested `CvChatBuilder`
+  from the assistant CV widget, route CV-building answers through the main
+  assistant composer, keep the CV question/answer history in the same chat
+  transcript, stabilize widget message IDs so widget effects do not restart on
+  every render, and keep `CvChatBuilder` only for the dedicated CV page reached
+  from the left menu. Validation run: isolated UI build passed; `python -m
+  unittest tests.test_server_assistant tests.test_local_ui_ux_checklist -v`
+  passed (15 tests OK); live Selenium check against `http://127.0.0.1:8421/`
+  passed and asserted exactly one visible `textarea` after clicking "Je n'ai
+  pas de fichier CV", with the CV-builder placeholder on the main composer.

@@ -15,9 +15,11 @@ import { AnalyticsWidget } from "./AnalyticsWidget";
 export function AssistantWidgetRenderer({
   widget,
   onRefreshContext,
+  onStartCvBuild,
 }: {
   widget: AssistantWidget;
   onRefreshContext?: () => void;
+  onStartCvBuild?: () => void;
 }) {
   switch (widget.type) {
     case "links":
@@ -40,6 +42,7 @@ export function AssistantWidgetRenderer({
         <CvStartWidget
           initialMode={widget.status === "build" ? "build" : "import"}
           onRefreshContext={onRefreshContext}
+          onStartBuild={onStartCvBuild}
         />
       );
     case "cv_import":
