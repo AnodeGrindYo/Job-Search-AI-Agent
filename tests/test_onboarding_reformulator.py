@@ -104,6 +104,33 @@ class TestOnboardingReformulation(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    def test_default_path_extracts_skills_without_model_wait(self):
+        result = reformulate_step(
+            2,
+            {"competences": "accueil, telephone, Excel moyen, organisation, mail"},
+        )
+
+        self.assertEqual(
+            result["skills_required"],
+            ["accueil", "telephone", "Excel moyen", "organisation", "mail"],
+        )
+
+    def test_default_path_extracts_target_roles_and_geography(self):
+        result = reformulate_step(
+            3,
+            {
+                "postes": "assistante administrative junior, secretaire polyvalente",
+                "geographie": "Lyon, Villeurbanne, hybride si possible",
+            },
+        )
+
+        self.assertEqual(
+            result["target_roles"],
+            ["assistante administrative junior", "secretaire polyvalente"],
+        )
+        self.assertEqual(result["remote_level"], "hybrid")
+        self.assertIn("Lyon", result["onsite_zones"])
+
 
 class TestBuildAccumulatedProfile(unittest.TestCase):
     def test_merges_step_results_in_step_order(self):

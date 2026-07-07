@@ -128,6 +128,107 @@ def _format_answers(answers: dict[str, str]) -> str:
     )
 
 
+def _split_terms(text: str) -> list[str]:
+    terms: list[str] = []
+    for raw in re.split(r"[,;\n]+|\bet\b|\bou\b", text, flags=re.IGNORECASE):
+        item = raw.strip(" .:-")
+        if len(item) >= 3 and item.lower() not in {"non", "oui", "rien"}:
+            terms.append(item)
+    return terms[:10]
+
+
+def _combined_answers(answers: dict[str, str]) -> str:
+    return " ".join(value.strip() for value in answers.values() if value.strip())
+
+
+def _remote_level(text: str) -> str | None:
+    normalized = text.lower()
+    if "full remote" in normalized or "100%" in normalized or "teletravail complet" in normalized:
+        return "full_remote"
+    if "hybride" in normalized or "hybrid" in normalized:
+        return "hybrid"
+    if "sur site" in normalized or "presentiel" in normalized:
+        return "onsite"
+    return None
+
+
+def _onsite_zones(text: str) -> list[str]:
+    zones: list[str] = []
+    for token in re.split(r"[,;/\n]+", text):
+        candidate = token.strip(" .")
+        if not candidate:
+            continue
+        words = candidate.split()
+        if 1 <= len(words) <= 3 and any(word[:1].isupper() for word in words):
+            zones.append(candidate)
+    return zones[:6]
+
+
+def _deterministic_reformulate_step(
+    step: int,
+    answers: dict[str, str],
+    accumulated: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    del accumulated
+    text = _combined_answers(answers)
+    if not text:
+        return None
+
+    if step == 1:
+        return {
+            "headline": next(iter(answers.values()), "").strip()[:120],
+            "summary": text[:600],
+            "experiences": [
+                {"raw_text": value.strip()}
+                for value in answers.values()
+                if value.strip()
+            ],
+            "education_entries": [],
+        }
+    if step == 2:
+        skills = _split_terms(text)
+        return {
+            "skills_required": skills[:8],
+            "skills_nice_to_have": [],
+            "core_skills": skills,
+        }
+    if step == 3:
+        target_roles = _split_terms(" ".join(
+            value for key, value in answers.items() if key in {"postes", "roles", "target_roles"}
+        )) or _split_terms(text)[:3]
+        geography_text = " ".join(
+            value
+            for key, value in answers.items()
+            if key in {"geographie", "geography", "zones", "location"}
+        ) or text
+        return {
+            "target_roles": target_roles,
+            "remote_level": _remote_level(text),
+            "min_salary": None,
+            "max_salary": None,
+            "salary_currency": "EUR",
+            "onsite_zones": _onsite_zones(geography_text),
+        }
+    if step == 4:
+        return {
+            "motivation": text[:500],
+            "preferred_industries": [],
+            "blacklisted_sectors": _split_terms(
+                " ".join(value for key, value in answers.items() if key in {"secteurs", "avoid", "limites"})
+            ),
+            "blacklisted_companies": [],
+            "blacklisted_keywords": _split_terms(text)[:8],
+            "portfolio_url": None,
+        }
+    if step == 5:
+        return {
+            "headline": text[:120],
+            "summary": text[:600],
+            "review_notes": text[:600],
+        }
+    return None
+
+
 def reformulate_step(
     step: int,
     answers: dict[str, str],
@@ -144,6 +245,11 @@ def reformulate_step(
     if language not in SUPPORTED_LANGUAGES:
         logger.debug("Unsupported onboarding language: %s", language)
         return None
+
+    if generate_fn is None:
+        deterministic = _deterministic_reformulate_step(step, answers, accumulated)
+        if deterministic is not None:
+            return deterministic
 
     prompt = _STEP_PROMPTS[step].format(
         language=language,
