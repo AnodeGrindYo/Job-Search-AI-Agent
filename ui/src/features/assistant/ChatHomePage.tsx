@@ -3,7 +3,7 @@ import { assistantApi, type AssistantStreamEvent } from "../../api/endpoints/ass
 import { onboardingApi } from "../../api/endpoints/onboarding";
 import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
-import { CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
+import { buildCvBuilderAgentText, CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 import { routeIntent } from "./intents";
@@ -297,9 +297,7 @@ export function ChatHomePage() {
     const agentTurn: StoredTurn = {
       id: nextId(),
       role: "agent",
-      text: isLast
-        ? `${turn.ack} Votre base de candidature est prete. Je peux maintenant chercher des offres et preparer des candidatures a partir de ces elements; vous pourrez corriger les details quand vous voulez.`
-        : `${turn.ack} ${nextTurn.question}`,
+      text: buildCvBuilderAgentText(turn, text, isLast ? undefined : nextTurn),
     };
     setTurns((current) => [...current, userTurn, agentTurn]);
     if (isLast) {

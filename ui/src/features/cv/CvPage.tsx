@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { Card } from "../../components/ui/Card";
 import { Tabs } from "../../components/ui/Tabs";
-import { CvChatBuilder } from "./CvChatBuilder";
 import { CvImportPanel } from "../profile/CvImportPanel";
 import { CvBuilderForm } from "./CvBuilderForm";
 import { CvDocumentsPanel } from "./CvDocumentsPanel";
@@ -35,10 +35,21 @@ export function CvPage() {
       <div className="stack">
         <Tabs items={TABS} active={tab} onChange={setTab} />
         {tab === "chat" && (
-          <CvChatBuilder
-            onProfileBuilt={() => undefined}
-            onReviewManually={() => setTab("manual")}
-          />
+          <Card
+            title="Construire avec l'assistant"
+            actions={
+              <Link to="/" className="btn btn--primary">
+                Reprendre dans l'assistant
+              </Link>
+            }
+          >
+            <p className="small muted">
+              La construction du CV se fait dans le fil principal pour conserver
+              tout l'historique du run au meme endroit. Revenez a l'assistant,
+              puis choisissez "Je n'ai pas de fichier CV" ou demandez a
+              construire votre CV.
+            </p>
+          </Card>
         )}
         {tab === "import" && <CvImportPanel onImported={() => setTab("manual")} />}
         {tab === "manual" && (

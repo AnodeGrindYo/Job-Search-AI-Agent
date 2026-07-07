@@ -100,6 +100,114 @@ export const CV_BUILDER_TURNS: BuilderTurn[] = [
   },
 ];
 
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function compactAnswer(value: string, max = 140): string {
+  const cleaned = value.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
+  if (cleaned.length <= max) {
+    return cleaned;
+  }
+  return `${cleaned.slice(0, max - 1)}…`;
+}
+
+function splitKeywords(value: string): string[] {
+  return value
+    .split(/[,;.\n]+|\bet\b|\bou\b/gi)
+    .map((item) => item.trim())
+    .filter((item) => item.length >= 3)
+    .slice(0, 8);
+}
+
+function detectUncertainty(value: string): boolean {
+  const text = normalizeText(value);
+  return /\b(peut[- ]?etre|je crois|je sais pas|je ne sais pas|pas trop|pas sur|pas sure|environ|approximatif|je sais plus|je ne sais plus|a verifier|pas certain|pas certaine)\b/.test(text);
+}
+
+function detectDateUncertainty(value: string): boolean {
+  const text = normalizeText(value);
+  return /\b(je crois|plutot|environ|approximatif|pas sur|pas sure|je sais plus|je ne sais plus)\b/.test(text)
+    && /\b(19|20)\d{2}\b/.test(text);
+}
+
+function cleanMissionText(value: string): string {
+  return compactAnswer(
+    value
+      .replace(/\bplannig\b/gi, "planning")
+      .replace(/\bj ai\b/gi, "j'ai")
+      .replace(/\btel\b/gi, "telephone"),
+  );
+}
+
+function buildInsight(turn: BuilderTurn, answer: string): string | null {
+  const text = normalizeText(answer);
+  const keywords = splitKeywords(answer);
+  const question = normalizeText(turn.question);
+
+  if (turn.answerKey === "parcours" && question.includes("type de poste")) {
+    const uncertainty = detectUncertainty(answer)
+      ? " Je le garde comme une piste a confirmer, pas comme une decision definitive."
+      : "";
+    return `Premiere cible reperee: ${compactAnswer(answer)}.${uncertainty}`;
+  }
+  if (turn.answerKey === "parcours" && detectDateUncertainty(answer)) {
+    return "Je garde ces dates comme approximatives, a confirmer plus tard, sans bloquer la suite.";
+  }
+  if (
+    turn.answerKey === "parcours"
+    && question.includes("missions principales")
+    && /\b(mission|client|accueil|caisse|planning|rangement|appel|telephone|mail)\b/.test(text)
+  ) {
+    return `Version exploitable pour le CV: ${cleanMissionText(answer)}.`;
+  }
+  if (turn.answerKey === "parcours" && detectUncertainty(answer)) {
+    return "Je le note comme information incertaine, et je vous aiderai a la presenter sans vous mettre en difficulte.";
+  }
+  if (turn.answerKey === "competences" && keywords.length > 0) {
+    return `Competences reperees: ${keywords.join(", ")}.`;
+  }
+  if (turn.answerKey === "outils" && keywords.length > 0) {
+    const suffix = detectUncertainty(answer)
+      ? " Je garde les outils incertains comme hypotheses, pas comme affirmations."
+      : "";
+    return `Outils reperes: ${keywords.join(", ")}.${suffix}`;
+  }
+  if (turn.answerKey === "postes" && keywords.length > 0) {
+    return `Cible de recherche: ${keywords.join(", ")}.`;
+  }
+  if (turn.answerKey === "geographie") {
+    return "Je garde ces contraintes pour eviter les offres incompatibles avec votre quotidien.";
+  }
+  if (turn.answerKey === "secteurs") {
+    return "Je les traiterai comme limites a respecter avant de proposer ou preparer des candidatures.";
+  }
+  return null;
+}
+
+export function buildCvBuilderAgentText(
+  turn: BuilderTurn,
+  answer: string,
+  nextTurn?: BuilderTurn,
+): string {
+  const insight = buildInsight(turn, answer);
+  const parts = [turn.ack];
+  if (insight) {
+    parts.push(insight);
+  }
+  if (nextTurn) {
+    parts.push(nextTurn.question);
+  } else {
+    parts.push(
+      "Votre base de candidature est prete. Je peux maintenant chercher des offres et preparer des candidatures a partir de ces elements; vous pourrez corriger les details quand vous voulez.",
+    );
+  }
+  return parts.join(" ");
+}
+
 let messageSeq = 0;
 const nextId = () => `cv-${++messageSeq}`;
 const STORAGE_VERSION = 2;
@@ -223,9 +331,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         append({
           id: nextId(),
           role: "agent",
-          content:
-            `${turn.ack} Votre CV de reference est construit. ` +
-            "Vous pouvez le relire et completer les details quand vous voulez.",
+          content: buildCvBuilderAgentText(turn, text),
         });
         setDone(true);
         onProfileBuilt();
@@ -236,7 +342,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         append({
           id: nextId(),
           role: "agent",
-          content: `${turn.ack} ${nextTurn.question}`,
+          content: buildCvBuilderAgentText(turn, text, nextTurn),
         });
       }
     } catch {

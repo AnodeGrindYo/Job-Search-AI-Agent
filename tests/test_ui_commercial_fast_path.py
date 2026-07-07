@@ -98,6 +98,37 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("get_onboarding_state", source)
         self.assertIn("PRAGMA busy_timeout = 100", source)
 
+    def test_main_chat_uses_contextual_cv_builder_reply(self) -> None:
+        source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("buildCvBuilderAgentText(turn, text", source)
+        self.assertNotIn("`${turn.ack} ${nextTurn.question}`", source)
+
+    def test_cv_builder_reply_handles_confused_answers(self) -> None:
+        source = (ROOT / "ui/src/features/cv/CvChatBuilder.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        for expected in [
+            "dates comme approximatives",
+            "Version exploitable pour le CV",
+            "Competences reperees",
+            "outils incertains comme hypotheses",
+            "contraintes pour eviter les offres incompatibles",
+        ]:
+            self.assertIn(expected, source)
+
+    def test_cv_page_does_not_render_competing_chat_builder(self) -> None:
+        source = (ROOT / "ui/src/features/cv/CvPage.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("CvChatBuilder", source)
+        self.assertIn("Reprendre dans l'assistant", source)
+        self.assertIn("fil principal", source)
+
 
 if __name__ == "__main__":
     unittest.main()
