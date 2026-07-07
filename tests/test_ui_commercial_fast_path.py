@@ -208,6 +208,33 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("A corriger avant envoi", source)
         self.assertIn("disabled={!ready}", source)
 
+    def test_detail_pages_have_loading_fallbacks_and_id_guards(self) -> None:
+        pages = [
+            (
+                "ui/src/features/openings/OpeningDetailPage.tsx",
+                "Ouverture de l'offre",
+                "Retour aux offres",
+                "openingsApi.get(id)",
+            ),
+            (
+                "ui/src/features/applications/ApplicationDetailPage.tsx",
+                "Ouverture de la candidature",
+                "Retour aux candidatures",
+                "applicationsApi.get(id)",
+            ),
+        ]
+
+        for relative_path, loading_title, back_label, api_call in pages:
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            self.assertIn("const validId = Number.isInteger(id) && id > 0", source)
+            self.assertIn(api_call, source)
+            self.assertIn("{ enabled: validId }", source)
+            self.assertIn("if (query.loading)", source)
+            self.assertIn("LoadingFallback", source)
+            self.assertIn(loading_title, source)
+            self.assertIn(back_label, source)
+            self.assertIn("emptyAction=", source)
+
 
 if __name__ == "__main__":
     unittest.main()
