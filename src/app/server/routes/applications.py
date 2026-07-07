@@ -234,8 +234,10 @@ def _list_applications(
 
 def _get_application_detail(
     connection: sqlite3.Connection,
-    application: ApplicationRecord,
-) -> dict[str, object]:
+    *,
+    application_id: int,
+    user_id: int,
+) -> dict[str, object] | None:
     row = connection.execute(
         f"""
         SELECT
@@ -251,11 +253,25 @@ def _get_application_detail(
         WHERE a.id = ?
           AND a.user_id = ?;
         """,
-        (application.id, application.user_id),
+        (application_id, user_id),
     ).fetchone()
-    if row is None:  # pragma: no cover - defensive guard
-        raise RuntimeError(f"failed to load application detail for id={application.id}")
+    if row is None:
+        return None
     return _serialize_application_row(row)
+
+
+def _get_saved_application_detail(
+    connection: sqlite3.Connection,
+    application: ApplicationRecord,
+) -> dict[str, object]:
+    detail = _get_application_detail(
+        connection,
+        application_id=application.id,
+        user_id=application.user_id,
+    )
+    if detail is None:  # pragma: no cover - defensive guard
+        raise RuntimeError(f"failed to load application detail for id={application.id}")
+    return detail
 
 
 def _validate_application_status(status: str) -> None:
@@ -534,14 +550,14 @@ def get_application(
     current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    application = get_application_by_id(
+    detail = _get_application_detail(
         connection,
-        application_id,
+        application_id=application_id,
         user_id=current_user.id,
     )
-    if application is None:
+    if detail is None:
         return _application_not_found(application_id)
-    return {"data": _get_application_detail(connection, application)}
+    return {"data": detail}
 
 
 @router.post(
@@ -649,7 +665,7 @@ def create_application(
         result=data.get("result"),
         evidence_path=data.get("evidence_path"),
     )
-    response = {"data": _get_application_detail(connection, application)}
+    response = {"data": _get_saved_application_detail(connection, application)}
     if idempotency_request is not None:
         response["idempotency"] = {
             "key": idempotency_request.key,
@@ -712,7 +728,7 @@ def patch_application(
         evidence_path=application.evidence_path,
         cover_letter_body=application.cover_letter_body,
     )
-    return {"data": _get_application_detail(connection, updated)}
+    return {"data": _get_saved_application_detail(connection, updated)}
 
 
 @router.put("/applications/{application_id}/letter")
@@ -758,7 +774,7 @@ def update_application_letter(
         evidence_path=application.evidence_path,
         cover_letter_body=updates.get("cover_letter_body", application.cover_letter_body),
     )
-    detail = _get_application_detail(connection, updated)
+    detail = _get_saved_application_detail(connection, updated)
     detail["letter_storage"] = {
         "kind": "message_version_metadata",
         "field": "message_version",

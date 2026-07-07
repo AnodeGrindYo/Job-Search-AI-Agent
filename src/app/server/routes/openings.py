@@ -6,9 +6,9 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
-from app.db.persistence import JobOpeningRecord, get_job_opening_by_id
+from app.db.persistence import JobOpeningRecord
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS
-from app.auth.session import get_current_user
+from app.auth.session import AuthUser, get_current_user
 from app.server.api_contract import (
     APIErrorEnvelope,
     PaginatedResponse,
@@ -170,8 +170,10 @@ def _list_openings(
 
 def _get_opening_detail(
     connection: sqlite3.Connection,
-    opening: JobOpeningRecord,
-) -> dict[str, object]:
+    *,
+    opening_id: int,
+    user_id: int,
+) -> dict[str, object] | None:
     row = connection.execute(
         f"""
         SELECT
@@ -183,14 +185,14 @@ def _get_opening_detail(
         FROM job_openings jo
         LEFT JOIN companies c ON c.id = jo.company_id
         LEFT JOIN sources_registry sr ON sr.id = jo.source_id
-        LEFT JOIN applications a ON a.job_opening_id = jo.id
+        LEFT JOIN applications a ON a.job_opening_id = jo.id AND a.user_id = ?
         WHERE jo.id = ?
         GROUP BY jo.id, c.name, c.canonical_name, sr.source_name;
         """,
-        (opening.id,),
+        (user_id, opening_id),
     ).fetchone()
-    if row is None:  # pragma: no cover - defensive guard
-        raise RuntimeError(f"failed to load opening detail for id={opening.id}")
+    if row is None:
+        return None
 
     record = _serialize_opening_row(row)
     record["applications_count"] = int(row[len(JobOpeningRecord.__dataclass_fields__) + 3])
@@ -250,9 +252,14 @@ def list_openings(
 )
 def get_opening(
     opening_id: int,
+    current_user: AuthUser = Depends(get_current_user),
     connection: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    opening = get_job_opening_by_id(connection, opening_id)
-    if opening is None:
+    detail = _get_opening_detail(
+        connection,
+        opening_id=opening_id,
+        user_id=current_user.id,
+    )
+    if detail is None:
         return _opening_not_found(opening_id)
-    return {"data": _get_opening_detail(connection, opening)}
+    return {"data": detail}

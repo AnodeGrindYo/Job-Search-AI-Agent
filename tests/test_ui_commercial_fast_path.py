@@ -241,6 +241,25 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertIn(back_label, source)
             self.assertIn("emptyAction=", source)
 
+    def test_detail_endpoints_avoid_preliminary_record_fetch(self) -> None:
+        openings_source = (ROOT / "src/app/server/routes/openings.py").read_text(
+            encoding="utf-8"
+        )
+        applications_source = (
+            ROOT / "src/app/server/routes/applications.py"
+        ).read_text(encoding="utf-8")
+
+        get_opening_block = openings_source[openings_source.index("def get_opening("):]
+        get_application_block = applications_source[
+            applications_source.index("def get_application("):
+            applications_source.index("@router.post(", applications_source.index("def get_application("))
+        ]
+
+        self.assertNotIn("get_job_opening_by_id", get_opening_block)
+        self.assertIn("a.user_id = ?", openings_source)
+        self.assertNotIn("get_application_by_id", get_application_block)
+        self.assertIn("def _get_saved_application_detail", applications_source)
+
 
 if __name__ == "__main__":
     unittest.main()

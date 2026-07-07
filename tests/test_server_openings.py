@@ -7,8 +7,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.db import connect_database
-from app.db.persistence import create_company, create_job_opening, create_source
-from app.db.persistence.users import create_session
+from app.db.persistence import create_application, create_company, create_job_opening, create_source
+from app.db.persistence.users import create_session, create_user
 from app.server import create_app
 
 
@@ -219,6 +219,43 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(payload["source_name"], "OpenCo ATS")
         self.assertEqual(payload["applications_count"], 0)
         self.assertEqual(payload["opening_url"], "https://openco.example/jobs/42")
+
+    def test_get_opening_counts_only_current_users_applications(self) -> None:
+        company_id = self._seed_company(name="ScopedCo", canonical_name="scopedco")
+        opening = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Office Assistant",
+            posting_url="https://scopedco.example/jobs/42",
+            canonical_url="https://scopedco.example/jobs/42",
+        )
+        create_application(
+            self.connection,
+            user_id=1,
+            company_id=company_id,
+            job_opening_id=opening.id,
+            application_type="opening_application",
+            status="draft",
+        )
+        other_user = create_user(
+            self.connection,
+            "opening-other@example.test",
+            "Other User",
+        )
+        create_application(
+            self.connection,
+            user_id=other_user.id,
+            company_id=company_id,
+            job_opening_id=opening.id,
+            application_type="opening_application",
+            status="draft",
+        )
+        self.connection.commit()
+
+        response = self.client.get(f"/api/v1/openings/{opening.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["applications_count"], 1)
 
     def test_not_found_route_returns_api_error_shape(self) -> None:
         response = self.client.get("/api/v1/openings/999")
