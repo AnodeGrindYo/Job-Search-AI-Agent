@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { companiesApi } from "../../../api/endpoints/companies";
 import { AsyncView } from "../../../components/ui/AsyncView";
 import { Badge } from "../../../components/ui/Badge";
@@ -9,7 +8,6 @@ import { WidgetShell } from "./WidgetShell";
 
 /** Top priority companies, surfaced in the conversation. */
 export function CompaniesWidget() {
-  const navigate = useNavigate();
   const query = useQuery(
     () => companiesApi.list({ sort: "priority_score", order: "desc", limit: 5 }),
     [],
@@ -30,7 +28,6 @@ export function CompaniesWidget() {
           <DataTable
             rows={companies}
             rowKey={(row) => asString(row.id, "?")}
-            onRowClick={(row) => navigate(`/companies/${row.id}`)}
             columns={[
               {
                 key: "name",

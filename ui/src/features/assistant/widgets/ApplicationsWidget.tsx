@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { applicationsApi } from "../../../api/endpoints/applications";
 import { AsyncView } from "../../../components/ui/AsyncView";
 import { StatusBadge } from "../../../components/ui/Badge";
@@ -9,7 +8,6 @@ import { WidgetShell } from "./WidgetShell";
 
 /** Recent applications, surfaced in the conversation. */
 export function ApplicationsWidget() {
-  const navigate = useNavigate();
   const query = useQuery(
     () => applicationsApi.list({ sort: "id", order: "desc", limit: 5 }),
     [],
@@ -31,7 +29,6 @@ export function ApplicationsWidget() {
           <DataTable
             rows={applications}
             rowKey={(row) => asString(row.id, "?")}
-            onRowClick={(row) => navigate(`/applications/${row.id}`)}
             columns={[
               {
                 key: "target",

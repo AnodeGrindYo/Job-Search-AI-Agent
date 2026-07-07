@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { interviewApi } from "../../../api/endpoints/interview";
 import { AsyncView } from "../../../components/ui/AsyncView";
 import { DataTable } from "../../../components/ui/DataTable";
@@ -8,7 +7,6 @@ import { WidgetShell } from "./WidgetShell";
 
 /** Upcoming interviews, surfaced in the conversation. */
 export function InterviewsWidget() {
-  const navigate = useNavigate();
   const query = useQuery(() => interviewApi.upcoming({ limit: 5 }), []);
   const sessions = pickList<Record<string, unknown>>(query.data, "sessions");
 
@@ -27,7 +25,6 @@ export function InterviewsWidget() {
           <DataTable
             rows={sessions}
             rowKey={(row) => asString(row.id, "?")}
-            onRowClick={(row) => navigate(`/interviews/${row.id}`)}
             columns={[
               { key: "when", header: "Date", render: (row) => formatDateTime(row.scheduled_at) },
               {

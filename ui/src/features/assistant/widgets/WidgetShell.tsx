@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 
 interface WidgetShellProps {
@@ -16,11 +15,14 @@ interface WidgetShellProps {
 export function WidgetShell({
   title,
   icon,
-  to,
+  to: _to,
   toLabel = "Ouvrir l'écran complet",
   actions,
   children,
 }: WidgetShellProps) {
+  void _to;
+  void toLabel;
+
   return (
     <section className="card" style={{ width: "100%" }}>
       <header className="card__header">
@@ -30,12 +32,6 @@ export function WidgetShell({
         </h3>
         <span className="spacer" />
         {actions}
-        {to && (
-          <Link to={to} className="small row" style={{ gap: 4 }}>
-            {toLabel}
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        )}
       </header>
       <div className="card__body">{children}</div>
     </section>

@@ -1,13 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { onboardingApi } from "../../api/endpoints/onboarding";
-import { systemApi } from "../../api/endpoints/system";
-import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
-import { RiskBanner } from "../../components/ui/RiskBanner";
-import { useQuery } from "../../hooks/useQuery";
-import { asRecord } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 
@@ -23,8 +18,8 @@ const TURNS: BuilderTurn[] = [
     step: 1,
     answerKey: "parcours",
     question:
-      "On va le faire tranquillement. Pour commencer, en une ou deux phrases: vous faites quoi aujourd'hui, ou vous cherchez quel type de poste ?",
-    ack: "C'est note. Je commence a cadrer le titre et le positionnement.",
+      "Bonjour, je vais vous aider a construire un CV clair et directement exploitable pour vos candidatures. Pour commencer, quel type de poste recherchez-vous ?",
+    ack: "C'est note. Je cadre l'objectif du CV.",
   },
   {
     step: 1,
@@ -151,18 +146,12 @@ interface CvChatBuilderProps {
 export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilderProps) {
   const { notify } = useToast();
   const { me } = useAuth();
-  const brief = useQuery(() => systemApi.topologyBrief(), []);
   const userId = me?.user_id ?? null;
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [turnIndex, setTurnIndex] = useState(0);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
-
-  const aiAvailable = useMemo(() => {
-    const data = asRecord(brief.data);
-    return data.inference_available === true;
-  }, [brief.data]);
 
   useEffect(() => {
     const key = storageKey(userId);
@@ -255,7 +244,7 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         id: nextId(),
         role: "agent",
         content:
-          "Je n'ai pas reussi a analyser cette reponse avec le moteur IA FastJob. " +
+          "Je n'ai pas pu traiter cette reponse correctement. " +
           "Reformulez, ou reessayez dans un instant.",
       });
     } finally {
@@ -264,53 +253,20 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
   };
 
   return (
-    <Card title="Construire mon CV en discutant avec l'IA">
-      <AsyncView
-        loading={brief.loading}
-        error={brief.error}
-        data={brief.data}
-        onRetry={brief.refetch}
-      >
-        {() =>
-          !aiAvailable ? (
-            <div className="stack">
-              <RiskBanner kinds={["llm"]} tone="danger">
-                Le moteur IA FastJob n'est pas disponible : la construction
-                conversationnelle est desactivee.
-              </RiskBanner>
-              <p className="small muted">
-                Vous pouvez creer votre CV a la main ou importer un CV existant.
-              </p>
-              <div>
-                <Button variant="outline" onClick={onReviewManually}>
-                  Passer a l'editeur manuel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="stack">
-              <RiskBanner kinds={["llm"]} tone="info">
-                Vos reponses sont structurees par le moteur IA configure par
-                FastJob. Je pose une petite question a la fois; vous pouvez
-                repondre simplement, meme avec des notes en vrac.
-              </RiskBanner>
-              <ChatConversation
-                messages={messages}
-                onSend={(value) => void handleSend(value)}
-                pending={pending}
-                placeholder="Repondez simplement..."
-                footer={
-                  done ? (
-                    <Button onClick={onReviewManually}>
-                      Relire et completer mon CV
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </div>
-          )
+    <Card title="Construire mon CV">
+      <ChatConversation
+        messages={messages}
+        onSend={(value) => void handleSend(value)}
+        pending={pending}
+        placeholder="Votre reponse..."
+        footer={
+          done ? (
+            <Button onClick={onReviewManually}>
+              Relire et completer mon CV
+            </Button>
+          ) : undefined
         }
-      </AsyncView>
+      />
     </Card>
   );
 }

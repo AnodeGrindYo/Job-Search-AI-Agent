@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ChangeEvent,
   type ReactNode,
 } from "react";
 import { Button } from "./Button";
@@ -49,8 +50,8 @@ export function ChatConversation({
   variant = "card",
 }: ChatConversationProps) {
   const [draft, setDraft] = useState("");
-  const [expanded, setExpanded] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const thread = threadRef.current;
@@ -58,6 +59,15 @@ export function ChatConversation({
       thread.scrollTop = thread.scrollHeight;
     }
   }, [messages, pending]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      return;
+    }
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 140)}px`;
+  }, [draft]);
 
   const submit = () => {
     const text = draft.trim();
@@ -73,6 +83,10 @@ export function ChatConversation({
       event.preventDefault();
       submit();
     }
+  };
+
+  const onChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setDraft(event.target.value);
   };
 
   return (
@@ -139,25 +153,16 @@ export function ChatConversation({
               ))}
             </div>
           )}
-          <div className={`chat__composer${expanded ? " chat__composer--expanded" : ""}`}>
+          <div className="chat__composer">
             <textarea
+              ref={textareaRef}
               value={draft}
               placeholder={placeholder}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={onChange}
               onKeyDown={onKeyDown}
               disabled={disabled || pending}
-              rows={expanded ? 8 : 1}
+              rows={1}
             />
-            <Button
-              variant="outline"
-              className="btn--icon"
-              title={expanded ? "Reduire l'editeur" : "Agrandir l'editeur"}
-              aria-label={expanded ? "Reduire l'editeur" : "Agrandir l'editeur"}
-              onClick={() => setExpanded((value) => !value)}
-              disabled={disabled || pending}
-            >
-              <Icon name={expanded ? "minimize" : "maximize"} size={17} />
-            </Button>
             <Button
               className="btn--icon"
               title="Envoyer"

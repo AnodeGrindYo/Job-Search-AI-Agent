@@ -8,6 +8,7 @@ import { AutopilotWidget } from "./widgets/AutopilotWidget";
 import { AnalyticsWidget } from "./widgets/AnalyticsWidget";
 import { InterviewsWidget } from "./widgets/InterviewsWidget";
 import { LinkWidget } from "./widgets/LinkWidget";
+import { CvStartWidget } from "./widgets/CvStartWidget";
 
 export interface IntentResult {
   reply: string;
@@ -112,18 +113,8 @@ const INTENTS: Intent[] = [
     id: "cv",
     keywords: ["cv", "curriculum", "lettre", "document de candidature"],
     build: () => ({
-      reply: "Comment voulez-vous travailler votre CV ?",
-      widget: (
-        <LinkWidget
-          title="Votre CV"
-          icon="cv"
-          actions={[
-            { to: "/cv?tab=import", label: "Importer un CV", description: "Déposez un fichier, l'agent s'occupe du reste" },
-            { to: "/cv?tab=chat", label: "Construire avec l'IA", description: "Bâtir votre CV en discutant" },
-            { to: "/cv", label: "Éditer à la main", description: "Le formulaire complet" },
-          ]}
-        />
-      ),
+      reply: "On travaille votre CV directement ici.",
+      widget: <CvStartWidget initialMode="build" />,
       suggestions: ["Mes offres compatibles", "Mon profil"],
     }),
   },

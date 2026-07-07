@@ -738,3 +738,24 @@ nothing is sent without explicit consent.
   `python scripts/validate_tracking_governance.py` passed; `git diff --check`
   passed; full `python dev.py validate` passed on the current repository state
   (3779 tests OK, skipped=9, UI build OK, smoke OK).
+- INIT-0161-CV-BUILDER-INSTANT-FIRST-QUESTION (DONE, current patch):
+  corrective slice after live browser feedback on `/cv?tab=chat`. Scope:
+  remove the topology preflight from the CV chat builder so the first message
+  renders without waiting for an API/LLM check, remove the customer-facing AI
+  engine banner from that surface, and replace the opening copy with a direct
+  professional first question focused on the target role. Follow-up in the
+  same patch after live assistant feedback: assistant widget shells no longer
+  render "open full screen" deep links, the old client-side CV intent renders
+  the inline CV widget instead of linking to `/cv?tab=chat`, assistant table
+  widgets no longer navigate on row click, and the chat composer now auto-sizes
+  with content instead of exposing a manual expand button. Validation run:
+  `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist -v` passed (15 tests OK); isolated UI build
+  via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  full `python dev.py validate` passed before the follow-up chat/widget edits
+  (3779 tests OK, skipped=9, UI build OK, smoke OK). Follow-up validation is
+  targeted only: isolated UI build passed again after the chat/widget edits;
+  `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist -v` passed again (15 tests OK);
+  `python scripts/validate_tracking_governance.py` passed; `git diff --check`
+  passed. Full validation has not been rerun after the latest follow-up edits.
