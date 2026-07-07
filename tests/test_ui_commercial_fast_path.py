@@ -16,6 +16,18 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertLess(cheap_return, onboarding_call)
 
+    def test_auth_context_uses_cached_identity_for_first_paint(self) -> None:
+        source = (ROOT / "ui/src/state/AuthContext.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("const ME_STORAGE_KEY = \"fastjob.me\"", source)
+        self.assertIn("function readCachedMe()", source)
+        self.assertIn("useState<Me | null>(() => readCachedMe())", source)
+        self.assertIn('readCachedMe() ? "authenticated" : "loading"', source)
+        self.assertIn("storeCachedMe(identity)", source)
+        self.assertIn("clearCachedMe()", source)
+
     def test_chat_uses_local_intents_before_backend_streaming(self) -> None:
         source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
             encoding="utf-8"

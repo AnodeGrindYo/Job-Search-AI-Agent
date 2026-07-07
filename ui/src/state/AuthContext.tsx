@@ -29,22 +29,59 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const ME_STORAGE_KEY = "fastjob.me";
+
+function readCachedMe(): Me | null {
+  if (!getStoredToken()) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(ME_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Me) : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeCachedMe(identity: Me): void {
+  try {
+    window.localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(identity));
+  } catch {
+    // Auth still works without the local fast-path cache.
+  }
+}
+
+function clearCachedMe(): void {
+  try {
+    window.localStorage.removeItem(ME_STORAGE_KEY);
+  } catch {
+    // Nothing else to clean.
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>("loading");
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMe] = useState<Me | null>(() => readCachedMe());
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    readCachedMe() ? "authenticated" : "loading",
+  );
   const [error, setError] = useState<string | null>(null);
 
   const bootstrap = useCallback(async () => {
     setError(null);
     try {
       const identity = await authApi.me();
+      storeCachedMe(identity);
       setMe(identity);
       setStatus("authenticated");
     } catch (err) {
       setMe(null);
       if (err instanceof ApiError && err.status === 401) {
         clearStoredToken();
+        clearCachedMe();
         setStatus("unauthenticated");
       } else {
         setStatus("unauthenticated");
@@ -64,11 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       storeToken(token.trim());
       try {
         const identity = await authApi.me();
+        storeCachedMe(identity);
         setMe(identity);
         setStatus("authenticated");
         setError(null);
       } catch (err) {
         clearStoredToken();
+        clearCachedMe();
         throw err;
       }
     },
@@ -84,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     clearStoredToken();
+    clearCachedMe();
     setMe(null);
     setStatus("unauthenticated");
   }, []);
