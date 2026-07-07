@@ -6,7 +6,7 @@ import { Card } from "../../components/ui/Card";
 import { SelectField, TextField } from "../../components/ui/Field";
 import { TagInput } from "../../components/ui/TagInput";
 import { useAction } from "../../hooks/useAction";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asArray, asNumber, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
@@ -83,6 +83,10 @@ export function PreferencesForm({ onSaved }: PreferencesFormProps) {
 
   const save = useAction((payload: ProfilePayload) => profileApi.update(payload), {
     onSuccess: () => {
+      invalidateQueryCache("profile.");
+      invalidateQueryCache("assistant.");
+      invalidateQueryCache("openings.");
+      void query.refetch();
       notify("Preferences enregistrees ", "success");
       onSaved?.();
     },

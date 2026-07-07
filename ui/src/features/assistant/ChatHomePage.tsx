@@ -6,6 +6,7 @@ import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConv
 import { buildCvBuilderAgentText, CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
+import { invalidateQueryCache } from "../../hooks/useQuery";
 import { routeIntent } from "./intents";
 import {
   clearAssistantConversation,
@@ -317,6 +318,9 @@ export function ChatHomePage() {
         { complete: true },
       );
       if (isLast) {
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
+        invalidateQueryCache("openings.");
         notify("Base de candidature enregistree", "success");
         void refreshContext();
       }

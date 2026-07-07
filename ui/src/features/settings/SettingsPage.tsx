@@ -7,7 +7,7 @@ import { Card } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { KeyValueList } from "../../components/ui/KeyValueList";
 import { useAction } from "../../hooks/useAction";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asRecord, asString, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
@@ -73,6 +73,7 @@ export function SettingsPage() {
       if (me?.user_id) {
         clearAssistantConversation(me.user_id);
       }
+      invalidateQueryCache();
       await refreshMe();
       window.dispatchEvent(new Event("fastjob:workspace-reset"));
       notify("Dossier reinitialise. Le token d'acces a ete conserve.", "success");

@@ -7,6 +7,7 @@ import { Card } from "../../components/ui/Card";
 import { CheckboxField, TextAreaField } from "../../components/ui/Field";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
+import { invalidateQueryCache } from "../../hooks/useQuery";
 import { asArray, asNumber, asRecord, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
@@ -113,6 +114,9 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
+        invalidateQueryCache("openings.");
         notify("Profil enrichi depuis le CV.", "success");
         onImported?.();
       },
@@ -126,6 +130,9 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
       onSuccess: (result) => {
         setRecap(asRecord(result));
         setPhase("done");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
+        invalidateQueryCache("openings.");
         notify("Profil exploitable cree sans IA.", "success");
         onImported?.();
       },

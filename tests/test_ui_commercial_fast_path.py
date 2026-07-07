@@ -71,6 +71,31 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("\u00c3", source)
         self.assertNotIn("\u00e2", source)
 
+    def test_profile_mutations_invalidate_cached_context(self) -> None:
+        use_query_source = (ROOT / "ui/src/hooks/useQuery.ts").read_text(
+            encoding="utf-8"
+        )
+        preferences_source = (
+            ROOT / "ui/src/features/profile/PreferencesForm.tsx"
+        ).read_text(encoding="utf-8")
+        cv_import_source = (
+            ROOT / "ui/src/features/profile/CvImportPanel.tsx"
+        ).read_text(encoding="utf-8")
+        chat_source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
+            encoding="utf-8"
+        )
+        settings_source = (
+            ROOT / "ui/src/features/settings/SettingsPage.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("export function invalidateQueryCache", use_query_source)
+        for source in [preferences_source, cv_import_source, chat_source]:
+            self.assertIn('invalidateQueryCache("profile.")', source)
+            self.assertIn('invalidateQueryCache("assistant.")', source)
+            self.assertIn('invalidateQueryCache("openings.")', source)
+
+        self.assertIn("invalidateQueryCache();", settings_source)
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

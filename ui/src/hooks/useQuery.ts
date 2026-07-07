@@ -17,6 +17,18 @@ interface QueryOptions {
 
 const queryCache = new Map<string, unknown>();
 
+export function invalidateQueryCache(prefix?: string): void {
+  if (!prefix) {
+    queryCache.clear();
+    return;
+  }
+  for (const key of queryCache.keys()) {
+    if (key.startsWith(prefix)) {
+      queryCache.delete(key);
+    }
+  }
+}
+
 /**
  * Minimal data-fetching hook: tracks loading/error/data, refetches when
  * `deps` change, ignores out-of-order responses.

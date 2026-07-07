@@ -7,7 +7,7 @@ import { Card } from "../../components/ui/Card";
 import { DataTable } from "../../components/ui/DataTable";
 import { TextField } from "../../components/ui/Field";
 import { useAction } from "../../hooks/useAction";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asArray, asRecord, asString, formatScore, pickList } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
@@ -49,6 +49,7 @@ export function GithubPanel() {
     () => githubApi.saveToken({ github_username: username, github_token: token }),
     {
       onSuccess: () => {
+        invalidateQueryCache("github.");
         notify("Acces GitHub enregistres", "success");
         setToken("");
         setDetailsLoaded(true);
@@ -58,6 +59,7 @@ export function GithubPanel() {
 
   const extract = useAction(() => githubApi.extract({ max_repos: 50 }), {
     onSuccess: () => {
+      invalidateQueryCache("github.");
       notify("Analyse GitHub lancee. FastJob suivra les resultats ici.", "success");
       setDetailsLoaded(true);
       statusQuery.refetch();
