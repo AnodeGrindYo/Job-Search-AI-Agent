@@ -118,6 +118,30 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('widgets: [{ type: "companies" }]', companies_block)
         self.assertNotIn("Voir les entreprises", companies_block)
 
+    def test_empty_account_dedicated_pages_are_gated(self) -> None:
+        pages = [
+            (
+                "ui/src/features/applications/ApplicationsPage.tsx",
+                "Aucune candidature a suivre pour l'instant",
+            ),
+            (
+                "ui/src/features/analytics/AnalyticsPage.tsx",
+                "Les statistiques apparaitront apres une premiere mission",
+            ),
+            (
+                "ui/src/features/companies/CompaniesPage.tsx",
+                "Aucune entreprise a prioriser pour l'instant",
+            ),
+        ]
+
+        for relative_path, empty_message in pages:
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            self.assertIn("missionReady = hasUsableMission(profileQuery.data)", source)
+            self.assertIn('cacheKey: "profile.current"', source)
+            self.assertIn("enabled: missionReady", source)
+            self.assertIn(empty_message, source)
+            self.assertIn("{missionReady &&", source)
+
     def test_top_bar_status_does_not_start_global_websocket(self) -> None:
         source = (
             ROOT / "ui/src/components/layout/WorkflowStatusPill.tsx"

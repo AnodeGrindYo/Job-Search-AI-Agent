@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { analyticsApi } from "../../api/endpoints/analytics";
+import { profileApi } from "../../api/endpoints/profile";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { AsyncView } from "../../components/ui/AsyncView";
 import { BarChart } from "../../components/ui/BarChart";
@@ -18,16 +20,45 @@ import {
   unwrap,
 } from "../../lib/format";
 
+function hasUsableMission(payload: unknown): boolean {
+  const profile = unwrap(payload);
+  const remoteLevel = asString(profile.remote_level, "");
+  const meaningfulRemoteLevel =
+    remoteLevel && !["any", "indifferent", "none"].includes(remoteLevel);
+  return (
+    asArray(profile.skills_required).length > 0 ||
+    asArray(profile.skills_optional).length > 0 ||
+    asArray(profile.skills_nice_to_have).length > 0 ||
+    asArray(profile.onsite_zones).length > 0 ||
+    Boolean(asString(profile.target_title, "").trim()) ||
+    Boolean(meaningfulRemoteLevel)
+  );
+}
+
 /** Product analytics: funnel, pipeline health, discovery volumes, top sources. */
 export function AnalyticsPage() {
   const [days, setDays] = useState(30);
+  const profileQuery = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
+  const missionReady = hasUsableMission(profileQuery.data);
 
-  const funnelQuery = useQuery(() => analyticsApi.funnel(), []);
-  const pipelineQuery = useQuery(() => analyticsApi.pipeline(days), [days]);
-  const discoveryQuery = useQuery(() => analyticsApi.discovery(days), [days]);
-  const sourcesQuery = useQuery(() => analyticsApi.sources(15), []);
-  const machineQuery = useQuery(() => analyticsApi.machine(), []);
-  const monitoringQuery = useQuery(() => analyticsApi.discoveryMonitoring(5), []);
+  const funnelQuery = useQuery(() => analyticsApi.funnel(), [missionReady], {
+    enabled: missionReady,
+  });
+  const pipelineQuery = useQuery(() => analyticsApi.pipeline(days), [days, missionReady], {
+    enabled: missionReady,
+  });
+  const discoveryQuery = useQuery(() => analyticsApi.discovery(days), [days, missionReady], {
+    enabled: missionReady,
+  });
+  const sourcesQuery = useQuery(() => analyticsApi.sources(15), [missionReady], {
+    enabled: missionReady,
+  });
+  const machineQuery = useQuery(() => analyticsApi.machine(), [missionReady], {
+    enabled: missionReady,
+  });
+  const monitoringQuery = useQuery(() => analyticsApi.discoveryMonitoring(5), [missionReady], {
+    enabled: missionReady,
+  });
 
   const funnel = unwrap(funnelQuery.data ?? {});
   const rates = asRecord(funnel.conversion_rates);
@@ -51,6 +82,30 @@ export function AnalyticsPage() {
         }
       />
       <div className="stack">
+        <AsyncView
+          loading={profileQuery.loading}
+          error={profileQuery.error}
+          data={profileQuery.data}
+          onRetry={profileQuery.refetch}
+        >
+          {() =>
+            missionReady ? null : (
+              <Card title="Les statistiques apparaitront apres une premiere mission">
+                <div className="stack-sm">
+                  <p className="muted">
+                    FastJob affichera ici les offres trouvees, candidatures
+                    preparees, envois et retours quand une mission aura demarre.
+                  </p>
+                  <Link className="btn" to="/">
+                    Demarrer dans l'assistant
+                  </Link>
+                </div>
+              </Card>
+            )
+          }
+        </AsyncView>
+        {missionReady && (
+          <>
         <div className="grid-cards">
           <StatCard
             label="Offres collectées"
@@ -307,6 +362,8 @@ export function AnalyticsPage() {
             </AsyncView>
           </Card>
         </div>
+          </>
+        )}
       </div>
     </>
   );

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { applicationsApi } from "../../api/endpoints/applications";
+import { profileApi } from "../../api/endpoints/profile";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { AsyncView } from "../../components/ui/AsyncView";
+import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { DataTable } from "../../components/ui/DataTable";
@@ -10,17 +12,34 @@ import { SelectField } from "../../components/ui/Field";
 import { Pagination } from "../../components/ui/Pagination";
 import { useQuery } from "../../hooks/useQuery";
 import { useRealtimeEffect } from "../../state/RealtimeContext";
-import { asNumber, asRecord, asString, formatDate, pickList } from "../../lib/format";
+import { asArray, asNumber, asRecord, asString, formatDate, pickList, unwrap } from "../../lib/format";
 import { APPLICATION_STATUSES, statusLabel } from "./applicationStatus";
 import { LetterBatchModal } from "./LetterBatchModal";
 
 const PAGE_SIZE = 25;
+
+function hasUsableMission(payload: unknown): boolean {
+  const profile = unwrap(payload);
+  const remoteLevel = asString(profile.remote_level, "");
+  const meaningfulRemoteLevel =
+    remoteLevel && !["any", "indifferent", "none"].includes(remoteLevel);
+  return (
+    asArray(profile.skills_required).length > 0 ||
+    asArray(profile.skills_optional).length > 0 ||
+    asArray(profile.skills_nice_to_have).length > 0 ||
+    asArray(profile.onsite_zones).length > 0 ||
+    Boolean(asString(profile.target_title, "").trim()) ||
+    Boolean(meaningfulRemoteLevel)
+  );
+}
 
 export function ApplicationsPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
   const [batchOpen, setBatchOpen] = useState(false);
+  const profileQuery = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
+  const missionReady = hasUsableMission(profileQuery.data);
 
   const query = useQuery(
     () =>
@@ -31,11 +50,12 @@ export function ApplicationsPage() {
         limit: PAGE_SIZE,
         offset,
       }),
-    [status, offset],
+    [status, offset, missionReady],
+    { enabled: missionReady },
   );
 
   useRealtimeEffect(
-    (event) => event.channel === "applications",
+    (event) => missionReady && event.channel === "applications",
     () => query.refresh(),
   );
 
@@ -52,13 +72,39 @@ export function ApplicationsPage() {
             <Link to="/" className="btn btn--outline">
               Retour a l'assistant
             </Link>
-            <Button variant="outline" onClick={() => setBatchOpen(true)}>
-              Generer les lettres en lot
-            </Button>
+            {missionReady && (
+              <Button variant="outline" onClick={() => setBatchOpen(true)}>
+                Generer les lettres en lot
+              </Button>
+            )}
           </>
         }
       />
       <div className="stack">
+        <AsyncView
+          loading={profileQuery.loading}
+          error={profileQuery.error}
+          data={profileQuery.data}
+          onRetry={profileQuery.refetch}
+        >
+          {() =>
+            missionReady ? null : (
+              <Card title="Aucune candidature a suivre pour l'instant">
+                <div className="stack-sm">
+                  <p className="muted">
+                    FastJob doit d'abord connaitre votre CV, le poste vise et
+                    vos limites avant de preparer des candidatures fiables.
+                  </p>
+                  <Link className="btn" to="/">
+                    Construire ma mission dans l'assistant
+                  </Link>
+                </div>
+              </Card>
+            )
+          }
+        </AsyncView>
+        {missionReady && (
+          <>
         <div className="card" style={{ padding: 14 }}>
           <div className="form-grid">
             <SelectField
@@ -157,6 +203,8 @@ export function ApplicationsPage() {
             </div>
           )}
         </AsyncView>
+          </>
+        )}
       </div>
       {batchOpen && <LetterBatchModal onClose={() => setBatchOpen(false)} />}
     </>
