@@ -25,8 +25,11 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("function readCachedMe()", source)
         self.assertIn("useState<Me | null>(() => readCachedMe())", source)
         self.assertIn('readCachedMe() ? "authenticated" : "loading"', source)
+        self.assertIn("record.token !== token", source)
+        self.assertIn("JSON.stringify({ token, identity })", source)
         self.assertIn("storeCachedMe(identity)", source)
         self.assertIn("clearCachedMe()", source)
+        self.assertIn("invalidateQueryCache()", source)
 
     def test_chat_uses_local_intents_before_backend_streaming(self) -> None:
         source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
