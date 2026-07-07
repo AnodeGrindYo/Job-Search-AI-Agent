@@ -30,14 +30,19 @@ export function GithubPanel() {
 
   const statusQuery = useQuery(() => githubApi.status(), [], {
     enabled: detailsLoaded,
+    cacheKey: "github.status",
   });
   const reposQuery = useQuery(() => githubApi.repos(30), [], {
     enabled: detailsLoaded,
+    cacheKey: "github.repos.30",
   });
   const skillsQuery = useQuery(
     () => githubApi.skills(category || undefined, 100),
     [category],
-    { enabled: detailsLoaded },
+    {
+      enabled: detailsLoaded,
+      cacheKey: `github.skills.${category || "all"}.100`,
+    },
   );
 
   const saveToken = useAction(

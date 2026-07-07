@@ -68,7 +68,19 @@ export function OpeningsPage() {
       offset,
       profileReady,
     ],
-    { enabled: profileReady },
+    {
+      enabled: profileReady,
+      cacheKey: [
+        "openings.list",
+        debouncedSearch,
+        remoteType,
+        contractType,
+        status,
+        minRelevance,
+        sort,
+        String(offset),
+      ].join("|"),
+    },
   );
 
   const openings = pickList<Record<string, unknown>>(query.data);

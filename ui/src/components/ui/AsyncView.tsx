@@ -24,21 +24,21 @@ export function AsyncView<T>({
   data,
   onRetry,
   isEmpty,
-  emptyTitle = "Rien à afficher pour le moment",
+  emptyTitle = "Rien a afficher pour le moment",
   emptyHint,
   emptyAction,
   children,
 }: AsyncViewProps<T>) {
-  if (loading) {
+  if (loading && data === null) {
     return (
       <div className="state-block">
         <Spinner />
-        <span>Chargement…</span>
+        <span>Chargement...</span>
       </div>
     );
   }
 
-  if (error) {
+  if (error && data === null) {
     return (
       <div className="state-block" role="alert">
         <Icon name="warning" size={26} />
@@ -46,7 +46,7 @@ export function AsyncView<T>({
         <span className="small">{error.message}</span>
         {onRetry && (
           <Button variant="outline" onClick={onRetry}>
-            Réessayer
+            Reessayer
           </Button>
         )}
       </div>

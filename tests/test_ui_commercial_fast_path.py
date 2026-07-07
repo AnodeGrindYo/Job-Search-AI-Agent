@@ -56,8 +56,20 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('["any", "indifferent", "none"].includes(remoteLevel)', source)
         self.assertIn("meaningfulRemoteLevel ? remoteLevel : \"\"", source)
         self.assertIn('cacheKey: "profile.current"', source)
-        self.assertIn("{ enabled: profileReady }", source)
+        self.assertIn("enabled: profileReady", source)
+        self.assertIn('"openings.list"', source)
         self.assertNotIn("Promise.resolve({ items: [], total: 0 })", source)
+
+    def test_async_view_keeps_existing_content_during_refresh(self) -> None:
+        source = (ROOT / "ui/src/components/ui/AsyncView.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("if (loading && data === null)", source)
+        self.assertIn("if (error && data === null)", source)
+        self.assertIn("Chargement...", source)
+        self.assertNotIn("Ã", source)
+        self.assertNotIn("â", source)
 
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
