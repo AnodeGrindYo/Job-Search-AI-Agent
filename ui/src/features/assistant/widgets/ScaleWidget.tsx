@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { dashboardApi } from "../../../api/endpoints/dashboard";
 import { AsyncView } from "../../../components/ui/AsyncView";
 import { useQuery } from "../../../hooks/useQuery";
@@ -42,7 +41,6 @@ export function ScaleWidget() {
         <p className="scale-widget__note">
           Chaque candidature est rédigée et ciblée individuellement — à un volume
           qu'aucune recherche manuelle ne peut atteindre.{" "}
-          <Link to="/autopilot">Ouvrir l'auto-pilote</Link>
         </p>
       </div>
     </section>

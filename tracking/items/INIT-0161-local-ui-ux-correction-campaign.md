@@ -748,7 +748,11 @@ nothing is sent without explicit consent.
   render "open full screen" deep links, the old client-side CV intent renders
   the inline CV widget instead of linking to `/cv?tab=chat`, assistant table
   widgets no longer navigate on row click, and the chat composer now auto-sizes
-  with content instead of exposing a manual expand button. Validation run:
+  with content instead of exposing a manual expand button. Second follow-up in
+  the same patch: remaining assistant widget `<Link>` elements were removed or
+  rendered as non-navigating inline cards, so widget actions no longer push the
+  user out of the conversation; `WidgetShell` keeps legacy `to` props only as
+  inert compatibility data. Validation run:
   `python -m unittest tests.test_server_assistant
   tests.test_local_ui_ux_checklist -v` passed (15 tests OK); isolated UI build
   via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
@@ -758,4 +762,7 @@ nothing is sent without explicit consent.
   `python -m unittest tests.test_server_assistant
   tests.test_local_ui_ux_checklist -v` passed again (15 tests OK);
   `python scripts/validate_tracking_governance.py` passed; `git diff --check`
-  passed. Full validation has not been rerun after the latest follow-up edits.
+  passed. Second follow-up validation: isolated UI build passed again;
+  `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist -v` passed again (15 tests OK). Full
+  validation has not been rerun after the latest follow-up edits.

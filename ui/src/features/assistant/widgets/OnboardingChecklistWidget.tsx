@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { authApi } from "../../../api/endpoints/auth";
 import { onboardingApi } from "../../../api/endpoints/onboarding";
 import { AsyncView } from "../../../components/ui/AsyncView";
@@ -177,9 +176,6 @@ export function OnboardingChecklistWidget({
                   >
                     Enregistrer cette etape
                   </Button>
-                  <Link to="/cv?tab=import" className="btn btn--ghost">
-                    Revenir au CV
-                  </Link>
                 </div>
                 {(analyze.error || saveStep.error) && (
                   <p className="small text-danger" role="alert">
@@ -198,9 +194,6 @@ export function OnboardingChecklistWidget({
                   <Button busy={finish.pending} onClick={() => void finish.run()}>
                     Valider et reprendre la mission
                   </Button>
-                  <Link to="/profile" className="btn btn--outline">
-                    Ouvrir le profil complet
-                  </Link>
                 </div>
                 {finish.error && (
                   <p className="small text-danger" role="alert">

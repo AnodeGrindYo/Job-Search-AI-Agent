@@ -1,7 +1,5 @@
 import type { AssistantWidget } from "../../../api/types";
 import { Badge } from "../../../components/ui/Badge";
-import { Link } from "react-router-dom";
-import { Icon } from "../../../components/ui/Icon";
 import { WidgetShell } from "./WidgetShell";
 
 export function JourneyWidget({ widget }: { widget: AssistantWidget }) {
@@ -31,17 +29,16 @@ export function JourneyWidget({ widget }: { widget: AssistantWidget }) {
         {actions.length > 0 && (
           <div className="grid-cards">
             {actions.map((action) => (
-              <Link key={`${action.to}-${action.label}`} to={action.to} className="card link-tile">
+              <article key={`${action.to}-${action.label}`} className="card link-tile">
                 <div className="stack-sm" style={{ gap: 4 }}>
                   <strong className="row" style={{ gap: 6 }}>
                     {action.label}
-                    <Icon name="arrow-right" size={14} />
                   </strong>
                   {action.description && (
                     <span className="small muted">{action.description}</span>
                   )}
                 </div>
-              </Link>
+              </article>
             ))}
           </div>
         )}
