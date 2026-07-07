@@ -71,7 +71,10 @@ export function OpeningDetailPage() {
   const validId = Number.isInteger(id) && id > 0;
   const [cvModalOpen, setCvModalOpen] = useState(false);
 
-  const query = useQuery(() => openingsApi.get(id), [id], { enabled: validId });
+  const query = useQuery(() => openingsApi.get(id), [id], {
+    enabled: validId,
+    cacheKey: `openings.detail.${id}`,
+  });
 
   const apply = useAction(
     () => applicationsApi.create({ opening_id: id, status: "draft" }),

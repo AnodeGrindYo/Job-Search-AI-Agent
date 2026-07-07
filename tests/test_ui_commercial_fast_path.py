@@ -165,24 +165,46 @@ class CommercialChatFastPathTests(unittest.TestCase):
             (
                 "ui/src/features/applications/ApplicationsPage.tsx",
                 "Aucune candidature a suivre pour l'instant",
+                "applications.list",
             ),
             (
                 "ui/src/features/analytics/AnalyticsPage.tsx",
                 "Les statistiques apparaitront apres une premiere mission",
+                "analytics.funnel",
             ),
             (
                 "ui/src/features/companies/CompaniesPage.tsx",
                 "Aucune entreprise a prioriser pour l'instant",
+                "companies.list",
             ),
         ]
 
-        for relative_path, empty_message in pages:
+        for relative_path, empty_message, cache_key in pages:
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertIn("missionReady = hasUsableMission(profileQuery.data)", source)
             self.assertIn('cacheKey: "profile.current"', source)
             self.assertIn("enabled: missionReady", source)
+            self.assertIn(cache_key, source)
             self.assertIn(empty_message, source)
             self.assertIn("{missionReady &&", source)
+
+    def test_analytics_page_has_clean_customer_labels(self) -> None:
+        source = (ROOT / "ui/src/features/analytics/AnalyticsPage.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        for expected in [
+            "Periode",
+            "Offres collectees",
+            "Qualifiees",
+            "Reponses",
+            "Decouverte",
+            "Performance des etapes",
+            "Aucune execution sur la periode",
+        ]:
+            self.assertIn(expected, source)
+        self.assertNotIn("\u00c3", source)
+        self.assertNotIn("\u00e2", source)
 
     def test_top_bar_status_does_not_start_global_websocket(self) -> None:
         source = (
@@ -276,7 +298,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertIn("const validId = Number.isInteger(id) && id > 0", source)
             self.assertIn(api_call, source)
-            self.assertIn("{ enabled: validId }", source)
+            self.assertIn("enabled: validId", source)
+            self.assertIn("cacheKey:", source)
             self.assertIn("if (query.loading)", source)
             self.assertIn("LoadingFallback", source)
             self.assertIn(loading_title, source)

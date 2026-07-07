@@ -45,7 +45,10 @@ export function ApplicationDetailPage() {
   const { applicationId } = useParams();
   const id = Number(applicationId);
   const validId = Number.isInteger(id) && id > 0;
-  const query = useQuery(() => applicationsApi.get(id), [id], { enabled: validId });
+  const query = useQuery(() => applicationsApi.get(id), [id], {
+    enabled: validId,
+    cacheKey: `applications.detail.${id}`,
+  });
 
   if (!validId) {
     return (

@@ -51,7 +51,10 @@ export function ApplicationsPage() {
         offset,
       }),
     [status, offset, missionReady],
-    { enabled: missionReady },
+    {
+      enabled: missionReady,
+      cacheKey: ["applications.list", status || "all", String(offset)].join("|"),
+    },
   );
 
   useRealtimeEffect(

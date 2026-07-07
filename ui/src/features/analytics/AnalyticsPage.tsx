@@ -43,21 +43,27 @@ export function AnalyticsPage() {
 
   const funnelQuery = useQuery(() => analyticsApi.funnel(), [missionReady], {
     enabled: missionReady,
+    cacheKey: "analytics.funnel",
   });
   const pipelineQuery = useQuery(() => analyticsApi.pipeline(days), [days, missionReady], {
     enabled: missionReady,
+    cacheKey: `analytics.pipeline.${days}`,
   });
   const discoveryQuery = useQuery(() => analyticsApi.discovery(days), [days, missionReady], {
     enabled: missionReady,
+    cacheKey: `analytics.discovery.${days}`,
   });
   const sourcesQuery = useQuery(() => analyticsApi.sources(15), [missionReady], {
     enabled: missionReady,
+    cacheKey: "analytics.sources.15",
   });
   const machineQuery = useQuery(() => analyticsApi.machine(), [missionReady], {
     enabled: missionReady,
+    cacheKey: "analytics.machine",
   });
   const monitoringQuery = useQuery(() => analyticsApi.discoveryMonitoring(5), [missionReady], {
     enabled: missionReady,
+    cacheKey: "analytics.discovery-monitoring.5",
   });
 
   const funnel = unwrap(funnelQuery.data ?? {});
@@ -71,7 +77,7 @@ export function AnalyticsPage() {
         subtitle="Mesurez ce que FastJob accomplit et ce qui convertit le mieux."
         actions={
           <SelectField
-            label="Période"
+            label="Periode"
             value={String(days)}
             onChange={(event) => setDays(Number(event.target.value))}
           >
@@ -108,11 +114,11 @@ export function AnalyticsPage() {
           <>
         <div className="grid-cards">
           <StatCard
-            label="Offres collectées"
+            label="Offres collectees"
             value={formatNumber(asNumber(funnel.openings_total) ?? 0)}
           />
           <StatCard
-            label="Qualifiées"
+            label="Qualifiees"
             value={formatNumber(asNumber(funnel.qualified_openings) ?? 0)}
             hint={`Taux : ${formatPercent(rates.qualification_rate)}`}
           />
@@ -122,7 +128,7 @@ export function AnalyticsPage() {
             hint={`Taux : ${formatPercent(rates.application_rate)}`}
           />
           <StatCard
-            label="Réponses"
+            label="Reponses"
             value={formatNumber(asNumber(funnel.responses_total) ?? 0)}
             hint={`Taux : ${formatPercent(rates.response_rate)}`}
           />
@@ -146,19 +152,19 @@ export function AnalyticsPage() {
                   format={formatNumber}
                   items={[
                     {
-                      label: "Offres collectées",
+                      label: "Offres collectees",
                       value: asNumber(funnel.openings_total) ?? 0,
                     },
                     {
-                      label: "Offres qualifiées",
+                      label: "Offres qualifiees",
                       value: asNumber(funnel.qualified_openings) ?? 0,
                     },
                     {
-                      label: "Candidatures lancées",
+                      label: "Candidatures lancees",
                       value: asNumber(funnel.applications_total) ?? 0,
                     },
                     {
-                      label: "Réponses reçues",
+                      label: "Reponses recues",
                       value: asNumber(funnel.responses_total) ?? 0,
                     },
                     {
@@ -194,7 +200,7 @@ export function AnalyticsPage() {
         </div>
 
         <div className="grid-2">
-          <Card title={`Découverte (${days} jours)`}>
+          <Card title={`Decouverte (${days} jours)`}>
             <AsyncView
               loading={discoveryQuery.loading}
               error={discoveryQuery.error}
@@ -208,7 +214,7 @@ export function AnalyticsPage() {
                     format={formatNumber}
                     items={[
                       {
-                        label: "Sites candidats découverts",
+                        label: "Sites candidats decouverts",
                         value: asNumber(totals.candidates_discovered) ?? 0,
                       },
                       {
@@ -216,11 +222,11 @@ export function AnalyticsPage() {
                         value: asNumber(totals.candidates_promoted) ?? 0,
                       },
                       {
-                        label: "Offres découvertes",
+                        label: "Offres decouvertes",
                         value: asNumber(totals.openings_discovered) ?? 0,
                       },
                       {
-                        label: "Entreprises créées",
+                        label: "Entreprises creees",
                         value: asNumber(totals.companies_created) ?? 0,
                       },
                     ]}
@@ -242,11 +248,11 @@ export function AnalyticsPage() {
                   format={formatNumber}
                   items={[
                     {
-                      label: "Offres qualifiées",
+                      label: "Offres qualifiees",
                       value: asNumber(machine.qualified_openings) ?? 0,
                     },
                     {
-                      label: "Candidatures lancées",
+                      label: "Candidatures lancees",
                       value: asNumber(machine.applications_started) ?? 0,
                     },
                     {
@@ -264,14 +270,14 @@ export function AnalyticsPage() {
           </Card>
         </div>
 
-        <Card title={`Performance des étapes du moteur (${days} jours)`}>
+        <Card title={`Performance des etapes du moteur (${days} jours)`}>
           <AsyncView
             loading={pipelineQuery.loading}
             error={pipelineQuery.error}
             data={pipelineQuery.data}
             onRetry={pipelineQuery.refetch}
             isEmpty={(payload) => asArray(unwrap(payload).steps).length === 0}
-            emptyTitle="Aucune exécution sur la période"
+            emptyTitle="Aucune execution sur la periode"
           >
             {(payload) => (
               <DataTable
@@ -280,12 +286,12 @@ export function AnalyticsPage() {
                 columns={[
                   {
                     key: "step",
-                    header: "Étape",
+                    header: "Etape",
                     render: (row) => asString(row.step_name),
                   },
                   {
                     key: "runs",
-                    header: "Exécutions",
+                    header: "Executions",
                     render: (row) => asString(row.total_count, "0"),
                   },
                   {
@@ -304,8 +310,8 @@ export function AnalyticsPage() {
                   },
                   {
                     key: "avg",
-                    header: "Durée moy. (s)",
-                    render: (row) => asString(row.avg_duration_seconds, "—"),
+                    header: "Duree moy. (s)",
+                    render: (row) => asString(row.avg_duration_seconds, "-"),
                   },
                 ]}
               />
@@ -321,7 +327,7 @@ export function AnalyticsPage() {
               data={sourcesQuery.data}
               onRetry={sourcesQuery.refetch}
               isEmpty={(payload) => asArray(unwrap(payload).sources).length === 0}
-              emptyTitle="Aucune source mesurée"
+              emptyTitle="Aucune source mesuree"
             >
               {(payload) => (
                 <BarChart
@@ -337,7 +343,7 @@ export function AnalyticsPage() {
             </AsyncView>
           </Card>
 
-          <Card title="Suivi des sessions de découverte">
+          <Card title="Suivi des sessions de decouverte">
             <AsyncView
               loading={monitoringQuery.loading}
               error={monitoringQuery.error}
@@ -353,7 +359,7 @@ export function AnalyticsPage() {
                       .map(([key, value]) => (
                         <div key={key} style={{ display: "contents" }}>
                           <dt>{key.split("_").join(" ")}</dt>
-                          <dd>{String(value ?? "—")}</dd>
+                          <dd>{String(value ?? "-")}</dd>
                         </div>
                       ))}
                   </dl>

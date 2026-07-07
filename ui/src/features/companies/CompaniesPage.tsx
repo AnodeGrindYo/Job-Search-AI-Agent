@@ -62,7 +62,17 @@ export function CompaniesPage() {
         offset,
       }),
     [debouncedSearch, hasIntelligence, minScore, sort, offset, missionReady],
-    { enabled: missionReady },
+    {
+      enabled: missionReady,
+      cacheKey: [
+        "companies.list",
+        debouncedSearch,
+        hasIntelligence,
+        minScore,
+        sort,
+        String(offset),
+      ].join("|"),
+    },
   );
 
   const syncDomains = useAction(() => companiesApi.syncFromOpenings(), {
