@@ -34,6 +34,7 @@ export function AutopilotWidget() {
   const missionReady = hasUsableMission(profile.data);
   const query = useQuery(() => workflowApi.status(), [missionReady], {
     enabled: missionReady,
+    cacheKey: "assistant.workflow.status",
   });
   useRealtimeEffect(
     (event) => missionReady && event.channel === "workflow",

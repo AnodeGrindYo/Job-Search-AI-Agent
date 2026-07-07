@@ -30,7 +30,7 @@ export function CompaniesWidget() {
   const query = useQuery(
     () => companiesApi.list({ sort: "priority_score", order: "desc", limit: 5 }),
     [missionReady],
-    { enabled: missionReady },
+    { enabled: missionReady, cacheKey: "assistant.companies.priority.5" },
   );
   const companies = pickList<Record<string, unknown>>(query.data, "companies");
 

@@ -28,7 +28,7 @@ export function OpeningsWidget() {
   const query = useQuery(
     () => qualificationApi.matched({ limit: 5 }),
     [profileReady],
-    { enabled: profileReady },
+    { enabled: profileReady, cacheKey: "assistant.openings.matched.5" },
   );
   const openings = pickList<Record<string, unknown>>(query.data);
 

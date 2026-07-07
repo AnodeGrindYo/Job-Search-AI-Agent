@@ -68,8 +68,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("if (loading && data === null)", source)
         self.assertIn("if (error && data === null)", source)
         self.assertIn("Chargement...", source)
-        self.assertNotIn("Ã", source)
-        self.assertNotIn("â", source)
+        self.assertNotIn("\u00c3", source)
+        self.assertNotIn("\u00e2", source)
 
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
@@ -77,7 +77,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("profileReady = hasUsableProfile(profile.data)", source)
-        self.assertIn("{ enabled: profileReady }", source)
+        self.assertIn("enabled: profileReady", source)
+        self.assertIn('cacheKey: "assistant.openings.matched.5"', source)
         self.assertIn("Donnez-moi d'abord un CV", source)
 
     def test_assistant_companies_widget_requires_mission_before_fetching(self) -> None:
@@ -86,7 +87,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("missionReady = hasUsableMission(profile.data)", source)
-        self.assertIn("{ enabled: missionReady }", source)
+        self.assertIn("enabled: missionReady", source)
+        self.assertIn('cacheKey: "assistant.companies.priority.5"', source)
         self.assertIn("Donnez-moi d'abord votre CV", source)
         self.assertIn('cacheKey: "profile.current"', source)
 
@@ -98,7 +100,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("pickList<Record<string, unknown>>(query.data)", source)
         self.assertNotIn('pickList<Record<string, unknown>>(query.data, "applications")', source)
         self.assertIn("missionReady = hasUsableMission(profile.data)", source)
-        self.assertIn("{ enabled: missionReady }", source)
+        self.assertIn("enabled: missionReady", source)
+        self.assertIn('cacheKey: "assistant.applications.recent.5"', source)
         self.assertIn("Construire mon dossier", source)
 
     def test_empty_account_stats_and_autopilot_are_gated(self) -> None:
@@ -115,9 +118,11 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertIn('cacheKey: "profile.current"', source)
 
         self.assertIn("Les statistiques apparaitront apres une premiere mission", analytics_source)
+        self.assertIn('cacheKey: "assistant.analytics.funnel"', analytics_source)
         self.assertIn("actions={", autopilot_source)
         self.assertIn("missionReady ? (", autopilot_source)
         self.assertIn("Completer la mission", autopilot_source)
+        self.assertIn('cacheKey: "assistant.workflow.status"', autopilot_source)
 
     def test_companies_intent_uses_guarded_widget(self) -> None:
         source = (ROOT / "ui/src/features/assistant/intents.tsx").read_text(

@@ -30,7 +30,7 @@ export function ApplicationsWidget() {
   const query = useQuery(
     () => applicationsApi.list({ sort: "id", order: "desc", limit: 5 }),
     [missionReady],
-    { enabled: missionReady },
+    { enabled: missionReady, cacheKey: "assistant.applications.recent.5" },
   );
   const applications = pickList<Record<string, unknown>>(query.data);
 

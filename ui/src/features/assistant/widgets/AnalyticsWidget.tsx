@@ -28,6 +28,7 @@ export function AnalyticsWidget() {
   const missionReady = hasUsableMission(profile.data);
   const query = useQuery(() => analyticsApi.funnel(), [missionReady], {
     enabled: missionReady,
+    cacheKey: "assistant.analytics.funnel",
   });
 
   return (
