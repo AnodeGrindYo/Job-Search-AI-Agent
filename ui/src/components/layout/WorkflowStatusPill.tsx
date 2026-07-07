@@ -1,18 +1,12 @@
 import { useQuery } from "../../hooks/useQuery";
 import { workflowApi } from "../../api/endpoints/workflow";
-import { useRealtimeEffect } from "../../state/RealtimeContext";
 import { asString, unwrap } from "../../lib/format";
 
-/** Live workflow engine indicator (idle / running / stopping) shown in the top bar. */
+/** Lightweight workflow engine indicator shown in the top bar. */
 export function WorkflowStatusPill() {
-  const { data, refresh } = useQuery(() => workflowApi.status(), [], {
+  const { data } = useQuery(() => workflowApi.status(), [], {
     cacheKey: "workflow.status",
   });
-
-  useRealtimeEffect(
-    (event) => event.channel === "workflow",
-    () => refresh(),
-  );
 
   const status = data ? unwrap(data) : null;
   const rawState = status

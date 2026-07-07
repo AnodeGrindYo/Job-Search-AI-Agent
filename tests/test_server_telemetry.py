@@ -96,6 +96,41 @@ class ServerTelemetryRoutesTests(unittest.TestCase):
         self.assertEqual(response.json(), {"recorded": False, "consented": False})
         self.assertEqual(count, 0)
 
+    def test_frontend_telemetry_noop_does_not_create_onboarding_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                user = create_user(connection, "telemetry-no-onboarding@example.com", "")
+                token, _ = create_session(connection, user.id, label="telemetry-test")
+                connection.commit()
+            finally:
+                connection.close()
+
+            with TestClient(app) as client:
+                response = client.post(
+                    "/api/v1/telemetry/events",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"event": "ui.page_view", "path": "/"},
+                )
+
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                onboarding_count = connection.execute(
+                    "SELECT COUNT(*) FROM user_onboarding WHERE user_id = ?;",
+                    (user.id,),
+                ).fetchone()[0]
+                telemetry_count = connection.execute(
+                    "SELECT COUNT(*) FROM diagnostics_log WHERE event_type = 'telemetry';"
+                ).fetchone()[0]
+            finally:
+                connection.close()
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.json(), {"recorded": False, "consented": False})
+        self.assertEqual(onboarding_count, 0)
+        self.assertEqual(telemetry_count, 0)
+
     def test_frontend_telemetry_does_not_500_when_store_is_locked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(root_dir=Path(tmp))

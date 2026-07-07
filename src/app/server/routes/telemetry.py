@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any
 
@@ -7,7 +8,6 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth.session import AuthUser, get_current_user
-from app.onboarding.wizard import get_onboarding_state
 from app.observability.diagnostics import ensure_diagnostics_table
 from app.observability.telemetry import emit
 from app.server.dependencies import get_db
@@ -55,6 +55,20 @@ def _safe_properties(payload: TelemetryEventPayload) -> dict[str, Any]:
     return props
 
 
+def _has_telemetry_consent(connection: sqlite3.Connection, user_id: int) -> bool:
+    row = connection.execute(
+        "SELECT consent_json FROM user_onboarding WHERE user_id = ?;",
+        (user_id,),
+    ).fetchone()
+    if not row or not row[0]:
+        return False
+    try:
+        consent = json.loads(str(row[0]))
+    except (TypeError, json.JSONDecodeError):
+        return False
+    return isinstance(consent, dict) and bool(consent.get("consent_telemetry"))
+
+
 @router.post("/events", status_code=202)
 def record_frontend_telemetry_event(
     payload: TelemetryEventPayload,
@@ -63,10 +77,13 @@ def record_frontend_telemetry_event(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Record one consent-gated, PII-free UI behavior event."""
-    ensure_diagnostics_table(connection)
-    state = get_onboarding_state(connection, user.id)
-    consented = bool(state.consent.consent_telemetry)
+    consented = False
     try:
+        connection.execute("PRAGMA busy_timeout = 100;")
+        consented = _has_telemetry_consent(connection, user.id)
+        if not consented:
+            return {"recorded": False, "consented": False}
+        ensure_diagnostics_table(connection)
         event_id = emit(
             connection,
             user_id=user.id,

@@ -20,6 +20,9 @@ export class RealtimeClient {
   private stopped = false;
 
   start(): void {
+    if (this.socket || this.reconnectTimer !== null) {
+      return;
+    }
     this.stopped = false;
     this.connect();
   }

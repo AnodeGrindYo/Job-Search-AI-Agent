@@ -27,7 +27,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   if (!clientRef.current) {
     clientRef.current = new RealtimeClient();
   }
-  const [status, setStatus] = useState<WsStatus>("connecting");
+  const [status, setStatus] = useState<WsStatus>("closed");
   const [recentEvents, setRecentEvents] = useState<WsEvent[]>([]);
 
   useEffect(() => {
@@ -39,7 +39,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       setRecentEvents((current) => [event, ...current].slice(0, RECENT_EVENTS_MAX));
     });
-    client.start();
     return () => {
       offStatus();
       offEvents();
@@ -51,8 +50,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       recentEvents,
-      subscribe: (listener: (event: WsEvent) => void) =>
-        clientRef.current!.onEvent(listener),
+      subscribe: (listener: (event: WsEvent) => void) => {
+        const client = clientRef.current!;
+        client.start();
+        return client.onEvent(listener);
+      },
     }),
     [status, recentEvents],
   );

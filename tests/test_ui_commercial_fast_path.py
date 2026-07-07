@@ -73,6 +73,31 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("pickList<Record<string, unknown>>(query.data)", source)
         self.assertNotIn('pickList<Record<string, unknown>>(query.data, "applications")', source)
 
+    def test_top_bar_status_does_not_start_global_websocket(self) -> None:
+        source = (
+            ROOT / "ui/src/components/layout/WorkflowStatusPill.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertNotIn("useRealtimeEffect", source)
+        self.assertNotIn("Realtime", source)
+
+    def test_realtime_provider_starts_only_on_subscription(self) -> None:
+        source = (ROOT / "ui/src/state/RealtimeContext.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        effect_start = source.index("useEffect(")
+        subscribe_start = source.index("client.start();")
+        self.assertGreater(subscribe_start, effect_start)
+
+    def test_frontend_telemetry_route_does_not_resolve_full_onboarding(self) -> None:
+        source = (ROOT / "src/app/server/routes/telemetry.py").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("get_onboarding_state", source)
+        self.assertIn("PRAGMA busy_timeout = 100", source)
+
 
 if __name__ == "__main__":
     unittest.main()
