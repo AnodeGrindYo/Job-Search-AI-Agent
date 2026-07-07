@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { IconName } from "../../../components/ui/Icon";
 import { WidgetShell } from "./WidgetShell";
 
@@ -21,9 +22,11 @@ export function LinkWidget({
     <WidgetShell title={title} icon={icon}>
       <div className="grid-cards">
         {actions.map((action) => (
-          <article
+          <Link
             key={`${action.to}-${action.label}`}
             className="card link-tile"
+            to={action.to}
+            style={{ color: "inherit", textDecoration: "none" }}
           >
             <div className="stack-sm" style={{ gap: 4 }}>
               <strong className="row" style={{ gap: 6 }}>
@@ -33,7 +36,7 @@ export function LinkWidget({
                 <span className="small muted">{action.description}</span>
               )}
             </div>
-          </article>
+          </Link>
         ))}
       </div>
     </WidgetShell>

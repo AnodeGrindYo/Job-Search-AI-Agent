@@ -6,6 +6,7 @@ import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConv
 import { CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
+import { routeIntent } from "./intents";
 import {
   clearAssistantConversation,
   loadAssistantConversation,
@@ -103,7 +104,7 @@ export function ChatHomePage() {
   const [streaming, setStreaming] = useState(false);
   const [cvBuilderActive, setCvBuilderActive] = useState(false);
   const [cvBuilderTurnIndex, setCvBuilderTurnIndex] = useState(0);
-  const [cvBuilderPending, setCvBuilderPending] = useState(false);
+  const cvBuilderPending = false;
   const cvBuilderActiveRef = useRef(false);
   const userId = me?.user_id ?? null;
 
@@ -290,55 +291,42 @@ export function ChatHomePage() {
     if (!turn || cvBuilderPending) {
       return;
     }
-    setTurns((current) => [...current, { id: nextId(), role: "user", text }]);
-    setCvBuilderPending(true);
+    const userTurn: StoredTurn = { id: nextId(), role: "user", text };
+    const isLast = cvBuilderTurnIndex + 1 >= CV_BUILDER_TURNS.length;
+    const nextTurn = CV_BUILDER_TURNS[cvBuilderTurnIndex + 1];
+    const agentTurn: StoredTurn = {
+      id: nextId(),
+      role: "agent",
+      text: isLast
+        ? `${turn.ack} Votre base de candidature est prete. Je peux maintenant chercher des offres et preparer des candidatures a partir de ces elements; vous pourrez corriger les details quand vous voulez.`
+        : `${turn.ack} ${nextTurn.question}`,
+    };
+    setTurns((current) => [...current, userTurn, agentTurn]);
+    if (isLast) {
+      setCvBuilderActive(false);
+      cvBuilderActiveRef.current = false;
+      setSuggestions(["Mes offres compatibles", "Lance l'auto-pilote"]);
+    } else {
+      setCvBuilderTurnIndex((index) => index + 1);
+    }
+
+    // Persist the answer in the background. The next question is deterministic,
+    // so the UI must not wait for profile extraction or any slow downstream work.
     try {
       await onboardingApi.submitStep(
         turn.step,
         { [turn.answerKey]: text },
         { complete: true },
       );
-      const isLast = cvBuilderTurnIndex + 1 >= CV_BUILDER_TURNS.length;
       if (isLast) {
-        setTurns((current) => [
-          ...current,
-          {
-            id: nextId(),
-            role: "agent",
-            text:
-              `${turn.ack} Votre CV de reference est construit. ` +
-              "Vous pouvez le relire et completer les details quand vous voulez.",
-          },
-        ]);
-        setCvBuilderActive(false);
-        cvBuilderActiveRef.current = false;
-        notify("CV construit avec l'IA", "success");
+        notify("Base de candidature enregistree", "success");
         void refreshContext();
-      } else {
-        const nextTurn = CV_BUILDER_TURNS[cvBuilderTurnIndex + 1];
-        setCvBuilderTurnIndex((index) => index + 1);
-        setTurns((current) => [
-          ...current,
-          {
-            id: nextId(),
-            role: "agent",
-            text: `${turn.ack} ${nextTurn.question}`,
-          },
-        ]);
       }
     } catch {
-      setTurns((current) => [
-        ...current,
-        {
-          id: nextId(),
-          role: "agent",
-          text:
-            "Je n'ai pas pu traiter cette reponse correctement. " +
-            "Reformulez, ou reessayez dans un instant.",
-        },
-      ]);
-    } finally {
-      setCvBuilderPending(false);
+      notify(
+        "La reponse reste dans le fil, mais son enregistrement a echoue. Reessayez avant de lancer une mission.",
+        "error",
+      );
     }
   };
 
@@ -355,6 +343,19 @@ export function ChatHomePage() {
       role: "user",
       text,
     };
+    const localReply = routeIntent(text);
+    if (localReply.matched) {
+      const agentTurn: StoredTurn = {
+        id: nextId(),
+        role: "agent",
+        text: localReply.reply,
+        widgets: localReply.widgets || [],
+      };
+      setTurns((current) => [...current, userTurn, agentTurn]);
+      setSuggestions(localReply.suggestions || []);
+      return;
+    }
+
     const agentTurnId = nextId();
     setTurns((current) => [
       ...current,

@@ -1,19 +1,10 @@
-import type { ReactNode } from "react";
-import { OverviewWidget } from "./widgets/OverviewWidget";
-import { OpeningsWidget } from "./widgets/OpeningsWidget";
-import { QualificationWidget } from "./widgets/QualificationWidget";
-import { ApplicationsWidget } from "./widgets/ApplicationsWidget";
-import { CompaniesWidget } from "./widgets/CompaniesWidget";
-import { AutopilotWidget } from "./widgets/AutopilotWidget";
-import { AnalyticsWidget } from "./widgets/AnalyticsWidget";
-import { InterviewsWidget } from "./widgets/InterviewsWidget";
-import { LinkWidget } from "./widgets/LinkWidget";
-import { CvStartWidget } from "./widgets/CvStartWidget";
+import type { AssistantWidget } from "../../api/types";
 
 export interface IntentResult {
   reply: string;
-  widget?: ReactNode;
+  widgets?: AssistantWidget[];
   suggestions?: string[];
+  matched: boolean;
 }
 
 interface Intent {
@@ -24,11 +15,22 @@ interface Intent {
 
 const FOLLOW_UPS = [
   "Mes offres compatibles",
-  "Où en sont mes candidatures ?",
+  "Ou en sont mes candidatures ?",
   "Lance l'auto-pilote",
   "Construire mon CV",
   "Mes statistiques",
 ];
+
+const linkWidget = (
+  title: string,
+  icon: string,
+  actions: Array<{ to: string; label: string; description?: string }>,
+): AssistantWidget => ({
+  type: "links",
+  title,
+  icon,
+  actions,
+});
 
 const INTENTS: Intent[] = [
   {
@@ -39,44 +41,59 @@ const INTENTS: Intent[] = [
     ],
     build: () => ({
       reply: "Voici votre vue d'ensemble.",
-      widget: <OverviewWidget />,
+      widgets: [{ type: "overview" }],
       suggestions: FOLLOW_UPS,
+      matched: true,
     }),
   },
   {
     id: "openings",
     keywords: ["offre", "offres", "job", "jobs", "poste", "postes", "opportunit", "annonce"],
     build: () => ({
-      reply: "Voici vos meilleures offres compatibles.",
-      widget: <OpeningsWidget />,
-      suggestions: ["Trier les offres", "Où en sont mes candidatures ?", "Mes statistiques"],
+      reply: "Voici vos offres compatibles.",
+      widgets: [{ type: "openings" }],
+      suggestions: ["Trier les offres", "Ou en sont mes candidatures ?", "Mes statistiques"],
+      matched: true,
     }),
   },
   {
     id: "qualification",
     keywords: ["trier", "tri ", "qualifi", "compatible", "matching", "pertinen", "filtrer les offres"],
     build: () => ({
-      reply: "Voici l'état du tri de vos offres. Vous pouvez relancer la qualification.",
-      widget: <QualificationWidget />,
+      reply: "Voici l'etat du tri de vos offres.",
+      widgets: [
+        linkWidget("Tri des offres", "qualification", [
+          { to: "/qualification", label: "Ouvrir le tri des offres" },
+          { to: "/autopilot", label: "Lancer la mission agent" },
+        ]),
+      ],
       suggestions: ["Mes offres compatibles", "Lance l'auto-pilote"],
+      matched: true,
     }),
   },
   {
     id: "applications",
     keywords: ["candidatur", "postul", "pipeline", "relance", "mes envois", "ou en sont"],
     build: () => ({
-      reply: "Voici vos candidatures récentes.",
-      widget: <ApplicationsWidget />,
-      suggestions: ["Mes entretiens", "Mes statistiques", "Lance l'auto-pilote"],
+      reply: "Voici vos candidatures recentes.",
+      widgets: [{ type: "applications" }],
+      suggestions: ["Mes statistiques", "Lance l'auto-pilote"],
+      matched: true,
     }),
   },
   {
     id: "companies",
-    keywords: ["entreprise", "entreprises", "boite", "societe", "société", "employeur", "crm"],
+    keywords: ["entreprise", "entreprises", "boite", "societe", "employeur", "crm"],
     build: () => ({
       reply: "Voici vos entreprises prioritaires.",
-      widget: <CompaniesWidget />,
+      widgets: [
+        linkWidget("Entreprises", "companies", [
+          { to: "/companies", label: "Voir les entreprises" },
+          { to: "/autopilot", label: "Trouver de nouvelles entreprises" },
+        ]),
+      ],
       suggestions: ["Mes offres compatibles", "Mes candidatures"],
+      matched: true,
     }),
   },
   {
@@ -86,9 +103,10 @@ const INTENTS: Intent[] = [
       "demarrer", "candidate pour moi", "automatis", "moteur", "postule pour moi", "go",
     ],
     build: () => ({
-      reply: "Voici l'auto-pilote. Démarrez-le pour collecter, trier et préparer vos candidatures.",
-      widget: <AutopilotWidget />,
-      suggestions: ["Où en sont mes candidatures ?", "Mes statistiques"],
+      reply: "Voici l'auto-pilote. Il collecte, trie et prepare vos candidatures; aucun envoi reel ne part sans validation explicite.",
+      widgets: [{ type: "autopilot" }],
+      suggestions: ["Ou en sont mes candidatures ?", "Mes statistiques"],
+      matched: true,
     }),
   },
   {
@@ -96,63 +114,59 @@ const INTENTS: Intent[] = [
     keywords: ["statistique", "stats", "performance", "taux", "analytics", "conversion", "chiffre", "entonnoir", "funnel"],
     build: () => ({
       reply: "Voici votre entonnoir de conversion.",
-      widget: <AnalyticsWidget />,
+      widgets: [{ type: "analytics" }],
       suggestions: ["Mes candidatures", "Mes offres compatibles"],
+      matched: true,
     }),
   },
   {
     id: "interviews",
-    keywords: ["entretien", "interview", "simulation", "entrainement", "entraînement", "negociation", "salaire"],
+    keywords: ["entretien", "interview", "simulation", "entrainement", "negociation", "salaire"],
     build: () => ({
-      reply: "Voici vos entretiens à venir. Ouvrez-en un pour vous entraîner avec le coach IA.",
-      widget: <InterviewsWidget />,
+      reply: "Voici vos entretiens et votre preparation.",
+      widgets: [linkWidget("Entretiens", "interviews", [{ to: "/interviews", label: "Voir mes entretiens" }])],
       suggestions: ["Mes candidatures", "Mes statistiques"],
+      matched: true,
     }),
   },
   {
     id: "cv",
     keywords: ["cv", "curriculum", "lettre", "document de candidature"],
     build: () => ({
-      reply: "On travaille votre CV directement ici.",
-      widget: <CvStartWidget initialMode="build" />,
+      reply: "On construit votre base de candidature directement ici.",
+      widgets: [{ type: "cv_start", status: "build" }],
       suggestions: ["Mes offres compatibles", "Mon profil"],
+      matched: true,
     }),
   },
   {
     id: "profile",
-    keywords: ["profil", "preference", "préférence", "competence", "compétence", "ciblage", "github"],
+    keywords: ["profil", "preference", "competence", "ciblage"],
     build: () => ({
-      reply: "Voici l'accès à votre profil et vos préférences de recherche.",
-      widget: (
-        <LinkWidget
-          title="Profil & préférences"
-          icon="profile"
-          actions={[
-            { to: "/profile", label: "Préférences de recherche" },
-            { to: "/profile", label: "GitHub", description: "Prouver vos compétences par le code" },
-            { to: "/cv", label: "Mon CV" },
-          ]}
-        />
-      ),
+      reply: "Voici votre profil et vos preferences de recherche.",
+      widgets: [
+        linkWidget("Profil & preferences", "profile", [
+          { to: "/profile", label: "Preferences de recherche" },
+          { to: "/cv", label: "Mon CV" },
+        ]),
+      ],
       suggestions: ["Construire mon CV", "Mes offres compatibles"],
+      matched: true,
     }),
   },
   {
     id: "sources",
-    keywords: ["source", "sources", "job board", "decouverte", "découverte", "crawl"],
+    keywords: ["source", "sources", "job board", "decouverte", "crawl"],
     build: () => ({
-      reply: "Voici l'accès aux sources d'offres et à la découverte.",
-      widget: (
-        <LinkWidget
-          title="Sources & découverte"
-          icon="sources"
-          actions={[
-            { to: "/sources", label: "Catalogue des sources" },
-            { to: "/discovery", label: "Découvrir de nouvelles sources" },
-          ]}
-        />
-      ),
+      reply: "Voici les sources d'offres et la decouverte.",
+      widgets: [
+        linkWidget("Sources & decouverte", "sources", [
+          { to: "/sources", label: "Catalogue des sources" },
+          { to: "/discovery", label: "Decouvrir de nouvelles sources" },
+        ]),
+      ],
       suggestions: ["Lance l'auto-pilote", "Mes offres compatibles"],
+      matched: true,
     }),
   },
 ];
@@ -161,20 +175,18 @@ function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 function helpResult(): IntentResult {
   return {
     reply:
-      "Je suis votre assistant FastJob. Dites-moi ce que vous voulez faire — " +
-      "voir vos offres, vos candidatures, lancer l'auto-pilote, construire votre CV, " +
-      "préparer un entretien… Tout reste aussi accessible dans le menu.",
+      "Dites-moi ce que vous voulez deleguer: construire votre CV, trouver des offres, preparer des candidatures, lancer l'auto-pilote ou suivre les resultats.",
     suggestions: FOLLOW_UPS,
+    matched: true,
   };
 }
 
-/** Map a free-text message to the best-matching intent (client-side routing). */
 export function routeIntent(text: string): IntentResult {
   const normalized = normalize(text);
   if (!normalized.trim()) {
@@ -204,7 +216,8 @@ export function routeIntent(text: string): IntentResult {
 
   return {
     reply:
-      "Je n'ai pas tout saisi. Voici ce que je peux afficher — ou utilisez le menu pour aller plus loin.",
+      "Je n'ai pas tout saisi. Je peux vous aider a construire le CV, chercher des offres, preparer des candidatures, lancer l'auto-pilote ou suivre les resultats.",
     suggestions: FOLLOW_UPS,
+    matched: false,
   };
 }

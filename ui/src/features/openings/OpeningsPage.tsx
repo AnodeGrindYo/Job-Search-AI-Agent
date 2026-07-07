@@ -20,9 +20,12 @@ function hasUsableProfile(payload: unknown): boolean {
     asArray(profile.skills_required).length +
     asArray(profile.skills_optional).length +
     asArray(profile.experience_keywords).length;
+  const remoteLevel = asString(profile.remote_level, "");
+  const meaningfulRemoteLevel =
+    remoteLevel && !["any", "indifferent", "none"].includes(remoteLevel);
   const textSignals = [
     asString(profile.target_title, ""),
-    asString(profile.remote_level, ""),
+    meaningfulRemoteLevel ? remoteLevel : "",
     asString(profile.salary_expectation, ""),
   ].filter((value) => value.trim()).length;
 
