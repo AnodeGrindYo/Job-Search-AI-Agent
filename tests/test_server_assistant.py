@@ -37,13 +37,11 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertIn("donnez-moi votre CV", payload["reply"])
-        self.assertEqual(payload["suggestions"][0], "Importer mon CV")
-        self.assertEqual(len(payload["widgets"]), 2)
+        self.assertEqual(payload["suggestions"], [])
+        self.assertEqual(len(payload["widgets"]), 1)
         widget = payload["widgets"][0]
-        self.assertEqual(widget["type"], "journey")
-        self.assertEqual(widget["status"], "CV manquant")
-        self.assertEqual(widget["actions"], [])
-        self.assertEqual(payload["widgets"][1]["type"], "cv_start")
+        self.assertEqual(widget["type"], "cv_start")
+        self.assertEqual(widget["status"], "import")
 
     def test_build_cv_message_opens_builder_in_conversation(self) -> None:
         response = self.client.post(
@@ -53,10 +51,11 @@ class AssistantRoutesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertIn("une petite question a la fois", payload["reply"])
-        self.assertEqual(payload["widgets"][0]["type"], "journey")
-        self.assertEqual(payload["widgets"][1]["type"], "cv_start")
-        self.assertEqual(payload["widgets"][1]["status"], "build")
+        self.assertIn("dans ce fil", payload["reply"])
+        self.assertEqual(payload["suggestions"], [])
+        self.assertEqual(len(payload["widgets"]), 1)
+        self.assertEqual(payload["widgets"][0]["type"], "cv_start")
+        self.assertEqual(payload["widgets"][0]["status"], "build")
 
     def test_bootstrap_empty_user_does_not_greet_placeholder_tester_name(self) -> None:
         update_user(self.connection, 1, display_name="Testeur 20260705200012")

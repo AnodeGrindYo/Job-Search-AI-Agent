@@ -203,7 +203,7 @@ def build_snapshot(connection: sqlite3.Connection, *, user: AuthUser) -> Assista
 
 
 def _setup_suggestions() -> list[str]:
-    return ["Importer mon CV", "Construire mon CV", "Mon profil"]
+    return []
 
 
 def _blocked_suggestions() -> list[str]:
@@ -441,7 +441,7 @@ def build_bootstrap_reply(snapshot: AssistantSnapshot) -> AssistantReply:
                 "candidatures."
             ),
             suggestions=_setup_suggestions(),
-            widgets=[_journey_widget(snapshot), _cv_start_widget()],
+            widgets=[_cv_start_widget()],
         )
 
     blockers = snapshot.missing_steps + snapshot.missing_consents
@@ -520,18 +520,17 @@ def _cv_reply(snapshot: AssistantSnapshot) -> AssistantReply:
             "vous pouvez importer un fichier ou le construire tranquillement avec moi."
         ),
         suggestions=_setup_suggestions(),
-        widgets=[_journey_widget(snapshot), _cv_start_widget()],
+        widgets=[_cv_start_widget()],
     )
 
 
 def _cv_builder_reply(snapshot: AssistantSnapshot) -> AssistantReply:
     return AssistantReply(
         reply=(
-            "On va le construire ensemble, sans vous demander de tout raconter d'un coup. "
-            "Je vais poser une petite question a la fois, puis je garde l'historique ici."
+            "Je vais construire le CV avec vous dans ce fil."
         ),
-        suggestions=["Importer mon CV", "Mon profil", "Reprendre plus tard"],
-        widgets=[_journey_widget(snapshot), _cv_start_widget(mode="build")],
+        suggestions=[],
+        widgets=[_cv_start_widget(mode="build")],
     )
 
 
@@ -660,7 +659,7 @@ def route_user_message(message: str, snapshot: AssistantSnapshot) -> AssistantRe
         suggestions=_suggestions_for_snapshot(snapshot),
         widgets=[_journey_widget(snapshot), _resume_widget(snapshot)]
         if snapshot.has_existing_data
-        else [_journey_widget(snapshot), _cv_start_widget()],
+        else [_cv_start_widget()],
     )
 
 

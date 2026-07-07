@@ -766,3 +766,21 @@ nothing is sent without explicit consent.
   `python -m unittest tests.test_server_assistant
   tests.test_local_ui_ux_checklist -v` passed again (15 tests OK). Full
   validation has not been rerun after the latest follow-up edits.
+- INIT-0161-ASSISTANT-CV-FIRST-WIDGET-DEDUP (DONE, current patch):
+  corrective slice after live browser feedback that the assistant first screen
+  still duplicated CV actions and that the suggestion chips could append a
+  second CV import widget below the existing import widget. Scope: for an empty
+  account, assistant bootstrap now returns a single `cv_start` widget and no
+  setup suggestion chips; the local first-run fallback mirrors that contract;
+  the CV start widget shows the import dropzone directly and only one
+  alternative action ("Je n'ai pas de fichier CV"), then switches to the CV
+  chat builder in the same conversation; the old assistant transcript cache was
+  version-bumped so stale duplicated widgets are discarded. Validation run:
+  `python -m unittest tests.test_server_assistant
+  tests.test_local_ui_ux_checklist -v` passed (15 tests OK); isolated UI build
+  via `python -c "import dev; raise SystemExit(dev.run_ui_build())"` passed;
+  live Selenium check against `http://127.0.0.1:8421/` with the local beta
+  token passed: no duplicate "Importer mon CV", no suggestion-chip duplication,
+  and clicking "Je n'ai pas de fichier CV" displays the CV builder in the same
+  chat. Full `python dev.py validate` has not been rerun for this small
+  follow-up slice.

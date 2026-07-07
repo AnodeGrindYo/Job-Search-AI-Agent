@@ -18,33 +18,27 @@ export function CvStartWidget({
   return (
     <WidgetShell title="Votre CV de depart" icon="cv" to="/cv">
       <div className="stack">
-        <p className="small muted">
-          Choisissez le chemin le plus simple maintenant. FastJob garde ce fil
-          comme historique de construction du dossier.
-        </p>
-        <div className="row-wrap">
-          <Button
-            variant={mode === "import" ? "primary" : "outline"}
-            size="sm"
-            onClick={() => setMode("import")}
-          >
-            Importer un fichier
-          </Button>
-          <Button
-            variant={mode === "build" ? "primary" : "outline"}
-            size="sm"
-            onClick={() => setMode("build")}
-          >
-            Construire en discutant
-          </Button>
-        </div>
         {mode === "import" ? (
-          <CvImportPanel onImported={() => onRefreshContext?.()} />
+          <>
+            <CvImportPanel onImported={() => onRefreshContext?.()} />
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setMode("build")}>
+                Je n'ai pas de fichier CV
+              </Button>
+            </div>
+          </>
         ) : (
-          <CvChatBuilder
-            onProfileBuilt={() => onRefreshContext?.()}
-            onReviewManually={() => onRefreshContext?.()}
-          />
+          <>
+            <CvChatBuilder
+              onProfileBuilt={() => onRefreshContext?.()}
+              onReviewManually={() => onRefreshContext?.()}
+            />
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setMode("import")}>
+                Importer un fichier a la place
+              </Button>
+            </div>
+          </>
         )}
       </div>
     </WidgetShell>

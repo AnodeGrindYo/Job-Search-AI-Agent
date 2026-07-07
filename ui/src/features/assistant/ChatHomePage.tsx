@@ -82,25 +82,8 @@ function firstRunReply(): AssistantReply {
   return {
     reply:
       "Bonjour. Je prends en charge votre recherche d'emploi. Pour demarrer correctement, donnez-moi votre CV ou construisez votre base avec moi. Ensuite je m'occupe du profil, du ciblage et des candidatures.",
-    suggestions: ["Importer mon CV", "Construire mon CV", "Mon profil"],
-    widgets: [
-      {
-        type: "journey",
-        title: "Par ou commencer",
-        icon: "cv",
-        status: "CV manquant",
-        summary:
-          "FastJob ne peut pas encore prospecter pour vous. La prochaine vraie etape se fait ici: importer un CV ou construire une base candidat exploitable en discutant.",
-        note: "Une fois le CV importe ou construit, je reviens dans ce fil avec le profil a verifier puis la mission a deleguer.",
-        facts: [
-          { label: "CV", value: "A importer" },
-          { label: "Profil", value: "En attente" },
-          { label: "Mission", value: "Verrouillee" },
-        ],
-        actions: [],
-      },
-      { type: "cv_start" },
-    ],
+    suggestions: [],
+    widgets: [{ type: "cv_start" }],
   };
 }
 

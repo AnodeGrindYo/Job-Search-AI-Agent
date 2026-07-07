@@ -67,9 +67,10 @@ class LocalUiUxChecklistRecipeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertIn("donnez-moi votre CV", payload["reply"])
-        self.assertEqual(payload["widgets"][0]["type"], "journey")
-        self.assertEqual(payload["widgets"][0]["status"], "CV manquant")
-        self.assertIn("cv_start", [widget["type"] for widget in payload["widgets"]])
+        self.assertEqual(payload["suggestions"], [])
+        self.assertEqual(len(payload["widgets"]), 1)
+        self.assertEqual(payload["widgets"][0]["type"], "cv_start")
+        self.assertEqual(payload["widgets"][0]["status"], "import")
         self.assertNotIn("Serge", str(payload))
 
     def test_workspace_with_existing_profile_resumes_the_user_context(self) -> None:

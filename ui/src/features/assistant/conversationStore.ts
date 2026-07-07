@@ -1,6 +1,6 @@
 import type { AssistantWidget } from "../../api/types";
 
-const STORAGE_VERSION = 2;
+const STORAGE_VERSION = 3;
 
 export interface StoredTurn {
   id: string;
