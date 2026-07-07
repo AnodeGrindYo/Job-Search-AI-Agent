@@ -207,6 +207,12 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("(dry-run)", source)
         self.assertIn("A corriger avant envoi", source)
         self.assertIn("disabled={!ready}", source)
+        self.assertIn("preflightSlow", source)
+        self.assertIn("sendSlow", source)
+        self.assertIn("setTimeout(() => setPreflightSlow(true), 4000)", source)
+        self.assertIn("setTimeout(() => setSendSlow(true), 4000)", source)
+        self.assertIn("La verification prend plus longtemps que prevu", source)
+        self.assertIn("L'envoi prend plus longtemps que prevu", source)
 
     def test_detail_pages_have_loading_fallbacks_and_id_guards(self) -> None:
         pages = [

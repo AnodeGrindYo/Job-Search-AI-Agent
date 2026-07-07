@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { applicationsApi } from "../../api/endpoints/applications";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -39,6 +39,8 @@ function issueMessage(issue: unknown): string {
 export function SendCard({ applicationId, onSent }: SendCardProps) {
   const { notify } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [preflightSlow, setPreflightSlow] = useState(false);
+  const [sendSlow, setSendSlow] = useState(false);
 
   const preflight = useAction(() => applicationsApi.send(applicationId, true));
 
@@ -56,6 +58,24 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
     ? asArray<unknown>(draft.problems ?? draft.issues).map(issueMessage)
     : [];
   const ready = draft?.status === "dry_run_ready" && problems.length === 0;
+
+  useEffect(() => {
+    if (!preflight.pending) {
+      setPreflightSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setPreflightSlow(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [preflight.pending]);
+
+  useEffect(() => {
+    if (!send.pending) {
+      setSendSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSendSlow(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [send.pending]);
 
   return (
     <Card title="Envoi par email">
@@ -79,7 +99,20 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
         {preflight.error && (
           <p className="small text-danger">{preflight.error.message}</p>
         )}
+        {preflightSlow && (
+          <RiskBanner kinds={["email"]} tone="info">
+            La verification prend plus longtemps que prevu. Vous pouvez rester
+            ici ou revenir au dossier; aucun email n'est envoye pendant cette
+            etape.
+          </RiskBanner>
+        )}
         {send.error && <p className="small text-danger">{send.error.message}</p>}
+        {sendSlow && (
+          <RiskBanner kinds={["email"]} tone="info">
+            L'envoi prend plus longtemps que prevu. Ne relancez pas l'action
+            tout de suite: FastJob attend la reponse du serveur.
+          </RiskBanner>
+        )}
         {draft && (
           <div className="stack-sm">
             <KeyValueList
