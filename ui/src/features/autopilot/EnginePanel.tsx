@@ -77,7 +77,9 @@ function toPayload(form: BudgetFormState): WorkflowControlPayload {
 /** Engine controls: status, start/stop/pause/resume with budgets, single steps. */
 export function EnginePanel() {
   const { notify } = useToast();
-  const statusQuery = useQuery(() => workflowApi.status(), []);
+  const statusQuery = useQuery(() => workflowApi.status(), [], {
+    cacheKey: "workflow.status",
+  });
 
   useRealtimeEffect(
     (event) => event.channel === "workflow",

@@ -14,7 +14,9 @@ import { SessionCard } from "./SessionCard";
 
 /** Agent mission center: delegate work first, inspect controls second. */
 export function CommandCenterPanel() {
-  const query = useQuery(() => gameApi.state(), []);
+  const query = useQuery(() => gameApi.state(), [], {
+    cacheKey: "game.state",
+  });
 
   useRealtimeEffect(
     (event) => event.channel === "game" || event.channel === "workflow",

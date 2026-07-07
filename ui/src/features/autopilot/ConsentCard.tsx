@@ -10,7 +10,9 @@ import { useToast } from "../../state/ToastContext";
 /** Explicit consent switches gating every sensitive automation behaviour. */
 export function ConsentCard() {
   const { notify } = useToast();
-  const query = useQuery(() => gameApi.consent(), []);
+  const query = useQuery(() => gameApi.consent(), [], {
+    cacheKey: "game.consent",
+  });
 
   const save = useAction(
     (key: string, value: boolean) => gameApi.saveConsent({ [key]: value }),

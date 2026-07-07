@@ -173,6 +173,18 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("Reponses", sources[1])
         self.assertIn("Candidatures preparees", sources[2])
 
+    def test_autopilot_panels_cache_status_and_permissions(self) -> None:
+        expectations = [
+            ("ui/src/features/autopilot/EnginePanel.tsx", 'cacheKey: "workflow.status"'),
+            ("ui/src/features/autopilot/CommandCenterPanel.tsx", 'cacheKey: "game.state"'),
+            ("ui/src/features/autopilot/ConsentCard.tsx", 'cacheKey: "game.consent"'),
+            ("ui/src/features/autopilot/SessionCard.tsx", 'cacheKey: "game.session"'),
+        ]
+
+        for relative_path, expected in expectations:
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            self.assertIn(expected, source)
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

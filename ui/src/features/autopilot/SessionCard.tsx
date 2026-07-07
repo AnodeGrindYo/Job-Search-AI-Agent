@@ -11,7 +11,9 @@ import { useToast } from "../../state/ToastContext";
 /** Demo vs real mode switch + preference reset. */
 export function SessionCard() {
   const { notify } = useToast();
-  const query = useQuery(() => gameApi.session(), []);
+  const query = useQuery(() => gameApi.session(), [], {
+    cacheKey: "game.session",
+  });
 
   const setMode = useAction(
     (mode: string) => gameApi.saveSession({ mode }),
