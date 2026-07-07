@@ -74,7 +74,10 @@ export function GithubDetectionBanner({ profile }: GithubDetectionBannerProps) {
     () => (profile ? detectGithubUsername(profile) : null),
     [profile],
   );
-  const statusQuery = useQuery(() => githubApi.status(), []);
+  const statusQuery = useQuery(() => githubApi.status(), [username], {
+    enabled: Boolean(username),
+    cacheKey: "github.status",
+  });
 
   if (!username) {
     return null;

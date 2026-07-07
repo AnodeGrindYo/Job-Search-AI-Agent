@@ -143,6 +143,15 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("\u00c3", builder_source + documents_source)
         self.assertNotIn("\u00e2", builder_source + documents_source)
 
+    def test_github_detection_banner_waits_for_detected_username(self) -> None:
+        source = (
+            ROOT / "ui/src/features/profile/GithubDetectionBanner.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("enabled: Boolean(username)", source)
+        self.assertIn('cacheKey: "github.status"', source)
+        self.assertLess(source.index("enabled: Boolean(username)"), source.index("if (!username)"))
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"
