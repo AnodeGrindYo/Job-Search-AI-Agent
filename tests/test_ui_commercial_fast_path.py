@@ -152,6 +152,27 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('cacheKey: "github.status"', source)
         self.assertLess(source.index("enabled: Boolean(username)"), source.index("if (!username)"))
 
+    def test_dashboard_surfaces_share_cached_summary(self) -> None:
+        sources = [
+            (ROOT / "ui/src/features/dashboard/DashboardPage.tsx").read_text(
+                encoding="utf-8"
+            ),
+            (ROOT / "ui/src/features/assistant/widgets/OverviewWidget.tsx").read_text(
+                encoding="utf-8"
+            ),
+            (ROOT / "ui/src/features/assistant/widgets/ScaleWidget.tsx").read_text(
+                encoding="utf-8"
+            ),
+        ]
+
+        for source in sources:
+            self.assertIn('cacheKey: "dashboard.current"', source)
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
+        self.assertIn("Reponses", sources[1])
+        self.assertIn("Candidatures preparees", sources[2])
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

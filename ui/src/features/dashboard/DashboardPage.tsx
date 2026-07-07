@@ -18,7 +18,7 @@ export function DashboardPage() {
   const { me } = useAuth();
   const onboardingComplete = me?.onboarding_complete ?? false;
   const greetingName = me?.profile_display_name ?? null;
-  const query = useQuery(() => dashboardApi.get(), []);
+  const query = useQuery(() => dashboardApi.get(), [], { cacheKey: "dashboard.current" });
 
   useRealtimeEffect(
     (event) => event.channel === "workflow" || event.channel === "applications",
@@ -33,22 +33,22 @@ export function DashboardPage() {
       <>
         <PageHeader
           title="Bienvenue sur FastJob"
-          subtitle="Confiez votre recherche d'emploi à l'agent. Rien n'est envoyé sans votre accord."
+          subtitle="Confiez votre recherche d'emploi a l'agent. Rien n'est envoye sans votre accord."
         />
         <OnboardingBanner />
         <Card title="Commencez ici">
           <div className="stack">
             <p className="muted">
-              Donnez votre CV à FastJob : l'agent comprend votre profil, cherche
-              largement et prépare vos candidatures. Vous gardez le contrôle à
-              chaque étape.
+              Donnez votre CV a FastJob : l'agent comprend votre profil, cherche
+              largement et prepare vos candidatures. Vous gardez le controle a
+              chaque etape.
             </p>
             <div className="row-wrap">
               <Link to="/cv" className="btn">
                 Importer mon CV
               </Link>
               <Link to="/onboarding" className="btn btn--outline">
-                Répondre à quelques questions
+                Repondre a quelques questions
               </Link>
             </div>
           </div>
@@ -61,7 +61,7 @@ export function DashboardPage() {
     <>
       <PageHeader
         title={greetingName ? `Bonjour ${greetingName}` : "Votre recherche d'emploi"}
-        subtitle="Voici où en est votre recherche d'emploi automatisée."
+        subtitle="Voici ou en est votre recherche d'emploi automatisee."
         actions={
           <Link to="/autopilot" className="btn">
             Ouvrir l'auto-pilote
@@ -84,7 +84,7 @@ export function DashboardPage() {
                 <MachineStatusCard machine={data.machine_status} worker={data.worker_status} />
                 <LastCycleCard lastCycle={data.last_cycle} />
               </div>
-              <Card title="Activité de l'agent en direct">
+              <Card title="Activite de l'agent en direct">
                 <ActivityFeed max={25} />
               </Card>
             </div>

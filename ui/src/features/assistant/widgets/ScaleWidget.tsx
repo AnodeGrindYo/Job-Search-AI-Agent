@@ -5,7 +5,7 @@ import { asNumber, asRecord, formatNumber, unwrap } from "../../../lib/format";
 
 /** Demonstrates the industrial scale of the automation through real figures. */
 export function ScaleWidget() {
-  const query = useQuery(() => dashboardApi.get(), []);
+  const query = useQuery(() => dashboardApi.get(), [], { cacheKey: "dashboard.current" });
 
   return (
     <section className="card scale-widget">
@@ -19,10 +19,10 @@ export function ScaleWidget() {
           {(payload) => {
             const counts = asRecord(unwrap(payload).counts);
             const figures = [
-              { label: "Offres analysées", key: "openings" },
+              { label: "Offres analysees", key: "openings" },
               { label: "Compatibles retenues", key: "qualified" },
-              { label: "Candidatures préparées", key: "applied" },
-              { label: "Réponses reçues", key: "responses" },
+              { label: "Candidatures preparees", key: "applied" },
+              { label: "Reponses recues", key: "responses" },
             ];
             return (
               <div className="scale-widget__grid">
@@ -39,7 +39,7 @@ export function ScaleWidget() {
           }}
         </AsyncView>
         <p className="scale-widget__note">
-          Chaque candidature est rédigée et ciblée individuellement — à un volume
+          Chaque candidature est redigee et ciblee individuellement - a un volume
           qu'aucune recherche manuelle ne peut atteindre.{" "}
         </p>
       </div>

@@ -7,7 +7,7 @@ import { WidgetShell } from "./WidgetShell";
 
 /** Compact product overview (dashboard counters) inside the conversation. */
 export function OverviewWidget() {
-  const query = useQuery(() => dashboardApi.get(), []);
+  const query = useQuery(() => dashboardApi.get(), [], { cacheKey: "dashboard.current" });
 
   return (
     <WidgetShell title="Vue d'ensemble" icon="dashboard" to="/dashboard">
@@ -23,7 +23,7 @@ export function OverviewWidget() {
             { label: "Offres", key: "openings" },
             { label: "Compatibles", key: "qualified" },
             { label: "Candidatures", key: "applied" },
-            { label: "Réponses", key: "responses" },
+            { label: "Reponses", key: "responses" },
             { label: "Entreprises", key: "companies" },
           ];
           return (
