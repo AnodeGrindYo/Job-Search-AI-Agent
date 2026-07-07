@@ -42,13 +42,12 @@ export function OpeningsPage() {
   const [sort, setSort] = useState("relevance_score");
   const [offset, setOffset] = useState(0);
   const debouncedSearch = useDebounce(search);
-  const profileQuery = useQuery(() => profileApi.get(), []);
+  const profileQuery = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
   const profileReady = hasUsableProfile(profileQuery.data);
 
   const query = useQuery(
     () =>
-      profileReady
-        ? openingsApi.list({
+      openingsApi.list({
             search: debouncedSearch || undefined,
             remote_type: remoteType || undefined,
             contract_type: contractType || undefined,
@@ -58,8 +57,7 @@ export function OpeningsPage() {
             order: "desc",
             limit: PAGE_SIZE,
             offset,
-          })
-        : Promise.resolve({ items: [], total: 0 }),
+          }),
     [
       debouncedSearch,
       remoteType,
@@ -70,6 +68,7 @@ export function OpeningsPage() {
       offset,
       profileReady,
     ],
+    { enabled: profileReady },
   );
 
   const openings = pickList<Record<string, unknown>>(query.data);

@@ -55,6 +55,9 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn('["any", "indifferent", "none"].includes(remoteLevel)', source)
         self.assertIn("meaningfulRemoteLevel ? remoteLevel : \"\"", source)
+        self.assertIn('cacheKey: "profile.current"', source)
+        self.assertIn("{ enabled: profileReady }", source)
+        self.assertNotIn("Promise.resolve({ items: [], total: 0 })", source)
 
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
@@ -64,6 +67,16 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("profileReady = hasUsableProfile(profile.data)", source)
         self.assertIn("{ enabled: profileReady }", source)
         self.assertIn("Donnez-moi d'abord un CV", source)
+
+    def test_assistant_companies_widget_requires_mission_before_fetching(self) -> None:
+        source = (
+            ROOT / "ui/src/features/assistant/widgets/CompaniesWidget.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("missionReady = hasUsableMission(profile.data)", source)
+        self.assertIn("{ enabled: missionReady }", source)
+        self.assertIn("Donnez-moi d'abord votre CV", source)
+        self.assertIn('cacheKey: "profile.current"', source)
 
     def test_assistant_applications_widget_reads_paginated_items(self) -> None:
         source = (
