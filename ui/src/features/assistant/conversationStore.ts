@@ -1,6 +1,6 @@
 import type { AssistantWidget } from "../../api/types";
 
-const STORAGE_VERSION = 3;
+const STORAGE_VERSION = 5;
 
 export interface StoredTurn {
   id: string;
@@ -15,6 +15,8 @@ export interface StoredConversation {
   userId: number;
   suggestions: string[];
   turns: StoredTurn[];
+  cvBuilderActive?: boolean;
+  cvBuilderTurnIndex?: number;
 }
 
 export function assistantConversationStorageKey(userId: number): string {
@@ -49,6 +51,10 @@ export function saveAssistantConversation(
   userId: number,
   turns: StoredTurn[],
   suggestions: string[],
+  options: {
+    cvBuilderActive?: boolean;
+    cvBuilderTurnIndex?: number;
+  } = {},
 ): void {
   if (typeof window === "undefined") {
     return;
@@ -58,6 +64,8 @@ export function saveAssistantConversation(
     userId,
     turns,
     suggestions,
+    cvBuilderActive: options.cvBuilderActive,
+    cvBuilderTurnIndex: options.cvBuilderTurnIndex,
   };
   window.localStorage.setItem(
     assistantConversationStorageKey(userId),

@@ -796,3 +796,9 @@ nothing is sent without explicit consent.
   passed (15 tests OK); live Selenium check against `http://127.0.0.1:8421/`
   passed and asserted exactly one visible `textarea` after clicking "Je n'ai
   pas de fichier CV", with the CV-builder placeholder on the main composer.
+  Follow-up in the same patch: persist the active CV-builder state with the
+  assistant transcript and update the stored `cv_start` widget to `build` mode
+  before saving, so a page refresh or menu round-trip does not bring back the
+  import dropzone beside the active CV question. Selenium was rerun after this
+  fix and passed with a refresh check: one visible `textarea`, no import
+  dropzone, and the CV placeholder still on the main composer.

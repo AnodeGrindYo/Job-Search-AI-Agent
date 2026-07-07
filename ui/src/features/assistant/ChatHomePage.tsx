@@ -170,6 +170,14 @@ export function ChatHomePage() {
     if (cached) {
       setTurns(cached.turns);
       setSuggestions(cached.suggestions);
+      const restoredCvBuilderActive = cached.cvBuilderActive === true;
+      const restoredCvBuilderTurnIndex = Math.min(
+        Math.max(Number(cached.cvBuilderTurnIndex) || 0, 0),
+        CV_BUILDER_TURNS.length - 1,
+      );
+      setCvBuilderActive(restoredCvBuilderActive);
+      cvBuilderActiveRef.current = restoredCvBuilderActive;
+      setCvBuilderTurnIndex(restoredCvBuilderTurnIndex);
       return;
     }
 
@@ -213,8 +221,11 @@ export function ChatHomePage() {
     if (userId == null || turns.length === 0) {
       return;
     }
-    saveAssistantConversation(userId, turns, suggestions);
-  }, [suggestions, turns, userId]);
+    saveAssistantConversation(userId, turns, suggestions, {
+      cvBuilderActive,
+      cvBuilderTurnIndex,
+    });
+  }, [cvBuilderActive, cvBuilderTurnIndex, suggestions, turns, userId]);
 
   useEffect(() => {
     if (userId == null) {
@@ -251,7 +262,16 @@ export function ChatHomePage() {
     setCvBuilderTurnIndex(0);
     setSuggestions([]);
     setTurns((current) => [
-      ...current,
+      ...current.map((turn) =>
+        turn.role === "agent" && Array.isArray(turn.widgets)
+          ? {
+              ...turn,
+              widgets: turn.widgets.map((widget) =>
+                widget.type === "cv_start" ? { ...widget, status: "build" } : widget,
+              ),
+            }
+          : turn,
+      ),
       {
         id: nextId(),
         role: "agent",
