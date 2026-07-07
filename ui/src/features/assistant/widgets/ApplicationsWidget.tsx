@@ -12,7 +12,7 @@ export function ApplicationsWidget() {
     () => applicationsApi.list({ sort: "id", order: "desc", limit: 5 }),
     [],
   );
-  const applications = pickList<Record<string, unknown>>(query.data, "applications");
+  const applications = pickList<Record<string, unknown>>(query.data);
 
   return (
     <WidgetShell title="Mes candidatures récentes" icon="applications" to="/applications">

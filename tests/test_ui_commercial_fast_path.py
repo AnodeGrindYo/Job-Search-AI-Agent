@@ -6,6 +6,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CommercialChatFastPathTests(unittest.TestCase):
+    def test_auth_me_returns_before_onboarding_resolution(self) -> None:
+        source = (ROOT / "src/app/server/routes/auth.py").read_text(
+            encoding="utf-8"
+        )
+        get_me_start = source.index("def get_me(")
+        onboarding_call = source.index("get_onboarding_state(connection, user.id)")
+        cheap_return = source.index('"onboarding_complete": None', get_me_start)
+
+        self.assertLess(cheap_return, onboarding_call)
+
     def test_chat_uses_local_intents_before_backend_streaming(self) -> None:
         source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
             encoding="utf-8"
@@ -45,6 +55,23 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn('["any", "indifferent", "none"].includes(remoteLevel)', source)
         self.assertIn("meaningfulRemoteLevel ? remoteLevel : \"\"", source)
+
+    def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
+        source = (
+            ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("profileReady = hasUsableProfile(profile.data)", source)
+        self.assertIn("{ enabled: profileReady }", source)
+        self.assertIn("Donnez-moi d'abord un CV", source)
+
+    def test_assistant_applications_widget_reads_paginated_items(self) -> None:
+        source = (
+            ROOT / "ui/src/features/assistant/widgets/ApplicationsWidget.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("pickList<Record<string, unknown>>(query.data)", source)
+        self.assertNotIn('pickList<Record<string, unknown>>(query.data, "applications")', source)
 
 
 if __name__ == "__main__":

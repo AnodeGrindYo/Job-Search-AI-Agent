@@ -58,6 +58,20 @@ def get_me(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Return current authenticated user identity and connection mode."""
+    return {
+        "user_id": user.id,
+        "email": user.email,
+        "display_name": user.display_name,
+        "is_admin": user.is_admin,
+        "is_local_dev": user.is_local_dev,
+        "auth_mode": "local_dev" if user.is_local_dev else "bearer_token",
+        "onboarding_complete": None,
+        "automation_allowed": None,
+        "next_wizard_step": None,
+        "profile_display_name": None,
+        "consent_automation_send": None,
+    }
+
     # connection is injected via Depends(get_db)
 
     # Onboarding gate (best-effort — no DB in some test contexts)

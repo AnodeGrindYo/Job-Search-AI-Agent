@@ -88,6 +88,35 @@ class ServerAuthRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json(), {"detail": "Admin access required."})
 
+    def test_auth_me_does_not_create_onboarding_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            token = self._create_token(
+                app,
+                email="fresh@example.com",
+                display_name="",
+                is_admin=False,
+            )
+
+            with TestClient(app) as client:
+                response = client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                onboarding_rows = connection.execute(
+                    "SELECT COUNT(*) FROM user_onboarding WHERE user_id = ?;",
+                    (response.json()["user_id"],),
+                ).fetchone()[0]
+            finally:
+                connection.close()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["onboarding_complete"], None)
+        self.assertEqual(onboarding_rows, 0)
+
     def test_auth_users_admin_receives_real_db_connection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(root_dir=Path(tmp))

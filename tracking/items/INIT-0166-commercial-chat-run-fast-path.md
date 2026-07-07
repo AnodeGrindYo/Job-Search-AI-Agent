@@ -12,9 +12,11 @@ Make the commercial web UI usable for a first-run job-search mission by removing
 - Make assistant link tiles real navigation links.
 - Hide GitHub from the default profile assistant path.
 - Prevent the default `remote_level=any` profile value from unlocking the offers list.
+- Keep `GET /auth/me` cheap by moving detailed onboarding resolution out of the first-render path.
+- Make assistant offers/applications widgets read the actual paginated API shape and avoid global offers on empty profiles.
 
 ## Verification
-- `python -m unittest tests.test_ui_commercial_fast_path -v` passed: 4 tests OK.
+- `python -m unittest tests.test_ui_commercial_fast_path tests.test_server_auth -v` passed: 18 tests OK.
 - `npm run build` passed for the React UI bundle.
 - `python scripts/validate_tracking_governance.py` passed.
 - `git diff --check` passed.
