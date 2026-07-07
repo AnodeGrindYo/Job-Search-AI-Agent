@@ -48,6 +48,7 @@ export interface AssistantWidget extends Loose {
     | "clarification_tasks"
     | "overview"
     | "openings"
+    | "companies"
     | "applications"
     | "autopilot"
     | "analytics";

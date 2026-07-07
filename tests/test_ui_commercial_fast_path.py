@@ -85,6 +85,38 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn("pickList<Record<string, unknown>>(query.data)", source)
         self.assertNotIn('pickList<Record<string, unknown>>(query.data, "applications")', source)
+        self.assertIn("missionReady = hasUsableMission(profile.data)", source)
+        self.assertIn("{ enabled: missionReady }", source)
+        self.assertIn("Construire mon dossier", source)
+
+    def test_empty_account_stats_and_autopilot_are_gated(self) -> None:
+        analytics_source = (
+            ROOT / "ui/src/features/assistant/widgets/AnalyticsWidget.tsx"
+        ).read_text(encoding="utf-8")
+        autopilot_source = (
+            ROOT / "ui/src/features/assistant/widgets/AutopilotWidget.tsx"
+        ).read_text(encoding="utf-8")
+
+        for source in [analytics_source, autopilot_source]:
+            self.assertIn("missionReady = hasUsableMission(profile.data)", source)
+            self.assertIn("enabled: missionReady", source)
+            self.assertIn('cacheKey: "profile.current"', source)
+
+        self.assertIn("Les statistiques apparaitront apres une premiere mission", analytics_source)
+        self.assertIn("actions={", autopilot_source)
+        self.assertIn("missionReady ? (", autopilot_source)
+        self.assertIn("Completer la mission", autopilot_source)
+
+    def test_companies_intent_uses_guarded_widget(self) -> None:
+        source = (ROOT / "ui/src/features/assistant/intents.tsx").read_text(
+            encoding="utf-8"
+        )
+        companies_block_start = source.index('id: "companies"')
+        companies_block_end = source.index('id: "autopilot"')
+        companies_block = source[companies_block_start:companies_block_end]
+
+        self.assertIn('widgets: [{ type: "companies" }]', companies_block)
+        self.assertNotIn("Voir les entreprises", companies_block)
 
     def test_top_bar_status_does_not_start_global_websocket(self) -> None:
         source = (

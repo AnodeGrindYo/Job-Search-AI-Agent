@@ -86,12 +86,7 @@ const INTENTS: Intent[] = [
     keywords: ["entreprise", "entreprises", "boite", "societe", "employeur", "crm"],
     build: () => ({
       reply: "Voici vos entreprises prioritaires.",
-      widgets: [
-        linkWidget("Entreprises", "companies", [
-          { to: "/companies", label: "Voir les entreprises" },
-          { to: "/autopilot", label: "Trouver de nouvelles entreprises" },
-        ]),
-      ],
+      widgets: [{ type: "companies" }],
       suggestions: ["Mes offres compatibles", "Mes candidatures"],
       matched: true,
     }),
