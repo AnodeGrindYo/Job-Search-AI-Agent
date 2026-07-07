@@ -7,7 +7,7 @@ import { Card } from "../../components/ui/Card";
 import { TextAreaField, TextField } from "../../components/ui/Field";
 import { TagInput } from "../../components/ui/TagInput";
 import { useAction } from "../../hooks/useAction";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asArray, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 import { GithubDetectionBanner } from "../profile/GithubDetectionBanner";
@@ -44,7 +44,7 @@ function toFormState(profile: Record<string, unknown>): CvFormState {
 /** Reference CV editor: the clean base used to generate targeted variants. */
 export function CvBuilderForm() {
   const { notify } = useToast();
-  const query = useQuery(() => cvApi.getProfile(), []);
+  const query = useQuery(() => cvApi.getProfile(), [], { cacheKey: "cv.profile" });
   const [form, setForm] = useState<CvFormState | null>(null);
 
   useEffect(() => {
@@ -55,7 +55,15 @@ export function CvBuilderForm() {
 
   const save = useAction(
     (payload: CVProfilePayload) => cvApi.saveProfile(payload),
-    { onSuccess: () => notify("CV de référence enregistré ", "success") },
+    {
+      onSuccess: () => {
+        invalidateQueryCache("cv.");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
+        void query.refetch();
+        notify("CV de reference enregistre", "success");
+      },
+    },
   );
 
   const set = <K extends keyof CvFormState>(key: K, value: CvFormState[K]) =>
@@ -71,7 +79,7 @@ export function CvBuilderForm() {
       {() =>
         form && (
           <Card
-            title="CV de référence"
+            title="CV de reference"
             actions={
               <Button busy={save.pending} onClick={() => void save.run(form)}>
                 Enregistrer
@@ -83,36 +91,36 @@ export function CvBuilderForm() {
               <TextField
                 full
                 label="Titre du CV"
-                placeholder="Ex. : Développeuse fullstack — React / Node"
+                placeholder="Ex. : Responsable support client"
                 value={form.headline}
                 onChange={(event) => set("headline", event.target.value)}
               />
               <TextAreaField
                 full
-                label="Résumé professionnel"
+                label="Resume professionnel"
                 rows={4}
                 value={form.summary}
                 onChange={(event) => set("summary", event.target.value)}
               />
               <TagInput
-                label="Postes visés"
+                label="Postes vises"
                 values={form.target_roles}
                 onChange={(values) => set("target_roles", values)}
               />
               <TagInput
-                label="Compétences clés"
+                label="Competences cles"
                 values={form.core_skills}
                 onChange={(values) => set("core_skills", values)}
               />
               <RecordListEditor
-                title="Expériences"
-                addLabel="Ajouter une expérience"
+                title="Experiences"
+                addLabel="Ajouter une experience"
                 records={form.experiences}
                 onChange={(records) => set("experiences", records)}
                 fields={[
                   { id: "title", label: "Poste" },
                   { id: "company", label: "Entreprise" },
-                  { id: "period", label: "Période (ex. : 2021 – 2024)" },
+                  { id: "period", label: "Periode (ex. : 2021 - 2024)" },
                   { id: "description", label: "Description", multiline: true },
                 ]}
               />
@@ -122,9 +130,9 @@ export function CvBuilderForm() {
                 records={form.education_entries}
                 onChange={(records) => set("education_entries", records)}
                 fields={[
-                  { id: "degree", label: "Diplôme" },
-                  { id: "school", label: "Établissement" },
-                  { id: "year", label: "Année" },
+                  { id: "degree", label: "Diplome" },
+                  { id: "school", label: "Etablissement" },
+                  { id: "year", label: "Annee" },
                 ]}
               />
               <RecordListEditor
@@ -144,7 +152,7 @@ export function CvBuilderForm() {
                 onChange={(records) => set("certifications", records)}
                 fields={[
                   { id: "name", label: "Nom" },
-                  { id: "year", label: "Année" },
+                  { id: "year", label: "Annee" },
                 ]}
               />
               <RecordListEditor

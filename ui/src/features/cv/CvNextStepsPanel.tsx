@@ -35,7 +35,6 @@ const TECH_KEYWORDS = [
   "full-stack",
   "data",
   "ml",
-  "ai",
   "python",
   "java",
   "javascript",
@@ -76,12 +75,26 @@ function inferTechnicalProfile(
 
 export function CvNextStepsPanel() {
   const { notify } = useToast();
-  const profileQuery = useQuery(() => profileApi.get(), []);
-  const cvQuery = useQuery(() => cvApi.getProfile(), []);
-  const gateQuery = useQuery(() => authApi.onboardingGate(), []);
-  const docsQuery = useQuery(() => cvApi.listDocuments({ limit: 1, offset: 0 }), []);
-  const gapsQuery = useQuery(() => profileApi.skillGaps(), []);
-  const githubStatusQuery = useQuery(() => githubApi.status(), []);
+  const profileQuery = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
+  const cvQuery = useQuery(() => cvApi.getProfile(), [], { cacheKey: "cv.profile" });
+  const gateQuery = useQuery(() => authApi.onboardingGate(), [], {
+    cacheKey: "auth.onboarding-gate",
+  });
+  const docsQuery = useQuery(() => cvApi.listDocuments({ limit: 1, offset: 0 }), [], {
+    cacheKey: "cv.documents.latest",
+  });
+  const gapsQuery = useQuery(() => profileApi.skillGaps(), [], {
+    cacheKey: "profile.skill-gaps",
+  });
+  const profileRecord = asRecord(profileQuery.data);
+  const cvRecord = asRecord(cvQuery.data);
+  const githubRelevant =
+    Boolean(asString(profileRecord.github_username, "").trim()) ||
+    inferTechnicalProfile(profileRecord, cvRecord);
+  const githubStatusQuery = useQuery(() => githubApi.status(), [githubRelevant], {
+    enabled: githubRelevant,
+    cacheKey: "github.status",
+  });
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
 

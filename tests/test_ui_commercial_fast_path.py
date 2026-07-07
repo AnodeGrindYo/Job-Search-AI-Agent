@@ -96,6 +96,38 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn("invalidateQueryCache();", settings_source)
 
+    def test_cv_pages_cache_data_and_do_not_load_github_by_default(self) -> None:
+        next_steps_source = (
+            ROOT / "ui/src/features/cv/CvNextStepsPanel.tsx"
+        ).read_text(encoding="utf-8")
+        builder_source = (ROOT / "ui/src/features/cv/CvBuilderForm.tsx").read_text(
+            encoding="utf-8"
+        )
+        documents_source = (
+            ROOT / "ui/src/features/cv/CvDocumentsPanel.tsx"
+        ).read_text(encoding="utf-8")
+
+        for expected in [
+            'cacheKey: "profile.current"',
+            'cacheKey: "cv.profile"',
+            'cacheKey: "auth.onboarding-gate"',
+            'cacheKey: "cv.documents.latest"',
+            'cacheKey: "profile.skill-gaps"',
+            "enabled: githubRelevant",
+        ]:
+            self.assertIn(expected, next_steps_source)
+
+        self.assertIn('cacheKey: "cv.profile"', builder_source)
+        self.assertIn('invalidateQueryCache("cv.")', builder_source)
+        self.assertIn("CV de reference", builder_source)
+        self.assertIn("Responsable support client", builder_source)
+
+        self.assertIn('"cv.documents"', documents_source)
+        self.assertIn("CV generes", documents_source)
+        self.assertIn("Aucun CV genere", documents_source)
+        self.assertNotIn("\u00c3", builder_source + documents_source)
+        self.assertNotIn("\u00e2", builder_source + documents_source)
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

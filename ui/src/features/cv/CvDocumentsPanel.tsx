@@ -39,6 +39,15 @@ export function CvDocumentsPanel() {
         offset,
       }),
     [template, language, openingId, offset],
+    {
+      cacheKey: [
+        "cv.documents",
+        template || "all",
+        language || "all",
+        openingId || "all",
+        String(offset),
+      ].join("|"),
+    },
   );
 
   const openPdf = useAction(
@@ -50,7 +59,7 @@ export function CvDocumentsPanel() {
   const total = asNumber(asRecord(query.data).total);
 
   return (
-    <Card title="CV générés">
+    <Card title="CV generes">
       <div className="stack">
         <div className="row-wrap">
           <SelectField
@@ -75,11 +84,11 @@ export function CvDocumentsPanel() {
             }}
           >
             <option value="">Toutes</option>
-            <option value="fr">Français</option>
+            <option value="fr">Francais</option>
             <option value="en">Anglais</option>
           </SelectField>
           <TextField
-            label="Offre ciblée (n°)"
+            label="Offre ciblee (No)"
             type="number"
             placeholder="Toutes"
             value={openingId}
@@ -96,8 +105,8 @@ export function CvDocumentsPanel() {
           data={query.data}
           onRetry={query.refetch}
           isEmpty={() => documents.length === 0}
-          emptyTitle="Aucun CV généré pour l'instant"
-          emptyHint="Ouvrez une offre compatible et choisissez « Générer un CV adapté »."
+          emptyTitle="Aucun CV genere pour l'instant"
+          emptyHint='Ouvrez une offre compatible et choisissez "Generer un CV adapte".'
         >
           {() => (
             <>
@@ -107,15 +116,15 @@ export function CvDocumentsPanel() {
                 columns={[
                   {
                     key: "id",
-                    header: "N°",
+                    header: "No",
                     render: (row) => asString(row.id),
                   },
                   {
                     key: "opening",
-                    header: "Offre ciblée",
+                    header: "Offre ciblee",
                     render: (row) => (
                       <span>
-                        {asString(row.opening_title ?? row.opening_id, "CV générique")}
+                        {asString(row.opening_title ?? row.opening_id, "CV generique")}
                       </span>
                     ),
                   },
@@ -136,7 +145,7 @@ export function CvDocumentsPanel() {
                   },
                   {
                     key: "created",
-                    header: "Créé le",
+                    header: "Cree le",
                     render: (row) => formatDateTime(row.created_at),
                   },
                   {
