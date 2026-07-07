@@ -6,12 +6,33 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { KeyValueList } from "../../components/ui/KeyValueList";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
-import { asArray, asString, unwrap } from "../../lib/format";
+import { asArray, asRecord, asString, unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 interface SendCardProps {
   applicationId: number;
   onSent: () => void;
+}
+
+function issueMessage(issue: unknown): string {
+  if (typeof issue === "string") {
+    return issue;
+  }
+  const record = asRecord(issue);
+  const code = asString(record.code, "");
+  const labels: Record<string, string> = {
+    missing_cover_letter_body:
+      "La lettre de motivation n'est pas encore renseignee.",
+    missing_recipient_email:
+      "Aucun email destinataire fiable n'est disponible pour cette candidature.",
+    missing_sender_email:
+      "Votre profil n'a pas encore d'email expediteur valide.",
+    application_not_draft:
+      "Cette candidature n'est plus au statut brouillon.",
+    already_sent:
+      "Cette candidature a deja ete envoyee par email.",
+  };
+  return labels[code] ?? asString(record.message ?? record.code, "Point a verifier");
 }
 
 /** Email sending: dry-run preflight first, then explicit confirmed real send. */
@@ -31,14 +52,17 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
   });
 
   const draft = preflight.result ? unwrap(preflight.result) : null;
-  const problems = draft ? asArray<string>(draft.problems ?? draft.issues) : [];
+  const problems = draft
+    ? asArray<unknown>(draft.problems ?? draft.issues).map(issueMessage)
+    : [];
+  const ready = draft?.status === "dry_run_ready" && problems.length === 0;
 
   return (
     <Card title="Envoi par email">
       <div className="stack">
         <p className="small muted">
-          Vérifiez d'abord le brouillon (destinataire, sujet, problèmes
-          détectés), puis envoyez en toute connaissance.
+          Verifiez d'abord le brouillon: destinataire, sujet et points bloquants
+          eventuels. Aucun email n'est envoye pendant cette verification.
         </p>
         <div className="row-wrap">
           <Button
@@ -46,9 +70,11 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
             busy={preflight.pending}
             onClick={() => void preflight.run()}
           >
-            Vérifier le brouillon (dry-run)
+            Verifier le brouillon
           </Button>
-          <Button onClick={() => setConfirmOpen(true)}>Envoyer…</Button>
+          <Button disabled={!ready} onClick={() => setConfirmOpen(true)}>
+            Envoyer
+          </Button>
         </div>
         {preflight.error && (
           <p className="small text-danger">{preflight.error.message}</p>
@@ -71,15 +97,14 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
             />
             {problems.length > 0 && (
               <RiskBanner kinds={["email"]} tone="danger">
-                Problèmes détectés : {problems.map(String).join(" · ")}
+                A corriger avant envoi : {problems.join(" · ")}
               </RiskBanner>
             )}
-            <details>
-              <summary className="small">Détail du brouillon</summary>
-              <pre className="mono prewrap small" style={{ maxHeight: 220, overflow: "auto" }}>
-                {JSON.stringify(draft, null, 2)}
-              </pre>
-            </details>
+            {ready && (
+              <RiskBanner kinds={["email"]} tone="info">
+                Brouillon pret. Vous pouvez lancer l'envoi apres validation.
+              </RiskBanner>
+            )}
           </div>
         )}
       </div>
@@ -99,7 +124,7 @@ export function SendCard({ applicationId, onSent }: SendCardProps) {
               est visible par le recruteur et ne peut pas être annulée.
             </RiskBanner>
             <p className="small">
-              Conseil : lancez d'abord la vérification dry-run pour contrôler le
+              Conseil : lancez d'abord la verification pour controler le
               destinataire et le contenu.
             </p>
           </div>

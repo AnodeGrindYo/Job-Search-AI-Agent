@@ -129,6 +129,16 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("Reprendre dans l'assistant", source)
         self.assertIn("fil principal", source)
 
+    def test_send_card_does_not_show_raw_json_or_dry_run_jargon(self) -> None:
+        source = (ROOT / "ui/src/features/applications/SendCard.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("JSON.stringify", source)
+        self.assertNotIn("(dry-run)", source)
+        self.assertIn("A corriger avant envoi", source)
+        self.assertIn("disabled={!ready}", source)
+
 
 if __name__ == "__main__":
     unittest.main()
