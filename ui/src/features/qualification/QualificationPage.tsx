@@ -13,18 +13,22 @@ import { QualificationColumn } from "./QualificationColumn";
 /** Triage board: queue / matched / rejected columns + qualification engine. */
 export function QualificationPage() {
   const { notify } = useToast();
-  const [dryRun, setDryRun] = useState(false);
+  const [prepareOnly, setPrepareOnly] = useState(false);
   const [boardVersion, setBoardVersion] = useState(0);
 
-  const summaryQuery = useQuery(() => qualificationApi.summary(), [boardVersion]);
-  const statsQuery = useQuery(() => qualificationApi.stats(), [boardVersion]);
+  const summaryQuery = useQuery(() => qualificationApi.summary(), [boardVersion], {
+    cacheKey: `qualification.summary.${boardVersion}`,
+  });
+  const statsQuery = useQuery(() => qualificationApi.stats(), [boardVersion], {
+    cacheKey: `qualification.stats.${boardVersion}`,
+  });
 
-  const run = useAction(() => qualificationApi.run({ dry_run: dryRun }), {
+  const run = useAction(() => qualificationApi.run({ dry_run: prepareOnly }), {
     onSuccess: () => {
       notify(
-        dryRun
-          ? "Simulation de tri effectuée (aucune modification)."
-          : "Tri des offres terminé ",
+        prepareOnly
+          ? "Verification du tri terminee: aucune offre n'a ete modifiee."
+          : "Tri des offres termine.",
         "success",
       );
       setBoardVersion((version) => version + 1);
@@ -40,13 +44,13 @@ export function QualificationPage() {
     <>
       <PageHeader
         title="Tri des offres"
-        subtitle="FastJob compare chaque offre à votre profil et garde les meilleures."
+        subtitle="FastJob compare chaque offre a votre profil et garde les meilleures."
         actions={
           <div className="row-wrap">
             <CheckboxField
-              label="Simulation (dry-run)"
-              checked={dryRun}
-              onChange={setDryRun}
+              label="Preparation uniquement: ne rien modifier"
+              checked={prepareOnly}
+              onChange={setPrepareOnly}
             />
             <Button busy={run.pending} onClick={() => void run.run()}>
               Qualifier maintenant
@@ -63,28 +67,22 @@ export function QualificationPage() {
         <div className="risk-banner" style={{ marginBottom: 16 }}>
           <span aria-hidden></span>
           <span>
-            Votre profil de recherche n'est pas configuré : le tri sera peu
-            pertinent. Complétez d'abord vos préférences.
+            Votre profil de recherche n'est pas configure : le tri sera peu
+            pertinent. Completez d'abord vos preferences.
           </span>
         </div>
       )}
       <div className="stack">
         <div className="grid-cards">
-          <StatCard
-            label="Offres vues"
-            value={asNumber(summary.total) ?? 0}
-          />
-          <StatCard
-            label="À trier"
-            value={asNumber(summary.discovered) ?? 0}
-          />
+          <StatCard label="Offres vues" value={asNumber(summary.total) ?? 0} />
+          <StatCard label="A trier" value={asNumber(summary.discovered) ?? 0} />
           <StatCard
             label="Compatibles"
             value={asNumber(summary.qualified) ?? 0}
             hint={`Taux de match : ${formatPercent(rates.qualification_rate)}`}
           />
           <StatCard
-            label="Écartées"
+            label="Ecartees"
             value={asNumber(summary.rejected) ?? 0}
             hint={`Taux de rejet : ${formatPercent(rates.rejection_rate)}`}
           />
@@ -92,25 +90,25 @@ export function QualificationPage() {
 
         <div className="kanban">
           <QualificationColumn
-            title="À trier"
+            title="A trier"
             tone="warn"
             fetcher={(query) => qualificationApi.queue(query)}
             version={boardVersion}
-            emptyHint="Aucune offre en attente : tout est trié."
+            emptyHint="Aucune offre en attente : tout est trie."
           />
           <QualificationColumn
             title="Compatibles"
             tone="ok"
             fetcher={(query) => qualificationApi.matched(query)}
             version={boardVersion}
-            emptyHint="Lancez la qualification pour identifier vos opportunités."
+            emptyHint="Lancez la qualification pour identifier vos opportunites."
           />
           <QualificationColumn
-            title="Écartées"
+            title="Ecartees"
             tone="danger"
             fetcher={(query) => qualificationApi.rejected(query)}
             version={boardVersion}
-            emptyHint="Aucune offre écartée."
+            emptyHint="Aucune offre ecartee."
           />
         </div>
       </div>

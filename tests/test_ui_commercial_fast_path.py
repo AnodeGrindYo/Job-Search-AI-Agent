@@ -245,6 +245,30 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertNotIn("\u00c3", source)
             self.assertNotIn("\u00e2", source)
 
+    def test_candidature_action_panels_hide_operator_jargon(self) -> None:
+        panels = [
+            ROOT / "ui/src/features/applications/LetterBatchModal.tsx",
+            ROOT / "ui/src/features/qualification/QualificationPage.tsx",
+            ROOT / "ui/src/features/forms/FillPlanPanel.tsx",
+        ]
+
+        letter_source = panels[0].read_text(encoding="utf-8")
+        qualification_source = panels[1].read_text(encoding="utf-8")
+        fill_source = panels[2].read_text(encoding="utf-8")
+
+        self.assertIn("Preparation uniquement: aucune lettre creee", letter_source)
+        self.assertIn("StructuredKeyValueList", letter_source)
+        self.assertIn("Preparation uniquement: ne rien modifier", qualification_source)
+        self.assertIn("qualification.summary.${boardVersion}", qualification_source)
+        self.assertIn("qualification.stats.${boardVersion}", qualification_source)
+        self.assertIn("StructuredKeyValueList", fill_source)
+        for path in panels:
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("JSON.stringify", source)
+            self.assertNotIn("Simulation (dry-run)", source)
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (

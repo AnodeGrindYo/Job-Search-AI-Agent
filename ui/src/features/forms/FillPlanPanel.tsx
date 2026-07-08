@@ -2,8 +2,9 @@ import { useState } from "react";
 import { formsApi } from "../../api/endpoints/forms";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { TextAreaField, TextField } from "../../components/ui/Field";
 import { DataTable } from "../../components/ui/DataTable";
+import { TextAreaField, TextField } from "../../components/ui/Field";
+import { StructuredKeyValueList } from "../../components/ui/KeyValueList";
 import { useAction } from "../../hooks/useAction";
 import { asArray, asString, unwrap } from "../../lib/format";
 
@@ -30,18 +31,18 @@ export function FillPlanPanel() {
 
   return (
     <div className="grid-2">
-      <Card title="Préparer le remplissage">
+      <Card title="Preparer le remplissage">
         <div className="stack">
           <p className="small muted">
-            Associe vos informations (profil, CV) aux champs d'un formulaire.
-            Rien n'est soumis automatiquement : vous gardez la main.
+            Associe vos informations aux champs d'un formulaire. Rien n'est
+            soumis automatiquement : vous gardez la main.
           </p>
           <TextField
-            label="N° de formulaire appris (optionnel)"
+            label="Numero de formulaire appris"
             type="number"
             value={templateId}
             onChange={(event) => setTemplateId(event.target.value)}
-            hint="Visible dans l'onglet « Formulaires appris »."
+            hint="Optionnel."
           />
           <TextField
             label="Ou URL de la page"
@@ -56,7 +57,7 @@ export function FillPlanPanel() {
             onChange={(event) => setHtml(event.target.value)}
           />
           <TextField
-            label="N° de CV généré à joindre (optionnel)"
+            label="Numero de CV genere a joindre"
             type="number"
             value={cvDocumentId}
             onChange={(event) => setCvDocumentId(event.target.value)}
@@ -81,9 +82,7 @@ export function FillPlanPanel() {
             mettre.
           </p>
         ) : entries.length === 0 ? (
-          <pre className="mono prewrap small" style={{ maxHeight: 320, overflow: "auto" }}>
-            {JSON.stringify(result, null, 2)}
-          </pre>
+          <StructuredKeyValueList data={result} />
         ) : (
           <DataTable
             rows={entries}
@@ -96,7 +95,7 @@ export function FillPlanPanel() {
               },
               {
                 key: "value",
-                header: "Valeur proposée",
+                header: "Valeur proposee",
                 render: (row) => (
                   <span className="prewrap">{asString(row.value ?? row.proposed_value)}</span>
                 ),
@@ -104,7 +103,7 @@ export function FillPlanPanel() {
               {
                 key: "confidence",
                 header: "Confiance",
-                render: (row) => asString(row.confidence, "—"),
+                render: (row) => asString(row.confidence, "-"),
               },
             ]}
           />

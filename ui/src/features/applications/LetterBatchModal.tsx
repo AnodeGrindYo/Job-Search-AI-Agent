@@ -2,9 +2,11 @@ import { useState } from "react";
 import { workflowApi } from "../../api/endpoints/workflow";
 import { Button } from "../../components/ui/Button";
 import { CheckboxField, TextField } from "../../components/ui/Field";
+import { StructuredKeyValueList } from "../../components/ui/KeyValueList";
 import { Modal } from "../../components/ui/Modal";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
+import { unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
 interface LetterBatchModalProps {
@@ -15,29 +17,30 @@ interface LetterBatchModalProps {
 export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
   const { notify } = useToast();
   const [limit, setLimit] = useState("10");
-  const [dryRun, setDryRun] = useState(true);
+  const [prepareOnly, setPrepareOnly] = useState(true);
 
   const generate = useAction(
     () =>
       workflowApi.generateLetters({
-        dry_run: dryRun,
+        dry_run: prepareOnly,
         limit: limit ? Number(limit) : null,
-        confirm_llm_usage: !dryRun,
+        confirm_llm_usage: !prepareOnly,
       }),
     {
       onSuccess: () =>
         notify(
-          dryRun
-            ? "Simulation effectuée : aucune lettre générée."
-            : "Génération des lettres lancée ",
+          prepareOnly
+            ? "Verification terminee: aucune lettre n'a ete creee."
+            : "Generation des lettres lancee.",
           "success",
         ),
     },
   );
 
   const convert = useAction(() => workflowApi.convertLettersPdf(), {
-    onSuccess: () => notify("Conversion des lettres en PDF effectuée ", "success"),
+    onSuccess: () => notify("Conversion des lettres en PDF effectuee.", "success"),
   });
+  const generationResult = generate.result ? unwrap(generate.result) : null;
 
   return (
     <Modal
@@ -51,10 +54,10 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
     >
       <div className="stack">
         <section className="stack-sm">
-          <strong>Générer lettres & emails</strong>
+          <strong>Generer lettres & emails</strong>
           <p className="small muted">
-            Produit une lettre de motivation et un email personnalisés pour
-            chaque candidature en attente, à partir de votre profil et de
+            Produit une lettre de motivation et un email personnalises pour
+            chaque candidature en attente, a partir de votre profil et de
             l'analyse entreprise.
           </p>
           <div className="form-grid">
@@ -65,12 +68,12 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
               onChange={(event) => setLimit(event.target.value)}
             />
             <CheckboxField
-              label="Simulation (dry-run)"
-              checked={dryRun}
-              onChange={setDryRun}
+              label="Preparation uniquement: aucune lettre creee"
+              checked={prepareOnly}
+              onChange={setPrepareOnly}
             />
           </div>
-          {!dryRun && (
+          {!prepareOnly && (
             <RiskBanner kinds={["llm"]}>
               La generation utilise le moteur IA configure par FastJob. Relisez chaque
               lettre avant envoi.
@@ -81,23 +84,16 @@ export function LetterBatchModal({ onClose }: LetterBatchModalProps) {
           )}
           <div>
             <Button busy={generate.pending} onClick={() => void generate.run()}>
-              {dryRun ? "Simuler la génération" : "Générer les lettres"}
+              {prepareOnly ? "Verifier les lettres a produire" : "Generer les lettres"}
             </Button>
           </div>
-          {generate.result != null && (
-            <details>
-              <summary className="small">Résultat</summary>
-              <pre className="mono prewrap small" style={{ maxHeight: 200, overflow: "auto" }}>
-                {JSON.stringify(generate.result, null, 2)}
-              </pre>
-            </details>
-          )}
+          {generationResult && <StructuredKeyValueList data={generationResult} />}
         </section>
 
         <section className="stack-sm">
           <strong>Convertir les lettres en PDF</strong>
           <p className="small muted">
-            Transforme les lettres générées (Markdown) en PDF prêts à joindre.
+            Transforme les lettres generees en PDF prets a joindre.
           </p>
           {convert.error && (
             <p className="small text-danger">{convert.error.message}</p>
