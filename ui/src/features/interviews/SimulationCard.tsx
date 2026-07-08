@@ -49,7 +49,9 @@ function transcriptFromResponses(responses: Record<string, unknown>[]): ChatMess
 
 /** Training simulation rendered as a chat with the AI interview coach. */
 export function SimulationCard({ sessionId }: { sessionId: number }) {
-  const detail = useQuery(() => interviewApi.get(sessionId), [sessionId]);
+  const detail = useQuery(() => interviewApi.get(sessionId), [sessionId], {
+    cacheKey: `interviews.detail.${sessionId}`,
+  });
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<"idle" | "active" | "done">("idle");

@@ -7,7 +7,7 @@ import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { DataTable } from "../../components/ui/DataTable";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asString, formatDateTime, pickList } from "../../lib/format";
 import { ScheduleInterviewModal } from "./ScheduleInterviewModal";
 import { TechniquesPanel } from "./TechniquesPanel";
@@ -16,7 +16,9 @@ import { TechniquesPanel } from "./TechniquesPanel";
 export function InterviewsPage() {
   const navigate = useNavigate();
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const query = useQuery(() => interviewApi.upcoming({ limit: 50 }), []);
+  const query = useQuery(() => interviewApi.upcoming({ limit: 50 }), [], {
+    cacheKey: "interviews.upcoming.50",
+  });
 
   const sessions = pickList<Record<string, unknown>>(query.data, "sessions");
 
@@ -87,6 +89,8 @@ export function InterviewsPage() {
           onClose={() => setScheduleOpen(false)}
           onScheduled={() => {
             setScheduleOpen(false);
+            invalidateQueryCache("interviews.upcoming");
+            invalidateQueryCache("assistant.interviews");
             query.refetch();
           }}
         />

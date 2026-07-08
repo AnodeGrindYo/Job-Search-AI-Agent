@@ -9,7 +9,9 @@ import { asArray, asString, pickList, unwrap } from "../../lib/format";
 
 /** Interview technique library with per-technique detail. */
 export function TechniquesPanel() {
-  const query = useQuery(() => interviewApi.techniques(), []);
+  const query = useQuery(() => interviewApi.techniques(), [], {
+    cacheKey: "interviews.techniques",
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detailQuery = useQuery(
     () =>
@@ -17,6 +19,10 @@ export function TechniquesPanel() {
         ? interviewApi.technique(selectedId)
         : Promise.resolve({} as Record<string, unknown>),
     [selectedId],
+    {
+      enabled: Boolean(selectedId),
+      cacheKey: `interviews.technique.${selectedId ?? "none"}`,
+    },
   );
 
   const techniques = pickList<Record<string, unknown>>(query.data, "techniques");

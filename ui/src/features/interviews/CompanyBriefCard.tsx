@@ -6,7 +6,9 @@ import { asString, unwrap } from "../../lib/format";
 
 /** Pre-interview company brief built from local data. */
 export function CompanyBriefCard({ sessionId }: { sessionId: number }) {
-  const query = useQuery(() => interviewApi.companyBrief(sessionId), [sessionId]);
+  const query = useQuery(() => interviewApi.companyBrief(sessionId), [sessionId], {
+    cacheKey: `interviews.company-brief.${sessionId}`,
+  });
 
   return (
     <Card title="Brief entreprise">

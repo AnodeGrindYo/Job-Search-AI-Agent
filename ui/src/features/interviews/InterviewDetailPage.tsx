@@ -13,7 +13,11 @@ import { SimulationCard } from "./SimulationCard";
 export function InterviewDetailPage() {
   const { interviewId } = useParams();
   const id = Number(interviewId);
-  const query = useQuery(() => interviewApi.get(id), [id]);
+  const validId = Number.isInteger(id) && id > 0;
+  const query = useQuery(() => interviewApi.get(id), [id], {
+    enabled: validId,
+    cacheKey: `interviews.detail.${id}`,
+  });
 
   return (
     <AsyncView

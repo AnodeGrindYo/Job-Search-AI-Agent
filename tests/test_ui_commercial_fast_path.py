@@ -221,6 +221,67 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertNotIn("\u00c3", source)
             self.assertNotIn("\u00e2", source)
 
+    def test_dedicated_operational_pages_keep_cached_content(self) -> None:
+        expectations = [
+            (
+                "ui/src/features/onboarding/OnboardingPage.tsx",
+                [
+                    'cacheKey: "onboarding.progress"',
+                    'invalidateQueryCache("onboarding.")',
+                    'invalidateQueryCache("assistant.")',
+                ],
+            ),
+            (
+                "ui/src/features/interviews/InterviewsPage.tsx",
+                [
+                    'cacheKey: "interviews.upcoming.50"',
+                    'invalidateQueryCache("interviews.upcoming")',
+                    'invalidateQueryCache("assistant.interviews")',
+                ],
+            ),
+            (
+                "ui/src/features/interviews/InterviewDetailPage.tsx",
+                ["enabled: validId", "cacheKey: `interviews.detail.${id}`"],
+            ),
+            (
+                "ui/src/features/interviews/TechniquesPanel.tsx",
+                [
+                    'cacheKey: "interviews.techniques"',
+                    "enabled: Boolean(selectedId)",
+                    'cacheKey: `interviews.technique.${selectedId ?? "none"}`',
+                ],
+            ),
+            (
+                "ui/src/features/interviews/SimulationCard.tsx",
+                ["cacheKey: `interviews.detail.${sessionId}`"],
+            ),
+            (
+                "ui/src/features/interviews/CompanyBriefCard.tsx",
+                ["cacheKey: `interviews.company-brief.${sessionId}`"],
+            ),
+            (
+                "ui/src/features/companies/CompanyDetailPage.tsx",
+                ["enabled: validId", "cacheKey: `companies.detail.${id}`"],
+            ),
+            (
+                "ui/src/features/companies/CompanyOpeningsPanel.tsx",
+                ["cacheKey: `companies.openings.${companyId}`"],
+            ),
+            (
+                "ui/src/features/companies/CompanyApplicationsPanel.tsx",
+                ["cacheKey: `companies.applications.${companyId}`"],
+            ),
+            (
+                "ui/src/features/companies/CompanyIntelligencePanel.tsx",
+                ["cacheKey: `companies.intelligence.${companyId}`"],
+            ),
+        ]
+
+        for relative_path, snippets in expectations:
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            for snippet in snippets:
+                self.assertIn(snippet, source)
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

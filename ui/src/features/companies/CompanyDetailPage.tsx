@@ -30,7 +30,11 @@ export function CompanyDetailPage() {
   const { notify } = useToast();
   const [tab, setTab] = useState("overview");
 
-  const query = useQuery(() => companiesApi.get(id), [id]);
+  const validId = Number.isInteger(id) && id > 0;
+  const query = useQuery(() => companiesApi.get(id), [id], {
+    enabled: validId,
+    cacheKey: `companies.detail.${id}`,
+  });
 
   const applySpontaneous = useAction(
     () =>

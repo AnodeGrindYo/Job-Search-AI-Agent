@@ -9,7 +9,9 @@ import { asString, formatDate, pickList } from "../../lib/format";
 /** Applications linked to one company. */
 export function CompanyApplicationsPanel({ companyId }: { companyId: number }) {
   const navigate = useNavigate();
-  const query = useQuery(() => companiesApi.applications(companyId), [companyId]);
+  const query = useQuery(() => companiesApi.applications(companyId), [companyId], {
+    cacheKey: `companies.applications.${companyId}`,
+  });
   const applications = pickList<Record<string, unknown>>(query.data, "applications");
 
   return (

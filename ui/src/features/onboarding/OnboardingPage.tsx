@@ -9,7 +9,7 @@ import { TextAreaField } from "../../components/ui/Field";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
-import { useQuery } from "../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asArray } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
@@ -21,7 +21,9 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const { notify } = useToast();
   const { refreshMe } = useAuth();
-  const progressQuery = useQuery(() => onboardingApi.progress(), []);
+  const progressQuery = useQuery(() => onboardingApi.progress(), [], {
+    cacheKey: "onboarding.progress",
+  });
 
   const [activeStep, setActiveStep] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -52,6 +54,10 @@ export function OnboardingPage() {
         setAnswers({});
         setStructured(null);
         setActiveStep(null);
+        invalidateQueryCache("onboarding.");
+        invalidateQueryCache("auth.onboarding-gate");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
         progressQuery.refetch();
       },
     },
@@ -60,6 +66,10 @@ export function OnboardingPage() {
   const finish = useAction(() => onboardingApi.complete(), {
     onSuccess: async () => {
       notify("Profil enregistre. FastJob peut preparer la suite.", "success");
+      invalidateQueryCache("onboarding.");
+      invalidateQueryCache("auth.onboarding-gate");
+      invalidateQueryCache("profile.");
+      invalidateQueryCache("assistant.");
       await refreshMe();
       navigate("/");
     },

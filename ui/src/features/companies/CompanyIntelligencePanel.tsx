@@ -13,7 +13,9 @@ import { useToast } from "../../state/ToastContext";
 /** Company intelligence: stored analysis + refresh (recrawl) controls. */
 export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
   const { notify } = useToast();
-  const query = useQuery(() => companiesApi.intelligence(companyId), [companyId]);
+  const query = useQuery(() => companiesApi.intelligence(companyId), [companyId], {
+    cacheKey: `companies.intelligence.${companyId}`,
+  });
   const [realRun, setRealRun] = useState(false);
   const [useLlm, setUseLlm] = useState(false);
   const [maxPages, setMaxPages] = useState("10");

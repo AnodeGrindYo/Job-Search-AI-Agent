@@ -6,7 +6,9 @@ import { OpeningCard } from "../openings/OpeningCard";
 
 /** Openings linked to one company. */
 export function CompanyOpeningsPanel({ companyId }: { companyId: number }) {
-  const query = useQuery(() => companiesApi.openings(companyId), [companyId]);
+  const query = useQuery(() => companiesApi.openings(companyId), [companyId], {
+    cacheKey: `companies.openings.${companyId}`,
+  });
   const openings = pickList<Record<string, unknown>>(query.data, "openings");
 
   return (
