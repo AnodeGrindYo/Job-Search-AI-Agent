@@ -3,6 +3,7 @@ import { onboardingApi } from "../../api/endpoints/onboarding";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
+import { invalidateQueryCache } from "../../hooks/useQuery";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 
@@ -343,6 +344,12 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
         { complete: true },
       )
       .then(() => {
+        invalidateQueryCache("onboarding.");
+        invalidateQueryCache("auth.onboarding-gate");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("cv.");
+        invalidateQueryCache("assistant.");
+        invalidateQueryCache("openings.");
         if (isLast) {
           onProfileBuilt();
           notify("CV construit avec l'IA", "success");

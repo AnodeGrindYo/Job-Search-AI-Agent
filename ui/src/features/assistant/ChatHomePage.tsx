@@ -97,7 +97,7 @@ function firstRunReply(): AssistantReply {
 }
 
 export function ChatHomePage() {
-  const { me, status } = useAuth();
+  const { me, status, refreshMe } = useAuth();
   const { notify } = useToast();
   const [turns, setTurns] = useState<StoredTurn[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -317,10 +317,14 @@ export function ChatHomePage() {
         { [turn.answerKey]: text },
         { complete: true },
       );
+      invalidateQueryCache("onboarding.");
+      invalidateQueryCache("auth.onboarding-gate");
+      invalidateQueryCache("profile.");
+      invalidateQueryCache("cv.");
+      invalidateQueryCache("assistant.");
+      invalidateQueryCache("openings.");
       if (isLast) {
-        invalidateQueryCache("profile.");
-        invalidateQueryCache("assistant.");
-        invalidateQueryCache("openings.");
+        void refreshMe();
         notify("Base de candidature enregistree", "success");
         void refreshContext();
       }

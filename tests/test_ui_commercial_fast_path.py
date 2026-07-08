@@ -520,6 +520,11 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn("buildCvBuilderAgentText(turn, text", source)
         self.assertNotIn("`${turn.ack} ${nextTurn.question}`", source)
+        self.assertIn("const { me, status, refreshMe } = useAuth();", source)
+        self.assertIn('invalidateQueryCache("onboarding.")', source)
+        self.assertIn('invalidateQueryCache("auth.onboarding-gate")', source)
+        self.assertIn('invalidateQueryCache("cv.")', source)
+        self.assertIn("void refreshMe();", source)
 
     def test_cv_builder_reply_handles_confused_answers(self) -> None:
         source = (ROOT / "ui/src/features/cv/CvChatBuilder.tsx").read_text(
@@ -536,6 +541,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertIn(expected, source)
         self.assertNotIn("await onboardingApi.submitStep", source)
         self.assertNotIn("pending={pending}", source)
+        self.assertIn('invalidateQueryCache("onboarding.")', source)
+        self.assertIn('invalidateQueryCache("cv.")', source)
         self.assertLess(
             source.index('append({ id: nextId(), role: "user", content: text });'),
             source.index("void onboardingApi"),
