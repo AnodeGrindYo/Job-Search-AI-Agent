@@ -8,15 +8,17 @@ import { asNumber, asRecord, formatNumber } from "../../../lib/format";
 import { useToast } from "../../../state/ToastContext";
 import { WidgetShell } from "./WidgetShell";
 
-/** Qualification counters + a one-tap "qualify now" (dry-run) action. */
+/** Qualification counters + a one-tap qualify action. */
 export function QualificationWidget() {
   const { notify } = useToast();
-  const query = useQuery(() => qualificationApi.summary(), []);
+  const query = useQuery(() => qualificationApi.summary(), [], {
+    cacheKey: "qualification.summary",
+  });
   const summary = asRecord(query.data);
 
   const run = useAction(() => qualificationApi.run({ dry_run: false }), {
     onSuccess: () => {
-      notify("Tri des offres terminé ", "success");
+      notify("Tri des offres termine", "success");
       query.refetch();
     },
   });
@@ -40,9 +42,9 @@ export function QualificationWidget() {
       >
         {() => (
           <div className="grid-cards">
-            <StatCard label="À trier" value={formatNumber(asNumber(summary.discovered) ?? 0)} />
+            <StatCard label="A trier" value={formatNumber(asNumber(summary.discovered) ?? 0)} />
             <StatCard label="Compatibles" value={formatNumber(asNumber(summary.qualified) ?? 0)} />
-            <StatCard label="Écartées" value={formatNumber(asNumber(summary.rejected) ?? 0)} />
+            <StatCard label="Ecartees" value={formatNumber(asNumber(summary.rejected) ?? 0)} />
           </div>
         )}
       </AsyncView>

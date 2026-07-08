@@ -185,6 +185,42 @@ class CommercialChatFastPathTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertIn(expected, source)
 
+    def test_assistant_operational_widgets_keep_cached_content(self) -> None:
+        expectations = [
+            (
+                "ui/src/features/assistant/widgets/OnboardingChecklistWidget.tsx",
+                [
+                    'cacheKey: "onboarding.progress"',
+                    'cacheKey: "auth.onboarding-gate"',
+                    'invalidateQueryCache("onboarding.")',
+                    'invalidateQueryCache("assistant.")',
+                ],
+            ),
+            (
+                "ui/src/features/assistant/widgets/ClarificationTasksWidget.tsx",
+                [
+                    'cacheKey: "workflow.clarification-tasks"',
+                    'invalidateQueryCache("workflow.clarification-tasks")',
+                    'invalidateQueryCache("assistant.")',
+                ],
+            ),
+            (
+                "ui/src/features/assistant/widgets/QualificationWidget.tsx",
+                ['cacheKey: "qualification.summary"', "Tri des offres termine"],
+            ),
+            (
+                "ui/src/features/assistant/widgets/InterviewsWidget.tsx",
+                ['cacheKey: "assistant.interviews.upcoming.5"', "Entretiens a venir"],
+            ),
+        ]
+
+        for relative_path, snippets in expectations:
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            for snippet in snippets:
+                self.assertIn(snippet, source)
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
     def test_assistant_openings_widget_requires_profile_before_fetching(self) -> None:
         source = (
             ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"

@@ -7,7 +7,7 @@ import { Button } from "../../../components/ui/Button";
 import { TextAreaField } from "../../../components/ui/Field";
 import { ProgressBar } from "../../../components/ui/ProgressBar";
 import { useAction } from "../../../hooks/useAction";
-import { useQuery } from "../../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../../hooks/useQuery";
 import { useAuth } from "../../../state/AuthContext";
 import { useToast } from "../../../state/ToastContext";
 import { StructuredPreview } from "../../onboarding/StructuredPreview";
@@ -21,8 +21,12 @@ export function OnboardingChecklistWidget({
 }) {
   const { notify } = useToast();
   const { refreshMe } = useAuth();
-  const progressQuery = useQuery(() => onboardingApi.progress(), []);
-  const gateQuery = useQuery(() => authApi.onboardingGate(), []);
+  const progressQuery = useQuery(() => onboardingApi.progress(), [], {
+    cacheKey: "onboarding.progress",
+  });
+  const gateQuery = useQuery(() => authApi.onboardingGate(), [], {
+    cacheKey: "auth.onboarding-gate",
+  });
 
   const [activeStep, setActiveStep] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -69,6 +73,10 @@ export function OnboardingChecklistWidget({
         setAnswers({});
         setStructured(null);
         setActiveStep(null);
+        invalidateQueryCache("onboarding.");
+        invalidateQueryCache("auth.onboarding-gate");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
         progressQuery.refetch();
         gateQuery.refetch();
         await refreshMe();
@@ -80,6 +88,10 @@ export function OnboardingChecklistWidget({
   const finish = useAction(() => onboardingApi.complete(), {
     onSuccess: async () => {
       notify("Onboarding valide. FastJob peut reprendre la mission.", "success");
+      invalidateQueryCache("onboarding.");
+      invalidateQueryCache("auth.onboarding-gate");
+      invalidateQueryCache("profile.");
+      invalidateQueryCache("assistant.");
       progressQuery.refetch();
       gateQuery.refetch();
       await refreshMe();

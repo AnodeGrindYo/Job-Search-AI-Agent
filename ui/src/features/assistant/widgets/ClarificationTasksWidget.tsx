@@ -6,7 +6,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { TextAreaField } from "../../../components/ui/Field";
 import { useAction } from "../../../hooks/useAction";
-import { useQuery } from "../../../hooks/useQuery";
+import { invalidateQueryCache, useQuery } from "../../../hooks/useQuery";
 import { formatNumber } from "../../../lib/format";
 import { useToast } from "../../../state/ToastContext";
 import { WidgetShell } from "./WidgetShell";
@@ -31,6 +31,9 @@ function ClarificationTaskCard({
     {
       onSuccess: (result) => {
         const updates = Object.keys(result.profile_updates || {});
+        invalidateQueryCache("workflow.clarification-tasks");
+        invalidateQueryCache("profile.");
+        invalidateQueryCache("assistant.");
         notify(
           updates.length > 0
             ? `Reponse enregistree et profil mis a jour (${updates.length})`
@@ -88,7 +91,9 @@ export function ClarificationTasksWidget({
 }: {
   onRefreshContext?: () => void;
 }) {
-  const query = useQuery(() => workflowApi.clarificationTasks(), []);
+  const query = useQuery(() => workflowApi.clarificationTasks(), [], {
+    cacheKey: "workflow.clarification-tasks",
+  });
   const tasks = useMemo(() => query.data?.tasks ?? [], [query.data?.tasks]);
 
   return (
