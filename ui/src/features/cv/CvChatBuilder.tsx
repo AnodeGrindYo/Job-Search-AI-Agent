@@ -258,7 +258,6 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [turnIndex, setTurnIndex] = useState(0);
-  const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -311,51 +310,50 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
     setMessages((current) => [...current, message]);
   };
 
-  const handleSend = async (text: string) => {
+  const handleSend = (text: string) => {
     const turn = CV_BUILDER_TURNS[turnIndex];
-    if (!turn || pending || done) {
+    if (!turn || done) {
       return;
     }
+    const isLast = turnIndex + 1 >= CV_BUILDER_TURNS.length;
+    const nextTurn = CV_BUILDER_TURNS[turnIndex + 1];
+
     append({ id: nextId(), role: "user", content: text });
-    setPending(true);
 
-    try {
-      await onboardingApi.submitStep(
-        turn.step,
-        { [turn.answerKey]: text },
-        { complete: true },
-      );
-
-      const isLast = turnIndex + 1 >= CV_BUILDER_TURNS.length;
-      if (isLast) {
-        append({
-          id: nextId(),
-          role: "agent",
-          content: buildCvBuilderAgentText(turn, text),
-        });
-        setDone(true);
-        onProfileBuilt();
-        notify("CV construit avec l'IA", "success");
-      } else {
-        const nextTurn = CV_BUILDER_TURNS[turnIndex + 1];
-        setTurnIndex((index) => index + 1);
-        append({
-          id: nextId(),
-          role: "agent",
-          content: buildCvBuilderAgentText(turn, text, nextTurn),
-        });
-      }
-    } catch {
+    if (isLast) {
       append({
         id: nextId(),
         role: "agent",
-        content:
-          "Je n'ai pas pu traiter cette reponse correctement. " +
-          "Reformulez, ou reessayez dans un instant.",
+        content: buildCvBuilderAgentText(turn, text),
       });
-    } finally {
-      setPending(false);
+      setDone(true);
+    } else {
+      setTurnIndex((index) => index + 1);
+      append({
+        id: nextId(),
+        role: "agent",
+        content: buildCvBuilderAgentText(turn, text, nextTurn),
+      });
     }
+
+    void onboardingApi
+      .submitStep(
+        turn.step,
+        { [turn.answerKey]: text },
+        { complete: true },
+      )
+      .then(() => {
+        if (isLast) {
+          onProfileBuilt();
+          notify("CV construit avec l'IA", "success");
+        }
+      })
+      .catch(() => {
+        notify(
+          "La reponse reste dans le fil, mais son enregistrement a echoue. Reessayez avant de lancer une mission.",
+          "error",
+        );
+      });
   };
 
   return (
@@ -363,7 +361,6 @@ export function CvChatBuilder({ onProfileBuilt, onReviewManually }: CvChatBuilde
       <ChatConversation
         messages={messages}
         onSend={(value) => void handleSend(value)}
-        pending={pending}
         placeholder="Votre reponse..."
         footer={
           done ? (

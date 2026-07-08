@@ -534,6 +534,12 @@ class CommercialChatFastPathTests(unittest.TestCase):
             "contraintes pour eviter les offres incompatibles",
         ]:
             self.assertIn(expected, source)
+        self.assertNotIn("await onboardingApi.submitStep", source)
+        self.assertNotIn("pending={pending}", source)
+        self.assertLess(
+            source.index('append({ id: nextId(), role: "user", content: text });'),
+            source.index("void onboardingApi"),
+        )
 
     def test_cv_page_does_not_render_competing_chat_builder(self) -> None:
         source = (ROOT / "ui/src/features/cv/CvPage.tsx").read_text(
