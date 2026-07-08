@@ -203,6 +203,28 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("\u00c3", last_cycle_source)
         self.assertNotIn("\u00e2", last_cycle_source)
 
+    def test_autopilot_run_history_is_cached_and_readable(self) -> None:
+        history_source = (
+            ROOT / "ui/src/features/autopilot/RunsHistoryPanel.tsx"
+        ).read_text(encoding="utf-8")
+        badge_source = (ROOT / "ui/src/components/ui/Badge.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('cacheKey: `workflow.runs.${statusFilter || "all"}.${offset}`', history_source)
+        self.assertIn("enabled: selectedRunId !== null", history_source)
+        self.assertIn('cacheKey: `workflow.run.${selectedRunId ?? "none"}`', history_source)
+        self.assertIn("Preparation uniquement", history_source)
+        self.assertIn("Temps reel connecte", history_source)
+        self.assertIn("Session no", history_source)
+        self.assertNotIn("StatusBadge status=\"dry_run\"", history_source)
+        self.assertNotIn("\u00c3", history_source)
+        self.assertNotIn("\u00e2", history_source)
+
+        self.assertIn('dry_run: "Preparation uniquement"', badge_source)
+        self.assertIn('in_progress: "En cours"', badge_source)
+        self.assertNotIn("\u00e2", badge_source)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (

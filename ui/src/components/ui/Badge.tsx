@@ -54,7 +54,22 @@ export function statusTone(status: unknown): BadgeTone {
   return "neutral";
 }
 
+function statusLabel(status: unknown): string {
+  const value = String(status ?? "").toLowerCase();
+  const labels: Record<string, string> = {
+    dry_run: "Preparation uniquement",
+    in_progress: "En cours",
+    no_response: "Sans reponse",
+    pending_generation: "Preparation",
+    succeeded: "Reussi",
+    failed: "Echec",
+    running: "En cours",
+    stopped: "Arrete",
+    skipped: "Ignore",
+  };
+  return labels[value] ?? (String(status ?? "-") || "-");
+}
+
 export function StatusBadge({ status }: { status: unknown }) {
-  const label = String(status ?? "—") || "—";
-  return <Badge tone={statusTone(status)}>{label}</Badge>;
+  return <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge>;
 }

@@ -124,6 +124,7 @@ export function RunsHistoryPanel() {
         offset,
       }),
     [statusFilter, offset],
+    { cacheKey: `workflow.runs.${statusFilter || "all"}.${offset}` },
   );
   const runDetailQuery = useQuery(
     () =>
@@ -131,6 +132,10 @@ export function RunsHistoryPanel() {
         ? workflowApi.run(selectedRunId)
         : Promise.resolve({} as Record<string, unknown>),
     [selectedRunId],
+    {
+      enabled: selectedRunId !== null,
+      cacheKey: `workflow.run.${selectedRunId ?? "none"}`,
+    },
   );
 
   const runs = pickList<Record<string, unknown>>(runsQuery.data, "runs");
@@ -157,12 +162,12 @@ export function RunsHistoryPanel() {
             >
               <option value="">Tous les statuts</option>
               <option value="running">En cours</option>
-              <option value="succeeded">RÃ©ussis</option>
-              <option value="failed">Ã‰chouÃ©s</option>
+              <option value="succeeded">Reussies</option>
+              <option value="failed">Echouees</option>
             </select>
             <span className={`live-pill${wsStatus === "open" ? " live-pill--running" : ""}`}>
               <span className="live-pill__dot" />
-              {wsStatus === "open" ? "Temps rÃ©el connectÃ©" : "Temps rÃ©el dÃ©connectÃ©"}
+              {wsStatus === "open" ? "Temps reel connecte" : "Temps reel deconnecte"}
             </span>
           </>
         }
@@ -174,7 +179,7 @@ export function RunsHistoryPanel() {
           onRetry={runsQuery.refetch}
           isEmpty={() => runs.length === 0}
           emptyTitle="Aucune session pour l'instant"
-          emptyHint="DÃ©marrez le moteur pour crÃ©er votre premiÃ¨re session."
+          emptyHint="Demarrez le moteur pour creer votre premiere session."
         >
           {() => (
             <>
@@ -183,7 +188,7 @@ export function RunsHistoryPanel() {
                 rowKey={(row) => asString(row.id, "?")}
                 onRowClick={(row) => setSelectedRunId(asNumber(row.id))}
                 columns={[
-                  { key: "id", header: "NÂ°", render: (row) => asString(row.id) },
+                  { key: "id", header: "No", render: (row) => asString(row.id) },
                   {
                     key: "status",
                     header: "Statut",
@@ -191,18 +196,19 @@ export function RunsHistoryPanel() {
                   },
                   {
                     key: "started",
-                    header: "DÃ©marrÃ©e",
+                    header: "Demarree",
                     render: (row) => formatDateTime(row.started_at),
                   },
                   {
                     key: "finished",
-                    header: "TerminÃ©e",
+                    header: "Terminee",
                     render: (row) => formatDateTime(row.finished_at),
                   },
                   {
-                    key: "dry",
+                    key: "mode",
                     header: "Mode",
-                    render: (row) => row.dry_run ? "Preparation uniquement" : "Execution autorisee",
+                    render: (row) =>
+                      row.dry_run ? "Preparation uniquement" : "Execution autorisee",
                   },
                   {
                     key: "metrics",
@@ -234,27 +240,24 @@ export function RunsHistoryPanel() {
         </AsyncView>
       </Card>
 
-      <Card title="ActivitÃ© en direct">
+      <Card title="Activite en direct">
         <ActivityFeed />
       </Card>
 
       {selectedRunId !== null && (
-        <Modal
-          title={`Session nÂ°${selectedRunId}`}
-          onClose={() => setSelectedRunId(null)}
-          wide
-        >
+        <Modal title={`Session no ${selectedRunId}`} onClose={() => setSelectedRunId(null)} wide>
           {runDetailQuery.loading ? (
-            <p className="muted small">Chargementâ€¦</p>
+            <p className="muted small">Chargement...</p>
           ) : (
             <div className="stack-sm">
               <div className="row-wrap">
                 <StatusBadge status={runDetail.status} />
                 <span className="small muted">
-                  {formatDateTime(runDetail.started_at)} â†’{" "}
-                  {formatDateTime(runDetail.finished_at)}
+                  {formatDateTime(runDetail.started_at)} - {formatDateTime(runDetail.finished_at)}
                 </span>
-                {runDetail.dry_run === true && <StatusBadge status="dry_run" />}
+                {runDetail.dry_run === true && (
+                  <span className="badge badge--info">Preparation uniquement</span>
+                )}
               </div>
               {asString(runDetail.error_message, "") && (
                 <p className="small text-danger prewrap">
@@ -285,7 +288,7 @@ export function RunsHistoryPanel() {
                 columns={[
                   {
                     key: "step",
-                    header: "Ã‰tape",
+                    header: "Etape",
                     render: (row) => humanStepName(row.step_name),
                   },
                   {
