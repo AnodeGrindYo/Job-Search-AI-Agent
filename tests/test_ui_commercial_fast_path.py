@@ -281,6 +281,17 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('path="/exports"', source)
         self.assertEqual(source.count("<AdvancedRoute adminOnly>"), 2)
 
+    def test_settings_hides_product_config_in_simple_mode(self) -> None:
+        source = (ROOT / "ui/src/features/settings/SettingsPage.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("const { advanced } = useViewMode();", source)
+        self.assertIn("{advanced && (", source)
+        self.assertIn('Card title="Configuration du produit"', source)
+        self.assertIn("Etat de votre compte, acces et limites de securite.", source)
+        self.assertNotIn("Configuration visible du produit", source)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (

@@ -10,6 +10,7 @@ import { useAction } from "../../hooks/useAction";
 import { invalidateQueryCache, useQuery } from "../../hooks/useQuery";
 import { asRecord, asString, unwrap } from "../../lib/format";
 import { useAuth } from "../../state/AuthContext";
+import { useViewMode } from "../../state/ViewModeContext";
 import { useToast } from "../../state/ToastContext";
 import { clearAssistantConversation } from "../assistant/conversationStore";
 
@@ -58,6 +59,7 @@ function productFacts(settingsPayload: unknown) {
 
 export function SettingsPage() {
   const { me, logout, refreshMe } = useAuth();
+  const { advanced } = useViewMode();
   const { notify } = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
   const settingsQuery = useQuery(() => systemApi.settings(), [], {
@@ -85,7 +87,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Reglages"
-        subtitle="Configuration visible du produit et etat de votre compte."
+        subtitle="Etat de votre compte, acces et limites de securite."
       />
       <div className="stack">
         <div className="grid-2">
@@ -173,20 +175,22 @@ export function SettingsPage() {
           </Card>
         </div>
 
-        <Card title="Configuration du produit">
-          <div className="stack">
-            <p className="muted">
-              Parametres utiles pour comprendre ce que FastJob utilise sur ce
-              compte. Les details techniques restent caches ici.
-            </p>
-            <KeyValueList items={productFacts(settingsQuery.data)} />
-            {settingsQuery.error && (
-              <Button variant="outline" onClick={settingsQuery.refetch}>
-                Recharger la configuration
-              </Button>
-            )}
-          </div>
-        </Card>
+        {advanced && (
+          <Card title="Configuration du produit">
+            <div className="stack">
+              <p className="muted">
+                Parametres utiles pour comprendre ce que FastJob utilise sur ce
+                compte. Les details techniques restent caches ici.
+              </p>
+              <KeyValueList items={productFacts(settingsQuery.data)} />
+              {settingsQuery.error && (
+                <Button variant="outline" onClick={settingsQuery.refetch}>
+                  Recharger la configuration
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
       {confirmReset && (
         <ConfirmDialog
