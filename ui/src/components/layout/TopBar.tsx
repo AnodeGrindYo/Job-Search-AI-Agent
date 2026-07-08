@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../state/AuthContext";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
+import { CvLivePreviewPanel } from "./CvLivePreviewPanel";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 function publicDisplayName(value: string | null | undefined): string {
@@ -23,6 +26,7 @@ function publicDisplayName(value: string | null | undefined): string {
 /** Sticky top bar: brand (mobile), live workflow status, current user, logout. */
 export function TopBar() {
   const { me, logout } = useAuth();
+  const [cvPreviewOpen, setCvPreviewOpen] = useState(false);
   const displayName = publicDisplayName(me?.display_name);
 
   return (
@@ -32,6 +36,20 @@ export function TopBar() {
         FastJob
       </Link>
       <span className="spacer" />
+      <Button
+        variant="outline"
+        size="sm"
+        className="btn--icon"
+        title="Voir le CV en construction"
+        aria-label="Voir le CV en construction"
+        onClick={() => setCvPreviewOpen((value) => !value)}
+      >
+        <Icon name="cv" size={16} />
+      </Button>
+      <CvLivePreviewPanel
+        open={cvPreviewOpen}
+        onClose={() => setCvPreviewOpen(false)}
+      />
       <WorkflowStatusPill />
       <span className="small muted truncate" style={{ maxWidth: 160 }}>
         {displayName}

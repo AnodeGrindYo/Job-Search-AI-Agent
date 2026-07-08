@@ -69,6 +69,22 @@ export function ChatConversation({
     textarea.style.height = `${Math.min(textarea.scrollHeight, 140)}px`;
   }, [draft]);
 
+  useEffect(() => {
+    const onPrefill = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail;
+      const text = detail?.text?.trim();
+      if (!text) {
+        return;
+      }
+      setDraft(text);
+      window.setTimeout(() => textareaRef.current?.focus(), 0);
+    };
+    window.addEventListener("fastjob:chat-prefill", onPrefill);
+    return () => {
+      window.removeEventListener("fastjob:chat-prefill", onPrefill);
+    };
+  }, []);
+
   const submit = () => {
     const text = draft.trim();
     if (!text || pending || disabled) {

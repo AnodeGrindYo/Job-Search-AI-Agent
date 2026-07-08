@@ -1,6 +1,7 @@
 import type { AssistantWidget } from "../../api/types";
 
 const STORAGE_VERSION = 5;
+export const ASSISTANT_CONVERSATION_CHANGED = "fastjob:assistant-conversation-changed";
 
 export interface StoredTurn {
   id: string;
@@ -71,6 +72,11 @@ export function saveAssistantConversation(
     assistantConversationStorageKey(userId),
     JSON.stringify(payload),
   );
+  window.dispatchEvent(
+    new CustomEvent(ASSISTANT_CONVERSATION_CHANGED, {
+      detail: { userId },
+    }),
+  );
 }
 
 export function clearAssistantConversation(userId: number): void {
@@ -78,4 +84,9 @@ export function clearAssistantConversation(userId: number): void {
     return;
   }
   window.localStorage.removeItem(assistantConversationStorageKey(userId));
+  window.dispatchEvent(
+    new CustomEvent(ASSISTANT_CONVERSATION_CHANGED, {
+      detail: { userId },
+    }),
+  );
 }

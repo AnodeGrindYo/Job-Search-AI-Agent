@@ -657,6 +657,43 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("Reprendre dans l'assistant", source)
         self.assertIn("fil principal", source)
 
+    def test_cv_live_preview_is_available_from_top_bar(self) -> None:
+        topbar_source = (ROOT / "ui/src/components/layout/TopBar.tsx").read_text(
+            encoding="utf-8"
+        )
+        panel_source = (
+            ROOT / "ui/src/components/layout/CvLivePreviewPanel.tsx"
+        ).read_text(encoding="utf-8")
+        progress_source = (
+            ROOT / "ui/src/features/cv/cvBuilderProgress.ts"
+        ).read_text(encoding="utf-8")
+        store_source = (
+            ROOT / "ui/src/features/assistant/conversationStore.ts"
+        ).read_text(encoding="utf-8")
+        chat_source = (ROOT / "ui/src/components/ui/ChatConversation.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("CvLivePreviewPanel", topbar_source)
+        self.assertIn("Voir le CV en construction", topbar_source)
+        self.assertIn("loadCvBuilderProgress", panel_source)
+        self.assertIn("ASSISTANT_CONVERSATION_CHANGED", panel_source)
+        self.assertIn("cvApi.profilePdf()", panel_source)
+        self.assertIn("progress.complete", panel_source)
+        self.assertIn('className="cv-preview-pdf"', panel_source)
+        self.assertIn("fastjob:chat-prefill", panel_source)
+        self.assertIn("Je veux corriger la partie", panel_source)
+        self.assertIn("window.setTimeout(dispatchPrefill, 300)", panel_source)
+        self.assertIn("CV_BUILDER_TURNS", progress_source)
+        self.assertIn("answerWasAccepted", progress_source)
+        self.assertIn("acceptedByKey.size > 0", progress_source)
+        self.assertIn("ASSISTANT_CONVERSATION_CHANGED", store_source)
+        self.assertIn("window.dispatchEvent", store_source)
+        self.assertIn("fastjob:chat-prefill", chat_source)
+        for source in [topbar_source, panel_source, progress_source, store_source]:
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
     def test_send_card_does_not_show_raw_json_or_dry_run_jargon(self) -> None:
         source = (ROOT / "ui/src/features/applications/SendCard.tsx").read_text(
             encoding="utf-8"
