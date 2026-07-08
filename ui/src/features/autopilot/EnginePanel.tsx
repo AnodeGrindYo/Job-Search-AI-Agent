@@ -282,7 +282,7 @@ export function EnginePanel() {
               onChange={(checked) => set("once", checked)}
             />
             <CheckboxField
-              label="Simulation (dry-run)"
+              label="Preparation uniquement: aucune action externe"
               checked={form.dryRun}
               onChange={(checked) => set("dryRun", checked)}
             />
@@ -339,12 +339,9 @@ export function EnginePanel() {
             </Button>
           </div>
           {runStep.result != null && (
-            <details>
-              <summary className="small">Résultat de l'étape</summary>
-              <pre className="mono prewrap small" style={{ maxHeight: 240, overflow: "auto" }}>
-                {JSON.stringify(runStep.result, null, 2)}
-              </pre>
-            </details>
+            <p className="small muted">
+              Etape terminee. L'historique detaille est disponible dans les sessions.
+            </p>
           )}
         </div>
       </Card>

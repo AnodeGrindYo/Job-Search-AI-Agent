@@ -185,6 +185,24 @@ class CommercialChatFastPathTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertIn(expected, source)
 
+    def test_autopilot_customer_surfaces_hide_technical_jargon(self) -> None:
+        engine_source = (ROOT / "ui/src/features/autopilot/EnginePanel.tsx").read_text(
+            encoding="utf-8"
+        )
+        last_cycle_source = (
+            ROOT / "ui/src/features/dashboard/LastCycleCard.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Preparation uniquement: aucune action externe", engine_source)
+        self.assertIn("Etape terminee. L'historique detaille", engine_source)
+        self.assertNotIn("JSON.stringify(runStep.result", engine_source)
+        self.assertNotIn("Simulation (dry-run)", engine_source)
+
+        self.assertIn("preparation uniquement", last_cycle_source)
+        self.assertNotIn("simulation (dry-run)", last_cycle_source)
+        self.assertNotIn("\u00c3", last_cycle_source)
+        self.assertNotIn("\u00e2", last_cycle_source)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (

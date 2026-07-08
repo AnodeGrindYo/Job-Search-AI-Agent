@@ -12,22 +12,19 @@ export function LastCycleCard({ lastCycle }: { lastCycle: unknown }) {
     return (
       <Card title="Dernier cycle">
         <p className="muted small">
-          Aucun cycle n'a encore tourné. Lancez l'auto-pilote pour démarrer la
-          collecte et la préparation de vos candidatures.
+          Aucun cycle n'a encore tourne. Lancez l'auto-pilote pour demarrer la
+          collecte et la preparation de vos candidatures.
         </p>
       </Card>
     );
   }
 
   return (
-    <Card
-      title="Dernier cycle"
-      actions={<StatusBadge status={cycle.status} />}
-    >
+    <Card title="Dernier cycle" actions={<StatusBadge status={cycle.status} />}>
       <div className="stack-sm">
         <p className="small muted">
-          Démarré le {formatDateTime(cycle.started_at)}
-          {cycle.dry_run === true ? " · simulation (dry-run)" : ""}
+          Demarre le {formatDateTime(cycle.started_at)}
+          {cycle.dry_run === true ? " - preparation uniquement" : ""}
         </p>
         {asString(cycle.error_message, "") !== "" && (
           <p className="small text-danger prewrap">{asString(cycle.error_message)}</p>
@@ -35,12 +32,12 @@ export function LastCycleCard({ lastCycle }: { lastCycle: unknown }) {
         <ul style={{ margin: 0, paddingLeft: 18 }} className="small">
           {steps.slice(0, 6).map((step, index) => (
             <li key={index}>
-              {asString(step.step_name)} — <StatusBadge status={step.status} />
+              {asString(step.step_name)} - <StatusBadge status={step.status} />
             </li>
           ))}
         </ul>
         <Link to="/autopilot" className="small">
-          Voir tout l'historique →
+          Voir tout l'historique
         </Link>
       </div>
     </Card>
