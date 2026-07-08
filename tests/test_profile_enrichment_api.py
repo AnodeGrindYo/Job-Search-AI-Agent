@@ -220,6 +220,30 @@ class TestProfileImportCV(ProfileEnrichmentAPIBase):
         self.assertEqual(data["skills_found"], 1)
         mock_apply.assert_called_once()
 
+    def test_import_cv_file_falls_back_when_llm_extraction_fails(self) -> None:
+        cv_text = "Alice Martin\nalice@example.com\nCompetences: Python, SQL"
+        with patch(
+            "app.server.routes.profile.convert_cv_to_markdown",
+            return_value=cv_text,
+        ), patch(
+            "app.server.routes.profile.extract_profile_fields",
+            side_effect=ValueError("bad model output"),
+        ):
+            response = self.client.post(
+                "/api/v1/profile/import-cv-file",
+                files={"file": ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")},
+                data={"skip_llm": "false", "confirm": "true"},
+                headers=self.auth_headers,
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["dry_run"])
+        self.assertTrue(data["degraded"])
+        self.assertEqual(data["degraded_reason_code"], "CV_EXTRACTION_FAILED")
+        self.assertEqual(data["preview"]["identity"]["email"], "alice@example.com")
+        self.assertIn("Python", data["preview"]["skills"])
+
     def test_degraded_import_cv_is_scoped_to_authenticated_user(self) -> None:
         user = create_user(
             self.connection,

@@ -46,12 +46,11 @@ export function CvPage() {
             <p className="small muted">
               La construction du CV se fait dans le fil principal pour conserver
               tout l'historique du run au meme endroit. Revenez a l'assistant,
-              puis choisissez "Je n'ai pas de fichier CV" ou demandez a
-              construire votre CV.
+              puis demandez a construire votre CV.
             </p>
           </Card>
         )}
-        {tab === "import" && <CvImportPanel onImported={() => setTab("manual")} />}
+        {tab === "import" && <CvImportPanel />}
         {tab === "manual" && (
           <>
             <CvNextStepsPanel />

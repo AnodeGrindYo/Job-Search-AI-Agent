@@ -414,6 +414,7 @@ def _persist_cv_text(
         "fields_updated": result.fields_updated,
         "skills_found": result.skills_found,
         "warnings": result.warnings,
+        "preview": build_import_preview(fields),
     }
 
 
@@ -442,7 +443,45 @@ def _persist_cv_text_degraded(
         "fields_updated": result.fields_updated,
         "skills_found": result.skills_found,
         "warnings": result.warnings,
+        "preview": build_import_preview(fields),
     }
+
+
+def _persist_cv_text_with_degraded_fallback(
+    *,
+    cv_text: str,
+    model_name: str,
+    overwrite: bool,
+    db,
+    user_id: int,
+) -> dict[str, object]:
+    try:
+        return _persist_cv_text(
+            cv_text=cv_text,
+            model_name=model_name,
+            overwrite=overwrite,
+            db=db,
+            user_id=user_id,
+        )
+    except Exception as exc:  # noqa: BLE001 - keep uploaded CV import usable
+        code, message = describe_extraction_error(exc)
+        result = _persist_cv_text_degraded(
+            cv_text=cv_text,
+            overwrite=overwrite,
+            db=db,
+            user_id=user_id,
+        )
+        warnings = list(result.get("warnings", []))
+        warnings.append(message)
+        result.update(
+            {
+                "degraded": True,
+                "degraded_reason_code": code,
+                "degraded_reason": message,
+                "warnings": warnings,
+            }
+        )
+        return result
 
 
 def _model_unavailable_response(*, cv_text: str, exc: Exception) -> JSONResponse:
@@ -625,16 +664,13 @@ def import_cv_file(
         )
 
     model_name = model or config.llm.primary_model
-    try:
-        result = _persist_cv_text(
-            cv_text=cv_text,
-            model_name=model_name,
-            overwrite=overwrite,
-            db=db,
-            user_id=current_user.id,
-        )
-    except Exception as exc:  # noqa: BLE001 — classify into a typed user error
-        return _model_unavailable_response(cv_text=cv_text, exc=exc)
+    result = _persist_cv_text_with_degraded_fallback(
+        cv_text=cv_text,
+        model_name=model_name,
+        overwrite=overwrite,
+        db=db,
+        user_id=current_user.id,
+    )
     result.update(
         {
             "dry_run": False,

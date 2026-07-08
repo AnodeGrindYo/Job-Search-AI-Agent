@@ -15,6 +15,7 @@ export function CvStartWidget({
   onStartBuild?: () => void;
 }) {
   const [mode, setMode] = useState<CvStartMode>(initialMode);
+  const [importActive, setImportActive] = useState(false);
   const startedBuild = useRef(false);
 
   const startBuild = () => {
@@ -37,12 +38,17 @@ export function CvStartWidget({
       <div className="stack">
         {mode === "import" ? (
           <>
-            <CvImportPanel onImported={() => onRefreshContext?.()} />
-            <div>
-              <Button variant="outline" size="sm" onClick={startBuild}>
-                Je n'ai pas de fichier CV
-              </Button>
-            </div>
+            <CvImportPanel
+              onImported={() => onRefreshContext?.()}
+              onImportStateChange={setImportActive}
+            />
+            {!importActive && (
+              <div>
+                <Button variant="outline" size="sm" onClick={startBuild}>
+                  Je n'ai pas de fichier CV
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <p className="small muted">

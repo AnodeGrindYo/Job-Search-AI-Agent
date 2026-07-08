@@ -111,6 +111,12 @@ class CommercialChatFastPathTests(unittest.TestCase):
         cv_import_source = (
             ROOT / "ui/src/features/profile/CvImportPanel.tsx"
         ).read_text(encoding="utf-8")
+        cv_page_source = (ROOT / "ui/src/features/cv/CvPage.tsx").read_text(
+            encoding="utf-8"
+        )
+        cv_start_source = (
+            ROOT / "ui/src/features/assistant/widgets/CvStartWidget.tsx"
+        ).read_text(encoding="utf-8")
         login_source = (ROOT / "ui/src/features/login/LoginPage.tsx").read_text(
             encoding="utf-8"
         )
@@ -120,7 +126,19 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("const { advanced } = useViewMode();", cv_import_source)
         self.assertIn("{advanced && (", cv_import_source)
         self.assertIn("Coller le texte du CV", cv_import_source)
+        self.assertIn("skipLlm: false", cv_import_source)
+        self.assertIn("confirm: true", cv_import_source)
+        self.assertIn("ExtractedProfileSummary", cv_import_source)
+        self.assertIn("Analyse du CV en cours", cv_import_source)
+        self.assertIn("asString(item.job_title", cv_import_source)
+        self.assertNotIn("Relisez le texte avant l'analyse", cv_import_source)
+        self.assertNotIn("Analyser et enrichir mon profil", cv_import_source)
+        self.assertNotIn("Utilisation du moteur IA FastJob", cv_import_source)
         self.assertNotIn("Option technique", cv_import_source)
+        self.assertNotIn('onImported={() => setTab("manual")}', cv_page_source)
+        self.assertNotIn("Je n'ai pas de fichier CV", cv_page_source)
+        self.assertIn("onImportStateChange={setImportActive}", cv_start_source)
+        self.assertIn("{!importActive && (", cv_start_source)
         self.assertIn('autoComplete="username"', login_source)
         self.assertIn('autoComplete="current-password"', login_source)
 
