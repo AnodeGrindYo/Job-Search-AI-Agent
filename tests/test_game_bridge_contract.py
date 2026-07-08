@@ -210,7 +210,15 @@ class GameBridgeContractPayloadTests(unittest.TestCase):
         data = self.client.get("/api/v1/game/state").json()
         self.assertEqual(
             set(data["player"].keys()),
-            {"status", "completeness", "has_name", "has_email", "has_skills"},
+            {
+                "status",
+                "completeness",
+                "has_name",
+                "has_email",
+                "has_skills",
+                "has_target_roles",
+                "has_mission_profile",
+            },
         )
         self.assertEqual(
             set(data["building"].keys()),

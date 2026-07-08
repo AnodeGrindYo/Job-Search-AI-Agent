@@ -19,6 +19,9 @@ Verification notes:
 - Real browser audit passed on current state:
   `.tmp/ux_audit_no_cv_confused_user/real_ui_20260708_124353/rapport.md`
   (`33` UI steps, `0` non-ok, `0` problem signals, max observed step `1180.2 ms`).
+- Follow-up contract validation after full-suite failure:
+  `.\.venv\Scripts\python.exe -m unittest tests.test_game_bridge_contract tests.test_server_game_state -v`
+  (`Ran 28 tests in 42.096s`, OK).
 - `python dev.py validate` was attempted and timed out after 15 minutes without completing.
 - `python dev.py test` was attempted separately and timed out after 30 minutes without completing.
 
