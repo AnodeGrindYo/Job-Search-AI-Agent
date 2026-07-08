@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 export interface ChatMessage {
   id: string;
   role: "agent" | "user";
-  /** Plain text bubble, or rich content (e.g. a structured recap card). */
+  /** Plain text bubble, or rich content such as a structured recap card. */
   content: ReactNode;
   /** Render content in a wide bordered bubble instead of a coloured one. */
   rich?: boolean;
@@ -23,17 +23,17 @@ export interface ChatMessage {
 interface ChatConversationProps {
   messages: ChatMessage[];
   onSend: (text: string) => void;
-  /** Agent is producing a reply (shows the typing indicator, locks input). */
+  /** Agent is producing a reply: shows the typing indicator and locks input. */
   pending?: boolean;
   placeholder?: string;
-  /** Small hint under the composer (e.g. "Entrée pour envoyer"). */
+  /** Small hint under the composer, for example "Entree pour envoyer". */
   hint?: string;
   /** One-tap suggested answers shown above the composer. */
   suggestions?: string[];
   disabled?: boolean;
   /** Replaces the composer entirely when the conversation is over. */
   footer?: ReactNode;
-  /** "page" fills the available height with a pinned composer (home concierge). */
+  /** "page" fills the available height with a pinned composer. */
   variant?: "card" | "page";
 }
 
@@ -42,8 +42,8 @@ export function ChatConversation({
   messages,
   onSend,
   pending = false,
-  placeholder = "Votre réponse…",
-  hint = "Entrée pour envoyer · Maj+Entrée pour un retour à la ligne",
+  placeholder = "Votre reponse...",
+  hint = "Entree pour envoyer - Maj+Entree pour un retour a la ligne",
   suggestions = [],
   disabled = false,
   footer,

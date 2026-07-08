@@ -17,13 +17,13 @@ export function ViewModeToggle() {
       aria-pressed={advanced}
       title={
         advanced
-          ? "Masquer les écrans avancés (sources, statistiques, exports…)"
-          : "Afficher les écrans avancés pour inspecter et reprendre le contrôle"
+          ? "Masquer les ecrans avances (sources, statistiques, exports)"
+          : "Afficher les ecrans avances pour inspecter et reprendre le controle"
       }
     >
       <Icon name="settings" size={16} />
       <span className="viewmode-toggle__label">
-        {advanced ? "Mode avancé activé" : "Mode avancé"}
+        {advanced ? "Mode avance active" : "Mode avance"}
       </span>
       <span className="viewmode-toggle__state" aria-hidden="true" />
     </button>

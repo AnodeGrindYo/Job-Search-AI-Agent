@@ -86,6 +86,22 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertNotIn("\u00c3", source)
         self.assertNotIn("\u00e2", source)
 
+    def test_common_chat_and_viewmode_labels_are_clean(self) -> None:
+        chat_source = (ROOT / "ui/src/components/ui/ChatConversation.tsx").read_text(
+            encoding="utf-8"
+        )
+        viewmode_source = (
+            ROOT / "ui/src/components/layout/ViewModeToggle.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Votre reponse...", chat_source)
+        self.assertIn("Entree pour envoyer - Maj+Entree", chat_source)
+        self.assertIn("Mode avance", viewmode_source)
+        self.assertIn("Masquer les ecrans avances", viewmode_source)
+        for source in [chat_source, viewmode_source]:
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
     def test_profile_mutations_invalidate_cached_context(self) -> None:
         use_query_source = (ROOT / "ui/src/hooks/useQuery.ts").read_text(
             encoding="utf-8"
