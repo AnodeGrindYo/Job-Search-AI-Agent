@@ -193,14 +193,19 @@ def _deterministic_reformulate_step(
             "core_skills": skills,
         }
     if step == 3:
-        target_roles = _split_terms(" ".join(
+        role_text = " ".join(
             value for key, value in answers.items() if key in {"postes", "roles", "target_roles"}
-        )) or _split_terms(text)[:3]
+        )
         geography_text = " ".join(
             value
             for key, value in answers.items()
-            if key in {"geographie", "geography", "zones", "location"}
-        ) or text
+            if key in {"geographie", "geography", "zones", "location", "location_constraints"}
+        )
+        if role_text or geography_text:
+            target_roles = _split_terms(role_text)
+        else:
+            target_roles = _split_terms(text)[:3]
+            geography_text = text
         return {
             "target_roles": target_roles,
             "remote_level": _remote_level(text),
@@ -210,20 +215,21 @@ def _deterministic_reformulate_step(
             "onsite_zones": _onsite_zones(geography_text),
         }
     if step == 4:
+        deal_breaker_text = " ".join(
+            value
+            for key, value in answers.items()
+            if key in {"secteurs", "avoid", "limites", "deal_breakers"}
+        )
         return {
             "motivation": text[:500],
             "preferred_industries": [],
-            "blacklisted_sectors": _split_terms(
-                " ".join(value for key, value in answers.items() if key in {"secteurs", "avoid", "limites"})
-            ),
+            "blacklisted_sectors": _split_terms(deal_breaker_text),
             "blacklisted_companies": [],
-            "blacklisted_keywords": _split_terms(text)[:8],
+            "blacklisted_keywords": _split_terms(deal_breaker_text)[:8],
             "portfolio_url": None,
         }
     if step == 5:
         return {
-            "headline": text[:120],
-            "summary": text[:600],
             "review_notes": text[:600],
         }
     return None

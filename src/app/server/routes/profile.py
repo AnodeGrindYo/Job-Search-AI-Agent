@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.auth.session import AuthUser, get_current_user
+from app.cv_profile import get_cv_profile
 from app.db.persistence.job_openings import JOB_OPENING_COLUMNS, JobOpeningRecord
 from app.profile.cv_importer import (
     apply_extracted_profile_fields,
@@ -58,8 +59,9 @@ def _profile_to_dict(
     p: UserProfileRecord,
     *,
     github_token_configured: bool = False,
+    cv_profile: object | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload = {
         "id": p.id,
         "first_name": p.first_name,
         "last_name": p.last_name,
@@ -81,6 +83,21 @@ def _profile_to_dict(
         "portfolio_url": p.portfolio_url,
         "linkedin_url": p.linkedin_url,
     }
+    if cv_profile is not None:
+        target_roles = list(getattr(cv_profile, "target_roles", []) or [])
+        core_skills = list(getattr(cv_profile, "core_skills", []) or [])
+        payload.update(
+            {
+                "target_roles": target_roles,
+                "target_title": target_roles[0] if target_roles else "",
+                "core_skills": core_skills,
+                "skills_optional": p.skills_nice_to_have,
+                "experience_keywords": core_skills,
+                "cv_headline": getattr(cv_profile, "headline", None),
+                "cv_summary": getattr(cv_profile, "summary", None),
+            }
+        )
+    return payload
 
 
 def _default_profile_dict() -> dict[str, Any]:
@@ -168,6 +185,7 @@ def get_user_profile(
 ):
     conn = db
     profile = get_profile(conn, user_id=current_user.id)
+    cv_profile = get_cv_profile(conn, user_id=current_user.id)
     token_status = get_user_secret_metadata(
         conn,
         user_id=current_user.id,
@@ -176,11 +194,20 @@ def get_user_profile(
     if profile is None:
         payload = _default_profile_dict()
         payload["github_token_configured"] = token_status.configured
+        if cv_profile is not None:
+            payload.update(
+                _profile_to_dict(
+                    UserProfileRecord(user_id=current_user.id),
+                    github_token_configured=token_status.configured,
+                    cv_profile=cv_profile,
+                )
+            )
         return JSONResponse(content=payload, status_code=200)
     return JSONResponse(
         content=_profile_to_dict(
             profile,
             github_token_configured=token_status.configured,
+            cv_profile=cv_profile,
         ),
         status_code=200,
     )

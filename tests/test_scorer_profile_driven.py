@@ -32,7 +32,7 @@ class TestCompatDefaultPreservesExistingBehaviour(unittest.TestCase):
         score, _, rejections = score_job_opening(
             "Backend Developer", "Paris", profile=COMPATIBILITY_DEFAULT
         )
-        self.assertIn("Onsite/hybrid outside Toulouse area", rejections)
+        self.assertIn("Onsite/hybrid outside target area: toulouse", rejections)
 
 
 class TestProfileDrivenRoleMatching(unittest.TestCase):

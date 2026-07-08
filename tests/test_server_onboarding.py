@@ -173,6 +173,119 @@ class TestOnboardingEndpoints(unittest.TestCase):
         self.assertEqual(complete.status_code, 200)
         self.assertEqual(complete.json()["message"], "Onboarding complete.")
 
+    def test_guided_cv_answers_merge_and_make_mission_ready(self):
+        structured_steps = [
+            {
+                "headline": "Assistante administrative junior",
+                "target_roles": ["Assistant administratif"],
+            },
+            {
+                "experiences": [{"title": "Vendeuse caisse", "company": "MarketPlus"}],
+                "core_skills": ["Accueil", "Relation client"],
+            },
+            {"core_skills": ["Word", "Excel", "Gmail"]},
+            {"target_roles": ["Assistante administrative", "Secretaire polyvalente"]},
+            {"onsite_zones": ["Lyon", "Villeurbanne"], "remote_level": "partial"},
+            {"blacklisted_keywords": ["porte a porte", "nuit"]},
+            {"summary": "Profil administratif junior fiable avec experience client."},
+        ]
+
+        with patch(
+            "app.server.routes.onboarding.reformulate_step",
+            side_effect=structured_steps,
+        ):
+            first = self.client.post(
+                "/api/v1/onboarding/step/1",
+                json={
+                    "language": "fr",
+                    "answers": {
+                        "target_context": "Je vise assistant administratif."
+                    },
+                    "complete": False,
+                },
+            )
+            second = self.client.post(
+                "/api/v1/onboarding/step/1",
+                json={
+                    "language": "fr",
+                    "answers": {
+                        "recent_experience": "Vendeuse caisse chez MarketPlus."
+                    },
+                    "complete": True,
+                },
+            )
+            response = self.client.post(
+                "/api/v1/onboarding/step/2",
+                json={
+                    "language": "fr",
+                    "answers": {"q2": "reponse 2"},
+                    "complete": True,
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            role_response = self.client.post(
+                "/api/v1/onboarding/step/3",
+                json={
+                    "language": "fr",
+                    "answers": {
+                        "target_roles": "Assistante administrative, secretaire polyvalente"
+                    },
+                    "complete": False,
+                },
+            )
+            location_response = self.client.post(
+                "/api/v1/onboarding/step/3",
+                json={
+                    "language": "fr",
+                    "answers": {"location_constraints": "Lyon, Villeurbanne"},
+                    "complete": True,
+                },
+            )
+            self.assertEqual(role_response.status_code, 200)
+            self.assertEqual(location_response.status_code, 200)
+            for step in range(4, 6):
+                response = self.client.post(
+                    f"/api/v1/onboarding/step/{step}",
+                    json={
+                        "language": "fr",
+                        "answers": {f"q{step}": f"reponse {step}"},
+                        "complete": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        cv_profile = self.client.get("/api/v1/cv/profile").json()
+        step_one = cv_profile["guided_answers"]["onboarding"]["step_results"]["1"]
+        step_three = cv_profile["guided_answers"]["onboarding"]["step_results"]["3"]
+        self.assertEqual(step_one["target_roles"], ["Assistant administratif"])
+        self.assertEqual(step_one["core_skills"], ["Accueil", "Relation client"])
+        self.assertEqual(
+            step_three["target_roles"],
+            ["Assistante administrative", "Secretaire polyvalente"],
+        )
+        self.assertEqual(step_three["onsite_zones"], ["Lyon", "Villeurbanne"])
+        self.assertEqual(
+            cv_profile["guided_answers"]["onboarding"]["raw_answers"]["1"],
+            {
+                "target_context": "Je vise assistant administratif.",
+                "recent_experience": "Vendeuse caisse chez MarketPlus.",
+            },
+        )
+
+        profile = self.client.get("/api/v1/profile").json()
+        self.assertEqual(profile["target_title"], "Assistante administrative")
+        self.assertIn("Assistante administrative", profile["target_roles"])
+        self.assertIn("Word", profile["core_skills"])
+        self.assertEqual(profile["onsite_zones"], ["Lyon", "Villeurbanne"])
+
+        me = self.client.get("/api/v1/auth/me").json()
+        self.assertTrue(me["onboarding_complete"])
+        self.assertFalse(me["automation_allowed"])
+        self.assertEqual(me["next_wizard_step"], "consent")
+        self.assertNotEqual(me["profile_display_name"], "Assistante administrative junior")
+
     def test_onboarding_profile_and_cv_state_are_scoped_to_authenticated_user(self):
         user_b_id, user_b_headers = _auth_headers_for_new_user(
             self.app,

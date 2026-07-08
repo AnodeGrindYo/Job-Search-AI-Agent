@@ -17,28 +17,28 @@ interface BuilderTurn {
 export const CV_BUILDER_TURNS: BuilderTurn[] = [
   {
     step: 1,
-    answerKey: "parcours",
+    answerKey: "target_context",
     question:
       "Bonjour, je vais vous aider a construire un CV clair et directement exploitable pour vos candidatures. Pour commencer, quel type de poste recherchez-vous ?",
     ack: "C'est note. Je cadre l'objectif du CV.",
   },
   {
     step: 1,
-    answerKey: "parcours",
+    answerKey: "recent_experience",
     question:
       "Quel est le dernier poste ou l'experience la plus recente a mettre sur le CV ? Donnez juste le titre, l'entreprise si vous voulez, et les dates approximatives.",
     ack: "Parfait, j'ai une premiere experience a structurer.",
   },
   {
     step: 1,
-    answerKey: "parcours",
+    answerKey: "recent_missions",
     question:
       "Dans cette experience, quelles etaient vos 2 ou 3 missions principales ? Pas besoin de tout detailler.",
     ack: "Bien. Je transforme ca en missions lisibles pour un recruteur.",
   },
   {
     step: 1,
-    answerKey: "parcours",
+    answerKey: "other_experience",
     question:
       "Y a-t-il une autre experience importante a ajouter ? Si oui, donnez le poste et ce que vous faisiez. Sinon, dites simplement non.",
     ack: "C'est clair. Je garde seulement ce qui sert votre candidature.",
@@ -59,35 +59,35 @@ export const CV_BUILDER_TURNS: BuilderTurn[] = [
   },
   {
     step: 3,
-    answerKey: "postes",
+    answerKey: "target_roles",
     question:
       "Pour la suite, quels postes voulez-vous viser en priorite ? Deux ou trois intitules suffisent.",
     ack: "J'ai la cible. FastJob pourra chercher plus largement autour de ces intitules.",
   },
   {
     step: 3,
-    answerKey: "geographie",
+    answerKey: "location_constraints",
     question:
       "Quelle zone vous convient ? Ville, region, full remote, hybride, deplacements acceptes ou non.",
     ack: "C'est important pour eviter de vous proposer n'importe quoi.",
   },
   {
     step: 4,
-    answerKey: "motivation",
+    answerKey: "work_preferences",
     question:
       "Qu'est-ce qui compte vraiment pour vous dans le prochain poste ? Par exemple: stabilite, autonomie, salaire, equipe, apprentissage, rythme.",
     ack: "Je note les criteres qui doivent guider le tri.",
   },
   {
     step: 4,
-    answerKey: "secteurs",
+    answerKey: "deal_breakers",
     question:
       "Y a-t-il des choses a eviter absolument ? Secteurs, types de contrats, horaires, deplacements, management, salaire trop bas...",
     ack: "Parfait, ces limites serviront de garde-fous.",
   },
   {
     step: 4,
-    answerKey: "liens",
+    answerKey: "links",
     question:
       "Avez-vous un LinkedIn, portfolio, site, GitHub ou autre lien a afficher ? Si non, dites non.",
     ack: "C'est note pour les informations de contact et de preuve.",
@@ -149,23 +149,23 @@ function buildInsight(turn: BuilderTurn, answer: string): string | null {
   const keywords = splitKeywords(answer);
   const question = normalizeText(turn.question);
 
-  if (turn.answerKey === "parcours" && question.includes("type de poste")) {
+  if (turn.answerKey === "target_context") {
     const uncertainty = detectUncertainty(answer)
       ? " Je le garde comme une piste a confirmer, pas comme une decision definitive."
       : "";
     return `Premiere cible reperee: ${compactAnswer(answer)}.${uncertainty}`;
   }
-  if (turn.answerKey === "parcours" && detectDateUncertainty(answer)) {
+  if (turn.answerKey === "recent_experience" && detectDateUncertainty(answer)) {
     return "Je garde ces dates comme approximatives, a confirmer plus tard, sans bloquer la suite.";
   }
   if (
-    turn.answerKey === "parcours"
+    turn.answerKey === "recent_missions"
     && question.includes("missions principales")
     && /\b(mission|client|accueil|caisse|planning|rangement|appel|telephone|mail)\b/.test(text)
   ) {
     return `Version exploitable pour le CV: ${cleanMissionText(answer)}.`;
   }
-  if (turn.answerKey === "parcours" && detectUncertainty(answer)) {
+  if (turn.answerKey === "other_experience" && detectUncertainty(answer)) {
     return "Je le note comme information incertaine, et je vous aiderai a la presenter sans vous mettre en difficulte.";
   }
   if (turn.answerKey === "competences" && keywords.length > 0) {
@@ -177,13 +177,13 @@ function buildInsight(turn: BuilderTurn, answer: string): string | null {
       : "";
     return `Outils reperes: ${keywords.join(", ")}.${suffix}`;
   }
-  if (turn.answerKey === "postes" && keywords.length > 0) {
+  if (turn.answerKey === "target_roles" && keywords.length > 0) {
     return `Cible de recherche: ${keywords.join(", ")}.`;
   }
-  if (turn.answerKey === "geographie") {
+  if (turn.answerKey === "location_constraints") {
     return "Je garde ces contraintes pour eviter les offres incompatibles avec votre quotidien.";
   }
-  if (turn.answerKey === "secteurs") {
+  if (turn.answerKey === "deal_breakers") {
     return "Je les traiterai comme limites a respecter avant de proposer ou preparer des candidatures.";
   }
   return null;

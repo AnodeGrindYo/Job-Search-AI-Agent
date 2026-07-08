@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import hmac
+import json
 from datetime import datetime, timezone
 
 import sqlite3
@@ -51,6 +52,101 @@ class AdminPasswordLoginPayload(BaseModel):
 # GET /auth/me
 # ---------------------------------------------------------------------------
 
+def _loads_dict(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _loads_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, json.JSONDecodeError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(item).strip() for item in parsed if str(item).strip()]
+
+
+def _commercial_display_name(value: str | None) -> str | None:
+    candidate = (value or "").strip()
+    if not candidate:
+        return None
+    if candidate.lower().startswith("testeur "):
+        return None
+    words = candidate.split()
+    if len(words) > 4:
+        return None
+    if any(mark in candidate for mark in ".!?;:"):
+        return None
+    return candidate
+
+
+def _read_fast_onboarding_context(
+    connection: sqlite3.Connection | None,
+    *,
+    user_id: int,
+    fallback_display_name: str | None,
+) -> dict[str, object | None]:
+    if connection is None:
+        return {
+            "onboarding_complete": None,
+            "automation_allowed": None,
+            "next_wizard_step": None,
+            "profile_display_name": None,
+            "consent_automation_send": None,
+        }
+
+    row = connection.execute(
+        """
+        SELECT step_profile_done, step_consent_done, profile_json, consent_json
+        FROM user_onboarding
+        WHERE user_id = ?;
+        """,
+        (user_id,),
+    ).fetchone()
+    step_profile_done = bool(row[0]) if row is not None else False
+    step_consent_done = bool(row[1]) if row is not None else False
+    profile_json = _loads_dict(row[2]) if row is not None else {}
+    consent_json = _loads_dict(row[3]) if row is not None else {}
+
+    cv_row = connection.execute(
+        """
+        SELECT headline, target_roles
+        FROM cv_profile
+        WHERE user_id = ?;
+        """,
+        (user_id,),
+    ).fetchone()
+    cv_roles = _loads_list(cv_row[1]) if cv_row is not None else []
+    profile_ready = bool(step_profile_done or cv_roles)
+
+    profile_display_name = _commercial_display_name(fallback_display_name)
+
+    consent_automation = (
+        bool(consent_json.get("consent_automation_send")) if consent_json else False
+    )
+    next_step = None
+    if not profile_ready:
+        next_step = "profile"
+    elif not step_consent_done:
+        next_step = "consent"
+
+    return {
+        "onboarding_complete": profile_ready,
+        "automation_allowed": bool(profile_ready and step_consent_done and consent_automation),
+        "next_wizard_step": next_step,
+        "profile_display_name": profile_display_name,
+        "consent_automation_send": consent_automation,
+    }
+
+
 @router.get("/me")
 def get_me(
     request: Request,
@@ -58,59 +154,26 @@ def get_me(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Return current authenticated user identity and connection mode."""
+    onboarding = _read_fast_onboarding_context(
+        connection,
+        user_id=user.id,
+        fallback_display_name=user.display_name,
+    )
     return {
         "user_id": user.id,
         "email": user.email,
-        "display_name": user.display_name,
+        "display_name": _commercial_display_name(user.display_name),
         "is_admin": user.is_admin,
         "is_local_dev": user.is_local_dev,
         "auth_mode": "local_dev" if user.is_local_dev else "bearer_token",
-        "onboarding_complete": None,
-        "automation_allowed": None,
-        "next_wizard_step": None,
-        "profile_display_name": None,
-        "consent_automation_send": None,
+        "onboarding_complete": onboarding["onboarding_complete"],
+        "automation_allowed": onboarding["automation_allowed"],
+        "next_wizard_step": onboarding["next_wizard_step"],
+        "profile_display_name": onboarding["profile_display_name"],
+        "consent_automation_send": onboarding["consent_automation_send"],
     }
-
-    # connection is injected via Depends(get_db)
 
     # Onboarding gate (best-effort — no DB in some test contexts)
-    onboarding_complete = None
-    automation_allowed = None
-    next_wizard_step = None
-    profile_display_name = None
-    consent_automation = None
-
-    if connection is not None:
-        try:
-            ob_state = get_onboarding_state(connection, user.id)
-            gate = check_automation_gate(ob_state)
-            onboarding_complete = ob_state.is_complete
-            automation_allowed = gate.allowed
-            next_wizard_step = ob_state.next_step
-            profile = ob_state.target_profile
-            profile_display_name = (
-                None if profile.is_compat_default else profile.display_name
-            )
-            consent_automation = ob_state.consent.consent_automation_send
-        except Exception:
-            pass
-
-    return {
-        "user_id": user.id,
-        "email": user.email,
-        "display_name": user.display_name,
-        "is_admin": user.is_admin,
-        "is_local_dev": user.is_local_dev,
-        "auth_mode": "local_dev" if user.is_local_dev else "bearer_token",
-        "onboarding_complete": onboarding_complete,
-        "automation_allowed": automation_allowed,
-        "next_wizard_step": next_wizard_step,
-        "profile_display_name": profile_display_name,
-        "consent_automation_send": consent_automation,
-    }
-
-
 # ---------------------------------------------------------------------------
 # GET /auth/onboarding
 # ---------------------------------------------------------------------------

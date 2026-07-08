@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.cv_profile import upsert_cv_profile
 from app.db import connect_database
 from app.db.persistence.users import create_session, create_user
 from app.server import create_app
@@ -114,7 +115,8 @@ class ServerAuthRoutesTests(unittest.TestCase):
                 connection.close()
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["onboarding_complete"], None)
+        self.assertEqual(response.json()["onboarding_complete"], False)
+        self.assertEqual(response.json()["next_wizard_step"], "profile")
         self.assertEqual(onboarding_rows, 0)
 
     def test_auth_users_admin_receives_real_db_connection(self) -> None:
@@ -191,6 +193,43 @@ class ServerAuthRoutesTests(unittest.TestCase):
 
         self.assertEqual(me_response.status_code, 200)
         self.assertEqual(me_response.json()["email"], "created-user@example.com")
+
+    def test_auth_me_does_not_invent_display_name_from_cv_or_long_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(root_dir=Path(tmp))
+            token = self._create_token(
+                app,
+                email="guided@example.com",
+                display_name="Je suis fiable avec les clients",
+                is_admin=False,
+            )
+            connection = connect_database(app.state.sqlite_path)
+            try:
+                user_id = connection.execute(
+                    "SELECT id FROM users WHERE email = ?;",
+                    ("guided@example.com",),
+                ).fetchone()[0]
+                upsert_cv_profile(
+                    connection,
+                    user_id=user_id,
+                    headline="Assistante administrative junior",
+                    target_roles=["Assistante administrative"],
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            with TestClient(app) as client:
+                response = client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        payload = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(payload["onboarding_complete"])
+        self.assertIsNone(payload["display_name"])
+        self.assertIsNone(payload["profile_display_name"])
 
     def test_admin_password_login_returns_admin_token(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

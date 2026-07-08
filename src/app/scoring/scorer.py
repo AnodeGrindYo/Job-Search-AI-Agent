@@ -236,8 +236,9 @@ def score_job_opening(
         if target_locations:
             target_area_pattern = profile_target_pattern or _build_target_area_pattern(target_locations)
             if target_area_pattern and not target_area_pattern.search(location_text):
-                if profile is not None and profile.is_compat_default and "toulouse" in profile.target_locations:
-                    rejections.append("Onsite/hybrid outside Toulouse area")
+                if target_locations:
+                    expected = ", ".join(target_locations[:3])
+                    rejections.append(f"Onsite/hybrid outside target area: {expected}")
                 else:
                     rejections.append("Onsite/hybrid outside target area")
         # When target_locations is None: no location rejection (generic behavior).

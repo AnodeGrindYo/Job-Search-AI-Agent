@@ -131,6 +131,42 @@ class TestOnboardingReformulation(unittest.TestCase):
         self.assertEqual(result["remote_level"], "hybrid")
         self.assertIn("Lyon", result["onsite_zones"])
 
+    def test_default_path_does_not_turn_geography_only_answer_into_role(self):
+        result = reformulate_step(
+            3,
+            {"location_constraints": "Lyon, Villeurbanne, proche transports. Hybride si possible."},
+        )
+
+        self.assertEqual(result["target_roles"], [])
+        self.assertEqual(result["remote_level"], "hybrid")
+        self.assertEqual(result["onsite_zones"], ["Lyon", "Villeurbanne"])
+
+    def test_default_path_keeps_positive_preferences_out_of_blacklist(self):
+        result = reformulate_step(
+            4,
+            {
+                "work_preferences": "Stabilite, equipe correcte, horaires pas trop tard.",
+                "deal_breakers": "Pas de vente agressive, pas de porte a porte.",
+            },
+        )
+
+        self.assertNotIn("Stabilite", result["blacklisted_keywords"])
+        self.assertNotIn("equipe correcte", result["blacklisted_keywords"])
+        self.assertIn("Pas de vente agressive", result["blacklisted_keywords"])
+
+    def test_default_path_review_step_does_not_overwrite_headline(self):
+        result = reformulate_step(
+            5,
+            {"review": "Je suis fiable avec les clients et je garde mon calme."},
+        )
+
+        self.assertNotIn("headline", result)
+        self.assertNotIn("summary", result)
+        self.assertEqual(
+            result["review_notes"],
+            "Je suis fiable avec les clients et je garde mon calme.",
+        )
+
 
 class TestBuildAccumulatedProfile(unittest.TestCase):
     def test_merges_step_results_in_step_order(self):

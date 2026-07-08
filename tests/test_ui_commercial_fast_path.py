@@ -12,8 +12,10 @@ class CommercialChatFastPathTests(unittest.TestCase):
         )
         get_me_start = source.index("def get_me(")
         onboarding_call = source.index("get_onboarding_state(connection, user.id)")
-        cheap_return = source.index('"onboarding_complete": None', get_me_start)
+        cheap_context = source.index("_read_fast_onboarding_context(", get_me_start)
+        cheap_return = source.index('"onboarding_complete": onboarding', get_me_start)
 
+        self.assertLess(cheap_context, cheap_return)
         self.assertLess(cheap_return, onboarding_call)
 
     def test_auth_context_uses_cached_identity_for_first_paint(self) -> None:

@@ -77,7 +77,7 @@ class TestScorerToulouseProfile(unittest.TestCase):
             target_locations=("toulouse",),
         )
         self.assertLess(score, 0.5)
-        self.assertIn("Onsite/hybrid outside target area", rejections)
+        self.assertTrue(any(r.startswith("Onsite/hybrid outside target area") for r in rejections))
 
     def test_onsite_paris_rejected_for_toulouse_profile(self):
         """Onsite Paris job is rejected when user targets Toulouse."""
@@ -86,7 +86,7 @@ class TestScorerToulouseProfile(unittest.TestCase):
             target_locations=("toulouse",),
         )
         self.assertLess(score, 0.5)
-        self.assertIn("Onsite/hybrid outside target area", rejections)
+        self.assertTrue(any(r.startswith("Onsite/hybrid outside target area") for r in rejections))
 
     def test_toulouse_periphery_ok(self):
         """Labège (Toulouse metro) is NOT rejected for Toulouse-area profile."""
@@ -171,7 +171,7 @@ class TestScorerMultiProfile(unittest.TestCase):
     def _assertNotToulouseBiased(self, title: str, location: str, **kwargs):
         """Helper: score WITHOUT target_locations must not reject for location."""
         _, _, rejections = score_job_opening(title, location, **kwargs)
-        self.assertNotIn("Onsite/hybrid outside Toulouse area", rejections)
+        self.assertFalse(any("outside Toulouse area" in r for r in rejections))
         self.assertNotIn("Onsite/hybrid outside target area", rejections)
 
     def test_restaurant_worker_paris_not_rejected(self):

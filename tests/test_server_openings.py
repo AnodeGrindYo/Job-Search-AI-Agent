@@ -6,9 +6,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.cv_profile import upsert_cv_profile
 from app.db import connect_database
 from app.db.persistence import create_application, create_company, create_job_opening, create_source
 from app.db.persistence.users import create_session, create_user
+from app.qualification.profile import upsert_profile
 from app.server import create_app
 
 
@@ -183,6 +185,212 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertNotEqual(payload["data"][0]["id"], first.id)
         self.assertNotEqual(payload["data"][0]["id"], third.id)
 
+    def test_list_openings_uses_profile_terms_before_showing_catalog(self) -> None:
+        admin_company_id = self._seed_company(
+            name="Office Services Lyon",
+            canonical_name="office-services-lyon",
+        )
+        tech_company_id = self._seed_company(
+            name="Backend Remote Inc",
+            canonical_name="backend-remote-inc",
+        )
+        upsert_cv_profile(
+            self.connection,
+            user_id=1,
+            headline="Assistante administrative junior",
+            target_roles=["Assistant administratif", "Agent accueil administratif"],
+            core_skills=["Accueil", "Word", "Excel", "Relation client"],
+        )
+        expected = create_job_opening(
+            self.connection,
+            company_id=admin_company_id,
+            raw_title="Assistant administratif polyvalent",
+            normalized_title="assistant administratif",
+            raw_location="Lyon",
+            normalized_location="Lyon",
+            description_text="Accueil, dossiers administratifs et relation client.",
+            posting_url="https://office.example/jobs/admin",
+            canonical_url="https://office.example/jobs/admin",
+            relevance_score=0.8,
+        )
+        rejected = create_job_opening(
+            self.connection,
+            company_id=tech_company_id,
+            raw_title="Senior AI Backend Engineer Python",
+            normalized_title="backend python engineer",
+            raw_location="USA Only",
+            normalized_location="USA",
+            remote_type="full_remote",
+            description_text=(
+                "Agentic AI assistant services for a remote engineering platform."
+            ),
+            posting_url="https://tech.example/jobs/backend",
+            canonical_url="https://tech.example/jobs/backend",
+            relevance_score=0.99,
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/openings",
+            params={"sort": "relevance_score", "order": "desc"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        ids = [item["id"] for item in response.json()["data"]]
+        self.assertIn(expected.id, ids)
+        self.assertNotIn(rejected.id, ids)
+
+    def test_list_openings_excludes_rejected_by_default(self) -> None:
+        company_id = self._seed_company(
+            name="Default Filter Co",
+            canonical_name="default-filter-co",
+        )
+        rejected = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Office Assistant rejected",
+            posting_url="https://default.example/jobs/rejected",
+            canonical_url="https://default.example/jobs/rejected",
+            relevance_score=0.99,
+            status="rejected",
+        )
+        retained = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Office Assistant retained",
+            posting_url="https://default.example/jobs/retained",
+            canonical_url="https://default.example/jobs/retained",
+            relevance_score=0.1,
+            status="qualified",
+        )
+        self.connection.commit()
+
+        default_response = self.client.get(
+            "/api/v1/openings",
+            params={"sort": "relevance_score", "order": "desc"},
+        )
+        rejected_response = self.client.get(
+            "/api/v1/openings",
+            params={"status": "rejected", "sort": "relevance_score", "order": "desc"},
+        )
+
+        self.assertEqual(default_response.status_code, 200)
+        default_ids = [item["id"] for item in default_response.json()["data"]]
+        self.assertIn(retained.id, default_ids)
+        self.assertNotIn(rejected.id, default_ids)
+
+        self.assertEqual(rejected_response.status_code, 200)
+        rejected_ids = [item["id"] for item in rejected_response.json()["data"]]
+        self.assertIn(rejected.id, rejected_ids)
+
+    def test_list_openings_uses_profile_location_before_showing_onsite_roles(self) -> None:
+        company_id = self._seed_company(
+            name="Location Filter Co",
+            canonical_name="location-filter-co",
+        )
+        upsert_cv_profile(
+            self.connection,
+            user_id=1,
+            headline="Assistante administrative junior",
+            target_roles=["Administrative Assistant"],
+            core_skills=["Accueil", "Dossiers"],
+        )
+        upsert_profile(
+            self.connection,
+            user_id=1,
+            onsite_zones=["Lyon", "Villeurbanne"],
+            remote_level="partial",
+        )
+        lyon = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Administrative Assistant",
+            raw_location="Lyon",
+            normalized_location="Lyon",
+            remote_type="onsite",
+            posting_url="https://location.example/jobs/lyon",
+            canonical_url="https://location.example/jobs/lyon",
+            relevance_score=0.8,
+            status="qualified",
+        )
+        remote = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Administrative Assistant remote",
+            raw_location="Remote Europe",
+            normalized_location="Remote Europe",
+            remote_type="full_remote",
+            posting_url="https://location.example/jobs/remote",
+            canonical_url="https://location.example/jobs/remote",
+            relevance_score=0.7,
+            status="qualified",
+        )
+        chicago = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Administrative Assistant",
+            raw_location="Chicago",
+            normalized_location="Chicago",
+            remote_type="onsite",
+            posting_url="https://location.example/jobs/chicago",
+            canonical_url="https://location.example/jobs/chicago",
+            relevance_score=0.99,
+            status="qualified",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/openings",
+            params={"sort": "relevance_score", "order": "desc"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        ids = [item["id"] for item in response.json()["data"]]
+        self.assertIn(lyon.id, ids)
+        self.assertIn(remote.id, ids)
+        self.assertNotIn(chicago.id, ids)
+
+    def test_list_openings_relaxes_location_when_strict_profile_has_no_result(self) -> None:
+        company_id = self._seed_company(
+            name="Fallback Location Co",
+            canonical_name="fallback-location-co",
+        )
+        upsert_cv_profile(
+            self.connection,
+            user_id=1,
+            headline="Assistante administrative junior",
+            target_roles=["Administrative Assistant"],
+            core_skills=["Accueil"],
+        )
+        upsert_profile(
+            self.connection,
+            user_id=1,
+            onsite_zones=["Lyon"],
+            remote_level="partial",
+        )
+        fallback = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Administrative Assistant",
+            raw_location="Chicago",
+            normalized_location="Chicago",
+            remote_type="onsite",
+            posting_url="https://fallback.example/jobs/admin",
+            canonical_url="https://fallback.example/jobs/admin",
+            relevance_score=0.9,
+            status="qualified",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/openings",
+            params={"sort": "relevance_score", "order": "desc"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        ids = [item["id"] for item in response.json()["data"]]
+        self.assertIn(fallback.id, ids)
+
     def test_get_opening_returns_detail(self) -> None:
         company_id = self._seed_company(name="OpenCo", canonical_name="openco")
         source = create_source(
@@ -219,6 +427,34 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertEqual(payload["source_name"], "OpenCo ATS")
         self.assertEqual(payload["applications_count"], 0)
         self.assertEqual(payload["opening_url"], "https://openco.example/jobs/42")
+
+    def test_get_opening_rewrites_legacy_toulouse_rejection_for_current_profile(self) -> None:
+        company_id = self._seed_company(name="LegacyScoreCo", canonical_name="legacyscoreco")
+        upsert_profile(
+            self.connection,
+            user_id=1,
+            onsite_zones=["Lyon", "Villeurbanne"],
+            remote_level="partial",
+        )
+        opening = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Administrative Assistant",
+            raw_location="Chicago",
+            posting_url="https://legacy.example/jobs/admin",
+            canonical_url="https://legacy.example/jobs/admin",
+            rejection_reasons='["Onsite/hybrid outside Toulouse area"]',
+            status="qualified",
+        )
+        self.connection.commit()
+
+        response = self.client.get(f"/api/v1/openings/{opening.id}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["data"]["rejection_reasons"],
+            '["Onsite/hybrid outside target area: Lyon, Villeurbanne"]',
+        )
 
     def test_get_opening_counts_only_current_users_applications(self) -> None:
         company_id = self._seed_company(name="ScopedCo", canonical_name="scopedco")

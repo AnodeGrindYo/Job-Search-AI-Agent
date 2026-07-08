@@ -16,6 +16,7 @@ from app.llm.onboarding_reformulator import (
     reformulate_step,
 )
 from app.auth.session import AuthUser, get_current_user
+from app.onboarding.wizard import save_profile_step
 from app.qualification.profile import UserProfileRecord, get_profile, upsert_profile
 from app.server.dependencies import get_db, get_runtime_config
 
@@ -139,6 +140,16 @@ def _list_dicts(value: Any, *, fallback_key: str = "raw_text") -> list[dict[str,
     return records
 
 
+def _non_empty_strings(value: Any) -> list[str] | None:
+    values = _list_strings(value)
+    return values or None
+
+
+def _non_empty_dicts(value: Any, *, fallback_key: str = "raw_text") -> list[dict[str, Any]] | None:
+    values = _list_dicts(value, fallback_key=fallback_key)
+    return values or None
+
+
 def _number(value: Any) -> float | None:
     if value is None or value == "":
         return None
@@ -187,14 +198,110 @@ def _persist_structured_profile(
         user_id=user_id,
         headline=_text(structured.get("headline")),
         summary=_text(structured.get("summary")),
-        target_roles=_list_strings(structured.get("target_roles")),
-        core_skills=_list_strings(structured.get("core_skills")),
-        experiences=_list_dicts(structured.get("experiences")),
-        education_entries=_list_dicts(structured.get("education_entries")),
-        languages=_list_dicts(structured.get("languages"), fallback_key="language"),
-        certifications=_list_dicts(structured.get("certifications"), fallback_key="name"),
-        projects=_list_dicts(structured.get("projects"), fallback_key="name"),
+        target_roles=_non_empty_strings(structured.get("target_roles")),
+        core_skills=_non_empty_strings(structured.get("core_skills")),
+        experiences=_non_empty_dicts(structured.get("experiences")),
+        education_entries=_non_empty_dicts(structured.get("education_entries")),
+        languages=_non_empty_dicts(structured.get("languages"), fallback_key="language"),
+        certifications=_non_empty_dicts(structured.get("certifications"), fallback_key="name"),
+        projects=_non_empty_dicts(structured.get("projects"), fallback_key="name"),
     )
+
+
+def _merge_strings(left: Any, right: Any) -> list[str]:
+    merged: list[str] = []
+    for value in [*(_list_strings(left) or []), *(_list_strings(right) or [])]:
+        if value not in merged:
+            merged.append(value)
+    return merged
+
+
+def _merge_dict_list(left: Any, right: Any) -> list[dict[str, Any]]:
+    merged: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in [*(_list_dicts(left) or []), *(_list_dicts(right) or [])]:
+        marker = str(sorted(item.items()))
+        if marker in seen:
+            continue
+        seen.add(marker)
+        merged.append(item)
+    return merged
+
+
+def _merge_structured_step(
+    previous: dict[str, Any],
+    current: dict[str, Any],
+) -> dict[str, Any]:
+    merged = {**previous, **current}
+    for key in [
+        "skills_required",
+        "skills_nice_to_have",
+        "core_skills",
+        "target_roles",
+        "onsite_zones",
+        "blacklisted_companies",
+        "blacklisted_sectors",
+        "blacklisted_keywords",
+    ]:
+        values = _merge_strings(previous.get(key), current.get(key))
+        if values:
+            merged[key] = values
+    for key in [
+        "experiences",
+        "education_entries",
+        "languages",
+        "certifications",
+        "projects",
+    ]:
+        values = _merge_dict_list(previous.get(key), current.get(key))
+        if values:
+            merged[key] = values
+    return merged
+
+
+def _mission_profile_from_accumulated(
+    accumulated: dict[str, Any],
+    *,
+    display_name: str,
+) -> dict[str, Any] | None:
+    target_roles = _list_strings(accumulated.get("target_roles")) or []
+    target_locations = _list_strings(accumulated.get("onsite_zones")) or []
+    if not (target_roles or target_locations):
+        return None
+    remote_level = _text(accumulated.get("remote_level"))
+    return {
+        "display_name": display_name or (target_roles[0] if target_roles else "Profil"),
+        "target_roles": target_roles,
+        "required_skills": _list_strings(accumulated.get("core_skills"))
+        or _list_strings(accumulated.get("skills_required"))
+        or [],
+        "target_locations": target_locations,
+        "remote_policy": remote_level or "any",
+        "min_salary": _number(accumulated.get("min_salary")),
+        "salary_currency": _text(accumulated.get("salary_currency")) or "EUR",
+    }
+
+
+def _mark_guided_profile_ready_if_possible(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    completed: list[int],
+    accumulated: dict[str, Any],
+) -> None:
+    if not _profile_complete(completed):
+        return
+    mission_profile = _mission_profile_from_accumulated(
+        accumulated,
+        display_name=_text(accumulated.get("headline")) or "",
+    )
+    if mission_profile is None:
+        return
+    try:
+        save_profile_step(connection, user_id, mission_profile)
+    except ValueError:
+        return
+    connection.commit()
 
 
 def _persist_onboarding_state(
@@ -221,16 +328,33 @@ def _persist_onboarding_state(
         completed.sort()
 
     step_results = dict(state.get("step_results") or {})
-    step_results[str(step)] = structured
+    existing_step = step_results.get(str(step))
+    merged_structured = _merge_structured_step(
+        existing_step if isinstance(existing_step, dict) else {},
+        structured,
+    )
+    step_results[str(step)] = merged_structured
     raw_answers = dict(state.get("raw_answers") or {})
-    raw_answers[str(step)] = answers
+    existing_answers = raw_answers.get(str(step))
+    raw_answers[str(step)] = {
+        **(existing_answers if isinstance(existing_answers, dict) else {}),
+        **answers,
+    }
     guided_answers[ONBOARDING_GUIDED_KEY] = {
         "language": language,
         "completed_steps": completed,
         "step_results": step_results,
         "raw_answers": raw_answers,
     }
+    accumulated = build_accumulated_profile(step_results)
+    _persist_structured_profile(connection, accumulated, user_id=user_id)
     upsert_cv_profile(connection, user_id=user_id, guided_answers=guided_answers)
+    _mark_guided_profile_ready_if_possible(
+        connection,
+        user_id=user_id,
+        completed=completed,
+        accumulated=accumulated,
+    )
     return completed
 
 
