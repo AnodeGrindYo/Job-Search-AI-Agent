@@ -82,7 +82,8 @@ class LocalUiUxChecklistRecipeTests(unittest.TestCase):
         payload = response.json()
         self.assertIn("J'ai retrouve votre dossier", payload["reply"])
         self.assertNotIn("donnez-moi votre CV", payload["reply"])
-        self.assertIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
+        self.assertIn("links", [widget["type"] for widget in payload["widgets"]])
+        self.assertNotIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
 
     @patch("app.server.services.workflow_control._get_step_fn")
     def test_required_recipe_profiles_can_delegate_a_mission(self, mock_get_step_fn) -> None:

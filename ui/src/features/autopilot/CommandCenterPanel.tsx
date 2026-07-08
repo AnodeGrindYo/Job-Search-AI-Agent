@@ -39,7 +39,8 @@ export function CommandCenterPanel() {
         const sources = asRecord(state.sources);
         const notifications = asRecord(state.notifications);
         const completeness = asNumber(player.completeness) ?? 0;
-        const hasUsableProfile = Boolean(player.has_skills) || completeness >= 0.5;
+        const hasUsableProfile =
+          Boolean(player.has_mission_profile) || Boolean(player.has_skills) || completeness >= 0.5;
 
         return (
           <div className="stack">
@@ -56,7 +57,9 @@ export function CommandCenterPanel() {
                   </div>
                   <ProgressBar ratio={completeness} />
                   <p className="small muted">
-                    {hasUsableProfile && completeness >= 0.8
+                    {Boolean(player.has_mission_profile)
+                      ? "Votre mission est assez claire pour lancer la prospection et preparer des candidatures."
+                      : hasUsableProfile && completeness >= 0.8
                       ? "FastJob peut preparer des candidatures massives et personnalisees."
                       : "Importez un CV ou donnez vos criteres pour que l'agent parte d'un vrai profil."}
                   </p>

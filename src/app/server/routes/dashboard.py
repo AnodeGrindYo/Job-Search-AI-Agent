@@ -13,7 +13,10 @@ from app.db.persistence import (
     list_workflow_runs,
 )
 from app.auth.session import AuthUser, get_current_user
+from app.cv_profile import get_cv_profile
+from app.qualification.profile import get_profile
 from app.server.dependencies import get_db, get_runtime_config
+from app.server.routes.openings import _list_openings
 from app.sources.discovery_monitoring import build_discovery_monitoring_snapshot
 from app.workers.continuous import is_stop_requested, read_lock
 
@@ -113,6 +116,48 @@ def _count_application_responses(connection: sqlite3.Connection, *, user_id: int
     return int(row[0]) if row is not None else 0
 
 
+def _has_opening_scope(connection: sqlite3.Connection, *, user_id: int) -> bool:
+    cv_profile = get_cv_profile(connection, user_id=user_id)
+    if cv_profile is not None and (cv_profile.target_roles or cv_profile.core_skills):
+        return True
+
+    profile = get_profile(connection, user_id=user_id)
+    if profile is None:
+        return False
+    remote_level = (profile.remote_level or "any").lower()
+    return bool(
+        profile.skills_required
+        or profile.skills_nice_to_have
+        or profile.onsite_zones
+        or remote_level not in {"any", "indifferent", "none"}
+    )
+
+
+def _count_profiled_openings(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    status: str | None,
+) -> int:
+    if not _has_opening_scope(connection, user_id=user_id):
+        return 0
+    _, total = _list_openings(
+        connection,
+        user_id=user_id,
+        company_id=None,
+        remote_type=None,
+        contract_type=None,
+        min_relevance=None,
+        status=status,
+        search=None,
+        sort="relevance_score",
+        order="desc",
+        limit=1,
+        offset=0,
+    )
+    return total
+
+
 def _build_worker_status(runtime_config: Any) -> dict[str, Any]:
     data_dir = runtime_config.paths.data_dir
     lock_info = read_lock(data_dir)
@@ -145,10 +190,11 @@ def _build_machine_metrics(
     *,
     user_id: int,
 ) -> dict[str, Any]:
-    qualified_row = connection.execute(
-        "SELECT COUNT(*) FROM job_openings WHERE status = 'qualified';"
-    ).fetchone()
-    qualified_openings = int(qualified_row[0]) if qualified_row is not None else 0
+    qualified_openings = _count_profiled_openings(
+        connection,
+        user_id=user_id,
+        status="qualified",
+    )
     applications_started = _count_applications_started(connection, user_id=user_id)
     responses_total = _count_application_responses(connection, user_id=user_id)
 
@@ -233,11 +279,9 @@ def get_dashboard(
     runtime_config: Any = Depends(get_runtime_config),
     current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    counts_row = connection.execute(
+    coverage_row = connection.execute(
         """
         SELECT
-            (SELECT COUNT(*) FROM job_openings) AS openings,
-            (SELECT COUNT(*) FROM job_openings WHERE status = 'qualified') AS qualified,
             (SELECT COUNT(*) FROM companies) AS companies,
             (SELECT COUNT(*) FROM sources_registry) AS sources,
             (SELECT COUNT(*) FROM source_candidates) AS candidates;
@@ -245,6 +289,11 @@ def get_dashboard(
     ).fetchone()
 
     machine = _build_machine_metrics(connection, runtime_config, user_id=current_user.id)
+    openings_total = _count_profiled_openings(
+        connection,
+        user_id=current_user.id,
+        status=None,
+    )
     last_cycle = _build_last_cycle(connection, user_id=current_user.id)
     last_run = list_workflow_runs(connection, user_id=current_user.id, limit=1)
     deltas = _extract_cycle_deltas(last_run[0] if last_run else None)
@@ -253,13 +302,13 @@ def get_dashboard(
     return {
         "data": {
             "counts": {
-                "openings": int(counts_row[0]) if counts_row is not None else 0,
-                "qualified": int(counts_row[1]) if counts_row is not None else 0,
+                "openings": openings_total,
+                "qualified": machine["qualified_openings"],
                 "applied": machine["applications_started"],
                 "responses": machine["responses_total"],
-                "companies": int(counts_row[2]) if counts_row is not None else 0,
-                "sources": int(counts_row[3]) if counts_row is not None else 0,
-                "candidates": int(counts_row[4]) if counts_row is not None else 0,
+                "companies": int(coverage_row[0]) if coverage_row is not None else 0,
+                "sources": int(coverage_row[1]) if coverage_row is not None else 0,
+                "candidates": int(coverage_row[2]) if coverage_row is not None else 0,
             },
             "machine_status": {
                 "state": machine["state"],
@@ -497,14 +546,16 @@ def get_funnel_analytics(
     connection: sqlite3.Connection = Depends(get_db),
     current_user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    opening_row = connection.execute(
-        """
-        SELECT
-            COUNT(*) AS openings_total,
-            SUM(CASE WHEN status = 'qualified' THEN 1 ELSE 0 END) AS qualified_openings
-        FROM job_openings;
-        """
-    ).fetchone()
+    openings_total = _count_profiled_openings(
+        connection,
+        user_id=current_user.id,
+        status=None,
+    )
+    qualified_openings = _count_profiled_openings(
+        connection,
+        user_id=current_user.id,
+        status="qualified",
+    )
     applications_total = _count_applications_started(connection, user_id=current_user.id)
     responses_total = _count_application_responses(connection, user_id=current_user.id)
 
@@ -527,8 +578,6 @@ def get_funnel_analytics(
         (current_user.id,),
     ).fetchall()
 
-    openings_total = int(opening_row[0]) if opening_row is not None else 0
-    qualified_openings = int(opening_row[1] or 0) if opening_row is not None else 0
     interviews_total = int(interview_row[0]) if interview_row is not None else 0
 
     return {

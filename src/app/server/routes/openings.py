@@ -44,9 +44,13 @@ PROFILE_TERM_STOPWORDS = {
     "agent",
     "avec",
     "dans",
+    "debutant",
+    "debutante",
     "debut",
     "junior",
     "poste",
+    "polyvalent",
+    "polyvalente",
     "pour",
     "sans",
     "senior",
@@ -132,11 +136,31 @@ def _term_tokens(values: list[str]) -> list[str]:
     return tokens[:16]
 
 
+def _term_phrases(values: list[str]) -> list[list[str]]:
+    phrases: list[list[str]] = []
+    for value in values:
+        tokens = _term_tokens([value])
+        if tokens:
+            phrases.append(tokens[:4])
+    return phrases[:8]
+
+
+def _token_variants(term: str) -> list[str]:
+    variants = [term]
+    if term.endswith("te") and len(term) > 5:
+        variants.append(term[:-1])
+    if term.endswith("ive") and len(term) > 5:
+        variants.append(f"{term[:-3]}if")
+    if term.endswith("ique") and len(term) > 6:
+        variants.append(term[:-1])
+    return list(dict.fromkeys(variants))
+
+
 def _profile_terms_for_user(
     connection: sqlite3.Connection,
     *,
     user_id: int,
-) -> tuple[list[str], list[str], list[str], list[str], str]:
+) -> tuple[list[list[str]], list[str], list[str], list[str], str]:
     cv_profile = get_cv_profile(connection, user_id=user_id)
     user_profile = get_profile(connection, user_id=user_id)
     role_values: list[str] = []
@@ -158,7 +182,7 @@ def _profile_terms_for_user(
         blocked_values.extend(user_profile.blacklisted_sectors)
 
     return (
-        _term_tokens(role_values),
+        _term_phrases(role_values),
         _term_tokens(skill_values),
         _term_tokens(blocked_values),
         _term_tokens(location_values),
@@ -172,24 +196,34 @@ def _build_profile_filters(
     user_id: int,
     enforce_location: bool = True,
 ) -> tuple[list[str], list[object]]:
-    role_terms, skill_terms, blocked_terms, location_terms, remote_level = _profile_terms_for_user(
+    role_phrases, skill_terms, blocked_terms, location_terms, remote_level = _profile_terms_for_user(
         connection,
         user_id=user_id,
     )
     filters: list[str] = []
     params: list[object] = []
 
-    if role_terms:
+    if role_phrases:
         role_clauses: list[str] = []
-        for term in role_terms:
-            role_clauses.append(
-                "("
-                "LOWER(COALESCE(jo.raw_title, '')) LIKE ? OR "
-                "LOWER(COALESCE(jo.normalized_title, '')) LIKE ?"
-                ")"
-            )
-            like = f"%{term}%"
-            params.extend([like, like])
+        for phrase in role_phrases:
+            token_clauses: list[str] = []
+            for term in phrase:
+                variants = _token_variants(term)
+                variant_clauses: list[str] = []
+                for variant in variants:
+                    variant_clauses.append(
+                        "("
+                        "LOWER(COALESCE(jo.raw_title, '')) LIKE ? OR "
+                        "LOWER(COALESCE(jo.normalized_title, '')) LIKE ?"
+                        ")"
+                    )
+                    like = f"%{variant}%"
+                    params.extend([like, like])
+                token_clauses.append(
+                    f"({' OR '.join(variant_clauses)})"
+                )
+            if token_clauses:
+                role_clauses.append(f"({' AND '.join(token_clauses)})")
         filters.append(f"({' OR '.join(role_clauses)})")
     elif skill_terms:
         skill_clauses: list[str] = []
@@ -363,44 +397,6 @@ def _list_openings(
         limit=limit,
         offset=offset,
     )
-    if total == 0 and search is None and status is None:
-        relaxed_profile_filters, relaxed_profile_params = _build_profile_filters(
-            connection,
-            user_id=user_id,
-            enforce_location=False,
-        )
-        relaxed_filters = [
-            *_build_opening_filters(
-                company_id=company_id,
-                remote_type=remote_type,
-                contract_type=contract_type,
-                min_relevance=min_relevance,
-                status=status,
-                search=search,
-            )[0],
-            *relaxed_profile_filters,
-        ]
-        relaxed_params = [
-            *_build_opening_filters(
-                company_id=company_id,
-                remote_type=remote_type,
-                contract_type=contract_type,
-                min_relevance=min_relevance,
-                status=status,
-                search=search,
-            )[1],
-            *relaxed_profile_params,
-        ]
-        rows, total = _fetch_opening_rows(
-            connection,
-            filters=relaxed_filters,
-            params=relaxed_params,
-            sort_sql=sort_sql,
-            order=order,
-            limit=limit,
-            offset=offset,
-        )
-
     user_profile = get_profile(connection, user_id=user_id)
     return [_serialize_opening_row(row, user_profile=user_profile) for row in rows], total
 

@@ -232,9 +232,6 @@ def _suggestions_for_snapshot(snapshot: AssistantSnapshot) -> list[str]:
 
 def _blocked_widgets(snapshot: AssistantSnapshot) -> list[AssistantWidget]:
     widgets = [_journey_widget(snapshot)]
-    if not snapshot.onboarding_complete or not snapshot.has_profile_preferences:
-        widgets.append(AssistantWidget(type="onboarding_checklist"))
-        widgets.append(AssistantWidget(type="profile_preferences"))
     if snapshot.open_clarification_tasks_total > 0:
         widgets.append(AssistantWidget(type="clarification_tasks"))
     return widgets

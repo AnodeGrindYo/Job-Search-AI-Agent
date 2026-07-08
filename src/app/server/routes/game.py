@@ -21,8 +21,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.auth.session import AuthUser, get_current_user
+from app.cv_profile import get_cv_profile
 from app.qualification.profile import UserProfileRecord, get_profile
 from app.server.dependencies import get_db, get_event_bus, get_runtime_config, get_workflow_controller
+from app.server.routes.openings import _list_openings
 from app.server.services import EventBus
 from app.server.services.live_action_safety import require_automation_consent
 from app.server.websocket.events import EventType
@@ -172,7 +174,7 @@ def _serialize_game_consent(preferences: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _player_readiness(profile: UserProfileRecord) -> dict[str, Any]:
+def _player_readiness(profile: UserProfileRecord, cv_profile: Any | None = None) -> dict[str, Any]:
     """Map profile completeness to game player-readiness concept."""
     identity_filled = sum(
         1 for f in _IDENTITY_FIELDS if getattr(profile, f, None)
@@ -187,10 +189,17 @@ def _player_readiness(profile: UserProfileRecord) -> dict[str, Any]:
     has_name = bool(profile.first_name or profile.last_name)
     has_email = bool(profile.email)
     has_skills = bool(profile.skills_required)
+    has_cv_roles = bool(getattr(cv_profile, "target_roles", None))
+    has_cv_skills = bool(getattr(cv_profile, "core_skills", None))
+    has_locations = bool(profile.onsite_zones)
+    has_remote_policy = bool(profile.remote_level and profile.remote_level != "any")
+    has_mission_profile = bool(has_cv_roles and (has_locations or has_remote_policy) and (has_skills or has_cv_skills))
+    if has_mission_profile:
+        completeness = max(completeness, 0.75)
 
-    if has_name and has_email and has_skills:
+    if has_name and has_email and (has_skills or has_cv_skills):
         status = "ready"
-    elif has_name or has_email:
+    elif has_mission_profile or has_name or has_email:
         status = "partial"
     else:
         status = "empty"
@@ -201,6 +210,8 @@ def _player_readiness(profile: UserProfileRecord) -> dict[str, Any]:
         "has_name": has_name,
         "has_email": has_email,
         "has_skills": has_skills,
+        "has_target_roles": has_cv_roles,
+        "has_mission_profile": has_mission_profile,
     }
 
 
@@ -276,15 +287,47 @@ def _workflow_snapshot(connection: sqlite3.Connection, *, user_id: int) -> dict[
     }
 
 
-def _opportunities_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
-    """Map qualified openings to quest-board concept."""
-    row = connection.execute(
-        "SELECT COUNT(*) FROM job_openings WHERE status = 'qualified';"
-    ).fetchone()
-    qualified = int(row[0]) if row else 0
+def _opportunities_snapshot(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    profile_ready: bool,
+) -> dict[str, Any]:
+    """Map profile-scoped openings to quest-board concept."""
+    if not profile_ready:
+        return {
+            "quest_board_count": 0,
+            "total_openings": 0,
+        }
 
-    total_row = connection.execute("SELECT COUNT(*) FROM job_openings;").fetchone()
-    total = int(total_row[0]) if total_row else 0
+    _, qualified = _list_openings(
+        connection,
+        user_id=user_id,
+        company_id=None,
+        remote_type=None,
+        contract_type=None,
+        min_relevance=None,
+        status="qualified",
+        search=None,
+        sort="relevance_score",
+        order="desc",
+        limit=1,
+        offset=0,
+    )
+    _, total = _list_openings(
+        connection,
+        user_id=user_id,
+        company_id=None,
+        remote_type=None,
+        contract_type=None,
+        min_relevance=None,
+        status=None,
+        search=None,
+        sort="relevance_score",
+        order="desc",
+        limit=1,
+        offset=0,
+    )
 
     return {
         "quest_board_count": qualified,
@@ -722,11 +765,17 @@ def get_game_state(
     profile = get_profile(connection, user_id=current_user.id) or UserProfileRecord(
         user_id=current_user.id,
     )
+    cv_profile = get_cv_profile(connection, user_id=current_user.id)
 
-    player = _player_readiness(profile)
+    player = _player_readiness(profile, cv_profile)
+    profile_ready = bool(player.get("has_mission_profile") or player.get("has_skills"))
     building = _building_state(runtime_config)
     workflow = _workflow_snapshot(connection, user_id=current_user.id)
-    opportunities = _opportunities_snapshot(connection)
+    opportunities = _opportunities_snapshot(
+        connection,
+        user_id=current_user.id,
+        profile_ready=profile_ready,
+    )
     applications = _applications_snapshot(connection, user_id=current_user.id)
     sources = _sources_snapshot(connection)
     notifications = _notifications_snapshot(connection, user_id=current_user.id)

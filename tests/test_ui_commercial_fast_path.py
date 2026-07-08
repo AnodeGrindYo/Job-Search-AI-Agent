@@ -111,6 +111,9 @@ class CommercialChatFastPathTests(unittest.TestCase):
         cv_import_source = (
             ROOT / "ui/src/features/profile/CvImportPanel.tsx"
         ).read_text(encoding="utf-8")
+        login_source = (ROOT / "ui/src/features/login/LoginPage.tsx").read_text(
+            encoding="utf-8"
+        )
 
         self.assertIn("je le construis avec vous dans cette discussion", chat_source)
         self.assertNotIn("construisez votre base", chat_source)
@@ -118,6 +121,8 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("{advanced && (", cv_import_source)
         self.assertIn("Coller le texte du CV", cv_import_source)
         self.assertNotIn("Option technique", cv_import_source)
+        self.assertIn('autoComplete="username"', login_source)
+        self.assertIn('autoComplete="current-password"', login_source)
 
     def test_profile_mutations_invalidate_cached_context(self) -> None:
         use_query_source = (ROOT / "ui/src/hooks/useQuery.ts").read_text(
@@ -429,8 +434,18 @@ class CommercialChatFastPathTests(unittest.TestCase):
 
         self.assertIn("profileReady = hasUsableProfile(profile.data)", source)
         self.assertIn("enabled: profileReady", source)
-        self.assertIn('cacheKey: "assistant.openings.matched.5"', source)
+        self.assertIn('cacheKey: "assistant.openings.profiled.5"', source)
+        self.assertIn("openingsApi.list", source)
         self.assertIn("Donnez-moi d'abord un CV", source)
+
+    def test_chat_widgets_do_not_embed_profile_forms(self) -> None:
+        source = (ROOT / "src/app/assistant/concierge.py").read_text(encoding="utf-8")
+        blocked_start = source.index("def _blocked_widgets")
+        blocked_end = source.index("def _profile_actions")
+        blocked = source[blocked_start:blocked_end]
+
+        self.assertNotIn('AssistantWidget(type="profile_preferences")', blocked)
+        self.assertNotIn('AssistantWidget(type="onboarding_checklist")', blocked)
 
     def test_assistant_companies_widget_requires_mission_before_fetching(self) -> None:
         source = (
@@ -616,6 +631,31 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn("setTimeout(() => setSendSlow(true), 4000)", source)
         self.assertIn("La verification prend plus longtemps que prevu", source)
         self.assertIn("L'envoi prend plus longtemps que prevu", source)
+
+    def test_empty_openings_states_delegate_instead_of_filtering_manually(self) -> None:
+        page_source = (ROOT / "ui/src/features/openings/OpeningsPage.tsx").read_text(
+            encoding="utf-8"
+        )
+        widget_source = (
+            ROOT / "ui/src/features/assistant/widgets/OpeningsWidget.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("emptyAction=", page_source)
+        self.assertIn("Confier ma recherche a FastJob", page_source)
+        self.assertIn("sans vous demander de filtrer a la main", page_source)
+        self.assertNotIn("Elargissez vos filtres", page_source)
+        self.assertIn("emptyAction=", widget_source)
+        self.assertIn("Confier une mission", widget_source)
+
+    def test_analytics_intent_names_statistics(self) -> None:
+        source = (ROOT / "ui/src/features/assistant/intents.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn(
+            "Voici vos statistiques et votre entonnoir de conversion.",
+            source,
+        )
 
     def test_detail_pages_have_loading_fallbacks_and_id_guards(self) -> None:
         pages = [

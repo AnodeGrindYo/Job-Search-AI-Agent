@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_config
 from app.db import bootstrap_from_config, connect_database
+from app.db.persistence import create_job_opening
 from app.db.persistence.applications import create_application
 from app.db.persistence.followup_attempts import create_followup_attempt
 from app.db.persistence.sources_registry import create_source
@@ -218,6 +219,44 @@ class GameStatePopulatedDBTests(unittest.TestCase):
         src = data["sources"]
         self.assertEqual(src["radar_sources_total"], 1)
         self.assertEqual(src["radar_sources_active"], 1)
+
+    def test_opportunities_are_profile_scoped(self) -> None:
+        company_id = self.connection.execute(
+            "SELECT id FROM companies WHERE canonical_name = 'acme-corp';"
+        ).fetchone()[0]
+        create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Python Engineer",
+            normalized_title="Python Engineer",
+            raw_location="Toulouse",
+            normalized_location="Toulouse",
+            remote_type="full_remote",
+            posting_url="https://acme.example/jobs/python",
+            canonical_url="https://acme.example/jobs/python",
+            relevance_score=0.9,
+            status="qualified",
+        )
+        create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Data Scientist",
+            normalized_title="Data Scientist",
+            raw_location="Paris",
+            normalized_location="Paris",
+            remote_type="onsite",
+            posting_url="https://acme.example/jobs/data",
+            canonical_url="https://acme.example/jobs/data",
+            relevance_score=0.95,
+            status="qualified",
+        )
+        self.connection.commit()
+
+        resp = self.client.get("/api/v1/game/state")
+        data = resp.json()
+
+        self.assertEqual(data["opportunities"]["quest_board_count"], 1)
+        self.assertEqual(data["opportunities"]["total_openings"], 1)
 
     def test_notifications_sent_followups(self) -> None:
         resp = self.client.get("/api/v1/game/state")

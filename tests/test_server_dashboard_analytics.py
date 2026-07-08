@@ -23,6 +23,7 @@ from app.db.persistence import (
 )
 from app.db.persistence.sources_registry import update_source_yield
 from app.db.persistence.users import create_session, create_user
+from app.qualification.profile import upsert_profile
 from app.server import create_app
 from app.sources.discovery_audit import record_discovery_execution
 
@@ -116,6 +117,11 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertIsNone(payload["last_cycle"])
 
     def test_dashboard_returns_counts_machine_status_and_last_cycle(self) -> None:
+        upsert_profile(
+            self.connection,
+            skills_required=["Engineer"],
+            remote_level="any",
+        )
         company_a = create_company(self.connection, name="Acme", canonical_name="acme")
         company_b = create_company(self.connection, name="Beta", canonical_name="beta")
         source = create_source(
@@ -661,6 +667,11 @@ class ServerDashboardAnalyticsTests(unittest.TestCase):
         self.assertEqual(payload["sources"][0]["current_openings_count"], 1)
 
     def test_funnel_and_machine_analytics_return_expected_metrics(self) -> None:
+        upsert_profile(
+            self.connection,
+            skills_required=["Engineer"],
+            remote_level="any",
+        )
         company = create_company(self.connection, name="OpsCo", canonical_name="opsco")
         source = create_source(
             self.connection,

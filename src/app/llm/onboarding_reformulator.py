@@ -137,6 +137,30 @@ def _split_terms(text: str) -> list[str]:
     return terms[:10]
 
 
+def _clean_skill_term(value: str) -> str:
+    item = value.strip(" .:-")
+    item = re.sub(r"^(je\s+suis|je\s+sais\s+faire|je\s+sais|je\s+peux|j[' ]?ai|un\s+peu)\s+", "", item, flags=re.IGNORECASE)
+    item = re.sub(r"^(des?|les?|la|le)\s+", "", item, flags=re.IGNORECASE)
+    item = re.sub(r"\s+", " ", item).strip(" .:-")
+    return item
+
+
+def _split_skill_terms(text: str) -> list[str]:
+    prepared = re.sub(r"\bje\s+sais\s+faire\b", ",", text, flags=re.IGNORECASE)
+    prepared = re.sub(r"\bje\s+suis\b", ",", prepared, flags=re.IGNORECASE)
+    prepared = re.sub(r"\bj[' ]?apprends\b", ",j'apprends", prepared, flags=re.IGNORECASE)
+    prepared = re.sub(r"\bmais\b", ",", prepared, flags=re.IGNORECASE)
+    terms: list[str] = []
+    for raw in re.split(r"[,;\n.]+|\bet\b|\bou\b", prepared, flags=re.IGNORECASE):
+        item = _clean_skill_term(raw)
+        normalized = item.lower()
+        if len(item) < 3 or normalized in {"non", "oui", "rien", "pas les tableaux compliques"}:
+            continue
+        if item not in terms:
+            terms.append(item)
+    return terms[:12]
+
+
 def _combined_answers(answers: dict[str, str]) -> str:
     return " ".join(value.strip() for value in answers.values() if value.strip())
 
@@ -186,7 +210,7 @@ def _deterministic_reformulate_step(
             "education_entries": [],
         }
     if step == 2:
-        skills = _split_terms(text)
+        skills = _split_skill_terms(text)
         return {
             "skills_required": skills[:8],
             "skills_nice_to_have": [],

@@ -350,7 +350,7 @@ class ServerOpeningsTests(unittest.TestCase):
         self.assertIn(remote.id, ids)
         self.assertNotIn(chicago.id, ids)
 
-    def test_list_openings_relaxes_location_when_strict_profile_has_no_result(self) -> None:
+    def test_list_openings_does_not_show_wrong_location_when_strict_profile_has_no_result(self) -> None:
         company_id = self._seed_company(
             name="Fallback Location Co",
             canonical_name="fallback-location-co",
@@ -388,8 +388,65 @@ class ServerOpeningsTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        ids = [item["id"] for item in payload["data"]]
+        self.assertNotIn(fallback.id, ids)
+        self.assertEqual(payload["total"], 0)
+
+    def test_list_openings_requires_role_phrase_not_single_noisy_token(self) -> None:
+        company_id = self._seed_company(
+            name="Role Phrase Co",
+            canonical_name="role-phrase-co",
+        )
+        upsert_cv_profile(
+            self.connection,
+            user_id=1,
+            headline="Assistante administrative debutante",
+            target_roles=["Assistante administrative debutante", "Agent accueil"],
+            core_skills=["Accueil", "Word"],
+        )
+        upsert_profile(
+            self.connection,
+            user_id=1,
+            onsite_zones=["Lille", "Roubaix"],
+            remote_level="partial",
+        )
+        expected = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Assistant administratif",
+            normalized_title="assistant administratif",
+            raw_location="Lille",
+            normalized_location="Lille",
+            posting_url="https://role.example/jobs/admin",
+            canonical_url="https://role.example/jobs/admin",
+            relevance_score=0.7,
+            status="qualified",
+        )
+        wrong = create_job_opening(
+            self.connection,
+            company_id=company_id,
+            raw_title="Data Scientist stage",
+            normalized_title="data scientist",
+            raw_location="Paris",
+            normalized_location="Paris",
+            description_text="Stage data science avec communication equipe.",
+            posting_url="https://role.example/jobs/data",
+            canonical_url="https://role.example/jobs/data",
+            relevance_score=0.95,
+            status="qualified",
+        )
+        self.connection.commit()
+
+        response = self.client.get(
+            "/api/v1/openings",
+            params={"sort": "relevance_score", "order": "desc"},
+        )
+
+        self.assertEqual(response.status_code, 200)
         ids = [item["id"] for item in response.json()["data"]]
-        self.assertIn(fallback.id, ids)
+        self.assertIn(expected.id, ids)
+        self.assertNotIn(wrong.id, ids)
 
     def test_get_opening_returns_detail(self) -> None:
         company_id = self._seed_company(name="OpenCo", canonical_name="openco")

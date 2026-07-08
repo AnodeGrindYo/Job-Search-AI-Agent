@@ -37,6 +37,14 @@ export function LoginPage() {
   return (
     <div className="login-screen">
       <form className="login-card" onSubmit={onSubmit}>
+        <input
+          type="text"
+          name="username"
+          value="fastjob-beta-access"
+          autoComplete="username"
+          readOnly
+          hidden
+        />
         <div className="row">
           <span className="brand-mark" style={{ width: 38, height: 38, fontSize: 20 }}>
             F
@@ -56,6 +64,7 @@ export function LoginPage() {
           placeholder="Collez votre cle d'acces beta"
           value={token}
           onChange={(event) => setToken(event.target.value)}
+          autoComplete="current-password"
           autoFocus
         />
         {(error || bootError) && (

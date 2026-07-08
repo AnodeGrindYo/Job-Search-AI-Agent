@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
+import { openingsApi } from "../../../api/endpoints/openings";
 import { profileApi } from "../../../api/endpoints/profile";
-import { qualificationApi } from "../../../api/endpoints/qualification";
 import { AsyncView } from "../../../components/ui/AsyncView";
 import { useQuery } from "../../../hooks/useQuery";
 import { asArray, asString, pickList, unwrap } from "../../../lib/format";
@@ -26,9 +26,9 @@ export function OpeningsWidget() {
   const profile = useQuery(() => profileApi.get(), [], { cacheKey: "profile.current" });
   const profileReady = hasUsableProfile(profile.data);
   const query = useQuery(
-    () => qualificationApi.matched({ limit: 5 }),
+    () => openingsApi.list({ sort: "relevance_score", order: "desc", limit: 5 }),
     [profileReady],
-    { enabled: profileReady, cacheKey: "assistant.openings.matched.5" },
+    { enabled: profileReady, cacheKey: "assistant.openings.profiled.5" },
   );
   const openings = pickList<Record<string, unknown>>(query.data);
 
@@ -51,8 +51,13 @@ export function OpeningsWidget() {
         data={query.data}
         onRetry={query.refetch}
         isEmpty={() => openings.length === 0}
-        emptyTitle="Aucune offre compatible pour l'instant"
-        emptyHint="Lancez un scan puis le tri depuis l'auto-pilote."
+        emptyTitle="Aucune offre strictement compatible pour l'instant"
+        emptyHint="Confiez une mission a FastJob pour chercher plus largement sans vous montrer de fausses pistes."
+        emptyAction={
+          <Link className="btn btn--outline" to="/autopilot">
+            Confier une mission
+          </Link>
+        }
       >
         {() => (
           <div className="stack-sm">

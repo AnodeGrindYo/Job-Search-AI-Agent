@@ -115,6 +115,25 @@ class TestOnboardingReformulation(unittest.TestCase):
             ["accueil", "telephone", "Excel moyen", "organisation", "mail"],
         )
 
+    def test_default_path_cleans_conversational_skill_answers(self):
+        result = reformulate_step(
+            2,
+            {
+                "competences": (
+                    "Je suis patiente avec les clients, ponctuelle, j'apprends vite. "
+                    "Je sais faire des mails et classer des dossiers simples."
+                ),
+                "outils": "Word, Gmail, un peu Excel mais pas les tableaux compliques.",
+            },
+        )
+
+        self.assertIn("patiente avec les clients", result["skills_required"])
+        self.assertIn("ponctuelle", result["skills_required"])
+        self.assertIn("j'apprends vite", result["skills_required"])
+        self.assertIn("mails", result["core_skills"])
+        self.assertIn("Word", result["core_skills"])
+        self.assertNotIn("Je suis patiente avec les clients", result["core_skills"])
+
     def test_default_path_extracts_target_roles_and_geography(self):
         result = reformulate_step(
             3,

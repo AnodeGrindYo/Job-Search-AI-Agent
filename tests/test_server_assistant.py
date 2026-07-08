@@ -91,8 +91,8 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertIn("J'ai retrouve votre dossier", payload["reply"])
         self.assertNotIn("donnez-moi votre CV", payload["reply"])
         self.assertEqual(payload["widgets"][0]["type"], "journey")
-        self.assertIn("onboarding_checklist", [widget["type"] for widget in payload["widgets"]])
-        self.assertIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
+        self.assertNotIn("onboarding_checklist", [widget["type"] for widget in payload["widgets"]])
+        self.assertNotIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
         widget = next(widget for widget in payload["widgets"] if widget["type"] == "links")
         labels = [action["label"] for action in widget["actions"]]
         self.assertIn("Revoir mon CV de reference", labels)
@@ -144,7 +144,7 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertEqual(payload["widgets"][0]["type"], "journey")
         self.assertEqual(payload["widgets"][1]["type"], "openings")
 
-    def test_profile_message_surfaces_preferences_widget(self) -> None:
+    def test_profile_message_surfaces_profile_links_without_embedded_form(self) -> None:
         upsert_cv_profile(
             self.connection,
             user_id=1,
@@ -160,7 +160,15 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         widget_types = [widget["type"] for widget in payload["widgets"]]
-        self.assertIn("profile_preferences", widget_types)
+        self.assertIn("links", widget_types)
+        self.assertNotIn("profile_preferences", widget_types)
+        labels = [
+            action["label"]
+            for widget in payload["widgets"]
+            if widget["type"] == "links"
+            for action in widget["actions"]
+        ]
+        self.assertIn("Preferences de recherche", labels)
 
     def test_autopilot_message_returns_resume_links_when_blocked(self) -> None:
         upsert_cv_profile(
@@ -179,9 +187,9 @@ class AssistantRoutesTests(unittest.TestCase):
         payload = response.json()
         self.assertIn("Blocage actuel", payload["reply"])
         self.assertEqual(payload["widgets"][0]["type"], "journey")
-        self.assertEqual(payload["widgets"][1]["type"], "onboarding_checklist")
-        self.assertEqual(payload["widgets"][2]["type"], "profile_preferences")
-        self.assertEqual(payload["widgets"][3]["type"], "links")
+        self.assertEqual(payload["widgets"][1]["type"], "links")
+        self.assertNotIn("onboarding_checklist", [widget["type"] for widget in payload["widgets"]])
+        self.assertNotIn("profile_preferences", [widget["type"] for widget in payload["widgets"]])
 
     def test_stream_split_exposes_only_real_model_thinking_tags(self) -> None:
         parts = list(

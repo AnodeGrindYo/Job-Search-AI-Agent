@@ -215,7 +215,12 @@ export function OpeningsPage() {
               onRetry={query.refetch}
               isEmpty={() => openings.length === 0}
               emptyTitle="Aucune offre ne correspond a ces criteres"
-              emptyHint="Elargissez vos filtres ou confiez une nouvelle mission a FastJob."
+              emptyHint="FastJob peut chercher plus largement et preparer les candidatures pertinentes sans vous demander de filtrer a la main."
+              emptyAction={
+                <Link className="btn" to="/autopilot">
+                  Confier ma recherche a FastJob
+                </Link>
+              }
             >
               {() => (
                 <>

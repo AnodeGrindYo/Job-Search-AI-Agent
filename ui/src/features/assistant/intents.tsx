@@ -108,7 +108,7 @@ const INTENTS: Intent[] = [
     id: "analytics",
     keywords: ["statistique", "stats", "performance", "taux", "analytics", "conversion", "chiffre", "entonnoir", "funnel"],
     build: () => ({
-      reply: "Voici votre entonnoir de conversion.",
+      reply: "Voici vos statistiques et votre entonnoir de conversion.",
       widgets: [{ type: "analytics" }],
       suggestions: ["Mes candidatures", "Mes offres compatibles"],
       matched: true,
