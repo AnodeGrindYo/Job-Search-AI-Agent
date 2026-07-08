@@ -603,6 +603,7 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('invalidateQueryCache("auth.onboarding-gate")', source)
         self.assertIn('invalidateQueryCache("cv.")', source)
         self.assertIn("void refreshMe();", source)
+        self.assertNotIn("void refreshContext();", source[source.index("if (isLast)") : source.index("} catch", source.index("if (isLast)"))])
         self.assertLess(
             source.index("await assistantApi.respondCvBuilderStream"),
             source.index("await onboardingApi.submitStep"),

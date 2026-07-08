@@ -379,7 +379,6 @@ export function ChatHomePage() {
       if (isLast) {
         void refreshMe();
         notify("Base de candidature enregistree", "success");
-        void refreshContext();
       }
     } catch {
       notify(
