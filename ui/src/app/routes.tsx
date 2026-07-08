@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
+import { useAuth } from "../state/AuthContext";
+import { useViewMode } from "../state/ViewModeContext";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { ChatHomePage } from "../features/assistant/ChatHomePage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
@@ -24,6 +26,21 @@ import { ExportsPage } from "../features/exports/ExportsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 
+function AdvancedRoute({
+  children,
+  adminOnly = false,
+}: {
+  children: JSX.Element;
+  adminOnly?: boolean;
+}) {
+  const { me } = useAuth();
+  const { advanced } = useViewMode();
+  if (!advanced || (adminOnly && !me?.is_admin)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 /** Authenticated route table. Every page of the product is declared here. */
 export function AppRoutes() {
   return (
@@ -46,10 +63,38 @@ export function AppRoutes() {
         <Route path="/interviews/:interviewId" element={<InterviewDetailPage />} />
         <Route path="/forms" element={<FormsPage />} />
         <Route path="/autopilot" element={<AutopilotPage />} />
-        <Route path="/sources" element={<SourcesPage />} />
-        <Route path="/sources/:sourceId" element={<SourceDetailPage />} />
-        <Route path="/discovery" element={<DiscoveryPage />} />
-        <Route path="/exports" element={<ExportsPage />} />
+        <Route
+          path="/sources"
+          element={
+            <AdvancedRoute>
+              <SourcesPage />
+            </AdvancedRoute>
+          }
+        />
+        <Route
+          path="/sources/:sourceId"
+          element={
+            <AdvancedRoute>
+              <SourceDetailPage />
+            </AdvancedRoute>
+          }
+        />
+        <Route
+          path="/discovery"
+          element={
+            <AdvancedRoute adminOnly>
+              <DiscoveryPage />
+            </AdvancedRoute>
+          }
+        />
+        <Route
+          path="/exports"
+          element={
+            <AdvancedRoute adminOnly>
+              <ExportsPage />
+            </AdvancedRoute>
+          }
+        />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

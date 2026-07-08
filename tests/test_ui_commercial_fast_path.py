@@ -269,6 +269,18 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertNotIn("\u00c3", source)
             self.assertNotIn("\u00e2", source)
 
+    def test_operator_routes_are_hidden_outside_advanced_mode(self) -> None:
+        source = (ROOT / "ui/src/app/routes.tsx").read_text(encoding="utf-8")
+
+        self.assertIn("function AdvancedRoute", source)
+        self.assertIn("const { advanced } = useViewMode();", source)
+        self.assertIn("if (!advanced || (adminOnly && !me?.is_admin))", source)
+        self.assertIn('path="/sources"', source)
+        self.assertIn('path="/sources/:sourceId"', source)
+        self.assertIn('path="/discovery"', source)
+        self.assertIn('path="/exports"', source)
+        self.assertEqual(source.count("<AdvancedRoute adminOnly>"), 2)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (
