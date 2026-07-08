@@ -67,9 +67,9 @@ Command meaning:
   The install uses `requirements-lock.txt` as a pip constraints file when present so local installs and CI resolve the same Python dependency versions.
   If `ui/package.json` exists, the command also provisions a repo-local Node toolchain under `.tmp/nodeenv` and installs the frontend dependencies.
 * `python dev.py bootstrap` creates the local runtime directory and SQLite database under `var/`.
-* `python dev.py serve` builds the local desktop UI bundle, bootstraps the local runtime state, and starts the local FastAPI host serving both the API and the built desktop UI. After the initial `python dev.py install`, this is the shortest repo-native path to open the local desktop interface.
+* `python dev.py serve` bootstraps the local runtime state and starts the local FastAPI host. If a React UI scaffold exists under `ui/`, the command builds and serves that bundle; while the frontend is being rebuilt, it serves the backend host without a React bundle.
 * `python dev.py test` runs the current automated test suite with `unittest`.
-* `python dev.py validate` runs the current repository validation workflow. It currently runs `python dev.py test`, builds the React UI bundle when `ui/package.json` exists, and runs a bootstrap smoke check rooted under `.tmp/validate-bootstrap`. Use this before claiming a change is ready.
+* `python dev.py validate` runs the current repository validation workflow. It runs `python dev.py test`, builds the React UI bundle when `ui/package.json` exists, and runs a bootstrap smoke check rooted under `.tmp/validate-bootstrap`. Use this before claiming a change is ready.
 * `python dev.py validate --skip-tests` runs the non-test validation stages only. Use it only in CI or local scripts after `python dev.py test` has already passed on the same repository state, to avoid running the full test suite twice.
 
 ## Installed CLI

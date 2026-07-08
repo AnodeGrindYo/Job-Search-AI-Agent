@@ -8,11 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DockerDeploymentTests(unittest.TestCase):
-    def test_dockerfile_uses_built_ui_and_package_cli(self) -> None:
+    def test_dockerfile_uses_package_cli_without_legacy_ui_build(self) -> None:
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
-        self.assertIn("npm run build", dockerfile)
-        self.assertIn("COPY --from=ui_builder /build/ui/dist ./ui/dist", dockerfile)
+        self.assertNotIn("ui_builder", dockerfile)
+        self.assertNotIn("npm run build", dockerfile)
+        self.assertNotIn("COPY ui/", dockerfile)
         self.assertIn("fastjobcrawler", dockerfile)
         self.assertIn("--confirm-live-action", dockerfile)
         self.assertIn("/api/v1/health", dockerfile)

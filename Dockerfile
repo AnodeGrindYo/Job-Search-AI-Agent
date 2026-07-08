@@ -1,12 +1,5 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:22-bookworm-slim AS ui_builder
-WORKDIR /build/ui
-COPY ui/package.json ui/package-lock.json ./
-RUN npm ci
-COPY ui/ ./
-RUN npm run build
-
 FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -31,7 +24,6 @@ COPY docs ./docs
 COPY tracking ./tracking
 COPY demo ./demo
 COPY infra ./infra
-COPY --from=ui_builder /build/ui/dist ./ui/dist
 
 RUN python -m pip install --upgrade pip setuptools wheel \
     && python -m pip install .
