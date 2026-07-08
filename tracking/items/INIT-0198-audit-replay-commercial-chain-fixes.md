@@ -37,4 +37,4 @@ above passed on the same repository state before `validate --skip-tests`.
 - The local audit data set still has no strict Lyon/Villeurbanne administrative
   offer; the openings API now falls back to a role-matching widened result and
   exposes the current profile's target area in the blocking reason.
-- Commit: `0570d473`.
+- Commit: `ecd927e6`.
