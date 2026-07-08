@@ -12,6 +12,16 @@ interface AssistantStreamHandlers {
   onEvent: (event: AssistantStreamEvent) => void;
 }
 
+export interface CvBuilderStreamPayload {
+  message: string;
+  current_question: string;
+  current_answer_key: string;
+  next_question?: string | null;
+  answer_usable: boolean;
+  is_last: boolean;
+  recent_history: Array<{ role: string; text: string }>;
+}
+
 function parseSseEvent(raw: string): AssistantStreamEvent | null {
   const lines = raw.split(/\r?\n/);
   const eventLine = lines.find((line) => line.startsWith("event:"));
@@ -102,9 +112,65 @@ async function respondStream(
   }
 }
 
+async function respondCvBuilderStream(
+  payload: CvBuilderStreamPayload,
+  handlers: AssistantStreamHandlers,
+): Promise<void> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = getStoredToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/assistant/cv-builder/respond-stream`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new ApiError(0, "Serveur injoignable. Verifiez que FastJob est demarre.", null);
+  }
+  if (!response.ok || !response.body) {
+    throw new ApiError(
+      response.status,
+      `Le moteur IA FastJob est indisponible (HTTP ${response.status}).`,
+      null,
+    );
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\n\n/);
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      const parsed = parseSseEvent(frame.trim());
+      if (parsed) {
+        handlers.onEvent(parsed);
+      }
+    }
+  }
+  buffer += decoder.decode();
+  const trailing = parseSseEvent(buffer.trim());
+  if (trailing) {
+    handlers.onEvent(trailing);
+  }
+}
+
 export const assistantApi = {
   bootstrap: () => http.get<AssistantReply>("/assistant/bootstrap"),
   respond: (message: string) =>
     http.post<AssistantReply>("/assistant/respond", { message }),
   respondStream,
+  respondCvBuilderStream,
 };

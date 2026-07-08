@@ -3,7 +3,11 @@ import { assistantApi, type AssistantStreamEvent } from "../../api/endpoints/ass
 import { onboardingApi } from "../../api/endpoints/onboarding";
 import type { AssistantReply } from "../../api/types";
 import { ChatConversation, type ChatMessage } from "../../components/ui/ChatConversation";
-import { buildCvBuilderAgentText, CV_BUILDER_TURNS } from "../cv/CvChatBuilder";
+import {
+  buildCvBuilderAgentText,
+  CV_BUILDER_TURNS,
+  isCvBuilderAnswerUsable,
+} from "../cv/CvChatBuilder";
 import { useAuth } from "../../state/AuthContext";
 import { useToast } from "../../state/ToastContext";
 import { invalidateQueryCache } from "../../hooks/useQuery";
@@ -105,7 +109,7 @@ export function ChatHomePage() {
   const [streaming, setStreaming] = useState(false);
   const [cvBuilderActive, setCvBuilderActive] = useState(false);
   const [cvBuilderTurnIndex, setCvBuilderTurnIndex] = useState(0);
-  const cvBuilderPending = false;
+  const [cvBuilderPending, setCvBuilderPending] = useState(false);
   const cvBuilderActiveRef = useRef(false);
   const userId = me?.user_id ?? null;
 
@@ -295,12 +299,61 @@ export function ChatHomePage() {
     const userTurn: StoredTurn = { id: nextId(), role: "user", text };
     const isLast = cvBuilderTurnIndex + 1 >= CV_BUILDER_TURNS.length;
     const nextTurn = CV_BUILDER_TURNS[cvBuilderTurnIndex + 1];
+    const answerUsable = isCvBuilderAnswerUsable(turn, text);
+    const agentTurnId = nextId();
     const agentTurn: StoredTurn = {
-      id: nextId(),
+      id: agentTurnId,
       role: "agent",
-      text: buildCvBuilderAgentText(turn, text, isLast ? undefined : nextTurn),
+      text: "",
     };
     setTurns((current) => [...current, userTurn, agentTurn]);
+
+    setCvBuilderPending(true);
+    try {
+      await assistantApi.respondCvBuilderStream(
+        {
+          message: text,
+          current_question: turn.question,
+          current_answer_key: turn.answerKey,
+          next_question: isLast ? null : nextTurn?.question ?? null,
+          answer_usable: answerUsable,
+          is_last: isLast,
+          recent_history: turns
+            .filter((item) => item.text)
+            .slice(-8)
+            .map((item) => ({
+              role: item.role,
+              text: item.text || "",
+            })),
+        },
+        {
+          onEvent: (event) => applyStreamEvent(agentTurnId, event),
+        },
+      );
+    } catch (error: unknown) {
+      const fallbackText = buildCvBuilderAgentText(
+        turn,
+        text,
+        isLast ? undefined : nextTurn,
+      );
+      setTurns((current) =>
+        current.map((item) =>
+          item.id === agentTurnId ? { ...item, text: fallbackText } : item,
+        ),
+      );
+      notify(
+        error instanceof Error
+          ? `${error.message} Reponse de secours affichee.`
+          : "Le moteur IA FastJob est indisponible. Reponse de secours affichee.",
+        "error",
+      );
+    } finally {
+      setCvBuilderPending(false);
+    }
+
+    if (!answerUsable) {
+      return;
+    }
     if (isLast) {
       setCvBuilderActive(false);
       cvBuilderActiveRef.current = false;

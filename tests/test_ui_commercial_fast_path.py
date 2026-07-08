@@ -595,13 +595,18 @@ class CommercialChatFastPathTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn("buildCvBuilderAgentText(turn, text", source)
+        self.assertIn("respondCvBuilderStream", source)
+        self.assertIn("buildCvBuilderAgentText(", source)
         self.assertNotIn("`${turn.ack} ${nextTurn.question}`", source)
         self.assertIn("const { me, status, refreshMe } = useAuth();", source)
         self.assertIn('invalidateQueryCache("onboarding.")', source)
         self.assertIn('invalidateQueryCache("auth.onboarding-gate")', source)
         self.assertIn('invalidateQueryCache("cv.")', source)
         self.assertIn("void refreshMe();", source)
+        self.assertLess(
+            source.index("await assistantApi.respondCvBuilderStream"),
+            source.index("await onboardingApi.submitStep"),
+        )
 
     def test_cv_builder_reply_handles_confused_answers(self) -> None:
         source = (ROOT / "ui/src/features/cv/CvChatBuilder.tsx").read_text(
@@ -614,6 +619,10 @@ class CommercialChatFastPathTests(unittest.TestCase):
             "Competences reperees",
             "outils incertains comme hypotheses",
             "contraintes pour eviter les offres incompatibles",
+            "isCvBuilderAnswerUsable",
+            "Je ne vais pas transformer ce message en information de CV",
+            "j[' ]?ai faim",
+            "optionalNo",
         ]:
             self.assertIn(expected, source)
         self.assertNotIn("await onboardingApi.submitStep", source)
@@ -624,6 +633,19 @@ class CommercialChatFastPathTests(unittest.TestCase):
             source.index('append({ id: nextId(), role: "user", content: text });'),
             source.index("void onboardingApi"),
         )
+
+        chat_source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
+            encoding="utf-8"
+        )
+        api_source = (ROOT / "ui/src/api/endpoints/assistant.ts").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("const answerUsable = isCvBuilderAnswerUsable(turn, text);", chat_source)
+        self.assertLess(
+            chat_source.index("if (!answerUsable)"),
+            chat_source.index("await onboardingApi.submitStep"),
+        )
+        self.assertIn("/assistant/cv-builder/respond-stream", api_source)
 
     def test_cv_page_does_not_render_competing_chat_builder(self) -> None:
         source = (ROOT / "ui/src/features/cv/CvPage.tsx").read_text(

@@ -14,6 +14,12 @@ interface BuilderTurn {
   ack: string;
 }
 
+interface AnswerQuality {
+  usable: boolean;
+  reason?: "empty" | "uncertain" | "off_topic" | "hostile";
+  reply?: string;
+}
+
 export const CV_BUILDER_TURNS: BuilderTurn[] = [
   {
     step: 1,
@@ -129,6 +135,101 @@ function detectUncertainty(value: string): boolean {
   return /\b(peut[- ]?etre|je crois|je sais pas|je ne sais pas|pas trop|pas sur|pas sure|environ|approximatif|je sais plus|je ne sais plus|a verifier|pas certain|pas certaine)\b/.test(text);
 }
 
+function containsAny(text: string, patterns: RegExp[]): boolean {
+  return patterns.some((pattern) => pattern.test(text));
+}
+
+function validateCvBuilderAnswer(turn: BuilderTurn, answer: string): AnswerQuality {
+  const raw = answer.trim();
+  const text = normalizeText(raw);
+  const optionalNo =
+    ["other_experience", "deal_breakers", "links"].includes(turn.answerKey)
+    && /^(non|non merci|aucun|aucune|rien)$/i.test(text);
+  if (raw.length < 2) {
+    return {
+      usable: false,
+      reason: "empty",
+      reply: `Je n'ai pas encore assez d'information pour remplir cette partie du CV. ${turn.question}`,
+    };
+  }
+
+  if (
+    containsAny(text, [
+      /\b(debile|merde|arnaque|nul|nulle|connerie|stupide|idiot|idiote)\b/,
+      /\b(ta gueule|foutre|pourri|pourrie)\b/,
+    ])
+  ) {
+    return {
+      usable: false,
+      reason: "hostile",
+      reply:
+        "Je comprends que ce soit frustrant. Je ne vais pas transformer ce message en information de CV. Reprenons utilement: " +
+        turn.question,
+    };
+  }
+
+  if (
+    containsAny(text, [
+      /\bj[' ]?ai faim\b/,
+      /\bje suis fatigue\b/,
+      /\bje suis fatiguee\b/,
+      /\bje dois partir\b/,
+      /\bplus tard\b/,
+      /\bpas maintenant\b/,
+    ])
+  ) {
+    return {
+      usable: false,
+      reason: "off_topic",
+      reply:
+        "Pas de souci, je ne l'ajoute pas au CV. Quand vous voulez reprendre: " +
+        turn.question,
+    };
+  }
+
+  const uncertaintyOnly =
+    containsAny(text, [
+      /\bje ne sais pas\b/,
+      /\bje sais pas\b/,
+      /\bje ne sais plus\b/,
+      /\bje sais plus\b/,
+      /\baucune idee\b/,
+      /\bpas d'idee\b/,
+      /\bje ne crois pas\b/,
+      /\bje crois pas\b/,
+      /\bnon\b/,
+    ]) && raw.length < 80 && !optionalNo;
+
+  if (uncertaintyOnly) {
+    return {
+      usable: false,
+      reason: "uncertain",
+      reply:
+        "Je ne vais pas inventer. Donnez une version approximative, meme courte, ou dites ce que vous faisiez au quotidien. " +
+        turn.question,
+    };
+  }
+
+  if (turn.answerKey === "competences" || turn.answerKey === "outils") {
+    const keywords = splitKeywords(answer);
+    if (keywords.length === 0 || raw.length < 3) {
+      return {
+        usable: false,
+        reason: "empty",
+        reply:
+          "Je n'ai pas encore de competence exploitable a ajouter. Donnez quelques mots simples, par exemple service client, cuisine, caisse, planning, Excel. " +
+          turn.question,
+      };
+    }
+  }
+
+  return { usable: true };
+}
+
+export function isCvBuilderAnswerUsable(turn: BuilderTurn, answer: string): boolean {
+  return validateCvBuilderAnswer(turn, answer).usable;
+}
+
 function detectDateUncertainty(value: string): boolean {
   const text = normalizeText(value);
   return /\b(je crois|plutot|environ|approximatif|pas sur|pas sure|je sais plus|je ne sais plus)\b/.test(text)
@@ -145,6 +246,9 @@ function cleanMissionText(value: string): string {
 }
 
 function buildInsight(turn: BuilderTurn, answer: string): string | null {
+  if (!validateCvBuilderAnswer(turn, answer).usable) {
+    return null;
+  }
   const text = normalizeText(answer);
   const keywords = splitKeywords(answer);
   const question = normalizeText(turn.question);
@@ -194,6 +298,10 @@ export function buildCvBuilderAgentText(
   answer: string,
   nextTurn?: BuilderTurn,
 ): string {
+  const quality = validateCvBuilderAnswer(turn, answer);
+  if (!quality.usable) {
+    return quality.reply || turn.question;
+  }
   const insight = buildInsight(turn, answer);
   const parts = [turn.ack];
   if (insight) {

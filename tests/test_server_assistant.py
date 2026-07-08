@@ -13,7 +13,7 @@ from app.db.persistence.clarification_tasks import upsert_clarification_tasks_fr
 from app.db.persistence.users import create_session, update_user
 from app.qualification.profile import upsert_profile
 from app.server import create_app
-from app.server.routes.assistant import _split_model_stream
+from app.server.routes.assistant import _build_cv_builder_prompt, _split_model_stream
 
 
 class AssistantRoutesTests(unittest.TestCase):
@@ -232,6 +232,52 @@ class AssistantRoutesTests(unittest.TestCase):
         self.assertIn("event: final", body)
         self.assertIn('"reply": "Reponse finale"', body)
         mock_stream.assert_called_once()
+
+    def test_cv_builder_stream_uses_dedicated_llm_prompt(self) -> None:
+        with patch(
+            "app.server.routes.assistant.stream_generate",
+            return_value=iter(["Reponse CV naturelle"]),
+        ) as mock_stream:
+            with self.client.stream(
+                "POST",
+                "/api/v1/assistant/cv-builder/respond-stream",
+                json={
+                    "message": "j'ai faim",
+                    "current_question": "Quelles etaient vos missions principales ?",
+                    "current_answer_key": "recent_missions",
+                    "next_question": "Autre experience ?",
+                    "answer_usable": False,
+                    "is_last": False,
+                    "recent_history": [{"role": "agent", "text": "Question precedente"}],
+                },
+            ) as response:
+                body = response.read().decode("utf-8")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("event: answer_delta", body)
+        self.assertIn('"text": "Reponse CV naturelle"', body)
+        self.assertIn("event: final", body)
+        self.assertIn('"reply": "Reponse CV naturelle"', body)
+        prompt = mock_stream.call_args.args[0]
+        self.assertIn("moteur conversationnel FastJob", prompt)
+        self.assertIn("ne transforme pas ce message en fait de CV", prompt)
+        self.assertIn("j'ai faim", prompt)
+
+    def test_cv_builder_prompt_forbids_invention(self) -> None:
+        from app.server.routes.assistant import CvBuilderMessagePayload
+
+        prompt = _build_cv_builder_prompt(
+            CvBuilderMessagePayload(
+                message="je ne sais pas",
+                current_question="Quel poste recherchez-vous ?",
+                current_answer_key="target_context",
+                next_question="Derniere experience ?",
+                answer_usable=False,
+            )
+        )
+
+        self.assertIn("N'invente jamais", prompt)
+        self.assertIn("pas exploitable pour le CV", prompt)
 
 
 if __name__ == "__main__":
