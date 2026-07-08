@@ -225,6 +225,26 @@ class CommercialChatFastPathTests(unittest.TestCase):
         self.assertIn('in_progress: "En cours"', badge_source)
         self.assertNotIn("\u00e2", badge_source)
 
+    def test_customer_panels_do_not_render_raw_json(self) -> None:
+        key_value_source = (ROOT / "ui/src/components/ui/KeyValueList.tsx").read_text(
+            encoding="utf-8"
+        )
+        panels = [
+            ROOT / "ui/src/features/companies/CompanyIntelligencePanel.tsx",
+            ROOT / "ui/src/features/interviews/CompanyBriefCard.tsx",
+            ROOT / "ui/src/features/interviews/SalaryPrepCard.tsx",
+        ]
+
+        self.assertIn("export function StructuredKeyValueList", key_value_source)
+        for path in panels:
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("StructuredKeyValueList", source)
+            self.assertNotIn("JSON.stringify", source)
+            self.assertNotIn("Simulation", source)
+            self.assertNotIn("dry-run", source)
+            self.assertNotIn("\u00c3", source)
+            self.assertNotIn("\u00e2", source)
+
     def test_assistant_operational_widgets_keep_cached_content(self) -> None:
         expectations = [
             (

@@ -4,13 +4,14 @@ import { AsyncView } from "../../components/ui/AsyncView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { CheckboxField, TextField } from "../../components/ui/Field";
+import { StructuredKeyValueList } from "../../components/ui/KeyValueList";
 import { RiskBanner } from "../../components/ui/RiskBanner";
 import { useAction } from "../../hooks/useAction";
 import { useQuery } from "../../hooks/useQuery";
-import { asString, unwrap } from "../../lib/format";
+import { unwrap } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
 
-/** Company intelligence: stored analysis + refresh (recrawl) controls. */
+/** Company intelligence: stored analysis + refresh controls. */
 export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
   const { notify } = useToast();
   const query = useQuery(() => companiesApi.intelligence(companyId), [companyId], {
@@ -35,8 +36,8 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
       onSuccess: () => {
         notify(
           realRun
-            ? "Mise à jour lancée — l'analyse sera rafraîchie."
-            : "Simulation effectuée (aucun accès réseau).",
+            ? "Mise a jour lancee. L'analyse sera rafraichie."
+            : "Verification effectuee sans navigation externe.",
           "success",
         );
         query.refetch();
@@ -46,20 +47,19 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
 
   return (
     <div className="stack">
-      <Card title="Mettre à jour l'analyse">
+      <Card title="Mettre a jour l'analyse">
         <div className="stack-sm">
           <p className="small muted">
-            Recollecte les pages publiques de l'entreprise puis reconstruit
-            l'analyse.
+            Relit les pages publiques de l'entreprise puis reconstruit l'analyse.
           </p>
           <CheckboxField
-            label="Exécution réelle (sinon simulation)"
+            label="Naviguer sur les pages publiques"
             checked={realRun}
             onChange={setRealRun}
           />
           <div className="form-grid">
             <TextField
-              label="Pages max à recollecter"
+              label="Pages max a relire"
               type="number"
               value={maxPages}
               onChange={(event) => setMaxPages(event.target.value)}
@@ -76,7 +76,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
             onChange={setIncludeSourceUrls}
           />
           <CheckboxField
-            label="Rédiger l'analyse avec le moteur IA FastJob"
+            label="Rediger l'analyse avec le moteur IA FastJob"
             checked={useLlm}
             onChange={setUseLlm}
           />
@@ -87,7 +87,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
                 ...(useLlm ? (["llm"] as const) : []),
               ]}
             >
-              {realRun ? "Des pages externes seront visitées. " : ""}
+              {realRun ? "Des pages externes seront visitees. " : ""}
               {useLlm ? "Le moteur IA configure par FastJob sera utilise." : ""}
             </RiskBanner>
           )}
@@ -96,7 +96,7 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
           )}
           <div>
             <Button busy={recrawl.pending} onClick={() => void recrawl.run()}>
-              {realRun ? "Mettre à jour maintenant" : "Simuler la mise à jour"}
+              {realRun ? "Mettre a jour maintenant" : "Verifier sans navigation"}
             </Button>
           </div>
         </div>
@@ -109,27 +109,13 @@ export function CompanyIntelligencePanel({ companyId }: { companyId: number }) {
         onRetry={query.refetch}
         isEmpty={(payload) => Object.keys(unwrap(payload)).length === 0}
         emptyTitle="Pas encore d'analyse pour cette entreprise"
-        emptyHint="Lancez une mise à jour pour construire l'analyse."
+        emptyHint="Lancez une mise a jour pour construire l'analyse."
       >
         {(payload) => {
           const intel = unwrap(payload);
-          const sections = Object.entries(intel).filter(
-            ([, value]) => value !== null && value !== "",
-          );
           return (
-            <Card title="Analyse stockée">
-              <dl className="kv">
-                {sections.map(([key, value]) => (
-                  <div key={key} style={{ display: "contents" }}>
-                    <dt>{key.split("_").join(" ")}</dt>
-                    <dd className="prewrap">
-                      {typeof value === "object"
-                        ? JSON.stringify(value, null, 1)
-                        : asString(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+            <Card title="Analyse enregistree">
+              <StructuredKeyValueList data={intel} />
             </Card>
           );
         }}
