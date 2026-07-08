@@ -102,6 +102,21 @@ class CommercialChatFastPathTests(unittest.TestCase):
             self.assertNotIn("\u00c3", source)
             self.assertNotIn("\u00e2", source)
 
+    def test_first_run_chat_and_cv_import_are_customer_ready(self) -> None:
+        chat_source = (ROOT / "ui/src/features/assistant/ChatHomePage.tsx").read_text(
+            encoding="utf-8"
+        )
+        cv_import_source = (
+            ROOT / "ui/src/features/profile/CvImportPanel.tsx"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("je le construis avec vous dans cette discussion", chat_source)
+        self.assertNotIn("construisez votre base", chat_source)
+        self.assertIn("const { advanced } = useViewMode();", cv_import_source)
+        self.assertIn("{advanced && (", cv_import_source)
+        self.assertIn("Coller le texte du CV", cv_import_source)
+        self.assertNotIn("Option technique", cv_import_source)
+
     def test_profile_mutations_invalidate_cached_context(self) -> None:
         use_query_source = (ROOT / "ui/src/hooks/useQuery.ts").read_text(
             encoding="utf-8"

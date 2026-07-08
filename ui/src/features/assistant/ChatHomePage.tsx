@@ -90,7 +90,7 @@ function replyToTurn(reply: AssistantReply): StoredTurn {
 function firstRunReply(): AssistantReply {
   return {
     reply:
-      "Bonjour. Je prends en charge votre recherche d'emploi. Pour demarrer correctement, donnez-moi votre CV ou construisez votre base avec moi. Ensuite je m'occupe du profil, du ciblage et des candidatures.",
+      "Bonjour. Je vais vous aider a transformer votre profil en candidatures ciblees. Pour commencer, importez votre CV. Si vous n'en avez pas, je le construis avec vous dans cette discussion.",
     suggestions: [],
     widgets: [{ type: "cv_start" }],
   };

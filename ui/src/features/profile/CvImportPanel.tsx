@@ -10,6 +10,7 @@ import { useAction } from "../../hooks/useAction";
 import { invalidateQueryCache } from "../../hooks/useQuery";
 import { asArray, asNumber, asRecord, asString } from "../../lib/format";
 import { useToast } from "../../state/ToastContext";
+import { useViewMode } from "../../state/ViewModeContext";
 
 type Phase = "source" | "review" | "done";
 
@@ -80,6 +81,7 @@ interface CvImportPanelProps {
  */
 export function CvImportPanel({ onImported }: CvImportPanelProps) {
   const { notify } = useToast();
+  const { advanced } = useViewMode();
   const [phase, setPhase] = useState<Phase>("source");
   const [pasted, setPasted] = useState("");
   const [reviewText, setReviewText] = useState("");
@@ -226,29 +228,31 @@ export function CvImportPanel({ onImported }: CvImportPanelProps) {
           </div>
         </Card>
 
-        <details className="disclosure">
-          <summary>Option technique: importer depuis texte brut</summary>
-          <div className="stack" style={{ marginTop: 12 }}>
-            <TextAreaField
-              label="Texte du CV"
-              rows={10}
-              placeholder="Collez ici le contenu complet de votre CV..."
-              value={pasted}
-              onChange={(event) => setPasted(event.target.value)}
-            />
-            <div>
-              <Button
-                disabled={!pasted.trim()}
-                onClick={() => {
-                  setReviewText(pasted);
-                  setPhase("review");
-                }}
-              >
-                Continuer
-              </Button>
+        {advanced && (
+          <details className="disclosure">
+            <summary>Coller le texte du CV</summary>
+            <div className="stack" style={{ marginTop: 12 }}>
+              <TextAreaField
+                label="Texte du CV"
+                rows={10}
+                placeholder="Collez ici le contenu complet de votre CV..."
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+              />
+              <div>
+                <Button
+                  disabled={!pasted.trim()}
+                  onClick={() => {
+                    setReviewText(pasted);
+                    setPhase("review");
+                  }}
+                >
+                  Continuer
+                </Button>
+              </div>
             </div>
-          </div>
-        </details>
+          </details>
+        )}
       </div>
     );
   }
